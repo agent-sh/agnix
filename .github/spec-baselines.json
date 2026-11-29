@@ -283,12 +283,12 @@
       "pi-models": {
         "url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/models.schema.json",
         "content_url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/models.schema.json",
-        "hash": "05f98ddde4e69401dca4f0831a6142217ea48cfdffa46c43e4b9f9ac62bdfbae",
+        "hash": "696139e125483aa795022710c1d894ec5e1faf884f5b71394d7db72954afa698",
         "rules": [
           "PI-MDL-001",
           "PI-MDL-002"
         ],
-        "last_checked": "2026-11-26"
+        "last_checked": "2026-11-29"
       },
       "pi-keybindings": {
         "url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/keybindings.schema.json",

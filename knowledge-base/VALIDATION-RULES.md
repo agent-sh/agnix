@@ -5572,7 +5572,7 @@ Sources: [settings.md](https://github.com/earendil-works/pi/blob/v1.7.0/packages
 
 ### PI-CFG-002 [HIGH] Invalid Pi Settings Value
 
-Detection: Pi settings must satisfy the published field types, enums and numeric constraints. In v1.6.1, `notices` is an object with boolean `cacheMisses`, `cacheWarming`, `compactionCosts` and `reasoningDrops` fields. The deprecated `showCacheMissNotices` is still a boolean. v1.7.0 removes `enableInstallTelemetry`, so a stale value is no longer type-checked. Unknown settings remain permitted.
+Detection: Pi settings must satisfy the published field types, enums and numeric constraints. `notices` is an object with boolean `cacheMisses`, `cacheWarming`, `compactionCosts` and `reasoningDrops` fields in v1.6.1 and v1.7.0. The deprecated `showCacheMissNotices` is still a boolean. v1.7.0 removes `enableInstallTelemetry`, so a stale value is no longer type-checked. Unknown settings remain permitted.
 
 Applies to: `pi`; qualified configuration reference `>=1.4.0`.
 
