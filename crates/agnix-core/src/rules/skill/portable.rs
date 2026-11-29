@@ -357,7 +357,16 @@ impl ValidationContext<'_> {
         let first_level = extract_reference_paths(body);
         let direct: HashSet<String> = first_level
             .iter()
-            .map(|m| normalize_reference(&m.path))
+            .map(|m| {
+                // A section link counts as a direct link to the same document.
+                let path = match m.path.split_once('#') {
+                    Some((document, _)) if document.to_ascii_lowercase().ends_with(".md") => {
+                        document
+                    }
+                    _ => &m.path,
+                };
+                normalize_reference(path)
+            })
             .collect();
         let fs = self.config.fs();
         let mut found = Vec::new();

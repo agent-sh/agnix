@@ -537,6 +537,41 @@ fn test_format_json_exit_code_on_error() {
 }
 
 #[test]
+fn test_reference_chain_accepts_direct_markdown_section_links() {
+    let temp = tempfile::tempdir().unwrap();
+    let skill = temp.path().join("skills/direct-link");
+    let refs = skill.join("references");
+    std::fs::create_dir_all(&refs).unwrap();
+    std::fs::write(refs.join("one.md"), "[Two](two.md#anchor)\n").unwrap();
+    std::fs::write(refs.join("two.md"), "# Anchor\n").unwrap();
+
+    for (direct, expected) in [
+        ("[Two](references/two.md#anchor)", 0),
+        ("[Two](references/two.md)", 0),
+        ("", 1),
+    ] {
+        std::fs::write(
+            skill.join("SKILL.md"),
+            format!("---\nname: direct-link\ndescription: Validate direct references.\n---\n[One](references/one.md)\n{direct}\n"),
+        ).unwrap();
+        let output = agnix()
+            .arg(temp.path())
+            .args(["--format", "json"])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let count = report["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|diagnostic| diagnostic["rule"] == "AS-013")
+            .count();
+        assert_eq!(count, expected, "{direct}: {report}");
+    }
+}
+
+#[test]
 fn test_format_json_strict_mode_with_warnings() {
     use std::fs;
     use std::io::Write;

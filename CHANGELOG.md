@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [November 29 review](knowledge-base/reviews/2026-11-29-release-triage.md).
 
 ### Fixed
+- AS-013 recognizes direct links from `SKILL.md` to a section of a bundled Markdown reference.
 - Build the Intel macOS language server and both checksum files for editor downloads. VS Code now selects the Intel binary on x64 Macs.
 
 ## [0.62.0] - 2026-11-26
