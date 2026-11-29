@@ -65,13 +65,15 @@ fn pi_v1_7_0_models_validate_reasoning_replay_and_image_output() {
     let valid = r#"{"providers":{"acme":{"models":[{"id":"m","compat":{"supportsReasoningReplay":true},"cost":{"input":1,"output":2,"cacheRead":0,"cacheWrite":0,"imageOutput":3}}]}}}"#;
     let found = rules(path, valid);
     assert!(!found.iter().any(|id| id.starts_with("PI-")), "{found:?}");
+    // Each payload satisfies every other constraint, so the only violation is
+    // the type of the new field (both payloads are accepted by the v1.6.1 bundle).
     for invalid in [
         r#"{"providers":{"acme":{"models":[{"id":"m","compat":{"supportsReasoningReplay":"yes"}}]}}}"#,
-        r#"{"providers":{"acme":{"models":[{"id":"m","cost":{"imageOutput":"3"}}]}}}"#,
+        r#"{"providers":{"acme":{"models":[{"id":"m","cost":{"input":1,"output":2,"cacheRead":0,"cacheWrite":0,"imageOutput":"3"}}]}}}"#,
     ] {
         let found = rules(path, invalid);
         assert!(
-            found.iter().any(|id| id.starts_with("PI-")),
+            found.iter().any(|id| id == "PI-MDL-001"),
             "{invalid}: {found:?}"
         );
     }
