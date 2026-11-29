@@ -49,6 +49,35 @@ fn pi_settings_validate_notice_toggles() {
 }
 
 #[test]
+fn pi_v1_7_0_dropped_install_telemetry_setting_is_not_type_checked() {
+    // v1.7.0 removes `enableInstallTelemetry`; the bundled schema no longer
+    // constrains it, so a stale value of any type is left alone (#1909).
+    let found = rules(
+        "/fixture/.pi/settings.json",
+        r#"{"enableInstallTelemetry":"yes"}"#,
+    );
+    assert!(!found.iter().any(|id| id.starts_with("PI-")), "{found:?}");
+}
+
+#[test]
+fn pi_v1_7_0_models_validate_reasoning_replay_and_image_output() {
+    let path = "/fixture/.pi/agent/models.json";
+    let valid = r#"{"providers":{"acme":{"models":[{"id":"m","compat":{"supportsReasoningReplay":true},"cost":{"input":1,"output":2,"cacheRead":0,"cacheWrite":0,"imageOutput":3}}]}}}"#;
+    let found = rules(path, valid);
+    assert!(!found.iter().any(|id| id.starts_with("PI-")), "{found:?}");
+    for invalid in [
+        r#"{"providers":{"acme":{"models":[{"id":"m","compat":{"supportsReasoningReplay":"yes"}}]}}}"#,
+        r#"{"providers":{"acme":{"models":[{"id":"m","cost":{"imageOutput":"3"}}]}}}"#,
+    ] {
+        let found = rules(path, invalid);
+        assert!(
+            found.iter().any(|id| id.starts_with("PI-")),
+            "{invalid}: {found:?}"
+        );
+    }
+}
+
+#[test]
 fn pi_project_scope_reports_settings_the_client_ignores() {
     assert!(
         rules(".pi/settings.json", r#"{"defaultProjectTrust":"always"}"#)

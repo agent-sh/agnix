@@ -236,9 +236,6 @@
     "collapseChangelog": {
       "type": "boolean"
     },
-    "enableInstallTelemetry": {
-      "type": "boolean"
-    },
     "enableAnalytics": {
       "type": "boolean"
     },

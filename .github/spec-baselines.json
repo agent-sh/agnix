@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Baseline hashes for canonical specification content. Human-facing URLs are kept separately from machine-readable content URLs.",
-  "last_updated": "2026-11-26",
+  "last_updated": "2026-11-29",
   "sources": {
     "s-tier": {
       "agent-skills-spec": {
@@ -28,7 +28,7 @@
       "mcp-spec": {
         "url": "https://modelcontextprotocol.io/specification/2026-07-28",
         "content_url": "https://modelcontextprotocol.io/specification/2026-07-28/index.md",
-        "hash": "fa6c3afbf991d2b05d3dbc88e2e9c640dc9e7b588a8a8f15c2b7ffa3973625bf",
+        "hash": "3367805038b443c1d2100d683eebe7d582c9cdf3354b4b53cb9e6f11b64dbbb6",
         "github_repo": "modelcontextprotocol/modelcontextprotocol",
         "rules": [
           "MCP-001",
@@ -55,7 +55,7 @@
       "mcp-spec-tools": {
         "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
         "content_url": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools.md",
-        "hash": "30b2db501261cfeeaa621d26d55890f53fa38a3012f740a1a3fcdb02e0316cba",
+        "hash": "e4fcffe263254cb7cc6b95854436091a541e77ea88cd53431ab26f9e2429f9b7",
         "rules": [
           "MCP-002",
           "MCP-003",
@@ -71,7 +71,7 @@
       "mcp-spec-resources": {
         "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/resources",
         "content_url": "https://modelcontextprotocol.io/specification/2026-07-28/server/resources.md",
-        "hash": "56be062571b959c4e5bb35dc7b2409c3b3b415db4b8a09b419121a6f52b10657",
+        "hash": "94844c5515ec78d9a101e73a7a83d013c48c46dde6e88d2c9500835fa4bf69f7",
         "rules": [
           "MCP-015"
         ]
@@ -79,7 +79,7 @@
       "mcp-spec-prompts": {
         "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/prompts",
         "content_url": "https://modelcontextprotocol.io/specification/2026-07-28/server/prompts.md",
-        "hash": "327703d6a30f47a64c6f06669576c59ef14f9179ebe90edf5b54473c5d224f5b",
+        "hash": "22359123051962389625cef1202123c7de1c3d3907c536589d392f84241c1c29",
         "rules": [
           "MCP-016"
         ]
@@ -102,7 +102,7 @@
       "mcp-spec-security": {
         "url": "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices",
         "content_url": "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md",
-        "hash": "3f654ff190ddf7d882e6a496a2de35b8fe31df2ba5d2edb4461df91afe013964",
+        "hash": "65dfe1b8774e47cb461fa706998a08aa8ae17b1baed5035f9e3be0489bc9c6e7",
         "rules": [
           "MCP-018",
           "MCP-019",
@@ -112,7 +112,7 @@
       "mcp-spec-versioning": {
         "url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning",
         "content_url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning.md",
-        "hash": "f42c89c87d9ac718cffa8bfc3be2e0002f92027274cec50399ea17a613edc46a",
+        "hash": "db86ee144346aa9c6141d08a423000f4cddc40659b7255754bbfb1e436877010",
         "rules": [
           "MCP-008",
           "MCP-020"
@@ -121,7 +121,7 @@
       "claude-code-memory": {
         "url": "https://code.claude.com/docs/en/memory",
         "content_url": "https://code.claude.com/docs/en/memory.md",
-        "hash": "e1d15229b5610fb5a144e9f3ad865bc2de2ae60eee8d3ad31d16d4556a1bf22a",
+        "hash": "9fc4baa5ee2057e939cb17b47b7a447ac50052bc038e7de5d26bf607232c1f1e",
         "rules": [
           "CC-MEM-001",
           "CC-MEM-002",
@@ -135,12 +135,12 @@
           "CC-MEM-021",
           "CC-SET-040"
         ],
-        "last_checked": "2026-11-15"
+        "last_checked": "2026-11-29"
       },
       "claude-code-hooks": {
         "url": "https://code.claude.com/docs/en/hooks",
         "content_url": "https://code.claude.com/docs/en/hooks.md",
-        "hash": "28e6937b0199ab4465b0d73f1ec3c08a0bf15228a978fa3025880d42d85516d8",
+        "hash": "e5351911d424219103511fc1d9e3d655f05a93f280b89ec04cb2241cdc125cd3",
         "rules": [
           "CC-HK-001",
           "CC-HK-002",
@@ -162,12 +162,12 @@
           "CC-HK-034",
           "CC-HK-035"
         ],
-        "last_checked": "2026-11-15"
+        "last_checked": "2026-11-29"
       },
       "claude-code-skills": {
         "url": "https://code.claude.com/docs/en/skills",
         "content_url": "https://code.claude.com/docs/en/skills.md",
-        "hash": "fa841a358dbc781860c649886a9b82756a99b645ce50a5ff7d9764b015b2ca02",
+        "hash": "3a1af9b700365441b20cb35241682c7ba5d7a0f533344e3a15dbc0d9e5e70f70",
         "rules": [
           "AS-021",
           "CC-SK-001",
@@ -182,12 +182,12 @@
           "CC-SK-027",
           "CC-SK-028"
         ],
-        "last_checked": "2026-11-15"
+        "last_checked": "2026-11-29"
       },
       "claude-code-plugins": {
         "url": "https://code.claude.com/docs/en/plugins-reference",
         "content_url": "https://code.claude.com/docs/en/plugins-reference.md",
-        "hash": "aa6c14ed2cd77e25827c8e0a1b96fdbee564d8b20f76b54426b4994bf07fbc38",
+        "hash": "b979dd50907aae38df92284186e98278abb734ec02e56ee8324511974adcb7ff",
         "rules": [
           "CC-PL-002",
           "CC-PL-003",
@@ -200,12 +200,12 @@
           "CC-PL-022",
           "CC-PL-023"
         ],
-        "last_checked": "2026-11-15"
+        "last_checked": "2026-11-29"
       },
       "claude-code-subagents": {
         "url": "https://code.claude.com/docs/en/sub-agents",
         "content_url": "https://code.claude.com/docs/en/sub-agents.md",
-        "hash": "101953b39498234e3a27166f62ab73420309a965abf372203597b9b69deb28f2",
+        "hash": "90d9474f12c197f22fd6cb04fccbf202801b52c85812fb7c0a3bde7dd45bedd3",
         "rules": [
           "CC-AG-001",
           "CC-AG-002",
@@ -231,7 +231,7 @@
           "CC-MEM-016",
           "CC-MEM-020"
         ],
-        "last_checked": "2026-11-15"
+        "last_checked": "2026-11-29"
       },
       "codex-cli-agents-md": {
         "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",

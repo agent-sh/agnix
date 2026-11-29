@@ -20578,11 +20578,11 @@
       "evidence": {
         "source_type": "vendor_code",
         "source_urls": [
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/docs/settings.md",
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/schemas/settings.schema.json",
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/src/core/settings-manager.ts"
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/settings.md",
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/schemas/settings.schema.json",
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/src/core/settings-manager.ts"
         ],
-        "verified_on": "2026-11-26",
+        "verified_on": "2026-11-29",
         "applies_to": {
           "tool": "pi",
           "version_range": ">=1.4.0"
@@ -20606,11 +20606,11 @@
       "evidence": {
         "source_type": "vendor_code",
         "source_urls": [
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/docs/settings.md",
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/schemas/settings.schema.json",
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/src/core/settings-manager.ts"
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/settings.md",
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/schemas/settings.schema.json",
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/src/core/settings-manager.ts"
         ],
-        "verified_on": "2026-11-26",
+        "verified_on": "2026-11-29",
         "applies_to": {
           "tool": "pi",
           "version_range": ">=1.4.0"
@@ -20634,11 +20634,11 @@
       "evidence": {
         "source_type": "vendor_code",
         "source_urls": [
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/docs/settings.md",
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/schemas/settings.schema.json",
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/src/core/settings-manager.ts"
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/settings.md",
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/schemas/settings.schema.json",
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/src/core/settings-manager.ts"
         ],
-        "verified_on": "2026-11-26",
+        "verified_on": "2026-11-29",
         "applies_to": {
           "tool": "pi",
           "version_range": ">=1.4.0"
@@ -20662,11 +20662,11 @@
       "evidence": {
         "source_type": "vendor_code",
         "source_urls": [
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/docs/models.md",
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/schemas/models.schema.json",
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/src/core/model-config.ts"
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/models.md",
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/schemas/models.schema.json",
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/src/core/model-config.ts"
         ],
-        "verified_on": "2026-11-26",
+        "verified_on": "2026-11-29",
         "applies_to": {
           "tool": "pi",
           "version_range": ">=1.4.0"
@@ -20690,11 +20690,11 @@
       "evidence": {
         "source_type": "vendor_code",
         "source_urls": [
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/docs/models.md",
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/schemas/models.schema.json",
-          "https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/src/core/model-config.ts"
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/models.md",
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/schemas/models.schema.json",
+          "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/src/core/model-config.ts"
         ],
-        "verified_on": "2026-11-26",
+        "verified_on": "2026-11-29",
         "applies_to": {
           "tool": "pi",
           "version_range": ">=1.4.0"

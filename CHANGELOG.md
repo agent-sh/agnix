@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Bundle the Pi v1.7.0 tagged settings and models schemas. `enableInstallTelemetry`
+  is no longer a settings field, and `compat.supportsReasoningReplay` and
+  `cost.imageOutput` are type-checked (PI-CFG-002, PI-MDL-001). The keybindings
+  and theme schemas are unchanged.
+- Advance the Antigravity CLI baseline to 1.5.20 (baseline-only; the published
+  settings and plugin schemas are byte-identical).
+- Refresh the reviewed spec baselines for eleven sources (five Claude Code
+  documentation pages and six MCP 2026-07-28 pages) after re-verifying the
+  affected rules against the live text. See the
+  [November 29 review](knowledge-base/reviews/2026-11-29-release-triage.md).
+
 ### Fixed
 - Build the Intel macOS language server and both checksum files for editor downloads. VS Code now selects the Intel binary on x64 Macs.
 

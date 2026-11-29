@@ -215,6 +215,9 @@
                         "cacheWrite": {
                           "type": "number"
                         },
+                        "imageOutput": {
+                          "type": "number"
+                        },
                         "tiers": {
                           "type": "array",
                           "items": {
@@ -345,6 +348,9 @@
           "type": "number"
         },
         "cacheWrite": {
+          "type": "number"
+        },
+        "imageOutput": {
           "type": "number"
         },
         "tiers": {
@@ -506,6 +512,10 @@
             },
             {
               "type": "string",
+              "const": "ant-ling"
+            },
+            {
+              "type": "string",
               "const": "together"
             },
             {
@@ -531,10 +541,6 @@
             {
               "type": "string",
               "const": "string-thinking"
-            },
-            {
-              "type": "string",
-              "const": "ant-ling"
             }
           ]
         },
@@ -974,6 +980,9 @@
             ]
           },
           "maxItems": 3
+        },
+        "supportsReasoningReplay": {
+          "type": "boolean"
         },
         "imageInput": {
           "anyOf": [
