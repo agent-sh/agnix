@@ -13,7 +13,7 @@ keywords: ["OC-AG-010", "opencode agent without description", "opencode", "valid
 - **Category**: `OpenCode`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-11-30`
 
 ## Applicability
 
@@ -25,6 +25,8 @@ keywords: ["OC-AG-010", "opencode agent without description", "opencode", "valid
 
 - https://opencode.ai/v2/docs/agents/
 - https://opencode.ai/docs/agents/
+- https://github.com/anomalyco/opencode/blob/v2.4.3/packages/core/src/config/plugin/agent.ts
+- https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/config/agent.ts
 
 ## Test Coverage Metadata
 

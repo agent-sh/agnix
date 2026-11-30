@@ -111,6 +111,14 @@ pub const V2_OAUTH_KEYS: &[&str] = &[
     "auth_server_metadata_url",
 ];
 
+/// Aliases translated before decoding a legacy `mcp.<name>` server since 2.4.3.
+pub const LEGACY_OAUTH_ALIASES: &[(&str, &str)] = &[
+    ("client_id", "clientId"),
+    ("client_secret", "clientSecret"),
+    ("callback_port", "callbackPort"),
+    ("redirect_uri", "redirectUri"),
+];
+
 /// MCP `protocol` values (OpenCode 2).
 pub const MCP_PROTOCOLS: &[&str] = &["legacy", "auto", "2026-07-28"];
 

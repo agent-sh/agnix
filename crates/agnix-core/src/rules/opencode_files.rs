@@ -12,14 +12,14 @@
 //! - Skills: OC-SK-002 (the same skill ID in two discovery sources).
 
 use crate::{
-    config::PerFileLintConfig,
+    config::{LintConfig, PerFileLintConfig},
     diagnostics::Diagnostic,
-    parsers::frontmatter::split_frontmatter,
+    parsers::frontmatter::{FrontmatterParts, check_yaml_depth, split_frontmatter},
     rules::opencode_common::{
         AgentSource, Node, Out, agent_needs_description, check_agent, check_command_entry,
         find_opencode_project, from_yaml, opencode_global_dir, shell_blocks_with_arguments,
     },
-    rules::opencode_version::{OpenCodeLines, lines_for},
+    rules::opencode_version::{OpenCodeLines, lines_for, pinned_version},
     rules::{Validator, ValidatorMetadata},
 };
 use rust_i18n::t;
@@ -91,6 +91,14 @@ fn singular_directory(out: &mut Out<'_, '_>, subdir: &str) {
     );
 }
 
+fn frontmatter_value(parts: &FrontmatterParts) -> Option<serde_yaml::Value> {
+    if !parts.has_frontmatter || !parts.has_closing || parts.frontmatter.trim().is_empty() {
+        return Some(serde_yaml::Value::Mapping(serde_yaml::Mapping::new()));
+    }
+    check_yaml_depth(&parts.frontmatter).ok()?;
+    serde_yaml::from_str(&parts.frontmatter).ok()
+}
+
 /// Parse frontmatter into a [`Node`] (an empty object when absent).
 fn frontmatter_node(content: &str) -> Option<(Node, String, usize)> {
     let parts = split_frontmatter(content);
@@ -98,19 +106,7 @@ fn frontmatter_node(content: &str) -> Option<(Node, String, usize)> {
         .matches('\n')
         .count()
         + 1;
-    if !parts.has_frontmatter || !parts.has_closing {
-        let empty = Node {
-            pos: (1, 1),
-            span: None,
-            val: crate::rules::opencode_common::Val::Obj(Vec::new()),
-        };
-        return Some((empty, parts.body, body_line));
-    }
-    let value: serde_yaml::Value = if parts.frontmatter.trim().is_empty() {
-        serde_yaml::Value::Mapping(serde_yaml::Mapping::new())
-    } else {
-        serde_yaml::from_str(&parts.frontmatter).ok()?
-    };
+    let value = frontmatter_value(&parts)?;
     let first_line = content[..parts.frontmatter_start.min(content.len())]
         .matches('\n')
         .count()
@@ -142,6 +138,77 @@ fn markdown_lines(
 
 const AGENT_RULE_IDS: &[&str] = &["OC-AG-010", "OC-DEP-008"];
 
+fn uses_agent_name(config: &LintConfig) -> bool {
+    pinned_version(config).is_none_or(|v| v.major == 1 || v >= semver::Version::new(2, 4, 3))
+}
+
+/// Agent directories are recursive. The legacy `mode` and `modes` globs
+/// only match files immediately below the directory.
+pub(super) fn markdown_agent_in_directory(
+    dir: &Path,
+    id: &str,
+    config: &LintConfig,
+    lines: OpenCodeLines,
+) -> bool {
+    let fs = config.fs();
+    let use_name = uses_agent_name(config);
+    for subdir in ["agents", "agent", "modes", "mode"] {
+        let root = dir.join(subdir);
+        if fs.is_symlink(&root) {
+            continue;
+        }
+        let recursive = matches!(subdir, "agents" | "agent");
+        let mut pending = vec![root.clone()];
+        while let Some(directory) = pending.pop() {
+            let Ok(entries) = fs.read_dir(&directory) else {
+                continue;
+            };
+            for entry in entries {
+                if entry.metadata.is_symlink {
+                    continue;
+                }
+                if entry.metadata.is_dir {
+                    let ignored_by_v2 = lines.v2_only()
+                        && matches!(
+                            entry.path.file_name().and_then(|s| s.to_str()),
+                            Some("node_modules" | ".git" | ".venv" | "venv" | "__pycache__")
+                        );
+                    if recursive && !ignored_by_v2 {
+                        pending.push(entry.path);
+                    }
+                    continue;
+                }
+                if !entry.metadata.is_file || entry.path.extension().is_none_or(|ext| ext != "md") {
+                    continue;
+                }
+                let Ok(relative) = entry.path.strip_prefix(&root) else {
+                    continue;
+                };
+                let path_id = relative.with_extension("");
+                let matches_path = path_id.iter().eq(id.split('/').map(std::ffi::OsStr::new));
+                let matches = if use_name {
+                    let Ok(text) = fs.read_to_string(&entry.path) else {
+                        continue;
+                    };
+                    let Some(value) = frontmatter_value(&split_frontmatter(&text)) else {
+                        continue;
+                    };
+                    value
+                        .get("name")
+                        .and_then(serde_yaml::Value::as_str)
+                        .map_or(matches_path, |name| name == id)
+                } else {
+                    matches_path
+                };
+                if matches {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 pub struct OpenCodeAgentValidator;
 
 impl Validator for OpenCodeAgentValidator {
@@ -159,13 +226,18 @@ impl Validator for OpenCodeAgentValidator {
         config: &PerFileLintConfig<'_>,
     ) -> Vec<Diagnostic> {
         let mut out = Out::new(path, config);
-        let Some((subdir, id)) = opencode_subdir_and_id(path) else {
+        let Some((subdir, path_id)) = opencode_subdir_and_id(path) else {
             return out.diags;
         };
         singular_directory(&mut out, &subdir);
         let Some((frontmatter, _, _)) = frontmatter_node(content) else {
             return out.diags;
         };
+        let id = frontmatter
+            .at("name")
+            .and_then(Node::str)
+            .filter(|_| uses_agent_name(config))
+            .unwrap_or(&path_id);
         let lines = markdown_lines(
             &frontmatter,
             config,
@@ -173,16 +245,16 @@ impl Validator for OpenCodeAgentValidator {
         );
         // Files in a mode directory are primary agents.
         let is_mode_file = subdir == "mode" || subdir == "modes";
-        if !is_mode_file && agent_needs_description(&id, &frontmatter, AgentSource::Markdown, lines)
+        if !is_mode_file && agent_needs_description(id, &frontmatter, AgentSource::Markdown, lines)
         {
             out.warn(
                 "OC-AG-010",
                 (1, 1),
-                t!("rules.oc_ag_010.message", agent = id.as_str()),
+                t!("rules.oc_ag_010.message", agent = id),
                 t!("rules.oc_ag_010.suggestion"),
             );
         }
-        check_agent(&mut out, &id, &frontmatter, AgentSource::Markdown, lines);
+        check_agent(&mut out, id, &frontmatter, AgentSource::Markdown, lines);
         out.diags
     }
 }

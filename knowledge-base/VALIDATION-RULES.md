@@ -2889,7 +2889,7 @@ OpenCode 1 (`opencode-ai`) and OpenCode 2 (`@opencode/cli`, released 2026-09-11)
 <a id="oc-cfg-004"></a>
 ### OC-CFG-004 [MEDIUM] Invalid Default Agent
 **Requirement**: `default_agent` SHOULD name an existing primary agent: "If the specified agent doesn't exist or is a subagent, OpenCode will fall back to `\"build\"` with a warning."
-**Detection**: Warning when the name is not a built-in agent, not defined under `agent`, `agents` or `mode`, and no `agents/` (or `agent/`, `modes/`, `mode/`) Markdown file of that name exists in the project `.opencode/` or the global config directory (Markdown agents were reported before)
+**Detection**: Check built-ins, the `agent`, `agents` and `mode` maps, and Markdown agents in the project and global config directories. OpenCode 1 and OpenCode 2.4.3 or later use a string `name` from Markdown frontmatter in place of the path-derived ID. Earlier OpenCode 2 pins use the path. Warn when the ID is missing from all sources.
 **Fix**: No auto-fix
 **Source**: opencode.ai/docs/config
 
@@ -2945,7 +2945,7 @@ OpenCode 1 (`opencode-ai`) and OpenCode 2 (`@opencode/cli`, released 2026-09-11)
 <a id="oc-cfg-012"></a>
 ### OC-CFG-012 [HIGH] Invalid MCP OAuth Config
 **Requirement**: `oauth` MUST be an object or `false`. No member is required: "OAuth client ID. If not provided, dynamic client registration will be attempted", and `"oauth": {}` is a documented example. Members: `clientId`, `clientSecret`, `scope`, `callbackPort`, `redirectUri` (OpenCode 1, `additionalProperties: false`); `client_id`, `client_secret`, `scope`, `callback_port`, `redirect_uri`, `auth_server_metadata_url` under `mcp.servers` ("use V2's snake_case OAuth fields"). The rule formerly required `client_id` and `authorization_url`, which no OpenCode page mentions.
-**Detection**: Error for `oauth: true` or another non-object, an unknown member (with a closest-name hint), a non-string member, or a callback port outside 1-65535. OpenCode 1 members under `mcp.servers` are OC-CFG-021.
+**Detection**: Error for `oauth: true` or another non-object, an unknown member (with a closest-name hint), a non-string member, or a callback port outside 1-65535. From OpenCode 2.4.3, flat `mcp.<name>` entries also accept `client_id`, `client_secret`, `callback_port` and `redirect_uri`. The camelCase spelling takes precedence when both occur. OpenCode 1 members under `mcp.servers` are OC-CFG-021.
 **Fix**: No auto-fix
 **Source**: opencode.ai/docs/mcp-servers, opencode.ai/v2/docs/mcp-servers
 
@@ -3084,7 +3084,7 @@ OpenCode 1 (`opencode-ai`) and OpenCode 2 (`@opencode/cli`, released 2026-09-11)
 
 <a id="oc-ag-010"></a>
 ### OC-AG-010 [MEDIUM] OpenCode Agent Without Description
-**Requirement**: Markdown agents (`.opencode/agents/**.md`, `~/.config/opencode/agents/**.md`) SHOULD have a description: "description explains the agent's purpose. Add it to subagents because OpenCode shows it to the model choosing which agent to launch" (OpenCode 2); "This is a **required** config option." (OpenCode 1). "The markdown file name becomes the agent name"; nested paths become part of the ID.
+**Requirement**: Markdown agents (`.opencode/agents/**.md`, `~/.config/opencode/agents/**.md`) SHOULD have a description: "description explains the agent's purpose. Add it to subagents because OpenCode shows it to the model choosing which agent to launch" (OpenCode 2); "This is a **required** config option." (OpenCode 1). By default, the path below the agent directory supplies the ID. OpenCode 1 and OpenCode 2.4.3 or later honor a string `name` in frontmatter, including when it names a built-in agent.
 **Detection**: Warning on a Markdown agent without `description` whose mode is `subagent` or `all`, or whose mode is omitted when the file also targets OpenCode 1 (default `all`; OpenCode 2 defaults to `primary`). These files are an OpenCode agent file type: the OpenCode agent field checks (OC-AG-*, OC-008, OC-PM-*, OC-DEP-002, OC-CFG-001, OC-CFG-017) run on the frontmatter, and the Claude Code subagent rules (CC-AG-*) no longer do. Files in `mode/`/`modes/` are primary agents and are not reported.
 **Fix**: No auto-fix
 **Source**: opencode.ai/v2/docs/agents, opencode.ai/docs/agents

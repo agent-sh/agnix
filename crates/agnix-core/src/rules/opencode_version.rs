@@ -71,6 +71,22 @@ pub(crate) fn pinned_line(config: &LintConfig) -> Option<OpenCodeLine> {
     })
 }
 
+/// A full pin, or the first patch of a major.minor pin. A major alone
+/// selects the current release of that line.
+pub(super) fn pinned_version(config: &LintConfig) -> Option<semver::Version> {
+    let version = config
+        .get_opencode_version()?
+        .trim()
+        .trim_start_matches(['v', 'V']);
+    semver::Version::parse(version).ok().or_else(|| {
+        let (_, minor) = version.split_once('.')?;
+        if !minor.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        semver::Version::parse(&format!("{version}.0")).ok()
+    })
+}
+
 /// The lines a file is checked against, given whether it uses native V2
 /// fields. A pinned version always wins.
 pub(crate) fn lines_for(config: &LintConfig, v2_markers: bool) -> OpenCodeLines {

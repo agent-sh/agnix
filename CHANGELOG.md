@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - AS-013 recognizes direct links from `SKILL.md` to a section of a bundled Markdown reference.
+- OpenCode Markdown agent diagnostics and `default_agent` lookup honor the frontmatter `name` in OpenCode 1 and OpenCode 2.4.3 or later. Flat MCP entries accept the four OAuth field aliases introduced in 2.4.3.
 - Build the Intel macOS language server and both checksum files for editor downloads. VS Code now selects the Intel binary on x64 Macs.
 
 ## [0.62.0] - 2026-11-26

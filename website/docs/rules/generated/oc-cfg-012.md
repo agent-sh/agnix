@@ -13,7 +13,7 @@ keywords: ["OC-CFG-012", "invalid mcp oauth config", "opencode", "validation", "
 - **Category**: `OpenCode`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-11-30`
 
 ## Applicability
 
@@ -26,6 +26,7 @@ keywords: ["OC-CFG-012", "invalid mcp oauth config", "opencode", "validation", "
 - https://opencode.ai/docs/mcp-servers/
 - https://opencode.ai/v2/docs/mcp-servers/
 - https://opencode.ai/config.json
+- https://github.com/anomalyco/opencode/blob/v2.4.3/packages/core/src/config/normalize.ts
 
 ## Test Coverage Metadata
 

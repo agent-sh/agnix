@@ -1,6 +1,151 @@
 use agnix_core::{LintConfig, ValidatorRegistry, validate_content};
 use std::path::Path;
 
+fn opencode_pin(version: Option<&str>) -> LintConfig {
+    LintConfig::builder()
+        .tool_versions(agnix_core::config::ToolVersions {
+            opencode: version.map(str::to_owned),
+            ..Default::default()
+        })
+        .build()
+        .unwrap()
+}
+
+#[test]
+fn opencode_243_resolves_markdown_agent_names_in_configs_and_diagnostics() {
+    let project = tempfile::tempdir().unwrap();
+    let agent_dir = project.path().join(".opencode/agents/team");
+    std::fs::create_dir_all(&agent_dir).unwrap();
+    let agent = agent_dir.join("reviewer.md");
+    let text = "---\nname: release-review\nmode: subagent\n---\nReview the next release.\n";
+    std::fs::write(&agent, text.replace("mode: subagent", "mode: primary")).unwrap();
+    let registry = ValidatorRegistry::with_defaults();
+    for (version, effective, other) in [
+        (None, "release-review", "team/reviewer"),
+        (Some("v2.4.3"), "release-review", "team/reviewer"),
+        (Some("2.4.2"), "team/reviewer", "release-review"),
+        (Some("1.19.6"), "release-review", "team/reviewer"),
+    ] {
+        let config = opencode_pin(version);
+        for (id, warned) in [(effective, false), (other, true)] {
+            let root = project.path().join("opencode.jsonc");
+            let content = serde_json::json!({"default_agent": id}).to_string();
+            let diags = validate_content(&root, &content, &config, &registry);
+            assert_eq!(
+                diags.iter().any(|d| d.rule == "OC-CFG-004"),
+                warned,
+                "{version:?} {id}: {diags:?}"
+            );
+        }
+        let diags = validate_content(&agent, text, &config, &registry);
+        assert!(
+            diags
+                .iter()
+                .any(|d| d.rule == "OC-AG-010" && d.message.contains(effective)),
+            "{version:?}: {diags:?}"
+        );
+    }
+    let config = opencode_pin(Some("2.4.3"));
+    for (name, warned) in [("build", false), ("42", true)] {
+        let text = format!("---\nname: {name}\nmode: subagent\n---\nReview changes.\n");
+        let diags = validate_content(&agent, &text, &config, &registry);
+        assert_eq!(
+            diags.iter().any(|d| d.rule == "OC-AG-010"),
+            warned,
+            "{name}: {diags:?}"
+        );
+    }
+}
+
+#[test]
+fn opencode_243_accepts_only_the_migrated_legacy_oauth_aliases() {
+    let registry = ValidatorRegistry::with_defaults();
+    let oauth = serde_json::json!({
+        "client_id":"{env:ID}", "client_secret":"{env:SECRET}",
+        "callback_port":19876, "redirect_uri":"http://localhost/callback"
+    });
+    let validate = |version: Option<&str>, fields: &serde_json::Value| {
+        let content = serde_json::json!({"mcp":{"docs":{"type":"remote","url":"https://example.org/mcp","oauth":fields}}});
+        validate_content(
+            Path::new("opencode.json"),
+            &content.to_string(),
+            &opencode_pin(version),
+            &registry,
+        )
+    };
+    for (pin, count) in [
+        (None, 0),
+        (Some("2.4.3"), 0),
+        (Some("2.4.2"), 4),
+        (Some("1.19.6"), 4),
+    ] {
+        let diags = validate(pin, &oauth);
+        assert_eq!(
+            diags.iter().filter(|d| d.rule == "OC-CFG-012").count(),
+            count,
+            "{pin:?}: {diags:?}"
+        );
+    }
+    for (fields, count) in [
+        (
+            serde_json::json!({"auth_server_metadata_url":"https://example.org/metadata"}),
+            1,
+        ),
+        (serde_json::json!({"callback_port":0}), 1),
+        (
+            serde_json::json!({"callbackPort":19876,"callback_port":"ignored"}),
+            0,
+        ),
+        (
+            serde_json::json!({"callbackPort":"invalid","callback_port":19876}),
+            1,
+        ),
+    ] {
+        let diags = validate(Some("2.4.3"), &fields);
+        assert_eq!(
+            diags.iter().filter(|d| d.rule == "OC-CFG-012").count(),
+            count,
+            "{fields}: {diags:?}"
+        );
+    }
+}
+
+#[test]
+fn opencode_243_matches_agent_and_mode_discovery_patterns() {
+    let project = tempfile::tempdir().unwrap();
+    let dir = project.path().join(".opencode");
+    for (path, frontmatter) in [
+        ("agents/team/plain.md", "mode: primary"),
+        ("agents/team/numeric.md", "name: 42"),
+        ("agent/helper.md", "name: singular-agent"),
+        ("modes/old.md", "name: direct-mode"),
+        ("modes/nested/old.md", "name: nested-mode"),
+        ("agents/node_modules/pkg/agent.md", "name: dependency-agent"),
+    ] {
+        let path = dir.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, format!("---\n{frontmatter}\n---\nAgent\n")).unwrap();
+    }
+    let config = opencode_pin(Some("2.4.3"));
+    let registry = ValidatorRegistry::with_defaults();
+    for (id, exists) in [
+        ("team/plain", true),
+        ("team/numeric", true),
+        ("singular-agent", true),
+        ("direct-mode", true),
+        ("nested-mode", false),
+        ("dependency-agent", false),
+    ] {
+        let content = serde_json::json!({"default_agent": id}).to_string();
+        let diags = validate_content(&dir.join("opencode.json"), &content, &config, &registry);
+        assert_eq!(
+            diags.iter().any(|d| d.rule == "OC-CFG-004"),
+            !exists,
+            "{id}: {diags:?}"
+        );
+    }
+}
+
 #[test]
 fn codex_0166_accepts_tagged_features_in_root_and_profiles() {
     let features = serde_json::json!({

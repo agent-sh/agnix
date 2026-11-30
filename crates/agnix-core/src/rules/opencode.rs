@@ -20,12 +20,13 @@ use crate::{
         is_credential_name, is_literal_secret, is_user_or_system_dir, opencode_global_dir,
         parse_config, rename_fix, shell_variable, string_fix,
     },
-    rules::opencode_version::{OpenCodeLines, lines_for},
+    rules::opencode_files::markdown_agent_in_directory,
+    rules::opencode_version::{OpenCodeLines, lines_for, pinned_version},
     rules::{Validator, ValidatorMetadata},
     schemas::kiro_json::closest_name,
     schemas::opencode::{
-        KNOWN_TOP_LEVEL_KEYS, KNOWN_TUI_KEYS, MCP_PROTOCOLS, V1_OAUTH_KEYS, V2_OAUTH_KEYS,
-        VALID_DIFF_STYLES, VALID_LOG_LEVELS, VALID_SHARE_MODES, VALID_UPDATE_MODES,
+        KNOWN_TOP_LEVEL_KEYS, KNOWN_TUI_KEYS, LEGACY_OAUTH_ALIASES, MCP_PROTOCOLS, V1_OAUTH_KEYS,
+        V2_OAUTH_KEYS, VALID_DIFF_STYLES, VALID_LOG_LEVELS, VALID_SHARE_MODES, VALID_UPDATE_MODES,
         config_property_spans, is_glob_pattern, validate_glob_pattern,
     },
 };
@@ -255,17 +256,7 @@ impl Cx<'_, '_, '_> {
                     t!("rules.oc_004.v2_key_on_v1_suggestion"),
                 );
             } else if key == "automations" {
-                let pinned = self.out.config.get_opencode_version().and_then(|version| {
-                    let version = version.trim().trim_start_matches(['v', 'V']);
-                    semver::Version::parse(version).ok().or_else(|| {
-                        // A major.minor pin names the release line (e.g. 2.3).
-                        let (_, minor) = version.split_once('.')?;
-                        if !minor.bytes().all(|b| b.is_ascii_digit()) {
-                            return None;
-                        }
-                        semver::Version::parse(&format!("{version}.0")).ok()
-                    })
-                });
+                let pinned = pinned_version(self.out.config);
                 if pinned.is_some_and(|v| v < semver::Version::new(2, 4, 0)) {
                     self.out.warn(
                         "OC-004",
@@ -682,6 +673,9 @@ impl Cx<'_, '_, '_> {
     // ------------------------------------------------------------------
 
     fn default_agent(&mut self) {
+        if !self.out.on("OC-CFG-004") {
+            return;
+        }
         let Some(node) = self.root.at("default_agent") else {
             return;
         };
@@ -713,8 +707,7 @@ impl Cx<'_, '_, '_> {
         );
     }
 
-    /// Whether a Markdown agent `<id>.md` exists in an agent directory this
-    /// config's OpenCode installation reads.
+    /// Whether the project or global config defines a Markdown agent with this ID.
     fn markdown_agent_exists(&self, id: &str) -> bool {
         let mut config_dirs = Vec::new();
         if self.dir.file_name().is_some_and(|name| name == ".opencode") || !self.project {
@@ -725,12 +718,9 @@ impl Cx<'_, '_, '_> {
         if let Some(global) = opencode_global_dir() {
             config_dirs.push(global);
         }
-        let fs = self.out.config.fs();
-        config_dirs.iter().any(|dir| {
-            ["agents", "agent", "modes", "mode"]
-                .iter()
-                .any(|sub| fs.exists(&dir.join(sub).join(format!("{id}.md"))))
-        })
+        config_dirs
+            .iter()
+            .any(|dir| markdown_agent_in_directory(dir, id, self.out.config, self.lines))
     }
 
     // ------------------------------------------------------------------
@@ -1217,15 +1207,23 @@ impl Cx<'_, '_, '_> {
                 return;
             }
         }
-        let allowed: Vec<&str> = if v2 {
-            V2_OAUTH_KEYS.to_vec()
-        } else if self.lines.v2_only() {
-            V1_OAUTH_KEYS.iter().chain(V2_OAUTH_KEYS).copied().collect()
-        } else {
-            V1_OAUTH_KEYS.to_vec()
-        };
+        let aliases = !v2
+            && self.lines.v2
+            && pinned_version(self.out.config).is_none_or(|v| v >= semver::Version::new(2, 4, 3));
+        let mut allowed = if v2 { V2_OAUTH_KEYS } else { V1_OAUTH_KEYS }.to_vec();
+        if aliases {
+            allowed.extend(LEGACY_OAUTH_ALIASES.iter().map(|&(snake, _)| snake));
+        }
         for field in oauth.obj().unwrap_or_default() {
             let key = field.key.as_str();
+            // The legacy decoder gives the original camelCase field precedence.
+            if aliases
+                && LEGACY_OAUTH_ALIASES
+                    .iter()
+                    .any(|&(snake, camel)| key == snake && oauth.has(camel))
+            {
+                continue;
+            }
             if !allowed.contains(&key) {
                 if v2 && V1_OAUTH_KEYS.contains(&key) {
                     let snake = to_snake_case(key);
@@ -3181,8 +3179,11 @@ mod tests {
     // ===== OC-CFG-012: MCP OAuth =====
 
     #[test]
-    fn test_oc_cfg_012_missing_fields() {
-        let diagnostics = validate(r#"{"mcp": {"srv": {"oauth": {"client_id": "abc"}}}}"#);
+    fn test_oc_cfg_012_snake_case_field_on_v1() {
+        let diagnostics = validate_with_config(
+            r#"{"mcp": {"srv": {"type":"remote","url":"https://example.org","oauth": {"client_id": "abc"}}}}"#,
+            &pinned("1.19.6"),
+        );
         assert!(diagnostics.iter().any(|d| d.rule == "OC-CFG-012"));
     }
 
@@ -4437,6 +4438,7 @@ mod tests {
         use crate::fs::MockFileSystem;
         use std::sync::Arc;
         let fs = MockFileSystem::new();
+        fs.add_dir("/p/.opencode/agents");
         fs.add_file("/p/.opencode/agents/writer.md", "---\nmode: primary\n---\n");
         fs.add_file("/p/CONTRIBUTING.md", "x");
         let mut config = LintConfig::default();
