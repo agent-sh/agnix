@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.62.1] - 2026-11-30
+
+### Fixed
+
+- The plugin downloads agnix-lsp 0.62.1, including the Intel macOS binary and its archive checksum.
+- The language server follows section links in skill references and recognizes OpenCode 2.4.3 agent names and OAuth aliases.
+
 ## [0.62.0] - 2026-11-26
 
 ### Changed

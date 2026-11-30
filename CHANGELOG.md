@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.62.1] - 2026-11-30
+
 ### Changed
 - Bundle the Pi v1.7.0 tagged settings and models schemas. `enableInstallTelemetry`
   is no longer a settings field, and `compat.supportsReasoningReplay` and
