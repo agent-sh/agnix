@@ -543,12 +543,23 @@ fn test_reference_chain_accepts_direct_markdown_section_links() {
     let refs = skill.join("references");
     std::fs::create_dir_all(&refs).unwrap();
     std::fs::write(refs.join("one.md"), "[Two](two.md#anchor)\n").unwrap();
-    std::fs::write(refs.join("two.md"), "# Anchor\n").unwrap();
+    std::fs::write(refs.join("two.md"), "# Anchor\n[Three](three.md)\n").unwrap();
+    std::fs::write(refs.join("three.md"), "# Three\n").unwrap();
 
-    for (direct, expected) in [
-        ("[Two](references/two.md#anchor)", 0),
-        ("[Two](references/two.md)", 0),
-        ("", 1),
+    for (direct, missing) in [
+        (
+            "[Two](references/two.md#anchor)\n[Three](references/three.md)",
+            None,
+        ),
+        (
+            "[Two](references/two.md)\n[Three](references/three.md)",
+            None,
+        ),
+        ("", Some((5, "references/two.md"))),
+        (
+            "[Two](references/two.md#anchor)\n[Two again](references/two.md#other)",
+            Some((6, "references/three.md")),
+        ),
     ] {
         std::fs::write(
             skill.join("SKILL.md"),
@@ -561,13 +572,21 @@ fn test_reference_chain_accepts_direct_markdown_section_links() {
             .unwrap();
         assert!(output.status.success());
         let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-        let count = report["diagnostics"]
+        let warnings: Vec<_> = report["diagnostics"]
             .as_array()
             .unwrap()
             .iter()
             .filter(|diagnostic| diagnostic["rule"] == "AS-013")
-            .count();
-        assert_eq!(count, expected, "{direct}: {report}");
+            .collect();
+        assert_eq!(
+            warnings.len(),
+            usize::from(missing.is_some()),
+            "{direct}: {report}"
+        );
+        if let Some((line, document)) = missing {
+            assert_eq!(warnings[0]["line"], line);
+            assert!(warnings[0]["message"].as_str().unwrap().contains(document));
+        }
     }
 }
 

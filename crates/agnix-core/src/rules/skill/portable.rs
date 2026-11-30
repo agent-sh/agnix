@@ -150,6 +150,10 @@ fn is_script(path: &Path, content: &str) -> bool {
 
 /// Normalize a reference relative to the skill root.
 fn normalize_reference(path: &str) -> String {
+    let path = match path.split_once('#') {
+        Some((document, _)) if document.to_ascii_lowercase().ends_with(".md") => document,
+        _ => path,
+    };
     let path = path.replace('\\', "/");
     let path = path
         .strip_prefix("${CLAUDE_SKILL_DIR}/")
@@ -354,24 +358,19 @@ impl ValidationContext<'_> {
             return;
         };
         let (body_start, body) = self.body_with_start();
-        let first_level = extract_reference_paths(body);
-        let direct: HashSet<String> = first_level
-            .iter()
-            .map(|m| {
-                // A section link counts as a direct link to the same document.
-                let path = match m.path.split_once('#') {
-                    Some((document, _)) if document.to_ascii_lowercase().ends_with(".md") => {
-                        document
-                    }
-                    _ => &m.path,
-                };
-                normalize_reference(path)
+        let mut direct = HashSet::new();
+        let first_level: Vec<_> = extract_reference_paths(body)
+            .into_iter()
+            .filter_map(|reference| {
+                let document = normalize_reference(&reference.path);
+                direct
+                    .insert(document.clone())
+                    .then_some((document, reference.start))
             })
             .collect();
         let fs = self.config.fs();
         let mut found = Vec::new();
-        for reference in &first_level {
-            let relative = normalize_reference(&reference.path);
+        for (relative, start) in first_level {
             if !relative.to_ascii_lowercase().ends_with(".md") {
                 continue;
             }
@@ -408,7 +407,7 @@ impl ValidationContext<'_> {
                     && !n.eq_ignore_ascii_case("SKILL.md")
                     && fs.is_file(&dir.join(n))
             }) {
-                found.push((body_start + reference.start, relative, deeper));
+                found.push((body_start + start, relative, deeper));
             }
         }
         for (offset, relative, deeper) in found {
