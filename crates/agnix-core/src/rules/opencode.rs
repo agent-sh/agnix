@@ -1224,6 +1224,7 @@ impl Cx<'_, '_, '_> {
             {
                 continue;
             }
+            shell_variables(&mut self.out, &field.value, 1);
             if !allowed.contains(&key) {
                 if v2 && V1_OAUTH_KEYS.contains(&key) {
                     let snake = to_snake_case(key);
@@ -1289,7 +1290,6 @@ impl Cx<'_, '_, '_> {
                 );
             }
         }
-        shell_variables(&mut self.out, oauth, 0);
     }
 
     // ------------------------------------------------------------------

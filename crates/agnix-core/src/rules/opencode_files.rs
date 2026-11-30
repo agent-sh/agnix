@@ -16,14 +16,17 @@ use crate::{
     diagnostics::Diagnostic,
     parsers::frontmatter::{FrontmatterParts, check_yaml_depth, split_frontmatter},
     rules::opencode_common::{
-        AgentSource, Node, Out, agent_needs_description, check_agent, check_command_entry,
+        AgentSource, Node, Out, Val, agent_needs_description, check_agent, check_command_entry,
         find_opencode_project, from_yaml, opencode_global_dir, shell_blocks_with_arguments,
     },
     rules::opencode_version::{OpenCodeLines, lines_for, pinned_version},
     rules::{Validator, ValidatorMetadata},
 };
 use rust_i18n::t;
-use std::path::{Component, Path, PathBuf};
+use std::{
+    borrow::Cow,
+    path::{Component, Path, PathBuf},
+};
 
 // ============================================================================
 // Shared helpers
@@ -96,7 +99,59 @@ fn frontmatter_value(parts: &FrontmatterParts) -> Option<serde_yaml::Value> {
         return Some(serde_yaml::Value::Mapping(serde_yaml::Mapping::new()));
     }
     check_yaml_depth(&parts.frontmatter).ok()?;
-    serde_yaml::from_str(&parts.frontmatter).ok()
+    serde_yaml::from_str(&parts.frontmatter).ok().or_else(|| {
+        // OpenCode retries invalid YAML after quoting top-level plain scalars
+        // such as `description: Fix: builds` and `name: [Review] code`.
+        let mut repaired = String::new();
+        let mut changed = false;
+        for line in parts.frontmatter.lines() {
+            if let Some((key, value)) = recoverable_scalar(line) {
+                repaired.push_str(key);
+                repaired.push_str(": ");
+                repaired.push_str(&serde_json::to_string(value).ok()?);
+                changed = true;
+            } else {
+                repaired.push_str(line);
+            }
+            repaired.push('\n');
+        }
+        changed
+            .then(|| serde_yaml::from_str(&repaired).ok())
+            .flatten()
+    })
+}
+
+fn recoverable_scalar(line: &str) -> Option<(&str, &str)> {
+    let (key, value) = line.split_once(':')?;
+    let key = key.trim_end();
+    let mut chars = key.chars();
+    if !chars
+        .next()
+        .is_some_and(|c| c == '_' || c.is_ascii_alphabetic())
+        || !chars.all(|c| c == '_' || c.is_ascii_alphanumeric())
+    {
+        return None;
+    }
+    let value = value.trim();
+    if value.starts_with(['"', '\'']) {
+        return None;
+    }
+    let flow = value.starts_with(['[', '{']);
+    if !flow && !value.contains(':') {
+        return None;
+    }
+    let error = serde_yaml::from_str::<serde_yaml::Value>(line).err()?;
+    if flow {
+        // Only a complete flow collection followed by unquoted text is a
+        // prose tag. Leave malformed and multiline collections to YAML.
+        let prefix = line.get(..error.location()?.index())?.trim_end();
+        if !prefix.ends_with([']', '}'])
+            || serde_yaml::from_str::<serde_yaml::Value>(prefix).is_err()
+        {
+            return None;
+        }
+    }
+    Some((key, value))
 }
 
 /// Parse frontmatter into a [`Node`] (an empty object when absent).
@@ -142,6 +197,51 @@ fn uses_agent_name(config: &LintConfig) -> bool {
     pinned_version(config).is_none_or(|v| v.major == 1 || v >= semver::Version::new(2, 4, 3))
 }
 
+/// OpenCode 1 indexes its agent map with the YAML value as a JavaScript
+/// property key. OpenCode 2 only overrides a path with a string.
+fn explicit_agent_id(name: Option<&Node>, v1: bool) -> Option<Cow<'_, str>> {
+    let name = name?;
+    if let Some(name) = name.str() {
+        return Some(Cow::Borrowed(name));
+    }
+    v1.then(|| Cow::Owned(v1_property_key(&name.val)))
+}
+
+fn v1_property_key(value: &Val) -> String {
+    match value {
+        Val::Str(value) => value.clone(),
+        Val::Bool(value) => value.to_string(),
+        Val::Num(value) => {
+            let n = value.as_f64().expect("JSON number");
+            if n == 0.0 {
+                return "0".into();
+            }
+            if (1e-6..1e21).contains(&n.abs()) {
+                return n.to_string();
+            }
+            let exp = format!("{n:e}");
+            if n.abs() >= 1e21 {
+                exp.replace('e', "e+")
+            } else {
+                exp
+            }
+        }
+        Val::Null => "null".into(),
+        Val::Obj(_) => "[object Object]".into(),
+        Val::Arr(items) => items
+            .iter()
+            .map(|item| {
+                if item.is_null() {
+                    String::new()
+                } else {
+                    v1_property_key(&item.val)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+    }
+}
+
 /// Agent directories are recursive. The legacy `mode` and `modes` globs
 /// only match files immediately below the directory.
 pub(super) fn markdown_agent_in_directory(
@@ -153,37 +253,48 @@ pub(super) fn markdown_agent_in_directory(
     let fs = config.fs();
     let use_name = uses_agent_name(config);
     for subdir in ["agents", "agent", "modes", "mode"] {
-        let root = dir.join(subdir);
-        if fs.is_symlink(&root) {
-            continue;
-        }
         let recursive = matches!(subdir, "agents" | "agent");
-        let mut pending = vec![root.clone()];
-        while let Some(directory) = pending.pop() {
+        let mut pending = vec![(dir.join(subdir), PathBuf::new(), Vec::new())];
+        while let Some((directory, prefix, mut ancestors)) = pending.pop() {
+            let Ok(directory) = fs.canonicalize(&directory) else {
+                continue;
+            };
+            // A linked directory can have several agent IDs. Only a cycle
+            // on the current path stops discovery through that alias.
+            if ancestors.contains(&directory) {
+                continue;
+            }
             let Ok(entries) = fs.read_dir(&directory) else {
                 continue;
             };
+            ancestors.push(directory);
             for entry in entries {
-                if entry.metadata.is_symlink {
+                let Some(name) = entry.path.file_name() else {
                     continue;
-                }
-                if entry.metadata.is_dir {
+                };
+                let relative = prefix.join(name);
+                let metadata = if entry.metadata.is_symlink {
+                    let Ok(target) = fs.metadata(&entry.path) else {
+                        continue;
+                    };
+                    target
+                } else {
+                    entry.metadata
+                };
+                if metadata.is_dir {
                     let ignored_by_v2 = lines.v2_only()
                         && matches!(
-                            entry.path.file_name().and_then(|s| s.to_str()),
+                            name.to_str(),
                             Some("node_modules" | ".git" | ".venv" | "venv" | "__pycache__")
                         );
                     if recursive && !ignored_by_v2 {
-                        pending.push(entry.path);
+                        pending.push((entry.path, relative, ancestors.clone()));
                     }
                     continue;
                 }
-                if !entry.metadata.is_file || entry.path.extension().is_none_or(|ext| ext != "md") {
+                if !metadata.is_file || entry.path.extension().is_none_or(|ext| ext != "md") {
                     continue;
                 }
-                let Ok(relative) = entry.path.strip_prefix(&root) else {
-                    continue;
-                };
                 let path_id = relative.with_extension("");
                 let matches_path = path_id.iter().eq(id.split('/').map(std::ffi::OsStr::new));
                 let matches = if use_name {
@@ -193,10 +304,11 @@ pub(super) fn markdown_agent_in_directory(
                     let Some(value) = frontmatter_value(&split_frontmatter(&text)) else {
                         continue;
                     };
-                    value
-                        .get("name")
-                        .and_then(serde_yaml::Value::as_str)
-                        .map_or(matches_path, |name| name == id)
+                    let name = value.get("name").map(|name| from_yaml(name, "", 1));
+                    let matches_line = |v1| {
+                        explicit_agent_id(name.as_ref(), v1).map_or(matches_path, |name| name == id)
+                    };
+                    (lines.v2 && matches_line(false)) || (lines.v1 && matches_line(true))
                 } else {
                     matches_path
                 };
@@ -233,16 +345,17 @@ impl Validator for OpenCodeAgentValidator {
         let Some((frontmatter, _, _)) = frontmatter_node(content) else {
             return out.diags;
         };
-        let id = frontmatter
-            .at("name")
-            .and_then(Node::str)
-            .filter(|_| uses_agent_name(config))
-            .unwrap_or(&path_id);
         let lines = markdown_lines(
             &frontmatter,
             config,
             &["permissions", "system", "disabled", "request"],
         );
+        let name = if uses_agent_name(config) {
+            explicit_agent_id(frontmatter.at("name"), lines.v1_only())
+        } else {
+            None
+        };
+        let id = name.as_deref().unwrap_or(&path_id);
         // Files in a mode directory are primary agents.
         let is_mode_file = subdir == "mode" || subdir == "modes";
         if !is_mode_file && agent_needs_description(id, &frontmatter, AgentSource::Markdown, lines)

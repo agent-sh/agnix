@@ -108,6 +108,83 @@ fn opencode_243_accepts_only_the_migrated_legacy_oauth_aliases() {
             "{fields}: {diags:?}"
         );
     }
+    for (fields, warns) in [
+        (
+            serde_json::json!({"clientId": "active", "client_id": "$IGNORED"}),
+            false,
+        ),
+        (
+            serde_json::json!({"clientId": "$ACTIVE", "client_id": "ignored"}),
+            true,
+        ),
+    ] {
+        let diags = validate(Some("2.4.3"), &fields);
+        assert_eq!(
+            diags.iter().any(|d| d.rule == "OC-CFG-015"),
+            warns,
+            "{fields}: {diags:?}"
+        );
+    }
+}
+
+#[test]
+fn opencode_markdown_names_follow_each_loader() {
+    let project = tempfile::tempdir().unwrap();
+    let agents = project.path().join(".opencode/agents");
+    std::fs::create_dir_all(&agents).unwrap();
+    let registry = ValidatorRegistry::with_defaults();
+    for (version, fields, expected, unexpected) in [
+        (
+            Some("2.4.3"),
+            "name: named\ndescription: Fix: release builds",
+            "named",
+            "reader",
+        ),
+        (
+            Some("2.4.3"),
+            "name: [Review] code",
+            "[Review] code",
+            "reader",
+        ),
+        (
+            Some("2.4.3"),
+            "description: [Review] code",
+            "reader",
+            "missing",
+        ),
+        (Some("2.4.3"), "name: 42", "reader", "42"),
+        (Some("1.19.6"), "name: 42", "42", "reader"),
+        (None, "name: 42", "42", "missing"),
+        (None, "name: 42", "reader", "missing"),
+    ] {
+        let agent = agents.join("reader.md");
+        let text = format!("---\n{fields}\nmode: invalid\n---\nAgent\n");
+        std::fs::write(&agent, text.replace("mode: invalid", "mode: primary")).unwrap();
+        let config = opencode_pin(version);
+        for (id, exists) in [(expected, true), (unexpected, false)] {
+            let content = serde_json::json!({"default_agent": id}).to_string();
+            let diags = validate_content(
+                &project.path().join("opencode.json"),
+                &content,
+                &config,
+                &registry,
+            );
+            assert_eq!(
+                diags.iter().any(|d| d.rule == "OC-CFG-004"),
+                !exists,
+                "{version:?}/{fields}/{id}: {diags:?}"
+            );
+        }
+        if version.is_some() {
+            let diags = validate_content(&agent, &text, &config, &registry);
+            assert!(
+                diags
+                    .iter()
+                    .any(|d| d.rule == "OC-AG-001" && d.message.contains(expected)),
+                "{version:?}/{fields}: {diags:?}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -142,6 +219,50 @@ fn opencode_243_matches_agent_and_mode_discovery_patterns() {
             diags.iter().any(|d| d.rule == "OC-CFG-004"),
             !exists,
             "{id}: {diags:?}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn opencode_243_preserves_agent_ids_under_symlinks() {
+    use std::os::unix::fs::symlink;
+    let project = tempfile::tempdir().unwrap();
+    let config_dir = project.path().join(".opencode");
+    let agents = project.path().join("agents-source");
+    let shared = project.path().join("shared");
+    for dir in [&config_dir, &agents, &shared] {
+        std::fs::create_dir(dir).unwrap();
+    }
+    std::fs::write(shared.join("plain.md"), "Agent\n").unwrap();
+    std::fs::write(shared.join("named.md"), "---\nname: explicit\n---\nAgent\n").unwrap();
+    symlink(&agents, config_dir.join("agents")).unwrap();
+    symlink(shared.join("plain.md"), agents.join("reader.md")).unwrap();
+    symlink(shared.join("named.md"), agents.join("alternate.md")).unwrap();
+    symlink(&shared, agents.join("first")).unwrap();
+    symlink(&shared, agents.join("second")).unwrap();
+    symlink(&agents, shared.join("back")).unwrap();
+    let registry = ValidatorRegistry::with_defaults();
+    for (pin, id, exists) in [
+        ("2.4.3", "reader", true),
+        ("2.4.3", "explicit", true),
+        ("2.4.3", "alternate", false),
+        ("2.4.3", "first/plain", true),
+        ("2.4.3", "second/plain", true),
+        ("2.4.3", "missing", false),
+        ("2.4.2", "alternate", true),
+    ] {
+        let content = serde_json::json!({"default_agent": id}).to_string();
+        let diags = validate_content(
+            &config_dir.join("opencode.json"),
+            &content,
+            &opencode_pin(Some(pin)),
+            &registry,
+        );
+        assert_eq!(
+            diags.iter().any(|d| d.rule == "OC-CFG-004"),
+            !exists,
+            "{pin} {id}: {diags:?}"
         );
     }
 }
