@@ -141,7 +141,7 @@ class ToolSupportPolicy(unittest.TestCase):
                 program.chmod(0o755)
             env = dict(os.environ)
             env.pop('GLM_API_KEY', None)
-            env.update(PATH=str(root / 'bin') + os.pathsep + env['PATH'],
+            env.update(BASH_ENV='', PATH=str(root / 'bin') + os.pathsep + env['PATH'],
                        BASELINES_FILE=str(root / 'baseline.json'), UPDATE_BASELINES='true',
                        TOOL_FILTER='', CALL_LOG=str(root / 'calls'),
                        GITHUB_STEP_SUMMARY=str(root / 'summary'))
@@ -186,7 +186,7 @@ class ToolSupportPolicy(unittest.TestCase):
                 program.chmod(0o755)
             env = dict(os.environ)
             env.pop('GLM_API_KEY', None)
-            env.update(PATH=str(root / 'bin') + os.pathsep + env['PATH'],
+            env.update(BASH_ENV='', PATH=str(root / 'bin') + os.pathsep + env['PATH'],
                        BASELINES_FILE=str(root / 'baseline.json'), UPDATE_BASELINES='true',
                        TOOL_FILTER='', GITHUB_STEP_SUMMARY=str(root / 'summary'))
             result = subprocess.run(['bash', str(ROOT / 'scripts/check-tool-releases.sh')],

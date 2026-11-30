@@ -61,7 +61,7 @@ class ReleaseSources(unittest.TestCase):
                 program.chmod(0o755)
             env = dict(os.environ)
             env.pop('GLM_API_KEY', None)
-            env.update(PATH=str(root / 'bin') + os.pathsep + env['PATH'],
+            env.update(BASH_ENV='', PATH=str(root / 'bin') + os.pathsep + env['PATH'],
                        SOURCE_FIXTURES=str(root), BASELINES_FILE=str(root / 'baseline.json'),
                        UPDATE_BASELINES='true', TOOL_FILTER='',
                        SOURCE_FETCH_FAILS='1' if fetch_fails else '0',
