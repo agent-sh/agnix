@@ -19,7 +19,9 @@ use crate::{
         AgentSource, Node, Out, Val, agent_needs_description, check_agent, check_command_entry,
         find_opencode_project, from_yaml, opencode_global_dir, shell_blocks_with_arguments,
     },
-    rules::opencode_version::{OpenCodeLines, lines_for, pinned_version},
+    rules::opencode_version::{
+        OpenCodeLine, OpenCodeLines, lines_for, pinned_line, pinned_version,
+    },
     rules::{Validator, ValidatorMetadata},
 };
 use rust_i18n::t;
@@ -94,21 +96,21 @@ fn singular_directory(out: &mut Out<'_, '_>, subdir: &str) {
     );
 }
 
-fn frontmatter_value(parts: &FrontmatterParts) -> Option<serde_yaml::Value> {
+fn frontmatter_value(parts: &FrontmatterParts, v1_only: bool) -> Option<serde_yaml::Value> {
     if !parts.has_frontmatter || !parts.has_closing || parts.frontmatter.trim().is_empty() {
         return Some(serde_yaml::Value::Mapping(serde_yaml::Mapping::new()));
     }
     check_yaml_depth(&parts.frontmatter).ok()?;
     serde_yaml::from_str(&parts.frontmatter).ok().or_else(|| {
-        // OpenCode retries invalid YAML after quoting top-level plain scalars
+        // OpenCode retries invalid YAML using block scalars for top-level fields
         // such as `description: Fix: builds` and `name: [Review] code`.
         let mut repaired = String::new();
         let mut changed = false;
         for line in parts.frontmatter.lines() {
-            if let Some((key, value)) = recoverable_scalar(line) {
+            if let Some((key, value)) = recoverable_scalar(line, v1_only) {
                 repaired.push_str(key);
-                repaired.push_str(": ");
-                repaired.push_str(&serde_json::to_string(value).ok()?);
+                repaired.push_str(": |-\n  ");
+                repaired.push_str(value);
                 changed = true;
             } else {
                 repaired.push_str(line);
@@ -121,7 +123,7 @@ fn frontmatter_value(parts: &FrontmatterParts) -> Option<serde_yaml::Value> {
     })
 }
 
-fn recoverable_scalar(line: &str) -> Option<(&str, &str)> {
+fn recoverable_scalar(line: &str, v1_only: bool) -> Option<(&str, &str)> {
     let (key, value) = line.split_once(':')?;
     let key = key.trim_end();
     let mut chars = key.chars();
@@ -135,6 +137,9 @@ fn recoverable_scalar(line: &str) -> Option<(&str, &str)> {
     let value = value.trim();
     if value.starts_with(['"', '\'']) {
         return None;
+    }
+    if v1_only {
+        return value.contains(':').then_some((key, value));
     }
     let flow = value.starts_with(['[', '{']);
     if !flow && !value.contains(':') {
@@ -155,13 +160,13 @@ fn recoverable_scalar(line: &str) -> Option<(&str, &str)> {
 }
 
 /// Parse frontmatter into a [`Node`] (an empty object when absent).
-fn frontmatter_node(content: &str) -> Option<(Node, String, usize)> {
+fn frontmatter_node(content: &str, config: &LintConfig) -> Option<(Node, String, usize)> {
     let parts = split_frontmatter(content);
     let body_line = content[..parts.body_start.min(content.len())]
         .matches('\n')
         .count()
         + 1;
-    let value = frontmatter_value(&parts)?;
+    let value = frontmatter_value(&parts, pinned_line(config) == Some(OpenCodeLine::V1))?;
     let first_line = content[..parts.frontmatter_start.min(content.len())]
         .matches('\n')
         .count()
@@ -254,25 +259,24 @@ pub(super) fn markdown_agent_in_directory(
     let use_name = uses_agent_name(config);
     for subdir in ["agents", "agent", "modes", "mode"] {
         let recursive = matches!(subdir, "agents" | "agent");
-        let mut pending = vec![(dir.join(subdir), PathBuf::new(), Vec::new())];
-        while let Some((directory, prefix, mut ancestors)) = pending.pop() {
+        let mut pending = vec![(dir.join(subdir), Some(id))];
+        let mut visited = std::collections::HashSet::new();
+        while let Some((directory, remaining)) = pending.pop() {
             let Ok(directory) = fs.canonicalize(&directory) else {
                 continue;
             };
-            // A linked directory can have several agent IDs. Only a cycle
-            // on the current path stops discovery through that alias.
-            if ancestors.contains(&directory) {
+            // Once a directory stops matching the requested path, only an
+            // explicit name can match. Scan that physical directory just once.
+            if !visited.insert((directory.clone(), remaining)) {
                 continue;
             }
             let Ok(entries) = fs.read_dir(&directory) else {
                 continue;
             };
-            ancestors.push(directory);
             for entry in entries {
                 let Some(name) = entry.path.file_name() else {
                     continue;
                 };
-                let relative = prefix.join(name);
                 let metadata = if entry.metadata.is_symlink {
                     let Ok(target) = fs.metadata(&entry.path) else {
                         continue;
@@ -287,21 +291,25 @@ pub(super) fn markdown_agent_in_directory(
                             name.to_str(),
                             Some("node_modules" | ".git" | ".venv" | "venv" | "__pycache__")
                         );
-                    if recursive && !ignored_by_v2 {
-                        pending.push((entry.path, relative, ancestors.clone()));
+                    let suffix = remaining
+                        .and_then(|s| s.split_once('/'))
+                        .and_then(|(part, tail)| (name == part).then_some(tail));
+                    if recursive && !ignored_by_v2 && (use_name || suffix.is_some()) {
+                        pending.push((entry.path, suffix));
                     }
                     continue;
                 }
                 if !metadata.is_file || entry.path.extension().is_none_or(|ext| ext != "md") {
                     continue;
                 }
-                let path_id = relative.with_extension("");
-                let matches_path = path_id.iter().eq(id.split('/').map(std::ffi::OsStr::new));
+                let matches_path = remaining
+                    .is_some_and(|s| entry.path.file_stem() == Some(std::ffi::OsStr::new(s)));
                 let matches = if use_name {
                     let Ok(text) = fs.read_to_string(&entry.path) else {
                         continue;
                     };
-                    let Some(value) = frontmatter_value(&split_frontmatter(&text)) else {
+                    let Some(value) = frontmatter_value(&split_frontmatter(&text), lines.v1_only())
+                    else {
                         continue;
                     };
                     let name = value.get("name").map(|name| from_yaml(name, "", 1));
@@ -342,7 +350,7 @@ impl Validator for OpenCodeAgentValidator {
             return out.diags;
         };
         singular_directory(&mut out, &subdir);
-        let Some((frontmatter, _, _)) = frontmatter_node(content) else {
+        let Some((frontmatter, _, _)) = frontmatter_node(content, config) else {
             return out.diags;
         };
         let lines = markdown_lines(
@@ -399,7 +407,7 @@ impl Validator for OpenCodeCommandValidator {
             return out.diags;
         };
         singular_directory(&mut out, &subdir);
-        let Some((frontmatter, body, body_line)) = frontmatter_node(content) else {
+        let Some((frontmatter, body, body_line)) = frontmatter_node(content, config) else {
             return out.diags;
         };
         if let Some(template) = frontmatter.get("template") {

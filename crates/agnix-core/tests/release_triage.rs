@@ -136,7 +136,7 @@ fn opencode_markdown_names_follow_each_loader() {
     for (version, fields, expected, unexpected) in [
         (
             Some("2.4.3"),
-            "name: named\ndescription: Fix: release builds",
+            "name: named\ndescription: Fix: release builds\n  on all runners",
             "named",
             "reader",
         ),
@@ -185,6 +185,18 @@ fn opencode_markdown_names_follow_each_loader() {
             );
         }
     }
+}
+
+#[test]
+fn opencode_v1_rejects_a_prose_tag_without_a_colon() {
+    let text = "---\nname: [Review] code\nmode: invalid\n---\nAgent\n";
+    let diags = validate_content(
+        Path::new(".opencode/agents/reader.md"),
+        text,
+        &opencode_pin(Some("1.19.6")),
+        &ValidatorRegistry::with_defaults(),
+    );
+    assert!(!diags.iter().any(|d| d.rule == "OC-AG-001"), "{diags:?}");
 }
 
 #[test]
