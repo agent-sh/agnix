@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Patch glob 14.0.7 (GHSA-qxr8-q827-836c) and cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m) in the VS Code extension and website lockfiles. glob 14.0.7 declares minimatch ^11.0.5, so the extension lock also moves minimatch to 11.0.10. Lock-only: both packages stay development and build tooling.
+
 ## [0.62.1] - 2026-11-30
 
 ### Changed
