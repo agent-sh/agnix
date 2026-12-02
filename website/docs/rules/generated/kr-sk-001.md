@@ -13,7 +13,7 @@ keywords: ["KR-SK-001", "kiro skill uses unsupported field", "kiro skills", "val
 - **Category**: `Kiro Skills`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `Yes (safe/unsafe)`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-02`
 
 ## Applicability
 
@@ -25,6 +25,7 @@ keywords: ["KR-SK-001", "kiro skill uses unsupported field", "kiro skills", "val
 
 - https://kiro.dev/docs/skills/
 - https://agentskills.io/specification
+- https://kiro.dev/changelog/cli/3-7/
 
 ## Test Coverage Metadata
 

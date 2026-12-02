@@ -13,7 +13,7 @@ keywords: ["KR-SK-002", "vague kiro skill description", "kiro skills", "validati
 - **Category**: `Kiro Skills`
 - **Normative Level**: `BEST_PRACTICE`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-02`
 
 ## Applicability
 
@@ -24,6 +24,7 @@ keywords: ["KR-SK-002", "vague kiro skill description", "kiro skills", "validati
 ## Evidence Sources
 
 - https://kiro.dev/docs/skills/
+- https://kiro.dev/changelog/cli/3-7/
 
 ## Test Coverage Metadata
 

@@ -45,7 +45,7 @@ use regex::Regex;
 use rust_i18n::t;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 const RULE_IDS: &[&str] = &[
@@ -774,12 +774,17 @@ impl Validator for KiroPowerPluginValidator {
                     t!("rules.kr_pw_014_not_dir.message"),
                     t!("rules.kr_pw_014_not_dir.suggestion"),
                 ));
-            } else if let Ok(entries) = fs.read_dir(&skills_dir) {
+            } else if let Some(skills_dir) = power_component(root, &skills_dir, config)
+                && let Ok(entries) = fs.read_dir(&skills_dir)
+            {
                 // Declared skill name -> directories, in Kiro's processing order
                 let mut declared: BTreeMap<String, Vec<String>> = BTreeMap::new();
                 let mut dirs: Vec<_> = entries
                     .into_iter()
-                    .filter(|entry| entry.metadata.is_dir)
+                    .filter(|entry| {
+                        entry.metadata.is_dir
+                            || (entry.metadata.is_symlink && fs.is_dir(&entry.path))
+                    })
                     .filter_map(|entry| {
                         let name = entry.path.file_name()?.to_str()?.to_string();
                         Some((name, entry.path))
@@ -787,7 +792,10 @@ impl Validator for KiroPowerPluginValidator {
                     .collect();
                 dirs.sort();
                 for (dir_name, dir_path) in dirs {
-                    let skill_md = dir_path.join("SKILL.md");
+                    let Some(skill_md) = power_component(root, &dir_path.join("SKILL.md"), config)
+                    else {
+                        continue;
+                    };
                     if !fs.is_file(&skill_md) {
                         continue;
                     }
@@ -845,34 +853,36 @@ impl Validator for KiroPowerPluginValidator {
     }
 }
 
+/// Kiro 3.7.1 confines Power resources to the resolved Power directory.
+fn power_component(root: &Path, path: &Path, config: &PerFileLintConfig<'_>) -> Option<PathBuf> {
+    if !super::kiro_engine::kiro_371_or_newer(config) {
+        return Some(path.to_owned());
+    }
+    let fs = config.fs();
+    let root = fs.canonicalize(root).ok()?;
+    let resolved = fs.canonicalize(path).ok()?;
+    resolved.starts_with(root).then_some(resolved)
+}
+
 fn adjacent_mcp_diagnostic(power_md: &Path, config: &PerFileLintConfig<'_>) -> Option<Diagnostic> {
     let root = power_md.parent()?;
     let fs = config.fs();
-    let mut file = root.join("mcp.json");
+    let file = root.join("mcp.json");
     if !fs.exists(&file) {
         return None;
     }
-    if (config.get_kiro_version().is_none()
-        || !super::kiro_engine::kiro_cli_below(config, (3, 7, 1)))
-        && fs
-            .symlink_metadata(&file)
-            .is_ok_and(|metadata| metadata.is_symlink)
-        && let (Ok(root), Ok(target)) = (fs.canonicalize(root), fs.canonicalize(&file))
-    {
-        if !target.starts_with(root) {
-            return Some(
-                Diagnostic::warning(
-                    power_md.to_path_buf(),
-                    1,
-                    1,
-                    "KR-PW-004",
-                    t!("rules.kr_pw_004.outside"),
-                )
-                .with_suggestion(t!("rules.kr_pw_004.keep_inside")),
-            );
-        }
-        file = target;
-    }
+    let Some(file) = power_component(root, &file, config) else {
+        return Some(
+            Diagnostic::warning(
+                power_md.to_path_buf(),
+                1,
+                1,
+                "KR-PW-004",
+                t!("rules.kr_pw_004.outside"),
+            )
+            .with_suggestion(t!("rules.kr_pw_004.keep_inside")),
+        );
+    };
     let parsed = fs
         .read_to_string(&file)
         .ok()
@@ -1359,6 +1369,7 @@ mod tests {
         let fs = Arc::new(MockFileSystem::new());
         fs.add_file(PLUGIN_PATH, POWER_BUILDER);
         // MockFileSystem lists only explicitly added directories.
+        fs.add_dir("/powers/supabase");
         for dir in [
             "skills",
             "skills/setup",

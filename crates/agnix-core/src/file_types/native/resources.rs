@@ -454,7 +454,30 @@ fn selected_version(path: &Path, package: &Path, fs: &dyn FileSystem) -> bool {
     {
         return true;
     }
-    let channels = small_json(&package.join("channels.json"), fs);
+    let channel_file = package.join("channels.json");
+    let channels = match fs.symlink_metadata(&channel_file) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Ok(metadata) => {
+            let source = if metadata.is_symlink {
+                let (Ok(root), Ok(target)) =
+                    (fs.canonicalize(package), fs.canonicalize(&channel_file))
+                else {
+                    return true;
+                };
+                if !target.starts_with(root) {
+                    return true;
+                }
+                target
+            } else {
+                channel_file
+            };
+            let Some(mapping) = small_json(&source, fs) else {
+                return true;
+            };
+            Some(mapping)
+        }
+        Err(_) => return true,
+    };
     if let Some(stable) = channels
         .as_ref()
         .and_then(|channels| channels.get("stable"))

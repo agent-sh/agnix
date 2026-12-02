@@ -13,7 +13,7 @@ keywords: ["KR-PW-014", "plugin skill kiro skips", "kiro powers", "validation", 
 - **Category**: `Kiro Powers`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-02`
 
 ## Applicability
 
@@ -25,6 +25,7 @@ keywords: ["KR-PW-014", "plugin skill kiro skips", "kiro powers", "validation", 
 
 - https://kiro.dev/docs/powers/create/
 - https://kiro.dev/docs/skills/
+- https://kiro.dev/changelog/cli/3-7/
 
 ## Test Coverage Metadata
 

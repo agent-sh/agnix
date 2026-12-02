@@ -12265,9 +12265,10 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://kiro.dev/docs/skills/",
-          "https://agentskills.io/specification"
+          "https://agentskills.io/specification",
+          "https://kiro.dev/changelog/cli/3-7/"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "kiro"
         },
@@ -12293,9 +12294,10 @@
       "evidence": {
         "source_type": "vendor_docs",
         "source_urls": [
-          "https://kiro.dev/docs/skills/"
+          "https://kiro.dev/docs/skills/",
+          "https://kiro.dev/changelog/cli/3-7/"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "kiro"
         },
@@ -14857,9 +14859,10 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://kiro.dev/docs/powers/create/",
-          "https://kiro.dev/docs/skills/"
+          "https://kiro.dev/docs/skills/",
+          "https://kiro.dev/changelog/cli/3-7/"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "kiro",
           "version_range": ">=2.16.2"

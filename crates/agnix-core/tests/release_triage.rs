@@ -81,6 +81,94 @@ fn kiro_371_loads_skill_with_invalid_yaml_and_keeps_typed_field_errors() {
 
 #[cfg(unix)]
 #[test]
+fn kiro_371_skips_linked_power_skills_outside_the_package() {
+    use std::os::unix::fs::symlink;
+    let temp = tempfile::tempdir().unwrap();
+    let power = temp.path().join("powers/demo");
+    std::fs::create_dir_all(&power).unwrap();
+    let manifest =
+        r#"{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo"}"#;
+    let path = power.join("plugin.json");
+    std::fs::write(&path, manifest).unwrap();
+    let registry = ValidatorRegistry::with_defaults();
+    for (dir, duplicate) in [
+        (temp.path().join("elsewhere"), false),
+        (power.join("actual"), true),
+    ] {
+        for name in ["first", "second"] {
+            std::fs::create_dir_all(dir.join(name)).unwrap();
+            std::fs::write(
+                dir.join(name).join("SKILL.md"),
+                "---\nname: same\ndescription: A demo\n---\nBody\n",
+            )
+            .unwrap();
+        }
+        let link = power.join("skills");
+        symlink(&dir, &link).unwrap();
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().kiro = Some("3.7.1".into());
+        let diagnostics = validate_content(&path, manifest, &config, &registry);
+        assert_eq!(
+            diagnostics
+                .iter()
+                .any(|d| d.rule == "KR-PW-014" && d.message.contains("only")),
+            duplicate,
+            "{diagnostics:?}"
+        );
+        std::fs::remove_file(link).unwrap();
+    }
+}
+
+#[test]
+fn kiro_371_reads_the_shared_skill_unless_its_native_copy_wins() {
+    use agnix_core::{DiagnosticLevel, config::TargetTool};
+    let root = tempfile::tempdir().unwrap();
+    let shared = root.path().join(".agents/skills/demo/SKILL.md");
+    let native = root.path().join(".kiro/skills/demo/SKILL.md");
+    let text =
+        "---\nname: demo\ndescription: Example\nargument-hint: [pr] [base]\n---\nUse this skill.\n";
+    std::fs::create_dir_all(shared.parent().unwrap()).unwrap();
+    std::fs::write(&shared, text).unwrap();
+    let registry = ValidatorRegistry::with_defaults();
+    for overlap in [false, true] {
+        if overlap {
+            std::fs::create_dir_all(native.parent().unwrap()).unwrap();
+            std::fs::write(
+                &native,
+                "---\nname: demo\ndescription: Native demo\n---\nBody\n",
+            )
+            .unwrap();
+        }
+        for (version, expected) in [
+            ("3.7.0", DiagnosticLevel::Error),
+            (
+                "3.7.1",
+                if overlap {
+                    DiagnosticLevel::Error
+                } else {
+                    DiagnosticLevel::Warning
+                },
+            ),
+        ] {
+            for tool_list in [false, true] {
+                let mut config = LintConfig::default();
+                config.set_root_dir(root.path().to_path_buf());
+                config.tool_versions_mut().kiro = Some(version.into());
+                if tool_list {
+                    config.set_tools(vec!["kiro".into()]);
+                } else {
+                    config.set_target(TargetTool::Kiro);
+                }
+                let diagnostics = validate_content(&shared, text, &config, &registry);
+                let diagnostic = diagnostics.iter().find(|d| d.rule == "AS-016").unwrap();
+                assert_eq!(diagnostic.level, expected, "{version} overlap={overlap}");
+            }
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
 fn kiro_371_skips_a_power_mcp_link_outside_the_power() {
     let fixture = tempfile::tempdir().unwrap();
     let power = fixture.path().join("sample-power");

@@ -674,11 +674,7 @@ impl<'a> ValidationContext<'a> {
                 Err(e) => {
                     if self.config.is_rule_enabled("AS-016") {
                         let recovers_yaml = self.client == SkillClient::Kiro
-                            && (self.config.get_kiro_version().is_none()
-                                || !crate::rules::kiro_engine::kiro_cli_below(
-                                    self.config,
-                                    (3, 7, 1),
-                                ))
+                            && crate::rules::kiro_engine::kiro_371_or_newer(self.config)
                             && serde_yaml::from_str::<serde_yaml::Value>(&self.parts.frontmatter)
                                 .is_err();
                         let diagnostic = if recovers_yaml {

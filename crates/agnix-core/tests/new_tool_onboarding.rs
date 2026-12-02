@@ -1521,6 +1521,94 @@ fn antigravity_versioned_skill_discovery_preserves_authored_skill_checks() {
 }
 
 #[test]
+#[cfg(unix)]
+fn antigravity_resolves_in_package_channel_links_and_retains_uncertain_candidates() {
+    use std::os::unix::fs::symlink;
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let package = root.join("releases");
+    std::fs::create_dir_all(root.join(".agents")).unwrap();
+    std::fs::write(
+        root.join(".agents/skills.json"),
+        r#"{"entries":[{"path":"releases"}]}"#,
+    )
+    .unwrap();
+    let paths = ["1.0.0", "2.0.0"].map(|folder| package.join(folder).join("SKILL.md"));
+    let content = "---\nlicense: MIT\n---\nBody\n";
+    for path in &paths {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    let channel_link = package.join("channels.json");
+    let mut config = LintConfig::default();
+    config.set_root_dir(root.to_path_buf());
+    let registry = ValidatorRegistry::with_defaults();
+    for (mapping, expected) in [
+        (package.join("stable.json"), [true, false]),
+        (root.join("external.json"), [true, true]),
+    ] {
+        std::fs::write(&mapping, r#"{"stable":"1.0.0"}"#).unwrap();
+        symlink(&mapping, &channel_link).unwrap();
+        for (path, active) in paths.iter().zip(expected) {
+            let diagnostics = validate_content(path, content, &config, &registry);
+            assert_eq!(
+                !diagnostics.iter().any(|d| d.rule == "AS-002"),
+                active,
+                "{path:?}: {diagnostics:?}"
+            );
+        }
+        std::fs::remove_file(&channel_link).unwrap();
+    }
+}
+
+#[test]
+fn claude_plugin_paths_keep_their_owner_in_an_antigravity_skill_registry() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    for dir in [
+        ".claude-plugin",
+        ".agents",
+        "versions/1.9.0",
+        "versions/1.10.0",
+    ] {
+        std::fs::create_dir_all(root.join(dir)).unwrap();
+    }
+    std::fs::write(
+        root.join(".claude-plugin/plugin.json"),
+        r#"{"name":"review","skills":"./versions"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        root.join(".agents/skills.json"),
+        r#"{"entries":[{"path":"versions"}]}"#,
+    )
+    .unwrap();
+    let content = "---\nlicense: MIT\n---\nBody\n";
+    let paths = ["versions/1.9.0/SKILL.md", "versions/1.10.0/SKILL.md"].map(|p| root.join(p));
+    for path in &paths {
+        std::fs::write(path, content).unwrap();
+    }
+    let registry = ValidatorRegistry::with_defaults();
+    let mut target = LintConfig::default();
+    target.set_root_dir(root.to_path_buf());
+    target.set_target(agnix_core::config::TargetTool::ClaudeCode);
+    let mut tools = LintConfig::default();
+    tools.set_root_dir(root.to_path_buf());
+    tools.set_tools(vec!["claude-code".into()]);
+    for config in [target, tools] {
+        for path in &paths {
+            let diagnostics = validate_content(path, content, &config, &registry);
+            assert!(
+                diagnostics
+                    .iter()
+                    .all(|d| !matches!(d.rule.as_str(), "AS-002" | "AS-003")),
+                "{path:?}: {diagnostics:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn antigravity_singular_manifest_and_plugin_select_real_skill_paths() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();

@@ -1542,8 +1542,7 @@ fn validate_plugin_mcp(cx: &mut Cx<'_>, manifest_schema: Option<&str>) {
             continue;
         }
         check_secrets(cx, &entry.key, &entry.value);
-        let check_header_syntax =
-            cx.config.get_kiro_version().is_none() || !kiro_cli_below(cx.config, (3, 7, 1));
+        let check_header_syntax = super::kiro_engine::kiro_371_or_newer(cx.config);
         if let Some((node, reason)) = plugin_server_problem(entry, check_header_syntax)
             && cx.enabled("KR-MCP-014")
         {

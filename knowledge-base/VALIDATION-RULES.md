@@ -798,6 +798,7 @@ Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix r
 <a id="kr-sk-001"></a>
 ### KR-SK-001 [MEDIUM] Kiro Skill Uses Unsupported Field
 **Requirement**: Skills in `.kiro/skills/` SHOULD use only the frontmatter fields Kiro reads: `name`, `description`, `license`, `compatibility` and `metadata`. Kiro keeps any other top-level key but never reads it.
+Kiro CLI 3.7.1 and newer also read `.agents/skills` from the home and workspace scopes. A same-name `.kiro/skills` entry wins in that scope.
 **Detection**: Top-level keys of the parsed frontmatter (nested keys and continuation lines are never mistaken for fields; unparseable frontmatter is left to AS-016). Fields other skill clients act on (`allowed-tools`, `disallowed-tools`, `argument-hint`, `model`, `context`, `agent`, `hooks`, `user-invocable`, `disable-model-invocation` and the other Claude Code skill fields) are warnings, because a skill relying on them behaves differently in Kiro; plain extra data (`version`, `tags`, `author`, ...) is info. Replaces XP-SK-001 on Kiro skills (XP-SK-001 still runs when KR-SK-001 is disabled).
 **Fix**: [AUTO-FIX, safe/unsafe] Move a single-line scalar field under `metadata` (into an existing block mapping, or by creating the block in place), quoting numbers and booleans so `metadata` stays a string map; safe for plain data, unsafe for another client's field. Other values (lists, maps, multi-line scalars) and moves that cannot be applied are an unsafe deletion of the whole entry. Every fix is applied to a copy and re-parsed and is offered only when the frontmatter parses to the intended mapping. One run creates at most one `metadata` block; run `--fix` again to move the remaining fields.
 **Source**: kiro.dev/docs/skills, agentskills.io/specification
@@ -805,6 +806,7 @@ Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix r
 <a id="kr-sk-002"></a>
 ### KR-SK-002 [LOW] Vague Kiro Skill Description
 **Requirement**: A Kiro skill `description` SHOULD say what the skill does and when to use it, with specific keywords; Kiro activates skills by matching requests against it ("Write precise descriptions")
+The Kiro 3.7.1 shared directory and native skill precedence also apply to this check.
 **Detection**: The description has fewer than four words (fewer than 12 characters for text written without spaces) or starts with a generic "Helps with" / "Assists with" phrase, the docs' own "Vague" example. Kiro skills only; info level.
 **Fix**: No auto-fix (describe the task and add "Use when ...")
 **Source**: kiro.dev/docs/skills/
@@ -4492,6 +4494,7 @@ Kiro CLI 3.7.1 and later skips an adjacent `mcp.json` symlink whose target lies 
 <a id="kr-pw-014"></a>
 ### KR-PW-014 [HIGH] Plugin Skill Kiro Skips
 **Requirement**: Skills of an Agent Plugins power MUST be loadable: `skills/` is a directory, each `skills/<dir>/SKILL.md` sits in a directory whose name is a valid skill name, and no two skills declare the same name
+Kiro CLI 3.7.1 and newer skip linked skills that resolve outside the Power. Only the remaining skills take part in duplicate-name checks.
 **Detection**: From the manifest's directory: `skills` exists but is not a directory (no skills load); a skill directory with a `SKILL.md` whose name is not a valid skill name (Kiro skips it); two skills declaring the same frontmatter `name` (Kiro keeps the first in name order and skips the rest). Reported on plugin.json.
 **Fix**: Rename the directory or the skill
 **Source**: kiro.dev/docs/powers/create, kiro.dev/docs/skills

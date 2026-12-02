@@ -505,7 +505,7 @@ fn skill_client_from_tool_str(tool: &str) -> Option<SkillClient> {
 pub(crate) fn resolve_skill_client(path: &Path, config: &LintConfig) -> SkillClient {
     let mut by_path = detect_client(path);
     if by_path == SkillClient::Shared {
-        by_path = resolve_shared_skill_client(config);
+        by_path = resolve_shared_skill_client(path, config);
     }
     // The CLI shares the personal ~/.gemini/skills root with Gemini CLI.
     // A project's own .gemini/skills directory remains a Gemini location.
@@ -521,6 +521,15 @@ pub(crate) fn resolve_skill_client(path: &Path, config: &LintConfig) -> SkillCli
         match resource {
             crate::file_types::native::Resource::PiSkill => return SkillClient::Pi,
             crate::file_types::native::Resource::GrokSkill => return SkillClient::Grok,
+            crate::file_types::native::Resource::AntigravitySkill
+            | crate::file_types::native::Resource::InactiveAntigravitySkill
+                if by_path == SkillClient::Unknown
+                    && crate::file_types::native::selected(config)
+                        != Some(crate::file_types::native::Tool::Antigravity)
+                    && is_claude_plugin_skill(path, config) =>
+            {
+                return SkillClient::ClaudeCode;
+            }
             crate::file_types::native::Resource::AntigravitySkill => {
                 return if matches!(by_path, SkillClient::Unknown | SkillClient::Antigravity) {
                     SkillClient::Antigravity
@@ -595,13 +604,36 @@ pub(crate) fn resolve_skill_client(path: &Path, config: &LintConfig) -> SkillCli
 /// reads the directory, or [`SkillClient::Shared`] when the scope names
 /// several readers (or none). Treating the directory as Codex-only reported
 /// Amp's documented `mcpServers` as "ignored" and offered to delete it.
-fn resolve_shared_skill_client(config: &LintConfig) -> SkillClient {
+fn resolve_shared_skill_client(path: &Path, config: &LintConfig) -> SkillClient {
+    let kiro_reads_shared = || {
+        if !super::kiro_engine::kiro_371_or_newer(config) {
+            return false;
+        }
+        let Some(skills) = path.ancestors().find(|dir| dir.ends_with(".agents/skills")) else {
+            return false;
+        };
+        let Some(scope) = skills.parent().and_then(Path::parent) else {
+            return false;
+        };
+        let Ok(relative) = path.strip_prefix(skills) else {
+            return false;
+        };
+        // Within either scope (.agents in a workspace or at home), Kiro
+        // prefers its own skills directory when the skill name matches.
+        relative.components().count() == 2
+            && !config
+                .fs()
+                .is_file(&scope.join(".kiro/skills").join(relative))
+    };
     let tools = config.tools();
     if !tools.is_empty() {
         let mut readers: Vec<SkillClient> = tools
             .iter()
             .filter_map(|t| skill_client_from_tool_str(t))
-            .filter(|client| AGENTS_SKILLS_READERS.contains(client))
+            .filter(|client| {
+                AGENTS_SKILLS_READERS.contains(client)
+                    || (*client == SkillClient::Kiro && kiro_reads_shared())
+            })
             .collect();
         readers.dedup();
         return match readers.as_slice() {
@@ -615,6 +647,7 @@ fn resolve_shared_skill_client(config: &LintConfig) -> SkillClient {
         TargetTool::GrokCode => SkillClient::Shared,
         TargetTool::Codex => SkillClient::Codex,
         TargetTool::Cursor => SkillClient::Cursor,
+        TargetTool::Kiro if kiro_reads_shared() => SkillClient::Kiro,
         _ => SkillClient::Shared,
     }
 }
