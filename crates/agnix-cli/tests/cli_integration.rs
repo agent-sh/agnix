@@ -4255,6 +4255,18 @@ fn antigravity_absolute_collection_matches_relative_file_arguments() {
             "tools = [\"antigravity\",\"codex\"]\n[tool_versions]\nantigravity = \"1.5.22\"\n",
         )
         .unwrap();
+        assert!(diagnostics_for_rule(root, &[current], "AS-002").is_empty());
+        for path in [
+            "alias/2.0.0/SKILL.md",
+            "mirror/team/2.0.0/SKILL.md",
+            "mirror/mirror/team/2.0.0/SKILL.md",
+        ] {
+            assert_eq!(
+                diagnostics_for_rule(root, &[Path::new(path)], "AS-002").len(),
+                1,
+                "{path}"
+            );
+        }
         for alias in [external.join(current), same_name.join(current)] {
             assert_eq!(
                 diagnostics_for_rule(root, &[&alias], "AS-002").len(),
@@ -4262,6 +4274,44 @@ fn antigravity_absolute_collection_matches_relative_file_arguments() {
                 "{alias:?}"
             );
         }
+        fs::write(
+            root.join(".agnix.toml"),
+            "tools = [\"antigravity\"]\n[tool_versions]\nantigravity = \"1.5.22\"\n",
+        )
+        .unwrap();
+    }
+    #[cfg(unix)]
+    {
+        let shared = project_parent.join("shared");
+        let physical_shared = physical_parent.path().join("shared");
+        for version in ["1.0.0", "2.0.0"] {
+            fs::create_dir_all(shared.join(version)).unwrap();
+            fs::copy(root.join(current), shared.join(version).join("SKILL.md")).unwrap();
+        }
+        fs::write(
+            root.join(".agnix.toml"),
+            "tools = [\"antigravity\",\"codex\"]\n[tool_versions]\nantigravity = \"1.5.22\"\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join(".agent/skills.json"),
+            serde_json::json!({"entries":[{"path":shared}]}).to_string(),
+        )
+        .unwrap();
+        let older = physical_shared.join("1.0.0/SKILL.md");
+        let active = physical_shared.join("2.0.0/SKILL.md");
+        let hits = diagnostics_for_rule(
+            root,
+            &[
+                Path::new("--config"),
+                &root.join(".agnix.toml"),
+                &older,
+                &active,
+            ],
+            "AS-002",
+        );
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert!(Path::new(hits[0]["file"].as_str().unwrap()).ends_with("1.0.0/SKILL.md"));
         fs::write(
             root.join(".agnix.toml"),
             "tools = [\"antigravity\"]\n[tool_versions]\nantigravity = \"1.5.22\"\n",

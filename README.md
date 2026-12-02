@@ -50,6 +50,8 @@ agnix validates all of it - 763 rules sourced from official specs, academic rese
 
 ## Quick Start
 
+On Intel macOS and other platforms without a PyPI wheel, run `cargo install --locked agnix-cli` and then `agnix .`. On supported platforms, run the release directly with uv:
+
 ```console
 $ uvx --from agnix==0.62.1 agnix .
 Validating: .

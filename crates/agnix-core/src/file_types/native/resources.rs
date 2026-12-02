@@ -630,16 +630,27 @@ fn skill_entry(
         rel.to_path_buf()
     } else {
         let project_path = absolute(project);
-        let canonical_root = fs.canonicalize(&project_path).ok()?;
-        let root_parent = project_path
-            .parent()
-            .and_then(|dir| fs.canonicalize(dir).ok());
+        // A manifest may declare a sibling collection (or an external path).
+        // Use that collection as the anchor when it is outside this project.
+        // Inside the project the anchor stays at the project boundary: an alias
+        // beneath it must remain visible in the lexical suffix.
+        let physical_project = fs.canonicalize(&project_path).ok()?;
+        let physical_base = fs.canonicalize(&base_path).ok()?;
+        let anchor = if base_path.starts_with(&project_path)
+            || physical_base.starts_with(&physical_project)
+        {
+            &project_path
+        } else {
+            &base_path
+        };
+        let canonical_root = fs.canonicalize(anchor).ok()?;
+        let root_parent = anchor.parent().and_then(|dir| fs.canonicalize(dir).ok());
         let under_root = |path: &Path| {
             // Prefer the outer project spelling. Following a link back to the
             // root inside the project must retain that link in the resource name.
             let ancestors: Vec<_> = path.ancestors().collect();
             let root = ancestors.into_iter().rev().find(|ancestor| {
-                ancestor.file_name() == project_path.file_name()
+                ancestor.file_name() == anchor.file_name()
                     && ancestor.parent().and_then(|dir| fs.canonicalize(dir).ok()) == root_parent
                     && fs.canonicalize(ancestor).ok().as_ref() == Some(&canonical_root)
             })?;
@@ -709,6 +720,7 @@ pub(super) fn configured_resource(
         config.fs().as_ref(),
         super::selected(config),
         project_root,
+        config.config_path().and_then(Path::parent),
         if versioned {
             SkillVersions::Selected(config.skill_version_cache())
         } else {
@@ -723,7 +735,14 @@ pub(crate) fn resource_owner(
     scope: Option<Tool>,
     project_root: Option<&Path>,
 ) -> Option<Resource> {
-    resource_owner_at_version(path, fs, scope, project_root, SkillVersions::Selected(None))
+    resource_owner_at_version(
+        path,
+        fs,
+        scope,
+        project_root,
+        None,
+        SkillVersions::Selected(None),
+    )
 }
 
 fn resource_owner_at_version(
@@ -731,6 +750,7 @@ fn resource_owner_at_version(
     fs: &dyn FileSystem,
     scope: Option<Tool>,
     project_root: Option<&Path>,
+    config_root: Option<&Path>,
     versions: SkillVersions<'_>,
 ) -> Option<Resource> {
     let file = normalized(path);
@@ -826,6 +846,11 @@ fn resource_owner_at_version(
         .map(Path::to_path_buf)
         .collect();
     roots.extend(project_root.map(Path::to_path_buf));
+    // An explicitly selected config can govern files in a sibling directory.
+    // Its manifests identify which of those external collections it registered.
+    if config_root != project_root {
+        roots.extend(config_root.map(Path::to_path_buf));
+    }
     if let Some(home) = super::home_dir() {
         roots.push(home);
     }
