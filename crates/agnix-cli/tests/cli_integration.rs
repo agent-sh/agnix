@@ -4230,6 +4230,16 @@ fn antigravity_absolute_collection_matches_relative_file_arguments() {
         std::os::unix::fs::symlink(&collection, root.join("alias")).unwrap();
         let alias = Path::new("alias/1.0.0/SKILL.md");
         assert!(diagnostics_for_rule(root, &[alias], "AS-002").is_empty());
+        std::os::unix::fs::symlink(root, root.join("mirror")).unwrap();
+        for copied in [
+            "mirror/team/1.0.0/SKILL.md",
+            "mirror/mirror/team/1.0.0/SKILL.md",
+        ] {
+            assert!(
+                diagnostics_for_rule(root, &[Path::new(copied)], "AS-002").is_empty(),
+                "internal alias {copied} inherited the declaration"
+            );
+        }
     }
 }
 
