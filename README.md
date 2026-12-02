@@ -51,7 +51,7 @@ agnix validates all of it - 763 rules sourced from official specs, academic rese
 ## Quick Start
 
 ```console
-$ npx agnix .
+$ uvx --from agnix==0.62.1 agnix .
 Validating: .
 
 CLAUDE.md:15:1 warning: Generic instruction 'Be helpful and accurate' [fixable]
@@ -70,10 +70,9 @@ https://github.com/user-attachments/assets/72d5fe7c-476f-46ea-be64-5785cf6d5600
 
 ## Install
 
-```bash
-# npm (recommended, all platforms)
-npm install -g agnix
+npm still serves 0.62.0. Until npm publishing is fixed, install 0.62.1 with pip or Cargo, or download a binary for your platform from [GitHub Releases](https://github.com/agent-sh/agnix/releases/latest).
 
+```bash
 # Homebrew (macOS/Linux)
 brew tap agent-sh/agnix && brew install agnix
 
