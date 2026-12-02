@@ -2,7 +2,9 @@
 use super::FileType;
 use std::path::{Component, Path};
 mod resources;
-pub(crate) use resources::{Resource, configured_skill_resource, resource_owner};
+pub(crate) use resources::{
+    Resource, SkillVersionCache, configured_skill_resource, resource_owner,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Tool {
@@ -209,11 +211,12 @@ pub(crate) fn plugin_owner(
 pub(crate) fn refine(
     path: &Path,
     detected: FileType,
-    fs: &dyn crate::fs::FileSystem,
-    scope: Option<Tool>,
+    config: &crate::config::LintConfig,
     project_root: Option<&Path>,
 ) -> FileType {
-    if let Some(resource) = resource_owner(path, fs, scope, project_root) {
+    let fs = config.fs().as_ref();
+    let scope = selected(config);
+    if let Some(resource) = resources::configured_resource(path, config, project_root) {
         return resource.file_type();
     }
     let filename = path.file_name().and_then(|p| p.to_str()).unwrap_or("");

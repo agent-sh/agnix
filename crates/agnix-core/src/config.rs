@@ -289,6 +289,8 @@ struct RuntimeContext {
     /// When set, validators can use this cache to share parsed import data
     /// across files, avoiding redundant parsing during import chain traversal.
     import_cache: Option<crate::parsers::ImportCache>,
+    /// A fresh package selection cache for one filesystem validation run.
+    skill_version_cache: Option<Arc<crate::file_types::native::SkillVersionCache>>,
 
     /// File system abstraction for testability.
     ///
@@ -344,6 +346,7 @@ impl Default for RuntimeContext {
             root_dir: None,
             config_path: None,
             import_cache: None,
+            skill_version_cache: None,
             fs: Arc::new(RealFileSystem),
             compiled_overrides: Arc::new(Vec::new()),
         }
@@ -1102,6 +1105,22 @@ impl LintConfig {
         self.import_cache()
     }
 
+    /// Clone the configuration for one batch of file validations. The clone
+    /// shares skill-discovery results among those files. Start a fresh batch
+    /// after changing the filesystem. Ordinary validation calls do so automatically.
+    #[must_use]
+    pub fn for_validation_run(&self) -> Self {
+        let mut config = self.clone();
+        config.runtime.skill_version_cache = Some(Arc::default());
+        config
+    }
+
+    pub(crate) fn skill_version_cache(
+        &self,
+    ) -> Option<&crate::file_types::native::SkillVersionCache> {
+        self.runtime.skill_version_cache.as_deref()
+    }
+
     /// Get the file system abstraction.
     ///
     /// Validators should use this for file system operations instead of
@@ -1122,6 +1141,7 @@ impl LintConfig {
     /// results if validators have already cached file state.
     pub fn set_fs(&mut self, fs: Arc<dyn FileSystem>) {
         self.runtime.fs = fs;
+        self.runtime.skill_version_cache = None;
     }
 
     // =========================================================================

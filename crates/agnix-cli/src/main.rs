@@ -454,7 +454,7 @@ fn run_validation(
 
     // Resolve a workspace root so per-file validators can apply relative
     // `[files]` patterns and so diagnostics use a stable base path.
-    let mut config = config.clone();
+    let mut config = config.for_validation_run();
     config.set_root_dir(resolve_batch_root(paths));
 
     if paths.len() == 1 && paths[0].is_dir() {

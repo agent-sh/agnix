@@ -3,8 +3,9 @@ use super::{FileType, Tool, plugin_owner, small_json};
 use crate::fs::FileSystem;
 use serde_json::Value;
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::{Component, Path, PathBuf},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -292,28 +293,37 @@ fn any_manifest_entry(
     registry: &Path,
     fs: &dyn FileSystem,
     skill_dir: Option<&Path>,
-    mut matches: impl FnMut(&Path, &Value, &Value) -> bool,
+    mut matches: impl FnMut(&Path, &Value, &Value, bool) -> bool,
 ) -> bool {
     if !fs.is_file(registry) {
         return false;
     }
-    let mut pending = vec![registry.to_path_buf()];
+    let mut pending = vec![(registry.to_path_buf(), true)];
     let initial = manifest_bases(registry, fs);
-    let mut visited = HashSet::new();
+    let mut visited = HashMap::new();
     let mut bytes = 0u64;
-    while let Some(registry) = pending.pop() {
+    while let Some((registry, inherited)) = pending.pop() {
         let identity = fs
             .canonicalize(&registry)
             .unwrap_or_else(|_| normalized(&registry));
-        if !visited.insert(identity) {
-            continue;
-        }
-        let Ok(metadata) = fs.symlink_metadata(&registry) else {
-            continue;
-        };
-        bytes = bytes.saturating_add(metadata.len);
-        if bytes > crate::file_utils::DEFAULT_MAX_FILE_SIZE {
-            break;
+        // A second inheritance edge can admit an item an earlier edge excluded.
+        match visited.entry(identity) {
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(inherited);
+                let Ok(metadata) = fs.symlink_metadata(&registry) else {
+                    continue;
+                };
+                bytes = bytes.saturating_add(metadata.len);
+                if bytes > crate::file_utils::DEFAULT_MAX_FILE_SIZE {
+                    break;
+                }
+            }
+            std::collections::hash_map::Entry::Occupied(mut entry)
+                if inherited && !*entry.get() =>
+            {
+                entry.insert(true);
+            }
+            _ => continue,
         }
         let Some(manifest) = small_json(&registry, fs) else {
             continue;
@@ -325,23 +335,19 @@ fn any_manifest_entry(
         } else {
             manifest_bases(&registry, fs)
         };
-        if skill_dir.is_some_and(|dir| skill_in_filter(dir, manifest.get("exclude"))) {
-            continue;
-        }
+        let eligible =
+            inherited && skill_dir.is_none_or(|dir| !skill_in_filter(dir, manifest.get("exclude")));
         if let Some(inherits) = manifest.get("inherits").and_then(Value::as_array) {
-            pending.extend(
-                inherits
-                    .iter()
-                    .filter(|inherit| {
-                        skill_dir.is_none_or(|dir| {
-                            (!inherit.get("include_only").is_some_and(Value::is_array)
-                                || skill_in_filter(dir, inherit.get("include_only")))
-                                && !skill_in_filter(dir, inherit.get("exclude"))
-                        })
-                    })
-                    .filter_map(|inherit| inherit.get("path").and_then(Value::as_str))
-                    .map(|value| manifest_path(&bases, value, fs)),
-            );
+            pending.extend(inherits.iter().filter_map(|inherit| {
+                let path = inherit.get("path")?.as_str()?;
+                let include = eligible
+                    && skill_dir.is_none_or(|dir| {
+                        (!inherit.get("include_only").is_some_and(Value::is_array)
+                            || skill_in_filter(dir, inherit.get("include_only")))
+                            && !skill_in_filter(dir, inherit.get("exclude"))
+                    });
+                Some((manifest_path(&bases, path, fs), include))
+            }));
         }
         for entry in manifest
             .get("entries")
@@ -353,7 +359,7 @@ fn any_manifest_entry(
                 continue;
             };
             let root = manifest_path(&bases, value, fs);
-            if matches(&root, entry, &manifest) {
+            if matches(&root, entry, &manifest, eligible) {
                 return true;
             }
         }
@@ -375,7 +381,7 @@ fn rule_hidden(relative: &Path, list: Option<&Value>) -> bool {
 /// Rules are scanned one level deep unless named explicitly in `include_only`.
 fn registry_owns(path: &Path, registry: &Path, fs: &dyn FileSystem) -> bool {
     let file = normalized(path);
-    any_manifest_entry(registry, fs, None, |root, entry, manifest| {
+    any_manifest_entry(registry, fs, None, |root, entry, manifest, _| {
         let relative = if fs.is_dir(root) {
             file.strip_prefix(root).ok()
         } else if file == root {
@@ -422,14 +428,14 @@ fn skill_version(name: &str) -> Option<(Vec<u64>, semver::Prerelease)> {
 /// Antigravity 1.5.21 selects one child when an explicitly scanned package
 /// contains only version-named skills. A non-version skill makes it an ordinary
 /// collection. Other files and directories without a SKILL.md are immaterial.
-fn selected_version(path: &Path, package: &Path, fs: &dyn FileSystem) -> bool {
+fn select_version(package: &Path, fs: &dyn FileSystem) -> VersionSelection {
     let Ok(entries) = fs.read_dir(package) else {
-        return true;
+        return VersionSelection::All;
     };
     let mut candidates = Vec::new();
     for entry in entries {
         if entry.metadata.is_symlink && fs.is_file(&entry.path.join("SKILL.md")) {
-            return true;
+            return VersionSelection::All;
         }
         if !entry.metadata.is_dir || !fs.is_file(&entry.path.join("SKILL.md")) {
             continue;
@@ -440,7 +446,7 @@ fn selected_version(path: &Path, package: &Path, fs: &dyn FileSystem) -> bool {
             .and_then(|n| n.to_str())
             .and_then(skill_version)
         else {
-            return true;
+            return VersionSelection::All;
         };
         candidates.push((entry.path, version));
     }
@@ -452,7 +458,7 @@ fn selected_version(path: &Path, package: &Path, fs: &dyn FileSystem) -> bool {
             .iter()
             .any(|(dir, _)| fs.is_file(&dir.join("metadata.textproto")))
     {
-        return true;
+        return VersionSelection::All;
     }
     let channel_file = package.join("channels.json");
     let channels = match fs.symlink_metadata(&channel_file) {
@@ -462,21 +468,21 @@ fn selected_version(path: &Path, package: &Path, fs: &dyn FileSystem) -> bool {
                 let (Ok(root), Ok(target)) =
                     (fs.canonicalize(package), fs.canonicalize(&channel_file))
                 else {
-                    return true;
+                    return VersionSelection::All;
                 };
                 if !target.starts_with(root) {
-                    return true;
+                    return VersionSelection::All;
                 }
                 target
             } else {
                 channel_file
             };
             let Some(mapping) = small_json(&source, fs) else {
-                return true;
+                return VersionSelection::All;
             };
             Some(mapping)
         }
-        Err(_) => return true,
+        Err(_) => return VersionSelection::All,
     };
     if let Some(stable) = channels
         .as_ref()
@@ -486,14 +492,72 @@ fn selected_version(path: &Path, package: &Path, fs: &dyn FileSystem) -> bool {
             .iter()
             .find(|(dir, _)| dir.file_name().and_then(|name| name.to_str()) == Some(stable))
     {
-        return dir == path;
+        return VersionSelection::Selected(dir.clone());
     }
     // The CLI reads directory entries in lexical order. On equal precedence
     // the first spelling wins (for example 1.0 before 1.0.0 and v1).
     candidates
-        .iter()
+        .into_iter()
         .max_by(|(left, a), (right, b)| a.cmp(b).then_with(|| right.cmp(left)))
-        .is_some_and(|(dir, _)| dir == path)
+        .map_or(VersionSelection::Empty, |(dir, _)| {
+            VersionSelection::Selected(dir)
+        })
+}
+
+enum VersionSelection {
+    All,
+    Selected(PathBuf),
+    Empty,
+}
+
+impl VersionSelection {
+    fn includes(&self, dir: &Path) -> bool {
+        match self {
+            Self::All => true,
+            // Both are immediate children of the same collection. The caller
+            // may have reached it by an absolute path or a relative alias.
+            Self::Selected(winner) => winner.file_name() == dir.file_name(),
+            Self::Empty => false,
+        }
+    }
+}
+
+/// Shared only within one validation run. Each package has its own cell so
+/// parallel validators read it once and different packages can scan concurrently.
+#[derive(Default)]
+pub(crate) struct SkillVersionCache(Mutex<HashMap<PathBuf, Arc<OnceLock<VersionSelection>>>>);
+
+impl SkillVersionCache {
+    fn includes(&self, dir: &Path, package: &Path, fs: &dyn FileSystem) -> bool {
+        let identity = fs
+            .canonicalize(package)
+            .unwrap_or_else(|_| package.to_path_buf());
+        let cell = self
+            .0
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .entry(identity)
+            .or_default()
+            .clone();
+        cell.get_or_init(|| select_version(package, fs))
+            .includes(dir)
+    }
+}
+
+#[derive(Clone, Copy)]
+enum SkillVersions<'a> {
+    All,
+    Selected(Option<&'a SkillVersionCache>),
+}
+
+impl SkillVersions<'_> {
+    fn includes(self, dir: &Path, base: &Path, fs: &dyn FileSystem) -> bool {
+        match self {
+            Self::All => true,
+            Self::Selected(None) => select_version(base, fs).includes(dir),
+            Self::Selected(Some(cache)) => cache.includes(dir, base, fs),
+        }
+    }
 }
 
 fn skill_in_filter(dir: &Path, list: Option<&Value>) -> bool {
@@ -514,6 +578,27 @@ fn skill_list_contains(list: Option<&Value>, relative: &Path) -> bool {
     })
 }
 
+/// A workspace or personal skill at this depth loads independently of plugins
+/// and discovery manifests. An exclusion in one registration cannot hide it.
+fn implicit_antigravity_skill(path: &Path) -> bool {
+    let Some(skills) = path.parent().and_then(Path::parent) else {
+        return false;
+    };
+    if skills.file_name().is_none_or(|name| name != "skills") {
+        return false;
+    }
+    let Some(owner) = skills.parent() else {
+        return false;
+    };
+    owner
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| super::AGY_PROJECT_FOLDERS.contains(&name))
+        || owner.ends_with(".gemini/config")
+        || owner.ends_with(".gemini/antigravity-cli")
+        || super::home_dir().is_some_and(|home| owner == home.join(".gemini"))
+}
+
 /// The configured path can be a SKILL.md, its parent, or a directory of skills.
 /// An include_only entry selects named child directories before version selection.
 fn skill_entry(
@@ -521,7 +606,7 @@ fn skill_entry(
     base: &Path,
     entry: &Value,
     manifest: &Value,
-    versioned: bool,
+    versions: SkillVersions<'_>,
     fs: &dyn FileSystem,
 ) -> Option<Resource> {
     let dir = file.parent()?;
@@ -542,7 +627,7 @@ fn skill_entry(
     } else {
         relative.components().count() == 1
             && !fs.is_file(&base.join("SKILL.md"))
-            && (!versioned || selected_version(dir, base, fs))
+            && versions.includes(dir, base, fs)
     };
     Some(
         if selected
@@ -562,6 +647,14 @@ pub(crate) fn configured_skill_resource(
     path: &Path,
     config: &crate::config::LintConfig,
 ) -> Option<Resource> {
+    configured_resource(path, config, config.root_dir().map(|p| p.as_path()))
+}
+
+pub(super) fn configured_resource(
+    path: &Path,
+    config: &crate::config::LintConfig,
+    project_root: Option<&Path>,
+) -> Option<Resource> {
     let versioned = config
         .tool_versions()
         .antigravity
@@ -574,8 +667,12 @@ pub(crate) fn configured_skill_resource(
         path,
         config.fs().as_ref(),
         super::selected(config),
-        config.root_dir().map(|p| p.as_path()),
-        versioned,
+        project_root,
+        if versioned {
+            SkillVersions::Selected(config.skill_version_cache())
+        } else {
+            SkillVersions::All
+        },
     )
 }
 
@@ -585,7 +682,7 @@ pub(crate) fn resource_owner(
     scope: Option<Tool>,
     project_root: Option<&Path>,
 ) -> Option<Resource> {
-    resource_owner_at_version(path, fs, scope, project_root, true)
+    resource_owner_at_version(path, fs, scope, project_root, SkillVersions::Selected(None))
 }
 
 fn resource_owner_at_version(
@@ -593,8 +690,10 @@ fn resource_owner_at_version(
     fs: &dyn FileSystem,
     scope: Option<Tool>,
     project_root: Option<&Path>,
-    versioned: bool,
+    versions: SkillVersions<'_>,
 ) -> Option<Resource> {
+    let file = normalized(path);
+    let path = file.as_path();
     let skill = path.file_name().and_then(|name| name.to_str()) == Some("SKILL.md");
     let mut skill_registries = Vec::new();
     let mut inactive = false;
@@ -627,7 +726,7 @@ fn resource_owner_at_version(
                     &target(&root, component),
                     &Value::Null,
                     &Value::Null,
-                    versioned,
+                    versions,
                     fs,
                 ) == Some(Resource::AntigravitySkill)
                 {
@@ -736,19 +835,35 @@ fn resource_owner_at_version(
     visited.clear();
     for registry in skill_registries {
         if visited.insert(registry.clone())
-            && any_manifest_entry(&registry, fs, path.parent(), |base, entry, manifest| {
-                match skill_entry(path, base, entry, manifest, versioned, fs) {
-                    Some(Resource::AntigravitySkill) => true,
-                    Some(Resource::InactiveAntigravitySkill) => {
-                        inactive = true;
-                        false
+            && any_manifest_entry(
+                &registry,
+                fs,
+                path.parent(),
+                |base, entry, manifest, eligible| {
+                    let selection = if eligible {
+                        versions
+                    } else {
+                        SkillVersions::All
+                    };
+                    match skill_entry(path, base, entry, manifest, selection, fs) {
+                        Some(Resource::AntigravitySkill) if eligible => true,
+                        Some(Resource::AntigravitySkill | Resource::InactiveAntigravitySkill) => {
+                            inactive = true;
+                            false
+                        }
+                        _ => false,
                     }
-                    _ => false,
-                }
-            })
+                },
+            )
         {
             return Some(Resource::AntigravitySkill);
         }
     }
-    inactive.then_some(Resource::InactiveAntigravitySkill)
+    inactive.then(|| {
+        if implicit_antigravity_skill(path) {
+            Resource::AntigravitySkill
+        } else {
+            Resource::InactiveAntigravitySkill
+        }
+    })
 }

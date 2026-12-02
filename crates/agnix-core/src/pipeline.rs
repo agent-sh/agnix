@@ -517,25 +517,20 @@ pub(crate) const FILES_MATCH_OPTIONS: glob::MatchOptions = glob::MatchOptions {
 /// the sibling-file refinement of `file_types::refine_file_type` (for
 /// example a Gemini CLI extension's `hooks/hooks.json` next to
 /// `gemini-extension.json`). Not used for `[files]` override results.
-fn detect_with_siblings(
-    path: &Path,
-    fs: &dyn crate::fs::FileSystem,
-    tool: Option<crate::file_types::native::Tool>,
-    project_root: Option<&Path>,
-) -> FileType {
-    let detected = crate::file_types::refine_file_type(path, detect_file_type(path), fs);
-    crate::file_types::native::refine(path, detected, fs, tool, project_root)
+fn detect_with_siblings(path: &Path, config: &LintConfig, project_root: Option<&Path>) -> FileType {
+    let detected =
+        crate::file_types::refine_file_type(path, detect_file_type(path), config.fs().as_ref());
+    crate::file_types::native::refine(path, detected, config, project_root)
 }
 
 fn resolve_with_compiled(
     path: &Path,
     root_dir: Option<&Path>,
     compiled: &CompiledFilesConfig,
-    fs: &dyn crate::fs::FileSystem,
-    tool: Option<crate::file_types::native::Tool>,
+    config: &LintConfig,
 ) -> FileType {
     if compiled.is_empty() {
-        return detect_with_siblings(path, fs, tool, root_dir);
+        return detect_with_siblings(path, config, root_dir);
     }
 
     let rel_path = if let Some(root) = root_dir {
@@ -565,7 +560,7 @@ fn resolve_with_compiled(
         }
     }
 
-    detect_with_siblings(path, fs, tool, root_dir)
+    detect_with_siblings(path, config, root_dir)
 }
 
 /// Resolve file type with config-based overrides.
@@ -588,12 +583,7 @@ pub fn resolve_file_type(path: &Path, config: &LintConfig) -> FileType {
         && files.include_as_generic.is_empty()
         && files.exclude.is_empty()
     {
-        return detect_with_siblings(
-            path,
-            config.fs().as_ref(),
-            crate::file_types::native::selected(config),
-            config.root_dir().map(|root| root.as_path()),
-        );
+        return detect_with_siblings(path, config, config.root_dir().map(|root| root.as_path()));
     }
 
     // Compile patterns on-demand for single-file validation. Invalid patterns
@@ -606,8 +596,7 @@ pub fn resolve_file_type(path: &Path, config: &LintConfig) -> FileType {
         path,
         config.root_dir().map(|p| p.as_path()),
         &compiled,
-        config.fs().as_ref(),
-        crate::file_types::native::selected(config),
+        config,
     )
 }
 
@@ -653,6 +642,11 @@ pub fn validate_file_with_registry(
     config: &LintConfig,
     registry: &ValidatorRegistry,
 ) -> LintResult<ValidationOutcome> {
+    let run = config
+        .skill_version_cache()
+        .is_none()
+        .then(|| config.for_validation_run());
+    let config = run.as_ref().unwrap_or(config);
     let file_type = resolve_file_type(path, config);
     validate_file_with_type(path, file_type, config, registry)
 }
@@ -728,6 +722,7 @@ pub fn validate_content(
         path: path.to_path_buf(),
         content: content.to_owned(),
     }));
+    let document_config = document_config.for_validation_run();
     let config = &document_config;
     let mut file_type = resolve_file_type(path, config);
     if matches!(file_type, FileType::Unknown | FileType::Plugin) {
@@ -1041,7 +1036,7 @@ pub fn validate_paths_with_registry(
         Some(workspace_root) => resolve_validation_root(workspace_root)?,
         None => root_dir,
     };
-    let mut config = config.clone();
+    let mut config = config.for_validation_run();
     config.set_root_dir(root_dir.clone());
 
     // Initialize shared import cache for project-level validation (if not already set).
@@ -1175,13 +1170,8 @@ pub fn validate_paths_with_registry(
 
                 // Count recognized files. Resolution is path-based; only
                 // sibling refinement (hooks.json, agents/*.md) stats a file.
-                let file_type = resolve_with_compiled(
-                    &file_path,
-                    Some(&root_path),
-                    &compiled_files,
-                    config.fs().as_ref(),
-                    crate::file_types::native::selected(&config),
-                );
+                let file_type =
+                    resolve_with_compiled(&file_path, Some(&root_path), &compiled_files, &config);
                 if file_type != FileType::Unknown {
                     let count = files_checked.fetch_add(1, Ordering::SeqCst) + 1;
                     // Security: Enforce file count limit to prevent DoS
