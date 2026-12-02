@@ -8,15 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- Antigravity skill checks follow the CLI's version and stable-channel
-  selection for registered skill directories. Generic checks still cover
-  every authored `SKILL.md`.
+- Advance Antigravity CLI from 1.5.20 to 1.5.22, including the skill
+  version and stable-channel selection added in 1.5.21. Generic checks
+  still cover every authored `SKILL.md`.
 - Codex 0.173.0 hook validation checks the `onFailure` policy and reports
   handlers Codex skips when blocking is unavailable. The feature checks
   recognize `daemon_updates` and respect older pins for `hosted_search_policy`.
-- Kiro's release watcher recognizes version badges on named CLI releases.
-  Skill and Power diagnostics follow the YAML recovery, MCP symlink handling
-  and per-server HTTP header checks introduced in Kiro 3.7.1.
+- Advance Kiro CLI from 3.6.2 to 3.8.0, covering 3.7.0 and 3.7.1. The
+  release watcher recognizes version badges on named CLI releases. Skill
+  and Power diagnostics follow shared skill discovery, YAML recovery,
+  symlink boundaries and per-server HTTP header checks from 3.7.1.
 - CC-PL-017 accepts the `network` object in `plugin.json`, which the manifest
   reference lists from Claude Code v2.1.328 ("The hosts your plugin reaches");
   CC-MP-005 accepts it on marketplace entries (the 2.1.333 binary's
