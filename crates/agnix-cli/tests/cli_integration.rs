@@ -4241,6 +4241,26 @@ fn antigravity_absolute_collection_matches_relative_file_arguments() {
             );
         }
     }
+    #[cfg(unix)]
+    {
+        // Adding a differently named link outside the project must not enroll a
+        // second collection under that name, even if it reaches the same files.
+        let sibling = tempfile::tempdir().unwrap();
+        let external = sibling.path().join("external");
+        std::os::unix::fs::symlink(root, &external).unwrap();
+        fs::write(
+            root.join(".agnix.toml"),
+            "tools = [\"antigravity\",\"codex\"]\n[tool_versions]\nantigravity = \"1.5.22\"\n",
+        )
+        .unwrap();
+        let alias = external.join(current);
+        assert_eq!(diagnostics_for_rule(root, &[&alias], "AS-002").len(), 1);
+        fs::write(
+            root.join(".agnix.toml"),
+            "tools = [\"antigravity\"]\n[tool_versions]\nantigravity = \"1.5.22\"\n",
+        )
+        .unwrap();
+    }
     // A bare file argument has an empty lexical parent; a direct declaration
     // still names the directory the CLI is running in.
     let direct = root.join("SKILL.md");

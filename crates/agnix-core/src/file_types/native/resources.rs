@@ -629,13 +629,15 @@ fn skill_entry(
     let relative = if let Ok(rel) = file_path.strip_prefix(&base_path) {
         rel.to_path_buf()
     } else {
-        let canonical_root = fs.canonicalize(&absolute(project)).ok()?;
+        let project_path = absolute(project);
+        let canonical_root = fs.canonicalize(&project_path).ok()?;
         let under_root = |path: &Path| {
             // Prefer the outer project spelling. Following a link back to the
             // root inside the project must retain that link in the resource name.
             let ancestors: Vec<_> = path.ancestors().collect();
             let root = ancestors.into_iter().rev().find(|ancestor| {
-                fs.canonicalize(ancestor).ok().as_ref() == Some(&canonical_root)
+                ancestor.file_name() == project_path.file_name()
+                    && fs.canonicalize(ancestor).ok().as_ref() == Some(&canonical_root)
             })?;
             path.strip_prefix(root).ok().map(Path::to_path_buf)
         };
