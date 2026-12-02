@@ -166,10 +166,11 @@ fn a_version_collection_is_scanned_once_per_validation_snapshot() {
     let repo = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = repo.path();
     let package = root.join("package");
+    fs::create_dir(&package).unwrap();
     let fs = Arc::new(CountingFs {
         // The directory walker canonicalizes roots. Windows adds a verbatim
         // prefix to this path, so compare file identities in a single form.
-        package: package.canonicalize().unwrap_or(package),
+        package: package.canonicalize().unwrap(),
         scans: AtomicUsize::new(0),
     });
     let mut config = config(root);
