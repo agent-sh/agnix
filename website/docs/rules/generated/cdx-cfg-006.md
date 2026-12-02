@@ -13,7 +13,7 @@ keywords: ["CDX-CFG-006", "unknown codex config field", "codex cli", "validation
 - **Category**: `Codex CLI`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-25`
+- **Verified On**: `2026-12-02`
 
 ## Applicability
 
@@ -29,6 +29,7 @@ keywords: ["CDX-CFG-006", "unknown codex config field", "codex cli", "validation
 - https://github.com/openai/codex/blob/rust-v0.154.0/codex-rs/core/config.schema.json
 - https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/core/config.schema.json
 - https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json
+- https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json
 
 ## Test Coverage Metadata
 

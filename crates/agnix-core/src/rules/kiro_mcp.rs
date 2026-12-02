@@ -1542,7 +1542,9 @@ fn validate_plugin_mcp(cx: &mut Cx<'_>, manifest_schema: Option<&str>) {
             continue;
         }
         check_secrets(cx, &entry.key, &entry.value);
-        if let Some((node, reason)) = plugin_server_problem(entry)
+        let check_header_syntax =
+            cx.config.get_kiro_version().is_none() || !kiro_cli_below(cx.config, (3, 7, 1));
+        if let Some((node, reason)) = plugin_server_problem(entry, check_header_syntax)
             && cx.enabled("KR-MCP-014")
         {
             cx.push(
@@ -1585,7 +1587,10 @@ fn plugin_reason(key: &str) -> String {
 
 /// Mirrors the Agent Plugins server loader: the first reason an entry is
 /// skipped, with the node to point at.
-fn plugin_server_problem(entry: &JsonMember) -> Option<(&JsonNode, String)> {
+fn plugin_server_problem(
+    entry: &JsonMember,
+    check_header_syntax: bool,
+) -> Option<(&JsonNode, String)> {
     let node = &entry.value;
     let reason = |key: &str| plugin_reason(key);
     let Some(fields) = node.value.as_object() else {
@@ -1695,10 +1700,20 @@ fn plugin_server_problem(entry: &JsonMember) -> Option<(&JsonNode, String)> {
         };
         let mut seen = std::collections::HashSet::new();
         for header in entries {
-            if header.value.value.as_str().is_none()
-                || !seen.insert(header.key.to_ascii_lowercase())
-            {
+            let Some(value) = header.value.value.as_str() else {
                 return Some((&header.value, reason("headers")));
+            };
+            if !seen.insert(header.key.to_ascii_lowercase()) {
+                return Some((&header.value, reason("headers")));
+            }
+            if check_header_syntax
+                && (!super::mcp::is_http_token(&header.key)
+                    || value.bytes().any(|b| b.is_ascii_control() && b != b'\t'))
+            {
+                return Some((
+                    &header.value,
+                    t!("rules.kr_mcp_014.reasons.header_syntax").to_string(),
+                ));
             }
         }
     }

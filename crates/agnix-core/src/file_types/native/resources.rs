@@ -14,6 +14,8 @@ pub(crate) enum Resource {
     PiSkill,
     AntigravityRule,
     AntigravitySkill,
+    /// An authored skill excluded from Antigravity's discovery. Other clients may still read it.
+    InactiveAntigravitySkill,
     GrokAgent,
     GrokSkill,
     GrokHooks,
@@ -27,7 +29,9 @@ impl Resource {
             Self::PiTheme => FileType::PiConfig,
             Self::PiSkill => FileType::Skill,
             Self::AntigravityRule => FileType::AntigravityRule,
-            Self::AntigravitySkill | Self::GrokSkill => FileType::Skill,
+            Self::AntigravitySkill | Self::InactiveAntigravitySkill | Self::GrokSkill => {
+                FileType::Skill
+            }
             Self::GrokAgent => FileType::GrokAgent,
             Self::GrokHooks | Self::GrokMcp | Self::GrokLsp => FileType::GrokConfig,
         }
@@ -283,12 +287,18 @@ fn manifest_item(relative: &Path, item: &str) -> bool {
     relative == item || relative.with_extension("") == item
 }
 
-/// Whether a `rules.json` (or a manifest it inherits) registers `path`. A
-/// folder entry is scanned "one level deep"; nested rules load only when
-/// `include_only` names them. Entry and top-level `exclude` lists hide items.
-fn registry_owns(path: &Path, registry: &Path, fs: &dyn FileSystem) -> bool {
-    let file = normalized(path);
+/// Walk local discovery manifests within the same aggregate read limit as a single input.
+fn any_manifest_entry(
+    registry: &Path,
+    fs: &dyn FileSystem,
+    skill_dir: Option<&Path>,
+    mut matches: impl FnMut(&Path, &Value, &Value) -> bool,
+) -> bool {
+    if !fs.is_file(registry) {
+        return false;
+    }
     let mut pending = vec![registry.to_path_buf()];
+    let initial = manifest_bases(registry, fs);
     let mut visited = HashSet::new();
     let mut bytes = 0u64;
     while let Some(registry) = pending.pop() {
@@ -308,25 +318,31 @@ fn registry_owns(path: &Path, registry: &Path, fs: &dyn FileSystem) -> bool {
         let Some(manifest) = small_json(&registry, fs) else {
             continue;
         };
-        let bases = manifest_bases(&registry, fs);
+        // Inheritance inside the same skill collection retains its original
+        // base. A separately rooted manifest supplies its own base.
+        let bases = if skill_dir.is_some() && registry.starts_with(&initial[0]) {
+            initial.clone()
+        } else {
+            manifest_bases(&registry, fs)
+        };
+        if skill_dir.is_some_and(|dir| skill_in_filter(dir, manifest.get("exclude"))) {
+            continue;
+        }
         if let Some(inherits) = manifest.get("inherits").and_then(Value::as_array) {
             pending.extend(
                 inherits
                     .iter()
+                    .filter(|inherit| {
+                        skill_dir.is_none_or(|dir| {
+                            (!inherit.get("include_only").is_some_and(Value::is_array)
+                                || skill_in_filter(dir, inherit.get("include_only")))
+                                && !skill_in_filter(dir, inherit.get("exclude"))
+                        })
+                    })
                     .filter_map(|inherit| inherit.get("path").and_then(Value::as_str))
                     .map(|value| manifest_path(&bases, value, fs)),
             );
         }
-        let hidden = |relative: &Path, list: Option<&Value>| {
-            let name = relative.file_name().map(Path::new);
-            list.and_then(Value::as_array).is_some_and(|items| {
-                items.iter().filter_map(Value::as_str).any(|item| {
-                    manifest_item(relative, item)
-                        || name.is_some_and(|name| manifest_item(name, item))
-                        || relative.starts_with(normalized(Path::new(item.trim_end_matches('/'))))
-                })
-            })
-        };
         for entry in manifest
             .get("entries")
             .and_then(Value::as_array)
@@ -337,48 +353,207 @@ fn registry_owns(path: &Path, registry: &Path, fs: &dyn FileSystem) -> bool {
                 continue;
             };
             let root = manifest_path(&bases, value, fs);
-            let relative = if fs.is_dir(&root) {
-                let Ok(relative) = file.strip_prefix(&root) else {
-                    continue;
-                };
-                let included = match entry.get("include_only").and_then(Value::as_array) {
-                    Some(items) => items
-                        .iter()
-                        .filter_map(Value::as_str)
-                        .any(|item| manifest_item(relative, item)),
-                    None => relative.components().count() == 1,
-                };
-                if !included {
-                    continue;
-                }
-                relative.to_path_buf()
-            } else if file == root {
-                let name = PathBuf::from(root.file_name().unwrap_or_default());
-                // "Load only the matching items" holds for a single file too.
-                let included = entry
-                    .get("include_only")
-                    .and_then(Value::as_array)
-                    .is_none_or(|items| {
-                        items
-                            .iter()
-                            .filter_map(Value::as_str)
-                            .any(|item| manifest_item(&name, item))
-                    });
-                if !included {
-                    continue;
-                }
-                name
-            } else {
-                continue;
-            };
-            if !hidden(&relative, entry.get("exclude"))
-                && !hidden(&relative, manifest.get("exclude"))
-            {
+            if matches(&root, entry, &manifest) {
                 return true;
             }
         }
     }
     false
+}
+
+fn rule_hidden(relative: &Path, list: Option<&Value>) -> bool {
+    let name = relative.file_name().map(Path::new);
+    list.and_then(Value::as_array).is_some_and(|items| {
+        items.iter().filter_map(Value::as_str).any(|item| {
+            manifest_item(relative, item)
+                || name.is_some_and(|name| manifest_item(name, item))
+                || relative.starts_with(normalized(Path::new(item.trim_end_matches('/'))))
+        })
+    })
+}
+
+/// Rules are scanned one level deep unless named explicitly in `include_only`.
+fn registry_owns(path: &Path, registry: &Path, fs: &dyn FileSystem) -> bool {
+    let file = normalized(path);
+    any_manifest_entry(registry, fs, None, |root, entry, manifest| {
+        let relative = if fs.is_dir(root) {
+            file.strip_prefix(root).ok()
+        } else if file == root {
+            root.file_name().map(Path::new)
+        } else {
+            None
+        };
+        relative.is_some_and(|relative| {
+            entry
+                .get("include_only")
+                .and_then(Value::as_array)
+                .map_or_else(
+                    || relative.components().count() == 1,
+                    |items| {
+                        items
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .any(|item| manifest_item(relative, item))
+                    },
+                )
+                && !rule_hidden(relative, entry.get("exclude"))
+                && !rule_hidden(relative, manifest.get("exclude"))
+        })
+    })
+}
+
+/// The CLI also accepts v/V prefixes, short versions, leading zeroes and
+/// more than three numeric components. Build metadata does not affect precedence.
+fn skill_version(name: &str) -> Option<(Vec<u64>, semver::Prerelease)> {
+    let name = name.strip_prefix(['v', 'V']).unwrap_or(name);
+    let name = name.split_once('+').map_or(name, |(version, _)| version);
+    let (core, suffix) = name.split_once('-').unwrap_or((name, ""));
+    let mut parts: Vec<u64> = core
+        .split('.')
+        .map(str::parse)
+        .collect::<Result<_, _>>()
+        .ok()?;
+    while parts.last() == Some(&0) {
+        parts.pop();
+    }
+    Some((parts, semver::Prerelease::new(suffix).ok()?))
+}
+
+/// Antigravity 1.5.21 selects one child when an explicitly scanned package
+/// contains only version-named skills. A non-version skill makes it an ordinary
+/// collection. Other files and directories without a SKILL.md are immaterial.
+fn selected_version(path: &Path, package: &Path, fs: &dyn FileSystem) -> bool {
+    let Ok(entries) = fs.read_dir(package) else {
+        return true;
+    };
+    let mut candidates = Vec::new();
+    for entry in entries {
+        if entry.metadata.is_symlink && fs.is_file(&entry.path.join("SKILL.md")) {
+            return true;
+        }
+        if !entry.metadata.is_dir || !fs.is_file(&entry.path.join("SKILL.md")) {
+            continue;
+        }
+        let Some(version) = entry
+            .path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(skill_version)
+        else {
+            return true;
+        };
+        candidates.push((entry.path, version));
+    }
+    // These files can supply channel labels too. Preserve validation of every
+    // candidate when an additional source could change which version wins.
+    if fs.is_file(&package.join("BUILD"))
+        || fs.is_file(&package.join("BUILD.bazel"))
+        || candidates
+            .iter()
+            .any(|(dir, _)| fs.is_file(&dir.join("metadata.textproto")))
+    {
+        return true;
+    }
+    let channels = small_json(&package.join("channels.json"), fs);
+    if let Some(stable) = channels
+        .as_ref()
+        .and_then(|channels| channels.get("stable"))
+        .and_then(Value::as_str)
+        && let Some((dir, _)) = candidates
+            .iter()
+            .find(|(dir, _)| dir.file_name().and_then(|name| name.to_str()) == Some(stable))
+    {
+        return dir == path;
+    }
+    // The CLI reads directory entries in lexical order. On equal precedence
+    // the first spelling wins (for example 1.0 before 1.0.0 and v1).
+    candidates
+        .iter()
+        .max_by(|(left, a), (right, b)| a.cmp(b).then_with(|| right.cmp(left)))
+        .is_some_and(|(dir, _)| dir == path)
+}
+
+fn skill_in_filter(dir: &Path, list: Option<&Value>) -> bool {
+    list.and_then(Value::as_array).is_some_and(|items| {
+        items
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|name| dir.ends_with(normalized(Path::new(name))))
+    })
+}
+
+fn skill_list_contains(list: Option<&Value>, relative: &Path) -> bool {
+    list.and_then(Value::as_array).is_some_and(|items| {
+        items.iter().filter_map(Value::as_str).any(|name| {
+            let name = normalized(Path::new(name));
+            relative == name || relative.starts_with(&name)
+        })
+    })
+}
+
+/// The configured path can be a SKILL.md, its parent, or a directory of skills.
+/// An include_only entry selects named child directories before version selection.
+fn skill_entry(
+    file: &Path,
+    base: &Path,
+    entry: &Value,
+    manifest: &Value,
+    versioned: bool,
+    fs: &dyn FileSystem,
+) -> Option<Resource> {
+    let dir = file.parent()?;
+    let direct = base == file || base == dir;
+    let relative = if direct {
+        dir.file_name().map(Path::new)?
+    } else {
+        dir.strip_prefix(base).ok()?
+    };
+    let include = entry.get("include_only").and_then(Value::as_array);
+    let selected = if let Some(items) = include {
+        items
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|item| relative == normalized(Path::new(item)))
+    } else if direct {
+        true
+    } else {
+        relative.components().count() == 1
+            && !fs.is_file(&base.join("SKILL.md"))
+            && (!versioned || selected_version(dir, base, fs))
+    };
+    Some(
+        if selected
+            && !skill_list_contains(entry.get("exclude"), relative)
+            && !skill_list_contains(manifest.get("exclude"), relative)
+        {
+            Resource::AntigravitySkill
+        } else {
+            Resource::InactiveAntigravitySkill
+        },
+    )
+}
+
+/// Resolve the owning client at the configured CLI version. File type is
+/// always Skill for a canonical SKILL.md, including inactive authored copies.
+pub(crate) fn configured_skill_resource(
+    path: &Path,
+    config: &crate::config::LintConfig,
+) -> Option<Resource> {
+    let versioned = config
+        .tool_versions()
+        .antigravity
+        .as_deref()
+        .is_none_or(|pin| {
+            skill_version(pin.trim())
+                .is_some_and(|version| version >= (vec![1, 5, 21], semver::Prerelease::EMPTY))
+        });
+    resource_owner_at_version(
+        path,
+        config.fs().as_ref(),
+        super::selected(config),
+        config.root_dir().map(|p| p.as_path()),
+        versioned,
+    )
 }
 
 pub(crate) fn resource_owner(
@@ -387,6 +562,19 @@ pub(crate) fn resource_owner(
     scope: Option<Tool>,
     project_root: Option<&Path>,
 ) -> Option<Resource> {
+    resource_owner_at_version(path, fs, scope, project_root, true)
+}
+
+fn resource_owner_at_version(
+    path: &Path,
+    fs: &dyn FileSystem,
+    scope: Option<Tool>,
+    project_root: Option<&Path>,
+    versioned: bool,
+) -> Option<Resource> {
+    let skill = path.file_name().and_then(|name| name.to_str()) == Some("SKILL.md");
+    let mut skill_registries = Vec::new();
+    let mut inactive = false;
     if let Some((tool, root, manifest)) = plugin_owner(path, fs, scope) {
         if tool == Tool::Pi {
             if let Some(resource) = pi_resource(
@@ -398,18 +586,39 @@ pub(crate) fn resource_owner(
             ) {
                 return Some(resource);
             }
-        } else {
-            for (field, fallback, resource) in if tool == Tool::Grok {
-                vec![
-                    ("agents", "agents", Resource::GrokAgent),
-                    ("skills", "skills", Resource::GrokSkill),
-                    ("hooks", "hooks/hooks.json", Resource::GrokHooks),
-                    ("mcpServers", ".mcp.json", Resource::GrokMcp),
-                    ("lspServers", ".lsp.json", Resource::GrokLsp),
-                ]
-            } else {
-                vec![("skills", "skills", Resource::AntigravitySkill)]
-            } {
+        } else if tool == Tool::Antigravity && skill {
+            inactive = true;
+            skill_registries.push(root.join("skills.json"));
+            let declared = manifest.get("skills");
+            let custom = declared.and_then(Value::as_str).into_iter().chain(
+                declared
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str),
+            );
+            // The conventional skills folder still loads alongside declared components.
+            for component in std::iter::once("skills").chain(custom) {
+                if skill_entry(
+                    path,
+                    &target(&root, component),
+                    &Value::Null,
+                    &Value::Null,
+                    versioned,
+                    fs,
+                ) == Some(Resource::AntigravitySkill)
+                {
+                    return Some(Resource::AntigravitySkill);
+                }
+            }
+        } else if tool == Tool::Grok {
+            for (field, fallback, resource) in [
+                ("agents", "agents", Resource::GrokAgent),
+                ("skills", "skills", Resource::GrokSkill),
+                ("hooks", "hooks/hooks.json", Resource::GrokHooks),
+                ("mcpServers", ".mcp.json", Resource::GrokMcp),
+                ("lspServers", ".lsp.json", Resource::GrokLsp),
+            ] {
                 let paths: Vec<&str> = match manifest.get(field) {
                     Some(Value::String(value)) => vec![value],
                     Some(Value::Array(values)) => values.iter().filter_map(Value::as_str).collect(),
@@ -418,15 +627,10 @@ pub(crate) fn resource_owner(
                 };
                 for value in paths {
                     let declared = target(&root, value);
-                    let contained = tool != Tool::Grok
-                        || fs
-                            .canonicalize(&declared)
-                            .unwrap_or_else(|_| declared.clone())
-                            .starts_with(
-                                fs.canonicalize(&root).unwrap_or_else(|_| normalized(&root)),
-                            );
-                    let skill =
-                        matches!(resource, Resource::GrokSkill | Resource::AntigravitySkill);
+                    let contained = fs
+                        .canonicalize(&declared)
+                        .unwrap_or_else(|_| declared.clone())
+                        .starts_with(fs.canonicalize(&root).unwrap_or_else(|_| normalized(&root)));
                     let agent = resource != Resource::GrokAgent
                         || path.extension().and_then(|extension| extension.to_str()) == Some("md");
                     let component_file = !matches!(
@@ -437,8 +641,7 @@ pub(crate) fn resource_owner(
                         && agent
                         && component_file
                         && member(path, &root, value, fs)
-                        && (!skill
-                            || path.file_name().and_then(|name| name.to_str()) == Some("SKILL.md"))
+                        && (resource != Resource::GrokSkill || skill)
                     {
                         return Some(resource);
                     }
@@ -475,6 +678,14 @@ pub(crate) fn resource_owner(
                 .map(|folder| root.join(folder).join("rules.json")),
         );
         registries.push(root.join(".gemini/config/rules.json"));
+        if skill {
+            skill_registries.extend(
+                super::AGY_PROJECT_FOLDERS
+                    .iter()
+                    .map(|folder| root.join(folder).join("skills.json")),
+            );
+            skill_registries.push(root.join(".gemini/config/skills.json"));
+        }
     }
     if let Some(home) = std::env::var_os("PI_CODING_AGENT_DIR") {
         settings.push(PathBuf::from(home).join("settings.json"));
@@ -499,5 +710,22 @@ pub(crate) fn resource_owner(
     {
         return Some(Resource::AntigravityRule);
     }
-    None
+    visited.clear();
+    for registry in skill_registries {
+        if visited.insert(registry.clone())
+            && any_manifest_entry(&registry, fs, path.parent(), |base, entry, manifest| {
+                match skill_entry(path, base, entry, manifest, versioned, fs) {
+                    Some(Resource::AntigravitySkill) => true,
+                    Some(Resource::InactiveAntigravitySkill) => {
+                        inactive = true;
+                        false
+                    }
+                    _ => false,
+                }
+            })
+        {
+            return Some(Resource::AntigravitySkill);
+        }
+    }
+    inactive.then_some(Resource::InactiveAntigravitySkill)
 }

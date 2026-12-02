@@ -903,9 +903,10 @@
           "https://agentskills.io/client-implementation/adding-skills-support",
           "https://code.claude.com/docs/en/skills",
           "https://kiro.dev/docs/skills/",
-          "https://github.com/google-gemini/gemini-cli/blob/v0.66.0/packages/core/src/skills/skillLoader.ts"
+          "https://github.com/google-gemini/gemini-cli/blob/v0.66.0/packages/core/src/skills/skillLoader.ts",
+          "https://kiro.dev/changelog/cli/3-7/#patch-3-7-1"
         ],
-        "verified_on": "2026-10-29",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "spec_revision": "1.0"
         },
@@ -5879,9 +5880,10 @@
           "https://developers.openai.com/codex/enterprise/managed-configuration",
           "https://github.com/openai/codex/blob/rust-v0.154.0/codex-rs/core/config.schema.json",
           "https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/core/config.schema.json",
-          "https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json"
+          "https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json"
         ],
-        "verified_on": "2026-11-25",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "codex"
         },
@@ -6057,9 +6059,10 @@
           "https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/core/config.schema.json",
           "https://github.com/openai/codex/blob/rust-v0.170.0/codex-rs/core/config.schema.json",
           "https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/core/config.schema.json",
-          "https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json"
+          "https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json"
         ],
-        "verified_on": "2026-11-25",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "codex"
         },
@@ -7773,9 +7776,10 @@
         "source_urls": [
           "https://learn.chatgpt.com/docs/hooks",
           "https://github.com/openai/codex/blob/main/codex-rs/config/src/hook_config.rs",
-          "https://github.com/openai/codex/blob/main/codex-rs/hooks/src/engine/discovery.rs"
+          "https://github.com/openai/codex/blob/main/codex-rs/hooks/src/engine/discovery.rs",
+          "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/protocol/src/hooks.rs"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "codex"
         },
@@ -7831,9 +7835,10 @@
         "source_urls": [
           "https://learn.chatgpt.com/docs/hooks",
           "https://github.com/openai/codex/blob/main/codex-rs/config/src/hook_config.rs",
-          "https://github.com/openai/codex/blob/main/codex-rs/hooks/src/engine/discovery.rs"
+          "https://github.com/openai/codex/blob/main/codex-rs/hooks/src/engine/discovery.rs",
+          "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/hooks/src/engine/discovery.rs"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "codex"
         },
@@ -14441,9 +14446,11 @@
         "source_urls": [
           "https://kiro.dev/docs/powers/create/",
           "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-          "https://github.com/kirodotdev/powers/blob/e974b7be3c5d83b0b1cd6e3fa71a9a04196803e0/power-builder/skills/migrate-plugin/SKILL.md"
+          "https://github.com/kirodotdev/powers/blob/e974b7be3c5d83b0b1cd6e3fa71a9a04196803e0/power-builder/skills/migrate-plugin/SKILL.md",
+          "https://kiro.dev/changelog/cli/3-7/",
+          "https://www.rfc-editor.org/rfc/rfc9110.html#section-5.1"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "kiro",
           "spec_revision": "Kiro V3 engine (opt-in from CLI 2.8.0, default from CLI 3.0)"
@@ -14580,9 +14587,10 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://kiro.dev/docs/powers/",
-          "https://kiro.dev/docs/powers/installation/"
+          "https://kiro.dev/docs/powers/installation/",
+          "https://kiro.dev/changelog/cli/3-7/#patch-3-7-1"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "kiro"
         },

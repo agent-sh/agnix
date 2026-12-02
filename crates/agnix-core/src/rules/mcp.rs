@@ -1206,7 +1206,7 @@ fn validate_duplicate_tool_names(
 }
 
 /// HTTP field-name token characters (RFC 9110 `tchar`).
-fn is_http_token(value: &str) -> bool {
+pub(super) fn is_http_token(value: &str) -> bool {
     !value.is_empty()
         && value.bytes().all(|b| {
             b.is_ascii_alphanumeric()

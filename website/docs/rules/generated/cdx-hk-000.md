@@ -13,7 +13,7 @@ keywords: ["CDX-HK-000", "codex hooks file fails to load", "codex cli", "validat
 - **Category**: `Codex CLI`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-02`
 
 ## Applicability
 
@@ -26,6 +26,7 @@ keywords: ["CDX-HK-000", "codex hooks file fails to load", "codex cli", "validat
 - https://learn.chatgpt.com/docs/hooks
 - https://github.com/openai/codex/blob/main/codex-rs/config/src/hook_config.rs
 - https://github.com/openai/codex/blob/main/codex-rs/hooks/src/engine/discovery.rs
+- https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/protocol/src/hooks.rs
 
 ## Test Coverage Metadata
 

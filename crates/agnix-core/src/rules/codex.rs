@@ -167,6 +167,28 @@ const SKILLS_MAX_CONTEXT_TOKENS_CAP: u64 = 10_000;
 
 const VALID_WINDOWS_SANDBOX_VALUES: &[&str] = &["elevated", "unelevated"];
 
+pub(super) fn pinned_codex_version(config: &PerFileLintConfig<'_>) -> Option<semver::Version> {
+    let pin = config.tool_versions().codex.as_deref()?.trim();
+    semver::Version::parse(
+        pin.strip_prefix("rust-v")
+            .unwrap_or(pin)
+            .trim_start_matches('v'),
+    )
+    .ok()
+}
+
+fn known_feature(key: &str, config: &PerFileLintConfig<'_>) -> bool {
+    match key {
+        "daemon_updates" => {
+            pinned_codex_version(config).is_none_or(|v| v >= semver::Version::new(0, 173, 0))
+        }
+        "hosted_search_policy" => pinned_codex_version(config).is_some_and(|v| {
+            v >= semver::Version::new(0, 168, 0) && v < semver::Version::new(0, 173, 0)
+        }),
+        _ => KNOWN_FEATURE_KEYS.contains(&key),
+    }
+}
+
 const KNOWN_FEATURE_KEYS: &[&str] = &[
     "app_server_websocket_compression",
     "apply_patch_freeform",
@@ -424,7 +446,6 @@ const KNOWN_FEATURE_KEYS: &[&str] = &[
     "gateway_setup_wizard",
     "guardian_denial_reconsideration",
     "guardian_include_additional_context",
-    "hosted_search_policy",
     "image_generation_animation",
     "mcp_lazy_stdio_startup",
     "tui_workspace",
@@ -1436,7 +1457,7 @@ fn validate_codex_config_rules(
             .is_some_and(|ext| ext.eq_ignore_ascii_case("toml"));
         let skip_top_level = is_toml && config.is_rule_enabled("CDX-004");
         let cdx_cfg_028_active = config.is_rule_enabled("CDX-CFG-028");
-        for path_key in collect_unknown_codex_keys(&root, cdx_cfg_028_active) {
+        for path_key in collect_unknown_codex_keys(&root, cdx_cfg_028_active, config) {
             if skip_top_level && !path_key.contains('.') {
                 continue;
             }
@@ -1653,7 +1674,7 @@ fn validate_codex_config_rules(
     {
         if let Some(features_obj) = features.as_object() {
             for feature_name in features_obj.keys() {
-                if !KNOWN_FEATURE_KEYS.contains(&feature_name.as_str()) {
+                if !known_feature(feature_name, config) {
                     diagnostics.push(
                         Diagnostic::warning(
                             path.to_path_buf(),
@@ -2756,7 +2777,11 @@ fn value_at_path<'a>(root: &'a Value, path: &[&str]) -> Option<&'a Value> {
 /// is suppressed here because CDX-CFG-028 emits a more specific diagnostic.
 /// When the user has disabled CDX-CFG-028, fall back to reporting it via the
 /// generic unknown-key path so the field doesn't silently pass.
-fn collect_unknown_codex_keys(root: &Value, cdx_cfg_028_active: bool) -> Vec<String> {
+fn collect_unknown_codex_keys(
+    root: &Value,
+    cdx_cfg_028_active: bool,
+    config: &PerFileLintConfig<'_>,
+) -> Vec<String> {
     let mut unknown = Vec::new();
     let Some(root_obj) = root.as_object() else {
         return unknown;
@@ -2772,7 +2797,7 @@ fn collect_unknown_codex_keys(root: &Value, cdx_cfg_028_active: bool) -> Vec<Str
 
     if let Some(features) = root_obj.get("features").and_then(Value::as_object) {
         for key in features.keys() {
-            if !KNOWN_FEATURE_KEYS.contains(&key.as_str()) {
+            if !known_feature(key, config) {
                 unknown.push(format!("features.{key}"));
             }
         }

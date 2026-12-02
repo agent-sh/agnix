@@ -13,7 +13,7 @@ keywords: ["KR-MCP-014", "invalid agent plugins mcp server entry", "kiro mcp", "
 - **Category**: `Kiro MCP`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-02`
 
 ## Applicability
 
@@ -26,6 +26,8 @@ keywords: ["KR-MCP-014", "invalid agent plugins mcp server entry", "kiro mcp", "
 - https://kiro.dev/docs/powers/create/
 - https://agent-plugins.org/schemas/1.0.0/mcp.schema.json
 - https://github.com/kirodotdev/powers/blob/e974b7be3c5d83b0b1cd6e3fa71a9a04196803e0/power-builder/skills/migrate-plugin/SKILL.md
+- https://kiro.dev/changelog/cli/3-7/
+- https://www.rfc-editor.org/rfc/rfc9110.html#section-5.1
 
 ## Test Coverage Metadata
 

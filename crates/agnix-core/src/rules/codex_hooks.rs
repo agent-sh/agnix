@@ -659,6 +659,41 @@ fn check_handler(
             );
         }
     };
+    if matches!(kind, "command" | "mcp_tool")
+        && let Some(policy) = handler.get("onFailure").filter(|value| !value.is_null())
+    {
+        // Older loaders ignore the unknown field. In 0.173.0 it became a
+        // typed optional enum, so an invalid value rejects the entire layer.
+        let pin = super::codex::pinned_codex_version(config);
+        if pin.is_none_or(|version| version >= semver::Version::new(0, 173, 0)) {
+            let path = field_path("onFailure");
+            match policy.as_str() {
+                Some("continue") => {}
+                Some("block") => {
+                    let asynchronous = kind == "command"
+                        && handler.get("async").and_then(Value::as_bool) == Some(true);
+                    if asynchronous
+                        || (event == "SessionEnd" && kind == "command")
+                        || matches!(event, "PreModelRequest" | "PostModelRequest")
+                    {
+                        skipped(
+                            t!("rules.cdx_hk_002.blocking_failure_policy", event = event)
+                                .to_string(),
+                            diagnostics,
+                            &path,
+                        );
+                    }
+                }
+                _ => push_skip(
+                    check,
+                    config,
+                    &path,
+                    t!("rules.cdx_hk_000.invalid_failure_policy").to_string(),
+                    diagnostics,
+                ),
+            }
+        }
+    }
     match kind {
         "command" => {
             let command = match handler.get("command") {
@@ -1001,6 +1036,38 @@ mod tests {
         let mut rules: Vec<&str> = diagnostics.iter().map(|d| d.rule.as_str()).collect();
         rules.sort_unstable();
         rules
+    }
+
+    #[test]
+    fn failure_policy_follows_the_pinned_codex_loader() {
+        let validate = |event: &str, handler: Value, version: Option<&str>| {
+            let mut config = LintConfig::default();
+            config.tool_versions_mut().codex = version.map(str::to_owned);
+            let doc = serde_json::json!({"hooks": {event: [{"hooks": [handler]}]}});
+            CodexHooksValidator.validate(Path::new(".codex/hooks.json"), &doc.to_string(), &config)
+        };
+        let mut command =
+            serde_json::json!({"type":"command", "command":"test", "onFailure":"unexpected"});
+        assert_eq!(
+            rules(&validate("PreToolUse", command.clone(), None)),
+            ["CDX-HK-000"]
+        );
+        assert!(validate("PreToolUse", command.clone(), Some("0.172.0")).is_empty());
+        command["onFailure"] = serde_json::json!("block");
+        assert!(validate("PreToolUse", command.clone(), Some("0.173.0")).is_empty());
+        assert_eq!(
+            rules(&validate("PostModelRequest", command.clone(), None)),
+            ["CDX-HK-002"]
+        );
+        command["async"] = serde_json::json!(true);
+        assert_eq!(
+            rules(&validate("PreToolUse", command.clone(), None)),
+            ["CDX-HK-002"]
+        );
+        command["onFailure"] = serde_json::json!("continue");
+        assert!(validate("PreToolUse", command, None).is_empty());
+        let mcp = serde_json::json!({"type":"mcp_tool","server":"example","tool":"check","onFailure":true});
+        assert_eq!(rules(&validate("Stop", mcp, None)), ["CDX-HK-000"]);
     }
 
     #[test]

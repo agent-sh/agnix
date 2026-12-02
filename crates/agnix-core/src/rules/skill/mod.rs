@@ -673,16 +673,33 @@ impl<'a> ValidationContext<'a> {
                 }
                 Err(e) => {
                     if self.config.is_rule_enabled("AS-016") {
-                        self.diagnostics.push(
+                        let recovers_yaml = self.client == SkillClient::Kiro
+                            && (self.config.get_kiro_version().is_none()
+                                || !crate::rules::kiro_engine::kiro_cli_below(
+                                    self.config,
+                                    (3, 7, 1),
+                                ))
+                            && serde_yaml::from_str::<serde_yaml::Value>(&self.parts.frontmatter)
+                                .is_err();
+                        let diagnostic = if recovers_yaml {
+                            Diagnostic::warning(
+                                self.path.to_path_buf(),
+                                frontmatter_line,
+                                frontmatter_col,
+                                "AS-016",
+                                t!("rules.as_016.kiro_recovers_yaml", error = e.as_str()),
+                            )
+                        } else {
                             Diagnostic::error(
                                 self.path.to_path_buf(),
                                 frontmatter_line,
                                 frontmatter_col,
                                 "AS-016",
-                                t!("rules.as_016.message", error = e.to_string()),
+                                t!("rules.as_016.message", error = e.as_str()),
                             )
-                            .with_suggestion(t!("rules.as_016.suggestion")),
-                        );
+                        };
+                        self.diagnostics
+                            .push(diagnostic.with_suggestion(t!("rules.as_016.suggestion")));
                     }
                 }
             }

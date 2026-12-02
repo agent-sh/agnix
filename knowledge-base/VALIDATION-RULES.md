@@ -203,6 +203,7 @@ Rules are active by default. Deprecated rules should include `status`, `deprecat
 ### AS-016 [HIGH] Skill Parse Error
 **Requirement**: SKILL.md frontmatter MUST be valid YAML and match the Agent Skills field types ("The most common issue is unquoted values containing colons"). `metadata` is "A map from string keys to string values" in the spec. Claude Code takes "Free-form YAML map" metadata, and the Kiro V3 engine checks only that `metadata` is an object, so non-string metadata values are not reported for Claude Code and Kiro skills.
 **Detection**: YAML syntax or typed-frontmatter parse error, including non-string `metadata` keys or values for clients other than Claude Code and Kiro. Gemini CLI 0.66 skill delimiters may carry trailing spaces or tabs; preserve source offsets when extracting that frontmatter. Other clients retain their existing delimiter parsing.
+Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix reports that syntax error as a warning for Kiro. Invalid typed metadata, earlier Kiro pins and other clients keep their existing severity.
 **Fix**: Fix YAML syntax errors and use string keys and values in `metadata`
 **Source**: agentskills.io/specification, agentskills.io/client-implementation/adding-skills-support, code.claude.com/docs/en/skills, kiro.dev/docs/skills
 
@@ -3621,6 +3622,7 @@ Rules for Gemini agent markdown files at `.gemini/agents/*.md` (project and `~/.
 **0.172 schema refresh**: Accept `approvals_reviewer` under `apps.<id>.tools.<tool>` (CDX-CFG-024) and the feature names listed under CDX-CFG-011. Source: [tagged configuration schema](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json).
 **Requirement**: Codex config keys SHOULD match the official schema at top-level and known nested sections (`features`, `tui`, `shell_environment_policy`, `mcp_servers`, `apps`)
 **Detection**: Parse `.codex/config.toml|json|yaml`, compare observed keys against allowlists, and report unknown keys
+Codex 0.173.0 adds `features.daemon_updates` and removes `features.hosted_search_policy`. Pins from 0.168.0 through 0.172.0 accept `hosted_search_policy`.
 **Fix**: No auto-fix (remove or rename unsupported fields)
 **Source**: developers.openai.com/codex/config-reference, developers.openai.com/codex/config-schema.json
 
@@ -3662,6 +3664,7 @@ Rules for Gemini agent markdown files at `.gemini/agents/*.md` (project and `~/.
 **0.172 schema refresh**: Accept the two `[features]` flags added by the tagged rust-v0.172.0 schema and not named in release notes: `connector_tool_result_passthrough` and `realtime_frames_local`. The same release deprecates `code_mode_host_grpc` ("Code Mode now uses gRPC for all host connections. The `code_mode_host_grpc` setting is deprecated"); the key stays in the schema, so it remains accepted. Diffed against the rust-v0.171.0 set pinned on 2026-11-20. Source: [tagged configuration schema](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json).
 **Requirement**: Keys under `[features]` SHOULD use known Codex feature flag names; `non_prefixed_mcp_tool_names` MUST be a boolean or an object with optional boolean `enabled` and string-array `server_names`
 **Detection**: Parse config, report unknown keys under `features`, and validate the structured `non_prefixed_mcp_tool_names` value
+The 0.173.0 feature schema recognizes `daemon_updates` and retires `hosted_search_policy`, which was supported from 0.168.0 through 0.172.0.
 **Fix**: No auto-fix (remove unsupported flags or rename)
 **Source**: developers.openai.com/codex/config-reference, github.com/openai/codex (codex-rs/core/config.schema.json @ rust-v0.146.0)
 
@@ -4081,6 +4084,7 @@ Validates Codex's admin-written managed `requirements.toml` (system location: `/
 ### CDX-HK-000 [HIGH] Codex Hooks File Fails to Load
 **Requirement**: A Codex hooks file MUST deserialize, or Codex skips every hook in it. `hooks.json` is `HooksFile` with `deny_unknown_fields` (only `description` and `hooks` at the top), and every handler is a tagged `command`, `mcp_tool`, `prompt` or `agent` entry; a type error anywhere fails the whole file ("failed to parse hooks config"). An invalid inline `[hooks]` table drops all inline hooks of that config layer ("failed to parse TOML hooks").
 **Detection**: Error for invalid JSON in `.codex/hooks.json` (plain JSON: no comments or trailing commas), an unknown top-level key, a non-object `hooks`, an event value that is not an array, a matcher group or handler of the wrong type, a handler without `type` or with an unknown type, a `command` handler without a string `command`, an `mcp_tool` handler without string `server` and `tool`, and `timeout` / `additionalContextLimit` that are not non-negative integers. Also run on inline `[hooks]` in `.codex/config.toml` and managed `requirements.toml`, and on a Codex plugin's default `hooks/hooks.json` (when the plugin has `.codex-plugin/plugin.json` and its manifest does not replace the default hooks path).
+Starting with Codex 0.173.0, a non-null `onFailure` on a command or MCP tool handler must be `continue` or `block`. An invalid value rejects the hook layer.
 **Fix**: No auto-fix
 **Source**: learn.chatgpt.com/docs/hooks; openai/codex codex-rs/config/src/hook_config.rs and codex-rs/hooks/src/engine/discovery.rs (main, 2026-10-17)
 
@@ -4095,6 +4099,7 @@ Validates Codex's admin-written managed `requirements.toml` (system location: `/
 ### CDX-HK-002 [MEDIUM] Codex Hook Handler Skipped
 **Requirement**: Hook handlers MUST be ones Codex runs: "`command` and `mcp_tool` handlers are supported. `prompt` and `agent` handlers are parsed but skipped." and "`SessionEnd` doesn't support MCP tool hooks." Codex also skips a handler with an empty command or an empty MCP server or tool name, and a whole matcher group whose regex does not compile.
 **Detection**: Warning at `type` for prompt and agent handlers and for an `mcp_tool` handler on SessionEnd; at `command` for a blank command; at the handler for a blank `server` or `tool`; at `matcher` for an invalid regex on an event whose matcher Codex compiles (not UserPromptSubmit, Stop or Interrupt). In a plugin hooks file shared with Claude Code (the plugin also has `.claude-plugin/plugin.json`), prompt and agent handlers are not reported, since Claude Code runs them.
+Codex 0.173.0 and later skips a handler that requests `onFailure: "block"` on an asynchronous command or on `SessionEnd`, `PreModelRequest` or `PostModelRequest`.
 **Fix**: No auto-fix (use a command or mcp_tool handler)
 **Source**: learn.chatgpt.com/docs/hooks; openai/codex codex-rs/hooks/src/engine/discovery.rs
 
@@ -4424,6 +4429,7 @@ Windsurf is now documented as Devin Desktop (docs.windsurf.com redirects to docs
 ### KR-PW-004 [MEDIUM] Adjacent Power mcp.json Kiro Cannot Use
 **Requirement**: A legacy power's adjacent `mcp.json` MUST be strict JSON (Kiro reads it with JSON.parse; otherwise it skips the whole power) and SHOULD define an `mcpServers` object
 **Detection**: Error: the adjacent `mcp.json` is unreadable or not valid JSON (comments and trailing commas included). Warning: `mcpServers` is missing or not an object. Server contents are left to the MCP rules.
+Kiro CLI 3.7.1 and later skips an adjacent `mcp.json` symlink whose target lies outside the Power directory. Agnix reports the skipped file and validates links to files inside the Power directory.
 **Fix**: Fix the JSON; use an `mcpServers` object keyed by server name
 **Source**: kiro.dev/docs/powers/, kiro.dev/docs/powers/installation
 
@@ -4931,7 +4937,7 @@ Kiro reads MCP servers from `~/.kiro/settings/mcp.json` and `<workspace>/.kiro/s
 <a id="kr-mcp-014"></a>
 ### KR-MCP-014 [HIGH] Invalid Agent Plugins MCP Server Entry
 **Requirement**: Each Agent Plugins server MUST set `type` to `stdio`, `streamable-http` or `sse`. A stdio server takes only `type`, `command` (a bare executable name or a `./` path inside the power), `args`, `env` (no `PLUGIN_ROOT` / `PLUGIN_DATA`) and `cwd` (starting with `./`, `${PLUGIN_ROOT}` or `${PLUGIN_DATA}`, without `..`). A remote server takes only `type`, `url` (http or https, https for a non-local host, no user info or fragment) and `headers` (strings, no names differing only in case). Kiro-specific fields such as `disabled`, `autoApprove` and `disabledTools` are not part of the format.
-**Detection**: Error on the first reason the loader skips the server.
+**Detection**: Error on the first reason the loader skips the server. For Kiro CLI 3.7.1 and newer, this includes HTTP field names outside the token grammar and field values with control characters other than a tab. The check reports the affected server entry independently.
 **Fix**: No auto-fix - follow the Agent Plugins MCP schema.
 **Source**: kiro.dev/docs/powers/create, agent-plugins.org/schemas/1.0.0/mcp.schema.json, github.com/kirodotdev/powers power-builder migrate-plugin
 

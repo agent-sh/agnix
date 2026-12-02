@@ -13,11 +13,21 @@ class KiroReleases(HTMLParser):
     def __init__(self):
         super().__init__()
         self.versions = set()
+        self.span = None
+        self.version_badge = False
+        self.pending_version = None
 
     def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == 'span':
+            self.span = []
+            self.version_badge = 'bg-surface-raised' in (attrs.get('class') or '').split()
+            return
+        self.pending_version = None
+        self.span = None
         if tag != 'a':
             return
-        href = dict(attrs).get('href', '')
+        href = attrs.get('href') or ''
         url = urlsplit(href)
         if url.netloc and url.netloc != 'kiro.dev':
             return
@@ -31,6 +41,25 @@ class KiroReleases(HTMLParser):
             patched = tuple(map(int, patch.groups()))
             if patched[:2] == version[:2]:
                 self.versions.add(patched)
+
+    def handle_data(self, data):
+        if self.span is not None:
+            self.span.append(data)
+        elif data.strip():
+            self.pending_version = None
+
+    def handle_endtag(self, tag):
+        if tag == 'span' and self.span is not None:
+            label = ''.join(self.span).strip()
+            # Named release URLs carry no version. The release card puts its
+            # stable version badge directly beside the product label.
+            if label == 'CLI' and self.pending_version:
+                self.versions.add(self.pending_version)
+            version = re.fullmatch(r'(\d+)\.(\d+)\.(\d+)', label) if self.version_badge else None
+            self.pending_version = tuple(map(int, version.groups())) if version else None
+        else:
+            self.pending_version = None
+        self.span = None
 
 
 def extract(kind, content):

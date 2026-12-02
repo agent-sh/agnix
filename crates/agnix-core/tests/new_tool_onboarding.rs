@@ -1464,6 +1464,155 @@ fn agy_owned(root: &Path, files: &[(&str, &str)], project: &Path, checks: &[&str
 const NO_FRONTMATTER: &str = "Missing native frontmatter.\n";
 
 #[test]
+fn antigravity_versioned_skill_discovery_preserves_authored_skill_checks() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let project = root.join("project");
+    let store = project.join("team");
+    let plugin = project.join(".agents/plugins/review");
+    for dir in [&store, &plugin.join("versions")] {
+        for name in ["1.9.0", "1.10.0"] {
+            let folder = dir.join(name);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join("SKILL.md"), "---\nlicense: MIT\n---\nBody\n").unwrap();
+        }
+    }
+    std::fs::write(
+        project.join(".agents/skills.json"),
+        r#"{"entries":[{"path":"team"}]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        plugin.join("plugin.json"),
+        r#"{"name":"review","skills":["versions"]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        plugin.join("versions/channels.json"),
+        r#"{"stable":"1.9.0"}"#,
+    )
+    .unwrap();
+
+    let registry = ValidatorRegistry::with_defaults();
+    for (pin, active) in [
+        ("1.5.20", [true, true, true, true]),
+        ("1.5.21", [false, true, true, false]),
+        ("1.5.22", [false, true, true, false]),
+    ] {
+        let mut config = LintConfig::default();
+        config.set_root_dir(project.clone());
+        config.tool_versions_mut().antigravity = Some(pin.into());
+        for (path, active) in [
+            store.join("1.9.0/SKILL.md"),
+            store.join("1.10.0/SKILL.md"),
+            plugin.join("versions/1.9.0/SKILL.md"),
+            plugin.join("versions/1.10.0/SKILL.md"),
+        ]
+        .into_iter()
+        .zip(active)
+        {
+            let diagnostics =
+                validate_content(&path, "---\nlicense: MIT\n---\nBody\n", &config, &registry);
+            let has = |id| diagnostics.iter().any(|d| d.rule == id);
+            assert!(has("AS-003"), "authored skill at {path:?}: {diagnostics:?}");
+            assert_eq!(!has("AS-002"), active, "{pin} {path:?}: {diagnostics:?}");
+        }
+    }
+}
+
+#[test]
+fn antigravity_singular_manifest_and_plugin_select_real_skill_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let plugin = root.join(".agent/plugins/review");
+    let content = "---\nlicense: MIT\n---\nBody\n";
+    let checks = [
+        ("shared/1.9.0", true),
+        ("shared/1.10.0", false),
+        (".agent/shared/1.9.0", false),
+        (".agent/plugins/review/skills/default", true),
+        (".agent/plugins/review/skills/nested/2.0.0", false),
+        (".agent/plugins/review/alternate/1.9.0", true),
+        (".agent/plugins/review/alternate/1.10.0", true),
+        (".agent/plugins/review/alternate/stable", true),
+        (".agent/plugins/review/candidate/v1.1.0-rc.2", false),
+        (".agent/plugins/review/candidate/v1.1.0-rc.10", true),
+        (".agent/plugins/review/extra/a", true),
+        (".agent/plugins/review/extra/b", false),
+    ];
+    for (dir, _) in checks {
+        let dir = root.join(dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("SKILL.md"), content).unwrap();
+    }
+    std::fs::write(
+        root.join(".agent/skills.json"),
+        r#"{"entries":[{"path":"shared","include_only":["1.9.0"]}]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        plugin.join("plugin.json"),
+        r#"{"name":"review","skills":["alternate","candidate"]}"#,
+    )
+    .unwrap();
+    std::fs::create_dir_all(plugin.join("registries")).unwrap();
+    std::fs::write(
+        plugin.join("skills.json"),
+        r#"{"inherits":[{"path":"registries/skills.json","exclude":["b"]}]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        plugin.join("registries/skills.json"),
+        r#"{"entries":[{"path":"extra"}]}"#,
+    )
+    .unwrap();
+    let mut config = LintConfig::default();
+    config.set_root_dir(root.to_path_buf());
+    for (dir, active) in checks {
+        let path = root.join(dir).join("SKILL.md");
+        let result = agnix_core::validate_file(&path, &config).unwrap();
+        let agnix_core::ValidationOutcome::Success(diagnostics) = result else {
+            panic!("authored SKILL.md must be linted: {path:?}");
+        };
+        assert!(diagnostics.iter().any(|d| d.rule == "AS-003"), "{path:?}");
+        assert_eq!(
+            !diagnostics.iter().any(|d| d.rule == "AS-002"),
+            active,
+            "{path:?}: {diagnostics:?}"
+        );
+    }
+}
+
+#[test]
+fn antigravity_personal_gemini_skills_keep_the_other_readers() {
+    let home = dirs::home_dir().unwrap();
+    let registry = ValidatorRegistry::with_defaults();
+    let content = "---\ndescription: Review a change.\n---\nRead the changes.";
+    for (tools, relative, needs_name) in [
+        ("antigravity", ".gemini/skills/review/SKILL.md", false),
+        ("antigravity", ".gemini/skills/review/1.2.3/SKILL.md", true),
+        ("gemini-cli", ".gemini/skills/review/SKILL.md", true),
+        (
+            "antigravity",
+            "project/.gemini/skills/review/SKILL.md",
+            true,
+        ),
+    ] {
+        let config = LintConfig::builder()
+            .tools(vec![tools.to_owned()])
+            .fs(std::sync::Arc::new(agnix_core::MockFileSystem::new()))
+            .build()
+            .unwrap();
+        let diagnostics = validate_content(&home.join(relative), content, &config, &registry);
+        assert_eq!(
+            diagnostics.iter().any(|d| d.rule == "AS-002"),
+            needs_name,
+            "{tools} {relative}: {diagnostics:?}"
+        );
+    }
+}
+
+#[test]
 fn antigravity_registry_docs_example_names_a_nested_rule() {
     // Customization discovery: `"include_only": ["security/api-keys.md"]` loads
     // the nested rule; the rules page example uses `"path": ".agents/rules"`.

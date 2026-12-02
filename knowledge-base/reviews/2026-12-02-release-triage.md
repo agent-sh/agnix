@@ -60,9 +60,29 @@ The repository stores no copy of the Cursor pages, so the previous content comes
 
 The five S-tier Claude Code pages (hooks, memory, skills, plugins-reference, sub-agents) have also drifted since their 2026-11-29 baseline; the S-tier sentinel runs on Sundays and has not reported them. The hooks, memory and plugins pages were read for the release triage above (hooks: wording changes to the `if` and `timeout` rows, `TeammateIdle` added to the exit-2 missing-script list, `ok: true` semantics for permission and agent hooks; memory: one paragraph split; plugins: the `network` row and the `shutdownTimeout` default). Their baselines are not refreshed here because the other rules those pages back were not re-verified in this review; the next S-tier report covers them.
 
+## Codex CLI 0.173.0 (#1924)
+
+`onFailure` is an optional enum on command and MCP tool handlers. CDX-HK-000 reports values outside `continue` and `block`. CDX-HK-002 reports `block` on an asynchronous command or on `SessionEnd`, `PreModelRequest` or `PostModelRequest`. These checks apply to 0.173.0 and later. The previous loader ignored the field. The JSON, inline TOML and plugin hook paths share the handler validator. [Tagged handler definitions](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/protocol/src/hooks.rs) and [loader](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/hooks/src/engine/discovery.rs).
+
+The tagged configuration schema adds `features.daemon_updates` and removes `features.hosted_search_policy`. The latter appeared in 0.168.0 and remained available through 0.172.0. CDX-CFG-006 and CDX-CFG-011 now check those names against the pin. Managed requirements already accept boolean feature constraints. The upstream removal of `tools.client_search_provider` affects a nested tools field outside the current allowlist checks. OAuth discovery when `config_server.oauth` is absent and MCP connection reuse are runtime defaults. [0.172.0 schema](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json), [0.173.0 schema](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json) and [release notes](https://github.com/openai/codex/releases/tag/rust-v0.173.0).
+
+## Kiro CLI 3.7.0 through 3.8.0 (#1925)
+
+The upstream release card displays 3.8.0 alongside its CLI label. The article URL contains a descriptive title. Running the old watcher on that page returned 3.7.1. The corrected watcher reads the release badge as well as numeric article and patch links. [3.8.0 release](https://kiro.dev/changelog/cli/memory-sync-in-kiro-cli/).
+
+Kiro 3.7.0 lets `UserPromptSubmit` command hooks block a prompt and discovers skills supplied by MCP servers. Agnix already accepts this trigger, command action and namespaced skill match strings. It validates hook declarations without running commands or enumerating a server's skill catalog. The 3.7.1 patch loads skills with malformed YAML frontmatter. AS-016 warns for affected Kiro skills, while typed metadata mistakes and earlier pins retain their existing diagnostics. The patch also skips external symlink targets in a Power. KR-PW-004 now identifies an adjacent MCP manifest link that Kiro skips and reads valid manifests linked inside the Power. KR-MCP-014 now diagnoses invalid HTTP field names and control characters in values for the affected HTTP or SSE server. A valid sibling still loads. [3.7 release and patch notes](https://kiro.dev/changelog/cli/3-7/).
+
+The 3.7 sandbox file modes are a `sandbox.json` contract. Cross-device memory in 3.8 uses account settings and, for organizations, an administrative policy. Neither changes the fields validated in `.kiro/settings/cli.json`. [Sandbox documentation](https://kiro.dev/docs/sandbox/) and [memory release notes](https://kiro.dev/changelog/cli/memory-sync-in-kiro-cli/).
+
+## #1923 Antigravity CLI 1.5.21 and 1.5.22
+
+Matched offline runs of `agy plugin list --json` on 1.5.20 and 1.5.22 show how a registered directory containing several releases changed. With `1.9.0` and `1.10.0` present, the newer CLI loads `1.10.0`. A `channels.json` entry that maps `stable` to `1.9.0` selects that version. A skill at the package root takes precedence. A skill-bearing sibling with an unversioned name makes the directory an ordinary collection. Both versions scan implicit skill roots one level deep. A registered skill path in `skills.json` or in a plugin can reach a deeper collection. Agnix uses the configured CLI version to determine which files receive Antigravity-specific diagnostics. Generic Agent Skills validation still applies to every authored file. When a Bazel file, textproto channel definition or ambiguous symlink prevents static resolution, agnix retains every candidate.
+
+The 1.5.21 and 1.5.22 `PostToolUse` changes affect the payload exchanged when a hook runs. The CLI supports replacement results and additional context and supplies the root conversation ID and original result. The hook manifest continues to use its existing fields. [Official CLI changelog command](https://antigravity.google/docs/cli/commands/changelog).
+
 ## Not done
 
-- The other new markers the live poll reports (Antigravity CLI 1.5.22, Codex CLI rust-v0.173.0, Gemini CLI v0.72.0, Kiro CLI 3.7.1) have no watcher issue yet and are left for their own issues.
+- The first poll also reported Gemini CLI v0.72.0.
 - The Grok release feed (`https://x.ai/changelog/build/rss.xml`) returned no release to `grok-build-rss` in the live poll; the watcher will report it as an error. Out of scope here.
 - The REVIEW.md rule proposal above.
 

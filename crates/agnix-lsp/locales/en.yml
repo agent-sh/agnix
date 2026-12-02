@@ -407,6 +407,7 @@ rules:
     message: Skill directory exceeds the Claude API 30MB upload limit (%{size} bytes); local Claude Code has no documented size limit
     suggestion: Remove large assets or split the skill into smaller parts
   as_016:
+    kiro_recovers_yaml: "Kiro CLI 3.7.1+ can load this skill despite invalid frontmatter YAML: %{error}"
     message: 'Failed to parse SKILL.md: %{error}'
     suggestion: Check YAML frontmatter syntax -- ensure proper indentation, colon spacing, and matching quotes
   as_017:
@@ -2014,6 +2015,8 @@ rules:
     message: POWER.md body is empty
     suggestion: Add onboarding/workflow/reference guidance to POWER.md body
   kr_pw_004:
+    outside: "Kiro CLI 3.7.1+ skips this MCP manifest because its symlink points outside the power directory"
+    keep_inside: "Keep the MCP manifest and its symlink target inside the power directory"
     message: "Adjacent power mcp.json has no mcpServers object, so Kiro registers no MCP servers for this power"
     suggestion: "Put the servers in an mcpServers object keyed by server name"
   kr_pw_004_parse:
@@ -2128,6 +2131,7 @@ rules:
       url_fragment: "url must not contain a fragment"
       url_insecure: "a url to a host that is not local must use https"
       headers: "headers must be an object of strings with no names that differ only in case"
+      header_syntax: "HTTP header names must be tokens and values may contain no control character other than a tab"
   kr_mcp_015:
     message: "Kiro MCP server '%{server}' auto-approves every tool with autoApprove [\"*\"]; Kiro advises auto-approving only trusted, read-only tools with limited scope"
     suggestion: "List the specific tool names to auto-approve (Kiro CLI V3 ignores autoApprove and approves MCP tools through permission rules)"
@@ -2345,6 +2349,7 @@ rules:
     suggestion: Extend :read-only, :workspace or a named profile without cycles
     fix: "Use the built-in profile %{value}"
   cdx_hk_000:
+    invalid_failure_policy: 'onFailure must be "continue" or "block"'
     message: "%{reason}; Codex cannot load %{scope} and skips every hook in it"
     scope_file: this hooks file
     scope_inline: the inline [hooks] table of this layer
@@ -2362,6 +2367,7 @@ rules:
     zero: "%{event} hook timeout 0 is raised to 1 second; Codex timeouts are seconds and there is no 'no timeout' value"
     suggestion: Use a timeout in whole seconds (SessionEnd and Interrupt allow 1-3; omit timeout for the 600-second default)
   cdx_hk_002:
+    blocking_failure_policy: 'Codex skips this %{event} handler because onFailure "block" requires a synchronous hook on an event that supports blocking'
     unsupported_type: "Codex parses but skips '%{kind}' hook handlers; this %{event} hook never runs"
     session_end_mcp: SessionEnd does not support mcp_tool hooks; Codex skips this handler
     blank_command: "Codex skips this %{event} hook because its command is empty"

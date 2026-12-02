@@ -503,24 +503,52 @@ fn skill_client_from_tool_str(tool: &str) -> Option<SkillClient> {
 /// treated as ambiguous and resolves directly to `Unknown` (the deprecated
 /// single-valued `target` is only consulted when `tools` names no client).
 pub(crate) fn resolve_skill_client(path: &Path, config: &LintConfig) -> SkillClient {
-    if let Some(resource) = crate::file_types::native::resource_owner(
-        path,
-        config.fs().as_ref(),
-        crate::file_types::native::selected(config),
-        config.root_dir().map(|root| root.as_path()),
-    ) {
+    let mut by_path = detect_client(path);
+    if by_path == SkillClient::Shared {
+        by_path = resolve_shared_skill_client(config);
+    }
+    // The CLI shares the personal ~/.gemini/skills root with Gemini CLI.
+    // A project's own .gemini/skills directory remains a Gemini location.
+    if by_path == SkillClient::Gemini
+        && crate::file_types::native::selected(config)
+            == Some(crate::file_types::native::Tool::Antigravity)
+        && crate::file_types::native::home_dir()
+            .is_some_and(|home| path.starts_with(home.join(".gemini/skills")))
+    {
+        by_path = SkillClient::Antigravity;
+    }
+    if let Some(resource) = crate::file_types::native::configured_skill_resource(path, config) {
         match resource {
             crate::file_types::native::Resource::PiSkill => return SkillClient::Pi,
             crate::file_types::native::Resource::GrokSkill => return SkillClient::Grok,
             crate::file_types::native::Resource::AntigravitySkill => {
-                return SkillClient::Antigravity;
+                return if matches!(by_path, SkillClient::Unknown | SkillClient::Antigravity) {
+                    SkillClient::Antigravity
+                } else {
+                    by_path
+                };
+            }
+            crate::file_types::native::Resource::InactiveAntigravitySkill => {
+                return if by_path == SkillClient::Antigravity {
+                    SkillClient::Unknown
+                } else {
+                    by_path
+                };
             }
             _ => {}
         }
     }
-    let by_path = detect_client(path);
-    if by_path == SkillClient::Shared {
-        return resolve_shared_skill_client(config);
+    // Implicit Antigravity roots scan one level. A manifest can register deeper
+    // folders above, but the native-looking path alone cannot establish ownership.
+    if by_path == SkillClient::Antigravity
+        && path.file_name().is_some_and(|name| name == "SKILL.md")
+        && path
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::file_name)
+            .is_none_or(|name| name != "skills")
+    {
+        return SkillClient::Unknown;
     }
     if by_path != SkillClient::Unknown {
         return by_path;

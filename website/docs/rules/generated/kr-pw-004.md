@@ -13,7 +13,7 @@ keywords: ["KR-PW-004", "adjacent power mcp.json kiro cannot use", "kiro powers"
 - **Category**: `Kiro Powers`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-02`
 
 ## Applicability
 
@@ -25,6 +25,7 @@ keywords: ["KR-PW-004", "adjacent power mcp.json kiro cannot use", "kiro powers"
 
 - https://kiro.dev/docs/powers/
 - https://kiro.dev/docs/powers/installation/
+- https://kiro.dev/changelog/cli/3-7/#patch-3-7-1
 
 ## Test Coverage Metadata
 

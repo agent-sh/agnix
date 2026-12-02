@@ -2,7 +2,7 @@
 use super::FileType;
 use std::path::{Component, Path};
 mod resources;
-pub(crate) use resources::{Resource, resource_owner};
+pub(crate) use resources::{Resource, configured_skill_resource, resource_owner};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Tool {

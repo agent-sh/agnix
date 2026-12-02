@@ -261,51 +261,9 @@ impl Validator for KiroPowerValidator {
         // JSON makes the whole power unreadable, a non-object mcpServers just
         // yields no servers.
         if config.is_rule_enabled("KR-PW-004")
-            && let Some(dir) = power_dir
+            && let Some(diagnostic) = adjacent_mcp_diagnostic(path, config)
         {
-            let mcp_path = dir.join("mcp.json");
-            if fs.exists(&mcp_path) {
-                let parsed_mcp = fs
-                    .read_to_string(&mcp_path)
-                    .ok()
-                    .map(|text| serde_json::from_str::<Value>(&text));
-                match parsed_mcp {
-                    Some(Ok(value)) => {
-                        if !value.get("mcpServers").is_some_and(Value::is_object) {
-                            diagnostics.push(
-                                Diagnostic::warning(
-                                    path.to_path_buf(),
-                                    1,
-                                    1,
-                                    "KR-PW-004",
-                                    t!("rules.kr_pw_004.message"),
-                                )
-                                .with_suggestion(t!("rules.kr_pw_004.suggestion")),
-                            );
-                        }
-                    }
-                    Some(Err(error)) => diagnostics.push(
-                        Diagnostic::error(
-                            path.to_path_buf(),
-                            1,
-                            1,
-                            "KR-PW-004",
-                            t!("rules.kr_pw_004_parse.message", error = error.to_string()),
-                        )
-                        .with_suggestion(t!("rules.kr_pw_004_parse.suggestion")),
-                    ),
-                    None => diagnostics.push(
-                        Diagnostic::error(
-                            path.to_path_buf(),
-                            1,
-                            1,
-                            "KR-PW-004",
-                            t!("rules.kr_pw_004_parse.message", error = "unreadable file"),
-                        )
-                        .with_suggestion(t!("rules.kr_pw_004_parse.suggestion")),
-                    ),
-                }
-            }
+            diagnostics.push(diagnostic);
         }
 
         // KR-PW-006: Duplicate keywords
@@ -884,6 +842,68 @@ impl Validator for KiroPowerPluginValidator {
         }
 
         diagnostics
+    }
+}
+
+fn adjacent_mcp_diagnostic(power_md: &Path, config: &PerFileLintConfig<'_>) -> Option<Diagnostic> {
+    let root = power_md.parent()?;
+    let fs = config.fs();
+    let mut file = root.join("mcp.json");
+    if !fs.exists(&file) {
+        return None;
+    }
+    if (config.get_kiro_version().is_none()
+        || !super::kiro_engine::kiro_cli_below(config, (3, 7, 1)))
+        && fs
+            .symlink_metadata(&file)
+            .is_ok_and(|metadata| metadata.is_symlink)
+        && let (Ok(root), Ok(target)) = (fs.canonicalize(root), fs.canonicalize(&file))
+    {
+        if !target.starts_with(root) {
+            return Some(
+                Diagnostic::warning(
+                    power_md.to_path_buf(),
+                    1,
+                    1,
+                    "KR-PW-004",
+                    t!("rules.kr_pw_004.outside"),
+                )
+                .with_suggestion(t!("rules.kr_pw_004.keep_inside")),
+            );
+        }
+        file = target;
+    }
+    let parsed = fs
+        .read_to_string(&file)
+        .ok()
+        .map(|text| serde_json::from_str::<Value>(&text));
+    match parsed {
+        Some(Ok(value)) if value.get("mcpServers").is_some_and(Value::is_object) => None,
+        Some(Ok(_)) => Some(
+            Diagnostic::warning(
+                power_md.to_path_buf(),
+                1,
+                1,
+                "KR-PW-004",
+                t!("rules.kr_pw_004.message"),
+            )
+            .with_suggestion(t!("rules.kr_pw_004.suggestion")),
+        ),
+        failure => {
+            let error = failure
+                .and_then(Result::err)
+                .map_or_else(|| "unreadable file".to_string(), |e| e.to_string());
+            Some(
+                Diagnostic::error(
+                    power_md.to_path_buf(),
+                    1,
+                    1,
+                    "KR-PW-004",
+                    t!("rules.kr_pw_004_parse.message", error = error),
+                )
+                .with_suggestion(t!("rules.kr_pw_004_parse.suggestion")),
+            )
+        }
     }
 }
 

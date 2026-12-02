@@ -1,6 +1,122 @@
 use agnix_core::{LintConfig, ValidatorRegistry, validate_content};
 use std::path::Path;
 
+#[test]
+fn codex_features_follow_the_release_that_added_or_removed_them() {
+    let registry = ValidatorRegistry::with_defaults();
+    for (version, key, recognized) in [
+        (None, "daemon_updates", true),
+        (Some("0.172.0"), "daemon_updates", false),
+        (Some("0.167.0"), "hosted_search_policy", false),
+        (Some("0.168.0"), "hosted_search_policy", true),
+        (Some("0.172.0"), "hosted_search_policy", true),
+        (Some("0.173.0"), "hosted_search_policy", false),
+    ] {
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().codex = version.map(str::to_owned);
+        let diagnostics = validate_content(
+            Path::new(".codex/config.toml"),
+            &format!("[features]\n{key} = false\n"),
+            &config,
+            &registry,
+        );
+        for rule in ["CDX-CFG-006", "CDX-CFG-011"] {
+            assert_eq!(
+                diagnostics.iter().any(|d| d.rule == rule),
+                !recognized,
+                "{version:?} {key} {rule}"
+            );
+        }
+    }
+}
+
+#[test]
+fn kiro_371_loads_skill_with_invalid_yaml_and_keeps_typed_field_errors() {
+    let registry = ValidatorRegistry::with_defaults();
+    let invalid_yaml =
+        "---\nname: demo\ndescription: A demo\nargument-hint: [pr] [base]\n---\nUse this skill.\n";
+    let invalid_metadata =
+        "---\nname: demo\ndescription: A demo\nmetadata: 4\n---\nUse this skill.\n";
+    let kiro = Path::new(".kiro/skills/demo/SKILL.md");
+    let generic = Path::new("skills/demo/SKILL.md");
+    for (path, version, content, expected) in [
+        (
+            kiro,
+            Some("3.7.0"),
+            invalid_yaml,
+            agnix_core::DiagnosticLevel::Error,
+        ),
+        (
+            kiro,
+            Some("3.7.1"),
+            invalid_yaml,
+            agnix_core::DiagnosticLevel::Warning,
+        ),
+        (
+            kiro,
+            None,
+            invalid_yaml,
+            agnix_core::DiagnosticLevel::Warning,
+        ),
+        (
+            kiro,
+            Some("3.8.0"),
+            invalid_metadata,
+            agnix_core::DiagnosticLevel::Error,
+        ),
+        (
+            generic,
+            None,
+            invalid_yaml,
+            agnix_core::DiagnosticLevel::Error,
+        ),
+    ] {
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().kiro = version.map(str::to_owned);
+        let diagnostics = validate_content(path, content, &config, &registry);
+        let diagnostic = diagnostics.iter().find(|d| d.rule == "AS-016").unwrap();
+        assert_eq!(diagnostic.level, expected, "{path:?} {version:?}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn kiro_371_skips_a_power_mcp_link_outside_the_power() {
+    let fixture = tempfile::tempdir().unwrap();
+    let power = fixture.path().join("sample-power");
+    std::fs::create_dir(&power).unwrap();
+    std::fs::write(fixture.path().join("servers.json"), r#"{"mcpServers":{}}"#).unwrap();
+    std::os::unix::fs::symlink("../servers.json", power.join("mcp.json")).unwrap();
+    let registry = ValidatorRegistry::with_defaults();
+    for (version, skipped) in [("3.7.0", false), ("3.7.1", true)] {
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().kiro = Some(version.into());
+        let diagnostics = validate_content(
+            &power.join("POWER.md"),
+            "---\nname: demo\ndisplayName: Demo\ndescription: Sample power\n---\n# Demo\n",
+            &config,
+            &registry,
+        );
+        assert_eq!(
+            diagnostics
+                .iter()
+                .any(|d| d.rule == "KR-PW-004" && d.message.contains("outside")),
+            skipped,
+            "{version}: {diagnostics:?}"
+        );
+    }
+    std::fs::write(power.join("local.json"), r#"{"mcpServers":{}}"#).unwrap();
+    std::fs::remove_file(power.join("mcp.json")).unwrap();
+    std::os::unix::fs::symlink("local.json", power.join("mcp.json")).unwrap();
+    let diagnostics = validate_content(
+        &power.join("POWER.md"),
+        "---\nname: demo\n---\n",
+        &LintConfig::default(),
+        &registry,
+    );
+    assert!(!diagnostics.iter().any(|d| d.rule == "KR-PW-004"));
+}
+
 fn opencode_pin(version: Option<&str>) -> LintConfig {
     LintConfig::builder()
         .tool_versions(agnix_core::config::ToolVersions {
@@ -384,6 +500,8 @@ fn codex_0169_accepts_tagged_feature_flags_and_tui_keys() {
         "sidebar_width_percent": 25
     });
     let value = serde_json::json!({"features": features, "tui": tui});
+    let mut config = LintConfig::default();
+    config.tool_versions_mut().codex = Some("0.169.0".to_string());
     for (file, content) in [
         (".codex/config.json", value.to_string()),
         (".codex/config.yaml", serde_yaml::to_string(&value).unwrap()),
@@ -392,7 +510,7 @@ fn codex_0169_accepts_tagged_feature_flags_and_tui_keys() {
         let diagnostics = validate_content(
             Path::new(file),
             &content,
-            &LintConfig::default(),
+            &config,
             &ValidatorRegistry::with_defaults(),
         );
         assert!(diagnostics.is_empty(), "{file}: {diagnostics:?}");

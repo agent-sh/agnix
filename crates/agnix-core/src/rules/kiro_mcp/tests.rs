@@ -809,6 +809,30 @@ fn test_plugin_mcp_server_entries() {
 }
 
 #[test]
+fn kiro_371_skips_only_the_server_with_invalid_http_header_syntax() {
+    let dir = power_dir(Some(MANIFEST));
+    let path = dir.path().join("mcp.json");
+    for (kind, headers) in [
+        ("streamable-http", r#"{"Bad Header":"value"}"#),
+        ("sse", r#"{"X-Value":"two\nlines"}"#),
+    ] {
+        let content = format!(
+            r#"{{"$schema":"{PLUGIN_SCHEMA}","mcpServers":{{
+                "skipped":{{"type":"{kind}","url":"https://example.com","headers":{headers}}},
+                "kept":{{"type":"sse","url":"https://example.com","headers":{{"X-Trace-Id":"a\tb"}}}}
+            }}}}"#
+        );
+        for config in [LintConfig::default(), pinned("3.7.1")] {
+            let diagnostics = KiroMcpValidator.validate(&path, &content, &config);
+            let hit = only(&diagnostics, "KR-MCP-014");
+            assert!(hit.message.contains("'skipped'"), "{diagnostics:?}");
+        }
+        let earlier = KiroMcpValidator.validate(&path, &content, &pinned("3.7.0"));
+        assert!(rules(&earlier, "KR-MCP-014").is_empty(), "{earlier:?}");
+    }
+}
+
+#[test]
 fn test_plugin_mcp_secrets_are_checked() {
     let dir = power_dir(Some(MANIFEST));
     let content = format!(

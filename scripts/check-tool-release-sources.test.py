@@ -12,6 +12,18 @@ EXTRACT = runpy.run_path(str(ROOT / 'scripts/extract-tool-release.py'))['extract
 
 
 class NativeReleaseSources(unittest.TestCase):
+    def test_kiro_version_badge_on_a_named_release(self):
+        content = '''
+            <a href="/changelog/cli/3-7#patch-3-7-1">3.7.1</a>
+            <div><span class="rounded-xs bg-surface-raised">3.8.0</span>
+            <span class="text-muted">CLI</span></div>
+            <article><a href="/changelog/cli/memory-sync-in-kiro-cli/">Memory</a>
+            <p>Requires 40.0.0</p></article>
+            <div><span class="bg-surface-raised">42.0.0</span><span>IDE</span></div>
+            <a href="https://example.com/changelog/cli/99-0/">99.0.0</a>
+        '''
+        self.assertEqual(EXTRACT('kiro-cli', content), '3.8.0')
+
     def test_antigravity_installer_manifest_requires_stable_version(self):
         self.assertEqual(EXTRACT('antigravity-manifest', '{"version":"1.4.9","url":"https://example.com/99.0.0"}'), '1.4.9')
         for content in ['{}', '{"version":149}', '{"version":"1.4.9-preview"}', '[]']:
