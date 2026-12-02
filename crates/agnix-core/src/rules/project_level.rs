@@ -424,6 +424,7 @@ fn check_duplicate_skill_names(
     for skill_md in walked_paths
         .iter()
         .filter(|p| p.file_name().and_then(|n| n.to_str()) == Some("SKILL.md"))
+        .filter(|p| config.for_path(p).is_rule_enabled("AS-025"))
     {
         // <project>/<root>/<skill>/SKILL.md, where <root> is two components.
         let Some(root_path) = skill_md.parent().and_then(Path::parent) else {
@@ -492,9 +493,7 @@ fn check_duplicate_skill_names(
             } else {
                 (b, a)
             };
-            if reported.insert(shadowed.path.clone())
-                && config.for_path(&shadowed.path).is_rule_enabled("AS-025")
-            {
+            if reported.insert(shadowed.path.clone()) {
                 diagnostics.push(
                     Diagnostic::info(
                         shadowed.path.clone(),

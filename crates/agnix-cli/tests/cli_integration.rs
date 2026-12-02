@@ -4153,6 +4153,15 @@ fn kiro_same_scope_skill_collision_reports_the_shared_copy() {
             );
         }
     }
+    for excluded in [".kiro/**", ".agents/**"] {
+        fs::write(
+            &config,
+            format!("severity = \"Info\"\ntools = [\"kiro\"]\n[[overrides]]\npaths = [\"{excluded}\"]\ndisabled_rules = [\"AS-025\"]\n"),
+        )
+        .unwrap();
+        assert!(collisions().is_empty(), "{excluded}");
+    }
+    fs::write(&config, "severity = \"Info\"\ntools = [\"kiro\"]\n").unwrap();
     fs::copy(temp.path().join(native), temp.path().join(shared)).unwrap();
     assert!(collisions().is_empty());
 }
