@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Baseline hashes for canonical specification content. Human-facing URLs are kept separately from machine-readable content URLs.",
-  "last_updated": "2026-11-29",
+  "last_updated": "2026-12-02",
   "sources": {
     "s-tier": {
       "agent-skills-spec": {
@@ -315,7 +315,7 @@
         "url": "https://cursor.com/docs/rules",
         "content_url": "https://cursor.com/docs/rules.md",
         "accept": "*/*",
-        "hash": "dda30726ed0e9f714e42b4660973d64a87ba4d1f70269f175ab53e6f9cb2f7a4",
+        "hash": "438f6190ce4bcc58f30b4215bf0baf7be6ff0d12ae484a0f2518da3cb6e0ae35",
         "rules": [
           "CUR-001",
           "CUR-002",
@@ -335,7 +335,7 @@
         "url": "https://cursor.com/docs/hooks",
         "content_url": "https://cursor.com/docs/hooks.md",
         "accept": "*/*",
-        "hash": "e171975f2ede6327464fab0c67607252c49e9deafacf205f3730ed589455bcf1",
+        "hash": "918525bf4429402ad4387ab2da8d2beb09ef23fc652ebaea26ef0056a44a4159",
         "rules": [
           "CUR-010",
           "CUR-011",
@@ -353,7 +353,7 @@
         "url": "https://cursor.com/docs/subagents",
         "content_url": "https://cursor.com/docs/subagents.md",
         "accept": "*/*",
-        "hash": "416eb495946a4be0347fc2b4c5b23ebd9c82669a46686b01ca23194452e92a52",
+        "hash": "a54b54bc161cfc74e82b57f5fab1bfcb24d93c6af6bca9fc8df3af6361e39abc",
         "rules": [
           "CUR-014",
           "CUR-015",
@@ -366,7 +366,7 @@
         "url": "https://cursor.com/docs/cloud-agent/setup",
         "content_url": "https://cursor.com/docs/cloud-agent/setup.md",
         "accept": "*/*",
-        "hash": "1f89a7db91db6440b3d64aba027f003b753a5a93fd19907443e5ba8f08aa7210",
+        "hash": "460fc1a1122e38b541ead99d7a2cf58a8b214edb0c4a03b0424f81a538baab49",
         "rules": [
           "CUR-016",
           "CUR-031",
@@ -385,7 +385,7 @@
         "url": "https://cursor.com/docs/mcp",
         "content_url": "https://cursor.com/docs/mcp.md",
         "accept": "*/*",
-        "hash": "527e27f9f8554afdea05cd3f4e9fb1eb14eee58d7ce4aff90c11af95e081daa7",
+        "hash": "c8c6e67802a66652292dec0f112fe6292cbaff3b64be31508e0ddb6d91e32e4e",
         "rules": [
           "CUR-024",
           "MCP-009",
@@ -455,7 +455,7 @@
       "antigravity-settings": {
         "url": "https://antigravity.google/schemas/v1/settings.json",
         "content_url": "https://antigravity.google/schemas/v1/settings.json",
-        "hash": "62d80fb277fca5988c5c051ea90a48cb37a549c87ea32c91d7780903a7823dcf",
+        "hash": "11a23052cc008f385a428e2f168cf79ac6a502efac1b36f9e76790d1b83f22bf",
         "rules": [
           "AGY-CFG-001",
           "AGY-CFG-002",
@@ -464,7 +464,7 @@
           "AGY-CFG-005",
           "AGY-KB-001"
         ],
-        "last_checked": "2026-11-26"
+        "last_checked": "2026-12-02"
       },
       "antigravity-plugin": {
         "url": "https://antigravity.google/schemas/v1/plugin.json",
@@ -503,7 +503,7 @@
       "grok-build-reference": {
         "url": "https://docs.x.ai/build/cli/reference",
         "content_url": "https://docs.x.ai/build/cli/reference",
-        "hash": "61840b3c48f56d24e29b07d28e43832af1008819f324f6b66b739b5ead12b2da",
+        "hash": "27aaf9fb9a61f8e8f97d16b34e9b3aaec155aac4a05a2402223a15ef05fcf03e",
         "rules": [
           "GRK-CFG-001",
           "GRK-CFG-002",
@@ -526,7 +526,7 @@
           "GRK-SK-001",
           "GRK-SK-002"
         ],
-        "last_checked": "2026-10-29"
+        "last_checked": "2026-12-02"
       }
     }
   }

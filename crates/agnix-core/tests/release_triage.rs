@@ -1293,6 +1293,41 @@ fn claude_code_021331_accepts_optional_plugin_dependencies() {
 }
 
 #[test]
+fn claude_code_021328_accepts_plugin_network_field() {
+    // v2.1.328: the manifest reference lists a `network` object: "The hosts
+    // your plugin reaches, such as `"network": { "hosts": ["api.example.com"] }`
+    // ... Requires Claude Code v2.1.328 or later". The v2.1.328 release notes
+    // do not name it, so the reference table is the source (read 2026-12-02).
+    let registry = ValidatorRegistry::with_defaults();
+    let manifest = r#"{"name":"my-plugin","description":"demo plugin","version":"1.0.0","network":{"hosts":["api.example.com"]}}"#;
+    let diagnostics = validate_content(
+        Path::new("my-plugin/.claude-plugin/plugin.json"),
+        manifest,
+        &LintConfig::default(),
+        &registry,
+    );
+    assert!(
+        diagnostics.iter().all(|d| d.rule != "CC-PL-017"),
+        "{diagnostics:?}"
+    );
+
+    // A misspelling is still unknown to Claude Code.
+    let misspelled = manifest.replace("\"network\"", "\"netwrk\"");
+    let diagnostics = validate_content(
+        Path::new("my-plugin/.claude-plugin/plugin.json"),
+        &misspelled,
+        &LintConfig::default(),
+        &registry,
+    );
+    assert!(
+        diagnostics
+            .iter()
+            .any(|d| d.rule == "CC-PL-017" && d.message.contains("netwrk")),
+        "{diagnostics:?}"
+    );
+}
+
+#[test]
 fn codex_0172_accepts_tagged_feature_flags_and_per_tool_reviewer() {
     // The tagged rust-v0.172.0 schema adds connector_tool_result_passthrough
     // and realtime_frames_local to [features], approvals_reviewer to

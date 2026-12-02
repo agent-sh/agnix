@@ -1837,6 +1837,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 ### CC-PL-017 [MEDIUM] Unknown Plugin Manifest Field
 **v2.1.323 refresh**: Accept the new `engines` top-level field: "Added `engines[\"claude-code\"]` to `plugin.json`: plugins outside their stated Claude Code version range are not installed, updated or loaded" (v2.1.323 release notes; the manifest reference table has not caught up yet).
 **v2.1.331 refresh**: Accept the new `optionalDependencies` top-level field: "Added `optionalDependencies` to plugin manifests: plugins that install with the plugin listing them and can be disabled or uninstalled on their own" (v2.1.331 release notes; the manifest reference has not caught up yet).
+**v2.1.328 refresh (2026-12-02)**: Accept the `network` top-level field: "| `network` | Object | The hosts your plugin reaches, such as `"network": { "hosts": ["api.example.com"] }`, in `sandbox.network.allowedDomains` syntax. `claude plugin validate` lists them. The field doesn't allow or block any host. Requires Claude Code v2.1.328 or later |" (manifest reference, read 2026-12-02; the v2.1.328 release notes do not name it). Test `claude_code_021328_accepts_plugin_network_field`.
 **Requirement**: Manifest keys SHOULD match the documented top-level fields. Claude Code strips unknown keys at load time.
 **Detection**: Warn for keys outside the manifest reference, including misspellings such as `homepag`.
 **Fix**: Correct the key spelling or remove it.

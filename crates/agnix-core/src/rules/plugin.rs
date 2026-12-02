@@ -347,6 +347,10 @@ impl Validator for PluginValidator {
                 "types",
                 "channels",
                 "experimental",
+                // v2.1.328: the manifest reference lists a `network` object
+                // ("The hosts your plugin reaches", `sandbox.network.allowedDomains`
+                // syntax; "Requires Claude Code v2.1.328 or later").
+                "network",
                 "name",
                 "version",
                 "description",

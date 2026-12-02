@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- CC-PL-017 accepts the `network` object in `plugin.json`, which the manifest
+  reference lists from Claude Code v2.1.328 ("The hosts your plugin reaches").
+  The `session.load`, `session.state` and `ui.key` events in v2.1.333 are
+  plugin-mod events, not settings hook events, so the hook event list is
+  unchanged.
+- Advance the Claude Code baseline to v2.1.334 (covering v2.1.333) and the
+  Cursor baseline to 3.32.25 (covering 3.32.24), the live markers at review
+  time; both are baseline-only apart from the CC-PL-017 field. See the
+  [December 2 review](knowledge-base/reviews/2026-12-02-release-triage.md).
+- Refresh the reviewed spec baselines for seven sources reported by the drift
+  sentinel: the Cursor rules, hooks, subagents, cloud environment and MCP
+  pages, the Antigravity settings schema (annotation-only drift; the vendored
+  constraints are unchanged) and the Grok CLI reference. Every affected Cursor
+  rule was re-verified against the live text.
+
 ### Security
 - Patch glob 14.0.7 (GHSA-qxr8-q827-836c) in the VS Code extension lockfile, cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m) in the VS Code extension and website lockfiles, and webpack-dev-middleware 7.4.6 (GHSA-g84c-rxfj-3j2c) in the website lockfile. glob 14.0.7 declares minimatch ^11.0.5, so the extension lock also moves minimatch to 11.0.10. Lock-only: all of them stay development and build tooling.
 

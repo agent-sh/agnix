@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "last_updated": "2026-11-30",
+  "last_updated": "2026-12-02",
   "description": "Support tiers and release baselines for the owner-selected tool roster. Tier is a maintenance priority, not a claim that a validator exists. Entries with validation_status=pending have no tool-specific validation yet. Shared Agent Skills monitoring and the second OpenCode release line are separate entries. validators lists implemented rule modules only. tracked=false entries include a primary publication URL and a manual-monitoring reason. retired_tools preserves old baselines for shipped compatibility checks but is never polled. excluded_tools receives no active support or release monitoring. Optional changes_of_interest describes validated surfaces and relevant configuration changes for issue triage.",
   "tools": {
     "claude-code": {
@@ -21,7 +21,7 @@
         "agents_md"
       ],
       "github_repo": "anthropics/claude-code",
-      "last_known_version": "v2.1.332",
+      "last_known_version": "v2.1.334",
       "tracked": true,
       "changes_of_interest": {
         "config_surfaces": [
@@ -370,7 +370,7 @@
       "github_repo": null,
       "html_url": "https://api2.cursor.sh/updates/api/update/darwin/cursor/0.0.1/stable",
       "version_regex": "[0-9]+\\.[0-9]+\\.[0-9]+",
-      "last_known_version": "3.32.10",
+      "last_known_version": "3.32.25",
       "tracked": true,
       "notes": "Tracked via Cursor's stable update endpoint (the same one the desktop app polls). Returns JSON like {\"url\":\"...\",\"name\":\"3.1.17\"}. Channel is hardcoded to 'stable' for darwin; the version is platform-agnostic (same release ships across darwin/linux/win32). Prose changelog at https://cursor.com/changelog (readable in the HTML on 2026-10-22). Baseline 3.29.15 is the live stable marker reviewed on 2026-11-09. The changelog's newest entry is voice chat with agents (2026-11-06), the only one published after 2026-11-05 Build Live Apps; the Agent SDK (2026-10-20), cloud-agent canvases/environments (2026-10-16) and Origin app marketplace (2026-10-13) entries predate that release, were visible but untriaged during the 2026-11-06 review, and are covered by the 2026-11-09 triage. None of them changes a validated config surface; the endpoint provides no per-patch release notes.",
       "changes_of_interest": {

@@ -2,7 +2,7 @@
   "description": "Machine-readable source of truth for all validation rules. When adding a new rule, add it here AND in VALIDATION-RULES.md. CI parity tests enforce sync.",
   "version": "1.1.0",
   "total_rules": 763,
-  "last_updated": "2026-11-26",
+  "last_updated": "2026-12-02",
   "schema": {
     "evidence": {
       "source_type": "spec|vendor_docs|vendor_code|paper|community",
@@ -9566,7 +9566,7 @@
         "source_urls": [
           "https://cursor.com/docs/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9593,7 +9593,7 @@
         "source_urls": [
           "https://cursor.com/docs/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9621,7 +9621,7 @@
         "source_urls": [
           "https://cursor.com/docs/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9648,7 +9648,7 @@
         "source_urls": [
           "https://cursor.com/docs/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9675,7 +9675,7 @@
         "source_urls": [
           "https://cursor.com/docs/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9732,7 +9732,7 @@
         "source_urls": [
           "https://cursor.com/docs/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9760,7 +9760,7 @@
         "source_urls": [
           "https://cursor.com/docs/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9788,7 +9788,7 @@
         "source_urls": [
           "https://cursor.com/docs/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9815,7 +9815,7 @@
         "source_urls": [
           "https://cursor.com/docs/hooks"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9842,7 +9842,7 @@
         "source_urls": [
           "https://cursor.com/docs/hooks"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9870,7 +9870,7 @@
         "source_urls": [
           "https://cursor.com/docs/hooks"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9897,7 +9897,7 @@
         "source_urls": [
           "https://cursor.com/docs/hooks"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9925,7 +9925,7 @@
         "source_urls": [
           "https://cursor.com/docs/subagents"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9952,7 +9952,7 @@
         "source_urls": [
           "https://cursor.com/docs/subagents"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -9980,7 +9980,7 @@
           "https://cursor.com/docs/cloud-agent/setup",
           "https://cursor.com/schemas/environment.schema.json"
         ],
-        "verified_on": "2026-11-25",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10007,7 +10007,7 @@
         "source_urls": [
           "https://cursor.com/docs/hooks"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor",
           "file_types": [
@@ -10037,7 +10037,7 @@
         "source_urls": [
           "https://cursor.com/docs/hooks"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor",
           "file_types": [
@@ -10067,7 +10067,7 @@
         "source_urls": [
           "https://cursor.com/docs/hooks"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor",
           "file_types": [
@@ -10097,7 +10097,7 @@
         "source_urls": [
           "https://cursor.com/docs/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor",
           "file_types": [
@@ -10128,7 +10128,7 @@
           "https://cursor.com/docs/rules",
           "https://cursor.com/help/customization/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10155,7 +10155,7 @@
         "source_urls": [
           "https://cursor.com/docs/hooks"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10211,7 +10211,7 @@
         "source_urls": [
           "https://cursor.com/docs/mcp"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10320,7 +10320,7 @@
         "source_urls": [
           "https://cursor.com/docs/subagents"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10347,7 +10347,7 @@
         "source_urls": [
           "https://cursor.com/docs/subagents"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10401,7 +10401,7 @@
         "source_urls": [
           "https://cursor.com/docs/cloud-agent/setup"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10428,7 +10428,7 @@
         "source_urls": [
           "https://cursor.com/docs/hooks"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10455,7 +10455,7 @@
         "source_urls": [
           "https://cursor.com/docs/hooks"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10509,7 +10509,7 @@
         "source_urls": [
           "https://cursor.com/docs/subagents"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10536,7 +10536,7 @@
         "source_urls": [
           "https://cursor.com/docs/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10563,7 +10563,7 @@
         "source_urls": [
           "https://cursor.com/docs/cloud-agent/setup"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -19864,7 +19864,7 @@
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.323",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.331"
         ],
-        "verified_on": "2026-11-25",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "claude-code",
           "version_range": ">=2.1.0"
