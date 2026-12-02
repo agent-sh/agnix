@@ -4241,6 +4241,20 @@ fn antigravity_absolute_collection_matches_relative_file_arguments() {
             );
         }
     }
+    // A bare file argument has an empty lexical parent; a direct declaration
+    // still names the directory the CLI is running in.
+    let direct = root.join("SKILL.md");
+    fs::write(
+        &direct,
+        "---\ndescription: Review changes\n---\nReview the change.\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join(".agent/skills.json"),
+        serde_json::json!({"entries":[{"path": direct}]}).to_string(),
+    )
+    .unwrap();
+    assert!(diagnostics_for_rule(root, &[Path::new("SKILL.md")], "AS-002").is_empty());
 }
 
 #[test]

@@ -167,7 +167,9 @@ fn a_version_collection_is_scanned_once_per_validation_snapshot() {
     let root = repo.path();
     let package = root.join("package");
     let fs = Arc::new(CountingFs {
-        package,
+        // The directory walker canonicalizes roots. Windows adds a verbatim
+        // prefix to this path, so compare file identities in a single form.
+        package: package.canonicalize().unwrap_or(package),
         scans: AtomicUsize::new(0),
     });
     let mut config = config(root);
@@ -183,11 +185,14 @@ fn a_version_collection_is_scanned_once_per_validation_snapshot() {
     let old = root.join("package/1.0.1/SKILL.md");
     let registry = ValidatorRegistry::with_defaults();
     let outcome = validate_project(root, &config).unwrap();
+    let old_walk_path = old.canonicalize().unwrap();
     assert!(
         outcome
             .diagnostics
             .iter()
-            .any(|d| d.file == old && d.rule == "AS-002")
+            .any(|d| d.file == old_walk_path && d.rule == "AS-002"),
+        "missing {old_walk_path:?} in {:?}",
+        outcome.diagnostics
     );
     assert_eq!(
         fs.scans.swap(0, Ordering::Relaxed),

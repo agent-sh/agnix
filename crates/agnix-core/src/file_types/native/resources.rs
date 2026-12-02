@@ -644,7 +644,7 @@ fn skill_entry(
             .ok()?
             .to_path_buf()
     };
-    let dir = file.parent()?;
+    let dir = file_path.parent()?;
     let direct = relative.as_os_str().is_empty() || relative == Path::new("SKILL.md");
     let relative = if direct {
         dir.file_name().map(Path::new)?
