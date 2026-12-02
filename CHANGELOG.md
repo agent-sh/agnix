@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Patch glob 14.0.7 (GHSA-qxr8-q827-836c) in the VS Code extension lockfile, cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m) in the VS Code extension and website lockfiles, webpack-dev-middleware 7.4.6 (GHSA-g84c-rxfj-3j2c) in the website lockfile, and minimatch 11.0.10 (GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75) in the website lockfile. glob 14.0.7 declares minimatch ^11.0.5, so the extension lock also moves minimatch to 11.0.10. Lock-only: all of them stay development and build tooling.
 - Patch http-proxy-middleware 2.0.12 (GHSA-vp89-2qrg-8fwc, GHSA-hvp5-3mrg-q5hg), terser 5.51.4 (GHSA-6jpm-p5cq-9q44), ws 7.5.14 and 8.23.1 (GHSA-37g9-w4hg-h9qr) and websocket-driver 0.8.3 (GHSA-c4gv-fww2-jp3r, GHSA-v36f-rjg3-3v46, GHSA-9g4r-f5gq-qjrr, GHSA-7487-9gcw-9w8w, GHSA-v674-7268-hvqh) in the website lockfile. sockjs 0.3.24 declares websocket-driver ^0.7.4 and has no newer release, so a scoped `overrides` entry moves it to 0.8.3 (websocket-extensions follows to 0.3.0); the other three are in-range updates. All four are development and build tooling for the static site.
 
+### Fixed
+- Antigravity skill manifests recognize absolute collections through system aliases of the project parent on macOS and Windows. Symlinks inside the workspace or from unrelated directories keep their own resource names.
+
 ## [0.62.1] - 2026-11-30
 
 ### Changed
