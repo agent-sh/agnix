@@ -4247,14 +4247,21 @@ fn antigravity_absolute_collection_matches_relative_file_arguments() {
         // second collection under that name, even if it reaches the same files.
         let sibling = tempfile::tempdir().unwrap();
         let external = sibling.path().join("external");
+        let same_name = sibling.path().join(root.file_name().unwrap());
         std::os::unix::fs::symlink(root, &external).unwrap();
+        std::os::unix::fs::symlink(root, &same_name).unwrap();
         fs::write(
             root.join(".agnix.toml"),
             "tools = [\"antigravity\",\"codex\"]\n[tool_versions]\nantigravity = \"1.5.22\"\n",
         )
         .unwrap();
-        let alias = external.join(current);
-        assert_eq!(diagnostics_for_rule(root, &[&alias], "AS-002").len(), 1);
+        for alias in [external.join(current), same_name.join(current)] {
+            assert_eq!(
+                diagnostics_for_rule(root, &[&alias], "AS-002").len(),
+                1,
+                "{alias:?}"
+            );
+        }
         fs::write(
             root.join(".agnix.toml"),
             "tools = [\"antigravity\"]\n[tool_versions]\nantigravity = \"1.5.22\"\n",
