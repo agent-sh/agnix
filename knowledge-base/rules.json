@@ -20172,7 +20172,7 @@
           "https://code.claude.com/docs/en/plugins/marketplace-reference",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.331"
         ],
-        "verified_on": "2026-11-25",
+        "verified_on": "2026-12-02",
         "applies_to": {
           "tool": "claude-code"
         },

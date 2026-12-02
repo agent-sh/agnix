@@ -117,6 +117,10 @@ const ENTRY_KEYS: &[&str] = &[
     "dependencies",
     // v2.1.331: the entry's `optionalDependencies` is parsed like `dependencies`.
     "optionalDependencies",
+    // v2.1.328 `plugin.json` field. The 2.1.333 binary's `claude plugin
+    // validate` accepts `network` on a marketplace entry without an
+    // unknown-field warning and suggests it for the misspelling `netwrk`.
+    "network",
     "defaultEnabled",
     "displayName",
     "metadata",

@@ -1325,6 +1325,53 @@ fn claude_code_021328_accepts_plugin_network_field() {
             .any(|d| d.rule == "CC-PL-017" && d.message.contains("netwrk")),
         "{diagnostics:?}"
     );
+
+    // Outside `.claude-plugin/`, a manifest whose only distinctive Claude
+    // Code field is `network` is classified as a Claude Code manifest, so
+    // the location check (CC-PL-001) runs instead of the shared-root note.
+    let network_only = r#"{"name":"demo","description":"demo plugin","version":"1.0.0","network":{"hosts":["api.example.com"]}}"#;
+    let diagnostics = validate_content(
+        Path::new("demo/plugin.json"),
+        network_only,
+        &LintConfig::default(),
+        &registry,
+    );
+    assert!(
+        diagnostics
+            .iter()
+            .any(|d| d.rule == "CC-PL-001" && d.level == agnix_core::DiagnosticLevel::Error),
+        "{diagnostics:?}"
+    );
+
+    // A marketplace entry may carry the same field: the 2.1.333 binary's
+    // `claude plugin validate` reports no unknown field for it, and suggests
+    // `network` for the misspelling `netwrk`.
+    let marketplace = r#"{"name":"acme","description":"Acme plugins","owner":{"name":"acme"},"plugins":[{"name":"with-network","source":"./plugins/with-network","description":"d","version":"1.0.0","network":{"hosts":["api.example.com"]}}]}"#;
+    let diagnostics = validate_content(
+        Path::new(".claude-plugin/marketplace.json"),
+        marketplace,
+        &LintConfig::default(),
+        &registry,
+    );
+    assert!(
+        diagnostics
+            .iter()
+            .all(|d| !(d.rule == "CC-MP-005" && d.message.contains("network"))),
+        "{diagnostics:?}"
+    );
+    let misspelled_entry = marketplace.replace("\"network\"", "\"netwrk\"");
+    let diagnostics = validate_content(
+        Path::new(".claude-plugin/marketplace.json"),
+        &misspelled_entry,
+        &LintConfig::default(),
+        &registry,
+    );
+    assert!(
+        diagnostics
+            .iter()
+            .any(|d| d.rule == "CC-MP-005" && d.message.contains("netwrk")),
+        "{diagnostics:?}"
+    );
 }
 
 #[test]

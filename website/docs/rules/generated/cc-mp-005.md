@@ -13,7 +13,7 @@ keywords: ["CC-MP-005", "marketplace field ignored or missing metadata", "claude
 - **Category**: `Claude Marketplaces`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-25`
+- **Verified On**: `2026-12-02`
 
 ## Applicability
 

@@ -89,6 +89,9 @@ const CLAUDE_ONLY_FIELDS: &[&str] = &[
     "defaultEnabled",
     "dependencies",
     "optionalDependencies",
+    // v2.1.328: the manifest reference lists a `network` object ("The hosts
+    // your plugin reaches"); no other tool's manifest documents it.
+    "network",
     "settings",
     "userConfig",
     "types",

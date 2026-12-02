@@ -9,7 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - CC-PL-017 accepts the `network` object in `plugin.json`, which the manifest
-  reference lists from Claude Code v2.1.328 ("The hosts your plugin reaches").
+  reference lists from Claude Code v2.1.328 ("The hosts your plugin reaches");
+  CC-MP-005 accepts it on marketplace entries (the 2.1.333 binary's
+  `claude plugin validate` does), and a manifest outside `.claude-plugin/`
+  whose only Claude Code field is `network` is classified as Claude Code's.
   The `session.load`, `session.state` and `ui.key` events in v2.1.333 are
   plugin-mod events, not settings hook events, so the hook event list is
   unchanged.
