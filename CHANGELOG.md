@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rule was re-verified against the live text.
 
 ### Security
-- Patch glob 14.0.7 (GHSA-qxr8-q827-836c) in the VS Code extension lockfile, cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m) in the VS Code extension and website lockfiles, and webpack-dev-middleware 7.4.6 (GHSA-g84c-rxfj-3j2c) in the website lockfile. glob 14.0.7 declares minimatch ^11.0.5, so the extension lock also moves minimatch to 11.0.10. Lock-only: all of them stay development and build tooling.
+- Patch glob 14.0.7 (GHSA-qxr8-q827-836c) in the VS Code extension lockfile, cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m) in the VS Code extension and website lockfiles, webpack-dev-middleware 7.4.6 (GHSA-g84c-rxfj-3j2c) in the website lockfile, and minimatch 11.0.10 (GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75) in the website lockfile. glob 14.0.7 declares minimatch ^11.0.5, so the extension lock also moves minimatch to 11.0.10. Lock-only: all of them stay development and build tooling.
 
 ## [0.62.1] - 2026-11-30
 
