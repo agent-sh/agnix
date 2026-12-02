@@ -293,7 +293,7 @@ fn any_manifest_entry(
     registry: &Path,
     fs: &dyn FileSystem,
     skill_dir: Option<&Path>,
-    mut matches: impl FnMut(&Path, &Value, &Value, bool) -> bool,
+    mut matches: impl FnMut(&Path, &Path, &Value, &Value, bool) -> bool,
 ) -> bool {
     if !fs.is_file(registry) {
         return false;
@@ -359,7 +359,7 @@ fn any_manifest_entry(
                 continue;
             };
             let root = manifest_path(&bases, value, fs);
-            if matches(&root, entry, &manifest, eligible) {
+            if matches(&root, &bases[0], entry, &manifest, eligible) {
                 return true;
             }
         }
@@ -381,7 +381,7 @@ fn rule_hidden(relative: &Path, list: Option<&Value>) -> bool {
 /// Rules are scanned one level deep unless named explicitly in `include_only`.
 fn registry_owns(path: &Path, registry: &Path, fs: &dyn FileSystem) -> bool {
     let file = normalized(path);
-    any_manifest_entry(registry, fs, None, |root, entry, manifest, _| {
+    any_manifest_entry(registry, fs, None, |root, _, entry, manifest, _| {
         let relative = if fs.is_dir(root) {
             file.strip_prefix(root).ok()
         } else if file == root {
@@ -604,29 +604,50 @@ fn implicit_antigravity_skill(path: &Path) -> bool {
 fn skill_entry(
     file: &Path,
     base: &Path,
+    project: &Path,
     entry: &Value,
     manifest: &Value,
     versions: SkillVersions<'_>,
     fs: &dyn FileSystem,
 ) -> Option<Resource> {
-    // CLI arguments and declarations can name the same package using different
-    // path forms. Compare them lexically so an unrelated symlink does not
-    // acquire ownership. Use the original base for filesystem reads.
-    let (file_path, base_path);
-    let (file, declared) = if file.is_absolute() == base.is_absolute() {
-        (file, base)
+    // A system alias for a project's parent (or a Windows verbatim path) can
+    // give the manifest and the CLI different spellings of the project root.
+    // Resolve only that common root. A symlink inside the project is a distinct
+    // resource name, so preserve the remainder of each path lexically.
+    let cwd = std::env::current_dir().ok();
+    let absolute = |path: &Path| {
+        if path.is_absolute() {
+            normalized(path)
+        } else if let Some(dir) = &cwd {
+            normalized(&dir.join(path))
+        } else {
+            normalized(path)
+        }
+    };
+    let file_path = absolute(file);
+    let base_path = absolute(base);
+    let relative = if let Ok(rel) = file_path.strip_prefix(&base_path) {
+        rel.to_path_buf()
     } else {
-        let cwd = std::env::current_dir().ok()?;
-        file_path = normalized(&cwd.join(file));
-        base_path = normalized(&cwd.join(base));
-        (file_path.as_path(), base_path.as_path())
+        let canonical_root = fs.canonicalize(&absolute(project)).ok()?;
+        let under_root = |path: &Path| {
+            path.ancestors().find_map(|ancestor| {
+                (fs.canonicalize(ancestor).ok().as_ref() == Some(&canonical_root))
+                    .then(|| path.strip_prefix(ancestor).ok().map(Path::to_path_buf))
+                    .flatten()
+            })
+        };
+        under_root(&file_path)?
+            .strip_prefix(under_root(&base_path)?)
+            .ok()?
+            .to_path_buf()
     };
     let dir = file.parent()?;
-    let direct = declared == file || declared == dir;
+    let direct = relative.as_os_str().is_empty() || relative == Path::new("SKILL.md");
     let relative = if direct {
         dir.file_name().map(Path::new)?
     } else {
-        dir.strip_prefix(declared).ok()?
+        relative.parent()?
     };
     let include = entry.get("include_only").and_then(Value::as_array);
     let selected = if let Some(items) = include {
@@ -736,6 +757,7 @@ fn resource_owner_at_version(
                 if skill_entry(
                     path,
                     &target(&root, component),
+                    &root,
                     &Value::Null,
                     &Value::Null,
                     versions,
@@ -851,13 +873,13 @@ fn resource_owner_at_version(
                 &registry,
                 fs,
                 path.parent(),
-                |base, entry, manifest, eligible| {
+                |base, project, entry, manifest, eligible| {
                     let selection = if eligible {
                         versions
                     } else {
                         SkillVersions::All
                     };
-                    match skill_entry(path, base, entry, manifest, selection, fs) {
+                    match skill_entry(path, base, project, entry, manifest, selection, fs) {
                         Some(Resource::AntigravitySkill) if eligible => true,
                         Some(Resource::AntigravitySkill | Resource::InactiveAntigravitySkill) => {
                             inactive = true;

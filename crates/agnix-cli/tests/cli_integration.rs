@@ -4169,8 +4169,22 @@ fn kiro_same_scope_skill_collision_reports_the_shared_copy() {
 #[test]
 fn antigravity_absolute_collection_matches_relative_file_arguments() {
     use std::{fs, path::Path};
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
+    let physical_parent = tempfile::tempdir().unwrap();
+    // macOS temporary directories can be reached through a system symlink. Test this
+    // on other Unix platforms too, while the alias inside the project stays distinct.
+    #[cfg(unix)]
+    let linked_parent = tempfile::tempdir().unwrap();
+    #[cfg(unix)]
+    let project_parent = {
+        let alias = linked_parent.path().join("project-parent");
+        std::os::unix::fs::symlink(physical_parent.path(), &alias).unwrap();
+        alias
+    };
+    #[cfg(not(unix))]
+    let project_parent = physical_parent.path().to_path_buf();
+    let root_path = project_parent.join("workspace");
+    fs::create_dir(&root_path).unwrap();
+    let root = root_path.as_path();
     fs::create_dir(root.join(".agent")).unwrap();
     let collection = root.join("team");
     fs::write(
