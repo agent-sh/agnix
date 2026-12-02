@@ -859,6 +859,12 @@ fn power_component(root: &Path, path: &Path, config: &PerFileLintConfig<'_>) -> 
         return Some(path.to_owned());
     }
     let fs = config.fs();
+    // Path::parent returns an empty path for a bare manifest in the current directory.
+    let root = if root.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        root
+    };
     let root = fs.canonicalize(root).ok()?;
     let resolved = fs.canonicalize(path).ok()?;
     resolved.starts_with(root).then_some(resolved)
@@ -1076,6 +1082,24 @@ mod tests {
             assert_eq!(kr.first().map(|d| d.level), expected, "{mcp}");
             assert_rendered(&diagnostics);
         }
+    }
+
+    #[test]
+    fn test_kr_pw_004_bare_power_uses_the_filesystem_current_directory() {
+        let fs = Arc::new(MockFileSystem::new());
+        fs.add_dir("/power");
+        fs.add_symlink(".", "/power");
+        fs.add_file("/power/mcp.json", r#"{"mcpServers":{}}"#);
+        fs.add_symlink("mcp.json", "/power/mcp.json");
+        let config = plugin_config(fs.clone());
+        let check = || KiroPowerValidator.validate(Path::new("POWER.md"), VALID, &config);
+        assert!(rule(&check(), "KR-PW-004").is_empty());
+        fs.add_file("/outside.json", r#"{"mcpServers":{}}"#);
+        fs.add_symlink("mcp.json", "/outside.json");
+        let diagnostics = check();
+        let outside = rule(&diagnostics, "KR-PW-004");
+        assert_eq!(outside.len(), 1);
+        assert!(outside[0].message.contains("outside"));
     }
 
     #[test]

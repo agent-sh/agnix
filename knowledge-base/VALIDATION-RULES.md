@@ -252,9 +252,9 @@ Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix r
 <a id="as-025"></a>
 ### AS-025 [LOW] Duplicate Skill Name Across Skill Roots
 **Requirement**: One client SHOULD NOT see two different skills with the same name: clients resolve the collision in their own order ("either first-found or last-found is acceptable"; "Log a warning when a collision occurs so the user knows a skill was shadowed."). OpenCode: "Ensure skill names are unique across all locations".
-**Detection**: Project-level: skills (frontmatter `name`, else directory name) in the project skill roots (`.claude/skills`, `.agents/skills`, `.codex/skills`, `.cursor/skills`, `.github/skills`, `.opencode/skills`, `.cline/skills`, `.clinerules/skills`, `.windsurf/skills`, `.devin/skills`, `.kiro/skills`, `.gemini/skills`). Reported on the later copy when two roots that one selected client reads hold the same name with different content. Byte-identical copies (mirrored skills), and a stub that names the other copy's location (`.agents/skills/<skill>`), are not reported. Info level.
+**Detection**: Project-level: skills (frontmatter `name`, else directory name) in the project skill roots (`.claude/skills`, `.agents/skills`, `.codex/skills`, `.cursor/skills`, `.github/skills`, `.opencode/skills`, `.cline/skills`, `.clinerules/skills`, `.windsurf/skills`, `.devin/skills`, `.kiro/skills`, `.gemini/skills`). Reported on the later copy when two roots that one selected client reads hold the same name with different content. Kiro CLI 3.7.1 and later reads both `.kiro/skills` and `.agents/skills` within a scope and prefers the native copy. Kiro collisions are reported on the shadowed `.agents/skills` copy. Byte-identical copies (mirrored skills), and a stub that names the other copy's location (`.agents/skills/<skill>`), are not reported. Info level.
 **Fix**: No auto-fix - rename one skill or keep a single copy, unless the override is intended
-**Source**: agentskills.io/client-implementation/adding-skills-support, opencode.ai/docs/skills
+**Source**: agentskills.io/client-implementation/adding-skills-support, opencode.ai/docs/skills, kiro.dev/docs/skills
 
 <a id="as-026"></a>
 ### AS-026 [LOW] Generic Reference Pointer Without Load Condition

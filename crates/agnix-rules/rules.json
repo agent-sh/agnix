@@ -1100,15 +1100,17 @@
         "source_urls": [
           "https://agentskills.io/client-implementation/adding-skills-support",
           "https://opencode.ai/docs/skills/",
-          "https://opencode.ai/v2/docs/skills/"
+          "https://opencode.ai/v2/docs/skills/",
+          "https://kiro.dev/docs/skills/",
+          "https://kiro.dev/changelog/cli/3-7/#patch-3-7-1"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-02",
         "applies_to": {},
         "normative_level": "BEST_PRACTICE",
         "tests": {
           "unit": true,
           "fixtures": true,
-          "e2e": false
+          "e2e": true
         }
       },
       "fix": {

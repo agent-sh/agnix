@@ -4088,6 +4088,167 @@ fn test_cli_multiple_paths_scope_to_listed_files() {
     );
 }
 
+fn diagnostics_for_rule(
+    root: &std::path::Path,
+    paths: &[&std::path::Path],
+    rule: &str,
+) -> Vec<serde_json::Value> {
+    let output = agnix()
+        .current_dir(root)
+        .args(["--format", "json"])
+        .args(paths)
+        .output()
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout)
+        .unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&output.stderr)));
+    json["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|diagnostic| diagnostic["rule"] == rule)
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn kiro_same_scope_skill_collision_reports_the_shared_copy() {
+    use std::{fs, path::Path};
+    let temp = tempfile::tempdir().unwrap();
+    let shared = Path::new(".agents/skills/review/SKILL.md");
+    let native = Path::new(".kiro/skills/review/SKILL.md");
+    for (path, body) in [
+        (shared, "Shared instructions"),
+        (native, "Native instructions"),
+    ] {
+        let path = temp.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(
+            path,
+            format!("---\nname: review\ndescription: Review changes\n---\n{body}\n"),
+        )
+        .unwrap();
+    }
+    let config = temp.path().join(".agnix.toml");
+    let collisions = || diagnostics_for_rule(temp.path(), &[Path::new(".")], "AS-025");
+    for (scope, pin, expected) in [
+        ("tools = [\"kiro\"]", Some("3.7.0"), false),
+        ("tools = [\"kiro\"]", Some("3.7.1"), true),
+        ("target = \"Codex\"", None, false),
+        ("target = \"Kiro\"", None, true),
+        ("", None, true),
+    ] {
+        let pin = pin
+            .map(|v| format!("[tool_versions]\nkiro = \"{v}\"\n"))
+            .unwrap_or_default();
+        fs::write(&config, format!("severity = \"Info\"\n{scope}\n{pin}")).unwrap();
+        let rows = collisions();
+        assert_eq!(rows.len(), usize::from(expected), "{scope} {pin}: {rows:?}");
+        if expected {
+            assert!(Path::new(rows[0]["file"].as_str().unwrap()).ends_with(shared));
+            let message = rows[0]["message"].as_str().unwrap().replace('\\', "/");
+            assert!(
+                message.contains(".kiro/skills/review/SKILL.md")
+                    && message.split_whitespace().any(|word| word == "kiro"),
+                "{message}"
+            );
+        }
+    }
+    fs::copy(temp.path().join(native), temp.path().join(shared)).unwrap();
+    assert!(collisions().is_empty());
+}
+
+#[test]
+fn antigravity_absolute_collection_matches_relative_file_arguments() {
+    use std::{fs, path::Path};
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    fs::create_dir(root.join(".agent")).unwrap();
+    let collection = root.join("team");
+    fs::write(
+        root.join(".agent/skills.json"),
+        serde_json::json!({"entries": [{"path": collection}]}).to_string(),
+    )
+    .unwrap();
+    let old = Path::new("team/1.0.0/SKILL.md");
+    let current = Path::new("team/2.0.0/SKILL.md");
+    for path in [old, current] {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(
+            path,
+            "---\ndescription: Review changes\n---\nReview the change.\n",
+        )
+        .unwrap();
+    }
+    for (pin, inactive) in [("1.5.20", false), ("1.5.22", true)] {
+        fs::write(
+            root.join(".agnix.toml"),
+            format!("tools = [\"antigravity\"]\n[tool_versions]\nantigravity = \"{pin}\"\n"),
+        )
+        .unwrap();
+        for args in [
+            vec![old, current],
+            vec![&root.join(old), &root.join(current)],
+            vec![Path::new(".")],
+        ] {
+            let rows = diagnostics_for_rule(root, &args, "AS-002");
+            assert_eq!(
+                rows.len(),
+                usize::from(inactive),
+                "{pin} {args:?}: {rows:?}"
+            );
+            if inactive {
+                assert!(Path::new(rows[0]["file"].as_str().unwrap()).ends_with(old));
+            }
+        }
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&collection, root.join("alias")).unwrap();
+        let alias = Path::new("alias/1.0.0/SKILL.md");
+        assert!(diagnostics_for_rule(root, &[alias], "AS-002").is_empty());
+    }
+}
+
+#[test]
+fn kiro_power_components_work_from_bare_manifest_arguments() {
+    use std::{fs, path::Path};
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("power");
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join(".agnix.toml"), "tools = [\"kiro\"]\n").unwrap();
+    fs::write(root.join("POWER.md"), "---\nname: sample\ndisplayName: Sample\ndescription: Sample power\nkeywords: [sample]\n---\n# Sample\n").unwrap();
+    fs::write(root.join("mcp.json"), r#"{"mcpServers":{}}"#).unwrap();
+    let power = Path::new("POWER.md");
+    assert!(diagnostics_for_rule(&root, &[power], "KR-PW-004").is_empty());
+    fs::write(root.join("mcp.json"), "{}").unwrap();
+    let malformed = diagnostics_for_rule(&root, &[power], "KR-PW-004");
+    assert_eq!(malformed.len(), 1);
+    assert!(
+        malformed[0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("mcpServers")
+    );
+
+    let plugin = Path::new("plugin.json");
+    fs::write(root.join(plugin), r#"{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"sample"}"#).unwrap();
+    for name in ["one", "two"] {
+        let dir = root.join("skills").join(name);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("SKILL.md"),
+            "---\nname: same\ndescription: Review changes\n---\nReview the change.\n",
+        )
+        .unwrap();
+    }
+    for path in [plugin, root.join(plugin).as_path()] {
+        let duplicates = diagnostics_for_rule(&root, &[path], "KR-PW-014");
+        assert_eq!(duplicates.len(), 1, "{path:?}: {duplicates:?}");
+        assert!(duplicates[0]["message"].as_str().unwrap().contains("same"));
+    }
+}
+
 // Regression test for #1368: the workspace root was taken from the parent of
 // the first path, so `CLAUDE.md`'s root-relative `@imports` were reported as
 // CC-MEM-001 "escapes project root" whenever a file in a subdirectory was

@@ -365,6 +365,7 @@ const SKILL_ROOTS: &[(&str, &[&str])] = &[
             "opencode",
             "cursor",
             "gemini-cli",
+            "kiro", // Kiro CLI 3.7.1 and later.
         ],
     ),
     (".codex/skills", &["codex", "cursor"]),
@@ -396,11 +397,18 @@ fn check_duplicate_skill_names(
     let fs = config.fs();
     let selected = config.tools();
     let in_scope = |client: &str| {
-        selected.is_empty()
-            || selected
+        if selected.is_empty() {
+            config
+                .target()
+                .tool_name()
+                .is_none_or(|name| name == client)
+        } else {
+            selected
                 .iter()
                 .any(|t| t.eq_ignore_ascii_case(client) || LintConfig::is_tool_alias(t, client))
+        }
     };
+    let kiro_reads_shared = super::kiro_engine::kiro_371_or_newer(config);
 
     struct SkillEntry {
         project: PathBuf,
@@ -469,22 +477,34 @@ fn check_duplicate_skill_names(
                 .readers
                 .iter()
                 .copied()
-                .filter(|client| b.readers.contains(client) && in_scope(client))
+                .filter(|client| {
+                    b.readers.contains(client)
+                        && in_scope(client)
+                        && (*client != "kiro" || kiro_reads_shared)
+                })
                 .collect();
-            if shared.is_empty() || !reported.insert(b.path.clone()) {
+            if shared.is_empty() {
                 continue;
             }
-            if config.for_path(&b.path).is_rule_enabled("AS-025") {
+            // Within one scope Kiro always prefers .kiro/skills over .agents/skills.
+            let (shadowed, other) = if shared.contains(&"kiro") && a.root == ".agents/skills" {
+                (a, b)
+            } else {
+                (b, a)
+            };
+            if reported.insert(shadowed.path.clone())
+                && config.for_path(&shadowed.path).is_rule_enabled("AS-025")
+            {
                 diagnostics.push(
                     Diagnostic::info(
-                        b.path.clone(),
+                        shadowed.path.clone(),
                         1,
                         0,
                         "AS-025",
                         t!(
                             "rules.as_025.message",
-                            name = a.name.as_str(),
-                            other = a.path.display().to_string(),
+                            name = shadowed.name.as_str(),
+                            other = other.path.display().to_string(),
                             clients = shared.join(", ")
                         ),
                     )
@@ -804,7 +824,7 @@ mod tests {
         };
         write(".claude/skills", "review", "Claude copy");
         let agents = write(".agents/skills", "review", "Generic copy");
-        // Kiro reads neither of the others.
+        // Kiro CLI 3.7.0 only reads its own root.
         write(".kiro/skills", "review", "Kiro copy");
         let skills = |temp: &tempfile::TempDir| -> Vec<PathBuf> {
             let mut paths: Vec<PathBuf> = [".claude/skills", ".agents/skills", ".kiro/skills"]
@@ -815,8 +835,10 @@ mod tests {
             paths
         };
 
+        let mut before_kiro_shared = LintConfig::default();
+        before_kiro_shared.tool_versions_mut().kiro = Some("3.7.0".into());
         let diagnostics =
-            run_project_level_checks(&skills(&temp), &[], &LintConfig::default(), temp.path());
+            run_project_level_checks(&skills(&temp), &[], &before_kiro_shared, temp.path());
         let as_025: Vec<_> = diagnostics.iter().filter(|d| d.rule == "AS-025").collect();
         assert_eq!(as_025.len(), 1, "{diagnostics:?}");
         // Reported on the later path in walk order, naming the other copy.
@@ -851,7 +873,7 @@ mod tests {
             "Read `.agents/skills/review/SKILL.md` in full and follow it.",
         );
         let diagnostics =
-            run_project_level_checks(&skills(&temp), &[], &LintConfig::default(), temp.path());
+            run_project_level_checks(&skills(&temp), &[], &before_kiro_shared, temp.path());
         assert!(
             diagnostics.iter().all(|d| d.rule != "AS-025"),
             "{diagnostics:?}"
@@ -861,7 +883,7 @@ mod tests {
         write(".claude/skills", "review", "Claude copy");
         write(".agents/skills", "review", "Claude copy");
         let diagnostics =
-            run_project_level_checks(&skills(&temp), &[], &LintConfig::default(), temp.path());
+            run_project_level_checks(&skills(&temp), &[], &before_kiro_shared, temp.path());
         assert!(
             diagnostics.iter().all(|d| d.rule != "AS-025"),
             "{diagnostics:?}"

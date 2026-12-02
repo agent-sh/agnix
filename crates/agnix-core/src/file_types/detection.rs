@@ -1209,12 +1209,11 @@ fn is_installed_gemini_extension_root(root: &Path) -> bool {
 /// told apart by a sibling file, so the pipeline calls this for real files
 /// once `[files]` overrides are applied (overridden types never get here).
 ///
-/// Only the generic fallbacks that path detection gives such files are
-/// refined (Claude `Hooks` for any `hooks/hooks.json`, Claude `Agent` for
-/// any `agents/*.md`, `GenericMarkdown`, `Unknown`), so a tool-specific
-/// detection is never replaced, and nothing inside `.kiro/` is touched.
+/// Refines the generic `Plugin`, `Hooks`, `Agent`, `GenericMarkdown` and
+/// `Unknown` fallbacks. An existing tool-specific classification takes precedence.
 ///
-/// Each tool adds one branch that returns `Some` for its own layouts:
+/// - Kiro CLI: a relative `plugin.json` whose Power directory is part of
+///   the current working directory.
 /// - Gemini CLI: a `hooks/hooks.json`, `agents/*.md`, `commands/**/*.toml`
 ///   or `policies/*.toml` whose extension root (a repository that is an
 ///   extension, or a `.gemini/` folder that ships one) holds
@@ -1224,6 +1223,14 @@ pub(crate) fn refine_file_type(
     detected: FileType,
     fs: &dyn crate::fs::FileSystem,
 ) -> FileType {
+    if detected == FileType::Plugin
+        && path.is_relative()
+        && path.file_name().is_some_and(|name| name == "plugin.json")
+        && let Ok(cwd) = fs.canonicalize(Path::new("."))
+        && detect_kiro_file_type(&cwd.join(path)) == Some(FileType::KiroPowerPlugin)
+    {
+        return FileType::KiroPowerPlugin;
+    }
     if !matches!(
         detected,
         FileType::Hooks | FileType::Agent | FileType::GenericMarkdown | FileType::Unknown

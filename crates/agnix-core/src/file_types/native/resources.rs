@@ -609,12 +609,24 @@ fn skill_entry(
     versions: SkillVersions<'_>,
     fs: &dyn FileSystem,
 ) -> Option<Resource> {
+    // CLI arguments and declarations can name the same package using different
+    // path forms. Compare them lexically so an unrelated symlink does not
+    // acquire ownership. Use the original base for filesystem reads.
+    let (file_path, base_path);
+    let (file, declared) = if file.is_absolute() == base.is_absolute() {
+        (file, base)
+    } else {
+        let cwd = std::env::current_dir().ok()?;
+        file_path = normalized(&cwd.join(file));
+        base_path = normalized(&cwd.join(base));
+        (file_path.as_path(), base_path.as_path())
+    };
     let dir = file.parent()?;
-    let direct = base == file || base == dir;
+    let direct = declared == file || declared == dir;
     let relative = if direct {
         dir.file_name().map(Path::new)?
     } else {
-        dir.strip_prefix(base).ok()?
+        dir.strip_prefix(declared).ok()?
     };
     let include = entry.get("include_only").and_then(Value::as_array);
     let selected = if let Some(items) = include {
