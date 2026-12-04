@@ -2767,6 +2767,19 @@ Body content"#;
     }
 
     #[test]
+    fn test_cop_002_bom_before_frontmatter_no_error() {
+        // Editors on Windows can save the file with a UTF-8 BOM. VS Code
+        // drops it when reading, so the frontmatter still applies.
+        let content = "\u{FEFF}---\napplyTo: \"**/*.ts\"\n---\nBody content\n";
+        let diagnostics = validate_scoped(content);
+        let cop_002: Vec<_> = diagnostics.iter().filter(|d| d.rule == "COP-002").collect();
+        assert!(
+            cop_002.is_empty(),
+            "BOM-prefixed frontmatter should not trigger COP-002: {cop_002:?}"
+        );
+    }
+
+    #[test]
     fn test_cop_003_all_valid_patterns() {
         let valid_patterns = [
             "**/*.ts",
