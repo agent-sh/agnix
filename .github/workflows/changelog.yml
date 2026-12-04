@@ -40,7 +40,8 @@ jobs:
           # the job-level `if:`, but a `[skip changelog]` marker in any commit
           # on the branch should also skip the gate (matches how it reads in a
           # commit body, e.g. dependency or CI-only changes).
-          if git log --format='%B' "$range" | grep -qF '[skip changelog]'; then
+          commit_bodies=$(git log --format='%B' "$range")
+          if grep -qF '[skip changelog]' <<< "$commit_bodies"; then
             echo "[skip changelog] found in a commit message - skipping changelog check"
             exit 0
           fi
