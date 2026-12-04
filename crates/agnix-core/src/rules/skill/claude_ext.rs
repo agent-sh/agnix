@@ -124,19 +124,55 @@ fn code_region_end(region: &crate::parsers::markdown::CodeRegion<'_>) -> usize {
     }
 }
 
-/// The info string when an inline span is really a fenced block inside a
-/// blockquote. The scanner does not open a fence behind a `>` prefix, so it
-/// pairs the two fence lines as one span.
-fn blockquote_fence_info(body: &str, start: usize, end: usize) -> Option<&str> {
-    let line_start = body[..start].rfind('\n').map_or(0, |i| i + 1);
-    let prefix = &body[line_start..start];
-    if !prefix.contains('>') || !prefix.chars().all(|c| matches!(c, '>' | ' ' | '\t')) {
-        return None;
+/// Fenced blocks behind a `>` blockquote prefix, in source order, as the
+/// byte range of their content lines and their info string. The Markdown
+/// scanner does not open a fence behind the prefix, so the rule reads these
+/// itself, in one pass over the lines.
+fn blockquote_fences(body: &str) -> Vec<(usize, usize, &str)> {
+    let mut fences = Vec::new();
+    // (fence byte, run length, info string, start of the content)
+    let mut open: Option<(u8, usize, &str, usize)> = None;
+    let mut offset = 0;
+    for line in body.split_inclusive('\n') {
+        let line_start = offset;
+        offset += line.len();
+        let Some(inner) = line
+            .trim_start_matches([' ', '\t'])
+            .strip_prefix('>')
+            .map(|rest| rest.trim_start_matches(['>', ' ', '\t']))
+        else {
+            // The blockquote ended, and an unclosed fence ends with it.
+            if let Some((_, _, info, start)) = open.take() {
+                fences.push((start, line_start, info));
+            }
+            continue;
+        };
+        let fence = inner
+            .bytes()
+            .next()
+            .filter(|b| matches!(b, b'`' | b'~'))
+            .map(|c| (c, inner.bytes().take_while(|b| *b == c).count()));
+        match (open, fence) {
+            (Some((c, len, info, start)), Some((fence_char, run))) => {
+                if fence_char == c && run >= len && inner[run..].trim().is_empty() {
+                    fences.push((start, line_start, info));
+                    open = None;
+                }
+            }
+            (None, Some((fence_char, run))) if run >= 3 => {
+                let info = inner[run..].trim();
+                // A backtick fence's info string holds no backtick.
+                if fence_char == b'~' || !info.contains('`') {
+                    open = Some((fence_char, run, info, offset));
+                }
+            }
+            _ => {}
+        }
     }
-    let span = &body[start..end];
-    let ticks = span.bytes().take_while(|b| *b == b'`').count();
-    let first_line_end = span.find('\n')?;
-    (ticks >= 3).then(|| span[ticks..first_line_end].trim())
+    if let Some((_, _, info, start)) = open {
+        fences.push((start, body.len(), info));
+    }
+    fences
 }
 
 /// Whether `path` is a legacy custom command file (`.claude/commands/**.md`).
@@ -542,9 +578,11 @@ impl ValidationContext<'_> {
         let regions = crate::parsers::markdown::code_regions(body);
         // (offset in the body, the stand-in command when that is the reason)
         let mut hits: Vec<(usize, Option<&str>)> = Vec::new();
-        // Regions and placeholders are both in source order and regions do
-        // not overlap, so one cursor walks the regions once.
+        let quoted_fences = blockquote_fences(body);
+        // Regions, quoted fences and placeholders are all in source order and
+        // do not overlap within a list, so one cursor walks each list once.
         let mut cursor = 0;
+        let mut quoted_cursor = 0;
         for (pos, command) in recognized_inline_injections(body) {
             while regions
                 .get(cursor)
@@ -552,16 +590,26 @@ impl ValidationContext<'_> {
             {
                 cursor += 1;
             }
-            let in_code = regions.get(cursor).is_some_and(|region| match *region {
-                CodeRegion::Inline { start, end } => {
-                    (start..end).contains(&pos)
-                        && blockquote_fence_info(body, start, end)
-                            .is_none_or(is_markdown_fence_info)
-                }
-                CodeRegion::Fence {
-                    info, text, start, ..
-                } => (start..start + text.len()).contains(&pos) && is_markdown_fence_info(info),
-            });
+            while quoted_fences
+                .get(quoted_cursor)
+                .is_some_and(|(_, end, _)| *end <= pos)
+            {
+                quoted_cursor += 1;
+            }
+            let quoted = quoted_fences
+                .get(quoted_cursor)
+                .filter(|(start, end, _)| (*start..*end).contains(&pos));
+            let in_code = match quoted {
+                // A fence behind a blockquote prefix decides by its own info
+                // string, whatever span the scanner made of its fence lines.
+                Some((_, _, info)) => is_markdown_fence_info(info),
+                None => regions.get(cursor).is_some_and(|region| match *region {
+                    CodeRegion::Inline { start, end } => (start..end).contains(&pos),
+                    CodeRegion::Fence {
+                        info, text, start, ..
+                    } => (start..start + text.len()).contains(&pos) && is_markdown_fence_info(info),
+                }),
+            };
             if in_code {
                 hits.push((pos, None));
             } else if is_stand_in_command(command) {
@@ -570,13 +618,18 @@ impl ValidationContext<'_> {
         }
         for region in &regions {
             let CodeRegion::Fence {
-                info, text, start, ..
+                backtick,
+                info,
+                text,
+                start,
+                closed,
             } = *region
             else {
                 continue;
             };
             // An outer fence that is itself the executable form is one command.
-            if info == "!" {
+            // Only a closed backtick fence is that form.
+            if backtick && closed && info == "!" {
                 continue;
             }
             let mut offset = start;
@@ -1189,6 +1242,26 @@ mod validator_tests {
         assert_eq!(hits.len(), 1, "{hits:?}");
         // A padded span inside a blockquote is still a span.
         let hits = injection_examples("> Write `` !`echo hi` `` here.\n");
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        // Tilde fences behind the prefix: Markdown is an example, text is not.
+        let hits = injection_examples("> ~~~md\n> !`echo hi`\n> ~~~\n");
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert!(injection_examples("> ~~~text\n> !`echo hi`\n> ~~~\n").is_empty());
+        // An unclosed quoted fence ends with the blockquote.
+        assert!(injection_examples("> ```md\n> text\n\nNow: !`git status --short`\n").is_empty());
+        // Many placeholders in one quoted fence with a long header stay cheap.
+        let mut body = format!("> ```text{}\n", " ".repeat(50_000));
+        for _ in 0..5_000 {
+            body.push_str("> !`echo ok`\n");
+        }
+        body.push_str("> ```\n");
+        assert!(injection_examples(&body).is_empty());
+    }
+
+    #[test]
+    fn cc_sk_035_tilde_bang_fence_is_not_the_executable_form() {
+        // ~~~! is an ordinary fence, so a nested executable fence is reported.
+        let hits = injection_examples("~~~!\n```!\necho hi\n```\n~~~\n");
         assert_eq!(hits.len(), 1, "{hits:?}");
     }
 
