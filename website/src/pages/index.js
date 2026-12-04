@@ -7,7 +7,7 @@ import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import styles from './index.module.css';
 import siteData from '../data/siteData.json';
 
-const installCommand = 'npx agnix .';
+const installCommand = 'npx @avifen/agnix .';
 
 const features = [
   {
@@ -213,8 +213,8 @@ function HeroBanner() {
             <a href="https://github.com/agent-sh/agnix/actions/workflows/ci.yml">
               <img src="https://github.com/agent-sh/agnix/actions/workflows/ci.yml/badge.svg" alt="CI" />
             </a>
-            <a href="https://www.npmjs.com/package/agnix">
-              <img src="https://img.shields.io/npm/v/agnix.svg" alt="npm" />
+            <a href="https://www.npmjs.com/package/@avifen/agnix">
+              <img src="https://img.shields.io/npm/v/@avifen/agnix.svg" alt="npm" />
             </a>
             <a href="https://crates.io/crates/agnix-cli">
               <img src="https://img.shields.io/crates/v/agnix-cli.svg" alt="crates.io" />
@@ -254,7 +254,7 @@ function TerminalDemo() {
             </div>
             <span className={styles.terminalTitle}>agnix</span>
           </div>
-          <pre className={styles.terminalBody}><code><span className={styles.tDim}>{'$ '}</span><span className={styles.tCmd}>{'npx agnix .'}</span>{'\n'}<span className={styles.tDim}>{'Validating: .'}</span>{'\n\n'}<span className={styles.tPath}>{'.claude/settings.json:8:3'}</span>{' '}<span className={styles.tErr}>{'error'}</span>{": Hook command contains dangerous pattern 'rm -rf' "}<span className={styles.tTag}>{'[CC-HK-009]'}</span>{'\n'}<span className={styles.tDim}>{'  help: Hooks run automatically -- destructive commands can cause data loss'}</span>{'\n\n'}<span className={styles.tPath}>{'.claude/skills/deploy/SKILL.md:1:1'}</span>{' '}<span className={styles.tErr}>{'error'}</span>{': Dangerous skill without safety flag '}<span className={styles.tTag}>{'[CC-SK-006]'}</span>{'\n'}<span className={styles.tDim}>{"  help: Add 'allowedTools' restrictions to prevent unrestricted access"}</span>{'\n\n'}<span className={styles.tPath}>{'CLAUDE.md:15:1'}</span>{' '}<span className={styles.tWarn}>{'warning'}</span>{": Generic instruction 'Be helpful and accurate' "}<span className={styles.tTag}>{'[fixable]'}</span>{'\n'}<span className={styles.tDim}>{'  help: Remove generic instructions. Claude already knows this.'}</span>{'\n\n'}{'Found '}<span className={styles.tErr}>{'2 errors'}</span>{', '}<span className={styles.tWarn}>{'1 warning'}</span>{'\n'}<span className={styles.tDim}>{'  1 issue is automatically fixable'}</span>{'\n\n'}<span className={styles.tHint}>{'hint:'}</span>{' Run with '}<span className={styles.tCmd}>{'--fix'}</span>{' to apply fixes'}</code></pre>
+          <pre className={styles.terminalBody}><code><span className={styles.tDim}>{'$ '}</span><span className={styles.tCmd}>{'npx @avifen/agnix .'}</span>{'\n'}<span className={styles.tDim}>{'Validating: .'}</span>{'\n\n'}<span className={styles.tPath}>{'.claude/settings.json:8:3'}</span>{' '}<span className={styles.tErr}>{'error'}</span>{": Hook command contains dangerous pattern 'rm -rf' "}<span className={styles.tTag}>{'[CC-HK-009]'}</span>{'\n'}<span className={styles.tDim}>{'  help: Hooks run automatically -- destructive commands can cause data loss'}</span>{'\n\n'}<span className={styles.tPath}>{'.claude/skills/deploy/SKILL.md:1:1'}</span>{' '}<span className={styles.tErr}>{'error'}</span>{': Dangerous skill without safety flag '}<span className={styles.tTag}>{'[CC-SK-006]'}</span>{'\n'}<span className={styles.tDim}>{"  help: Add 'allowedTools' restrictions to prevent unrestricted access"}</span>{'\n\n'}<span className={styles.tPath}>{'CLAUDE.md:15:1'}</span>{' '}<span className={styles.tWarn}>{'warning'}</span>{": Generic instruction 'Be helpful and accurate' "}<span className={styles.tTag}>{'[fixable]'}</span>{'\n'}<span className={styles.tDim}>{'  help: Remove generic instructions. Claude already knows this.'}</span>{'\n\n'}{'Found '}<span className={styles.tErr}>{'2 errors'}</span>{', '}<span className={styles.tWarn}>{'1 warning'}</span>{'\n'}<span className={styles.tDim}>{'  1 issue is automatically fixable'}</span>{'\n\n'}<span className={styles.tHint}>{'hint:'}</span>{' Run with '}<span className={styles.tCmd}>{'--fix'}</span>{' to apply fixes'}</code></pre>
         </div>
       </div>
     </RevealSection>

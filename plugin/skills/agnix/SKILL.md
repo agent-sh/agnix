@@ -13,7 +13,7 @@ Arguments, from `$ARGUMENTS`: a path (default `.`), `--fix`, `--strict`, and `--
 
 ## Run
 
-1. `agnix --version`. If it is missing, install with `npm install -g agnix` or `cargo install agnix-cli` (also on Homebrew and PyPI).
+1. `agnix --version`. If it is missing, install with `npm install -g @avifen/agnix` or `cargo install agnix-cli` (also on Homebrew and PyPI).
 2. `agnix [--strict] [--target <target>] <path>`.
 3. With `--fix`: `agnix --fix [--target <target>] <path>`, then run step 2 again to confirm what remains. Without `--fix`, change no files; `agnix --dry-run <path>` previews the fixes.
 

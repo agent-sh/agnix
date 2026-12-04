@@ -3,7 +3,7 @@
   <h1>agnix</h1>
   <p><strong>Lint agent configurations before they break your workflow</strong></p>
   <p>
-    <a href="https://www.npmjs.com/package/agnix"><img src="https://img.shields.io/npm/v/agnix.svg?color=3C873A" alt="npm"></a>
+    <a href="https://www.npmjs.com/package/@avifen/agnix"><img src="https://img.shields.io/npm/v/@avifen/agnix.svg?color=3C873A" alt="npm"></a>
     <a href="https://crates.io/crates/agnix-cli"><img src="https://img.shields.io/crates/v/agnix-cli.svg?color=E57324" alt="Crates.io"></a>
     <a href="https://github.com/agent-sh/agnix/releases"><img src="https://img.shields.io/github/v/release/agent-sh/agnix?color=0A7E8C" alt="Release"></a>
     <a href="https://github.com/agent-sh/agnix/actions/workflows/ci.yml"><img src="https://github.com/agent-sh/agnix/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -50,10 +50,8 @@ agnix validates all of it - 764 rules sourced from official specs, academic rese
 
 ## Quick Start
 
-On Intel macOS and other platforms without a PyPI wheel, run `cargo install --locked agnix-cli` and then `agnix .`. On supported platforms, run the release directly with uv:
-
 ```console
-$ uvx --from agnix==0.63.0 agnix .
+$ npx @avifen/agnix .
 Validating: .
 
 CLAUDE.md:15:1 warning: Generic instruction 'Be helpful and accurate' [fixable]
@@ -72,9 +70,12 @@ https://github.com/user-attachments/assets/72d5fe7c-476f-46ea-be64-5785cf6d5600
 
 ## Install
 
-npm still serves 0.62.0. Until npm publishing is fixed, install 0.63.0 with pip or Cargo, or download a binary for your platform from [GitHub Releases](https://github.com/agent-sh/agnix/releases/latest).
+From 0.63.0 the npm package is `@avifen/agnix`. The unscoped `agnix` package stays at 0.62.0 and gets no further releases for now.
 
 ```bash
+# npm (recommended, all platforms)
+npm install -g @avifen/agnix
+
 # Homebrew (macOS/Linux)
 brew tap agent-sh/agnix && brew install agnix
 

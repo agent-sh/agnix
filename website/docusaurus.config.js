@@ -244,7 +244,7 @@ const config = {
         {
           title: 'More',
           items: [
-            { label: 'npm', href: 'https://www.npmjs.com/package/agnix' },
+            { label: 'npm', href: 'https://www.npmjs.com/package/@avifen/agnix' },
             { label: 'crates.io', href: 'https://crates.io/crates/agnix-cli' },
             { label: 'Releases', href: 'https://github.com/agent-sh/agnix/releases' },
           ],

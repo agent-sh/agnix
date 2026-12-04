@@ -182,7 +182,7 @@ After the release workflow completes, verify all install targets work. This shou
 |--------|----------------|----------------|
 | **Cargo** | `cargo install agnix-cli` | `agnix --version` |
 | **Homebrew** | `brew install agnix` | `agnix --version` |
-| **npm** | `npm install -g agnix` | `agnix --version` |
+| **npm** | `npm install -g @avifen/agnix` | `agnix --version` |
 | **PyPI** | `pip install agnix` | `agnix --version` |
 | **GitHub Release** | Download from releases page | Run binary directly |
 

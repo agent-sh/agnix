@@ -14,7 +14,7 @@ description: "Install agnix and validate your agent configuration files in under
 No installation needed. Use `npx` to run against your project:
 
 ```bash
-npx agnix .
+npx @avifen/agnix .
 ```
 
 Expected output:
@@ -37,7 +37,7 @@ hint: Run with --fix to apply fixes
 ## 2. Auto-fix issues
 
 ```bash
-npx agnix --fix .
+npx @avifen/agnix --fix .
 ```
 
 agnix applies safe fixes automatically and reports what changed.
@@ -47,7 +47,7 @@ agnix applies safe fixes automatically and reports what changed.
 If you use agnix regularly:
 
 ```bash
-npm install -g agnix
+npm install -g @avifen/agnix
 ```
 
 Then run with:

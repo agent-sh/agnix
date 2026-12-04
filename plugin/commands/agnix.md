@@ -86,7 +86,7 @@ After `--fix`:
 
 ## Errors
 
-- agnix not installed: show the install command, `npm install -g agnix` or `cargo install agnix-cli`.
+- agnix not installed: show the install command, `npm install -g @avifen/agnix` or `cargo install agnix-cli`.
 - Path not found: `Path not found: [path]`.
 - agnix output that cannot be parsed: show the raw output.
 

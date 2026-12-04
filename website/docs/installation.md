@@ -10,13 +10,13 @@ description: "Install agnix via npm, Homebrew, pip, Cargo, or download pre-built
 Works on all platforms. Includes pre-built binaries.
 
 ```bash
-npm install -g agnix
+npm install -g @avifen/agnix
 ```
 
 Or run without installing:
 
 ```bash
-npx agnix .
+npx @avifen/agnix .
 ```
 
 ## Homebrew (macOS / Linux)

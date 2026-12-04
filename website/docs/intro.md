@@ -9,7 +9,7 @@ description: "agnix validates AI agent configuration files across Claude Code, C
 agnix is a linter for AI agent configuration files. It validates Skills, Hooks, Memory, Plugins, MCP configs, and more across Claude Code, Cursor, GitHub Copilot, Codex CLI, and other tools.
 
 ```bash
-npx agnix .
+npx @avifen/agnix .
 ```
 
 ## What it does

@@ -6,14 +6,16 @@ Linter for AI agent configurations. Validates SKILL.md, CLAUDE.md, hooks, MCP, a
 
 ## Installation
 
+From 0.63.0 this package is published as `@avifen/agnix`. The unscoped `agnix` package stays at 0.62.0.
+
 ```bash
-npm install -g agnix
+npm install -g @avifen/agnix
 ```
 
 Or run directly with npx:
 
 ```bash
-npx agnix .
+npx @avifen/agnix .
 ```
 
 ## Usage
@@ -40,7 +42,7 @@ agnix --target cursor .
 ### Node.js API
 
 ```javascript
-const agnix = require('agnix');
+const agnix = require('@avifen/agnix');
 
 // Async lint
 const result = await agnix.lint('./');

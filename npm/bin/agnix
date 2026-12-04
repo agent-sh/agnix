@@ -16,7 +16,7 @@ const child = spawn(binaryPath, process.argv.slice(2), {
 child.on('error', (err) => {
   if (err.code === 'ENOENT') {
     console.error('agnix binary not found. Try reinstalling:');
-    console.error('  npm install -g agnix');
+    console.error('  npm install -g @avifen/agnix');
   } else {
     console.error(`Failed to run agnix: ${err.message}`);
   }

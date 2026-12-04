@@ -79,7 +79,7 @@ With lazy.nvim:
   ft = { 'markdown', 'json' },
   opts = {},
   config = function(_, opts)
-    require('agnix').setup(opts)
+    require('@avifen/agnix').setup(opts)
   end,
 }
 ```
@@ -90,7 +90,7 @@ With packer.nvim:
 use {
   'agent-sh/agnix',
   config = function()
-    require('agnix').setup()
+    require('@avifen/agnix').setup()
   end,
 }
 ```
@@ -279,7 +279,7 @@ agnix reads configuration from `.agnix.toml` in your project root.
 
 ```bash
 # npm
-npm install -g agnix
+npm install -g @avifen/agnix
 
 # Cargo
 cargo install agnix-lsp
