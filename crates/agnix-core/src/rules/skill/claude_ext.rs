@@ -115,6 +115,30 @@ fn is_markdown_fence_info(info: &str) -> bool {
     })
 }
 
+/// Where a code region ends in the body.
+fn code_region_end(region: &crate::parsers::markdown::CodeRegion<'_>) -> usize {
+    use crate::parsers::markdown::CodeRegion;
+    match *region {
+        CodeRegion::Inline { end, .. } => end,
+        CodeRegion::Fence { text, start, .. } => start + text.len(),
+    }
+}
+
+/// The info string when an inline span is really a fenced block inside a
+/// blockquote. The scanner does not open a fence behind a `>` prefix, so it
+/// pairs the two fence lines as one span.
+fn blockquote_fence_info(body: &str, start: usize, end: usize) -> Option<&str> {
+    let line_start = body[..start].rfind('\n').map_or(0, |i| i + 1);
+    let prefix = &body[line_start..start];
+    if !prefix.contains('>') || !prefix.chars().all(|c| matches!(c, '>' | ' ' | '\t')) {
+        return None;
+    }
+    let span = &body[start..end];
+    let ticks = span.bytes().take_while(|b| *b == b'`').count();
+    let first_line_end = span.find('\n')?;
+    (ticks >= 3).then(|| span[ticks..first_line_end].trim())
+}
+
 /// Whether `path` is a legacy custom command file (`.claude/commands/**.md`).
 pub(crate) fn is_claude_command_path(path: &Path) -> bool {
     path.extension()
@@ -518,9 +542,22 @@ impl ValidationContext<'_> {
         let regions = crate::parsers::markdown::code_regions(body);
         // (offset in the body, the stand-in command when that is the reason)
         let mut hits: Vec<(usize, Option<&str>)> = Vec::new();
+        // Regions and placeholders are both in source order and regions do
+        // not overlap, so one cursor walks the regions once.
+        let mut cursor = 0;
         for (pos, command) in recognized_inline_injections(body) {
-            let in_code = regions.iter().any(|region| match *region {
-                CodeRegion::Inline { start, end } => (start..end).contains(&pos),
+            while regions
+                .get(cursor)
+                .is_some_and(|region| code_region_end(region) <= pos)
+            {
+                cursor += 1;
+            }
+            let in_code = regions.get(cursor).is_some_and(|region| match *region {
+                CodeRegion::Inline { start, end } => {
+                    (start..end).contains(&pos)
+                        && blockquote_fence_info(body, start, end)
+                            .is_none_or(is_markdown_fence_info)
+                }
                 CodeRegion::Fence {
                     info, text, start, ..
                 } => (start..start + text.len()).contains(&pos) && is_markdown_fence_info(info),
@@ -1140,6 +1177,31 @@ mod validator_tests {
             vec![(6, 1), (6, 16), (8, 6)],
             "{hits:?}"
         );
+    }
+
+    #[test]
+    fn cc_sk_035_reads_blockquoted_fences_as_fences() {
+        // Live output wrapped in a text fence stays quiet inside a blockquote too.
+        assert!(injection_examples("> ```text\n> !`git status --short`\n> ```\n").is_empty());
+        assert!(injection_examples(">> ```\n>> !`git status --short`\n>> ```\n").is_empty());
+        // A blockquoted Markdown fence is still an example.
+        let hits = injection_examples("> ```markdown\n> Branch: !`git branch`\n> ```\n");
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        // A padded span inside a blockquote is still a span.
+        let hits = injection_examples("> Write `` !`echo hi` `` here.\n");
+        assert_eq!(hits.len(), 1, "{hits:?}");
+    }
+
+    #[test]
+    fn cc_sk_035_walks_many_placeholders_in_order() {
+        // Live placeholders around examples: only the examples are reported.
+        let mut body = String::new();
+        for _ in 0..2000 {
+            body.push_str("Now: !`echo ok` and `` !`echo shown` ``.\n");
+        }
+        body.push_str("```md\n!`echo last`\n```\n");
+        let hits = injection_examples(&body);
+        assert_eq!(hits.len(), 2001, "{}", hits.len());
     }
 
     #[test]
