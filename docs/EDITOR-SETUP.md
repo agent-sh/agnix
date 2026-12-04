@@ -79,7 +79,7 @@ With lazy.nvim:
   ft = { 'markdown', 'json' },
   opts = {},
   config = function(_, opts)
-    require('@avifen/agnix').setup(opts)
+    require('agnix').setup(opts)
   end,
 }
 ```
@@ -90,7 +90,7 @@ With packer.nvim:
 use {
   'agent-sh/agnix',
   config = function()
-    require('@avifen/agnix').setup()
+    require('agnix').setup()
   end,
 }
 ```
