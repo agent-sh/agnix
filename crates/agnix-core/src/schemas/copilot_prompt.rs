@@ -64,6 +64,9 @@ impl crate::rules::FrontmatterRanges for ParsedPromptFrontmatter {
 
 /// Parse optional frontmatter from `.prompt.md` content.
 pub fn parse_prompt_frontmatter(content: &str) -> Option<ParsedPromptFrontmatter> {
+    // VS Code drops a UTF-8 BOM when it reads the file. Line numbers are
+    // unchanged because the BOM is on the first line.
+    let content = content.strip_prefix('\u{FEFF}').unwrap_or(content);
     if !content.starts_with("---") {
         return None;
     }
@@ -202,6 +205,18 @@ Summarize the current file.
         let schema = parsed.schema.expect("expected schema");
         assert_eq!(schema.agent.as_deref(), Some("ask"));
         assert!(parsed.unknown_keys.is_empty());
+    }
+
+    #[test]
+    fn parse_prompt_frontmatter_after_bom() {
+        let content =
+            "\u{FEFF}---\ndescription: Summarize current file\nagent: ask\n---\nSummarize.\n";
+        let parsed =
+            parse_prompt_frontmatter(content).expect("BOM-prefixed frontmatter should parse");
+        assert!(parsed.parse_error.is_none());
+        let schema = parsed.schema.expect("expected schema");
+        assert_eq!(schema.agent.as_deref(), Some("ask"));
+        assert_eq!(parsed.end_line, 4);
     }
 
     #[test]

@@ -83,6 +83,9 @@ pub struct GlobValidation {
 ///
 /// Returns parsed frontmatter if present, or None if no frontmatter exists.
 pub fn parse_frontmatter(content: &str) -> Option<ParsedFrontmatter> {
+    // VS Code drops a UTF-8 BOM when it reads the file. Line numbers are
+    // unchanged because the BOM is on the first line.
+    let content = content.strip_prefix('\u{FEFF}').unwrap_or(content);
     if !content.starts_with("---") {
         return None;
     }
@@ -280,6 +283,19 @@ Use strict mode.
         let result = parse_frontmatter(content).unwrap();
         assert!(result.schema.is_some());
         assert!(result.schema.as_ref().unwrap().apply_to.is_none());
+    }
+
+    #[test]
+    fn test_parse_frontmatter_after_bom() {
+        let content = "\u{FEFF}---\napplyTo: \"**/*.ts\"\n---\n# Instructions\n";
+        let result = parse_frontmatter(content).expect("BOM-prefixed frontmatter should parse");
+        assert!(result.parse_error.is_none());
+        assert_eq!(
+            result.schema.as_ref().unwrap().apply_to,
+            Some("**/*.ts".to_string())
+        );
+        assert_eq!(result.end_line, 3);
+        assert_eq!(result.body, "# Instructions");
     }
 
     #[test]

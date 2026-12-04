@@ -91,6 +91,9 @@ impl crate::rules::FrontmatterRanges for ParsedAgentFrontmatter {
 
 /// Parse frontmatter from `.agent.md` content.
 pub fn parse_agent_frontmatter(content: &str) -> Option<ParsedAgentFrontmatter> {
+    // VS Code drops a UTF-8 BOM when it reads the file. Line numbers are
+    // unchanged because the BOM is on the first line.
+    let content = content.strip_prefix('\u{FEFF}').unwrap_or(content);
     if !content.starts_with("---") {
         return None;
     }
@@ -233,6 +236,17 @@ tools: [editFiles]
         assert_eq!(schema.description.as_deref(), Some("Review pull requests"));
         assert_eq!(schema.target.as_deref(), Some("vscode"));
         assert!(parsed.unknown_keys.is_empty());
+    }
+
+    #[test]
+    fn parse_agent_frontmatter_after_bom() {
+        let content = "\u{FEFF}---\ndescription: Review pull requests\n---\nReview.\n";
+        let parsed =
+            parse_agent_frontmatter(content).expect("BOM-prefixed frontmatter should parse");
+        assert!(parsed.parse_error.is_none());
+        let schema = parsed.schema.expect("expected schema");
+        assert_eq!(schema.description.as_deref(), Some("Review pull requests"));
+        assert_eq!(parsed.end_line, 3);
     }
 
     #[test]

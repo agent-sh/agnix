@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- GitHub Copilot instruction, agent and prompt files saved with a UTF-8 BOM
+  keep their frontmatter. VS Code drops the BOM, but agnix did not find the
+  frontmatter after it, so a valid `*.instructions.md` got a false COP-002
+  "missing frontmatter" warning whose fix inserted a second frontmatter block.
+
 ### Changed
 - The npm package is now `@avifen/agnix`, starting with 0.63.0: `npx @avifen/agnix .` or `npm install -g @avifen/agnix`. The installed command is still `agnix`. The unscoped `agnix` package stays at 0.62.0 and gets no further releases for now.
 
