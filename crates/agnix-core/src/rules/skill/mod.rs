@@ -2211,6 +2211,7 @@ const RULE_IDS: &[&str] = &[
     "CC-SK-032",
     "CC-SK-033",
     "CC-SK-034",
+    "CC-SK-035",
     "CC-PL-020",
     "XP-SK-002",
     "XP-SK-003",
@@ -2400,13 +2401,14 @@ impl Validator for SkillValidator {
             // CC-SK-018 (effort), CC-SK-019 (paths), CC-SK-020 (shell)
             ctx.validate_cc_effort_paths_shell(&schema);
 
-            // CC-SK-024, CC-SK-025, CC-SK-028, CC-SK-030..034, CC-PL-020 and
+            // CC-SK-024, CC-SK-025, CC-SK-028, CC-SK-030..035, CC-PL-020 and
             // handler checks on frontmatter hooks.
             ctx.validate_cc_description_presence(&frontmatter);
             ctx.validate_cc_upload_constraints(&frontmatter);
             ctx.validate_cc_description_style(&frontmatter);
             ctx.validate_cc_vague_name(&frontmatter);
             ctx.validate_cc_injected_commands(&frontmatter);
+            ctx.validate_cc_injection_examples();
             ctx.validate_cc_plugin_vars();
             ctx.validate_cc_frontmatter_hooks();
             ctx.validate_cc_listing_budget();

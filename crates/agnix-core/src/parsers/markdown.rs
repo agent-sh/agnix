@@ -544,7 +544,7 @@ fn scan_non_code_spans(
     comment_mode: HtmlCommentMode,
     callback: impl FnMut(&str, usize),
 ) {
-    scan_markdown_spans(content, comment_mode, callback, |_, _, _| {});
+    scan_markdown_spans(content, comment_mode, callback, |_| {});
 }
 
 /// Contents and source offsets of closed executable fences, using the same
@@ -555,8 +555,16 @@ pub(crate) fn injected_command_fences(content: &str) -> Vec<(&str, usize)> {
         content,
         HtmlCommentMode::Skip,
         |_, _| {},
-        |info, text, start| {
-            if info.trim() == "!" {
+        |region| {
+            if let CodeRegion::Fence {
+                backtick: true,
+                info,
+                text,
+                start,
+                closed: true,
+            } = region
+                && info.trim() == "!"
+            {
                 commands.push((text, start));
             }
         },
@@ -564,11 +572,42 @@ pub(crate) fn injected_command_fences(content: &str) -> Vec<(&str, usize)> {
     commands
 }
 
+/// A fenced code block or inline code span found by the Markdown scanner.
+/// Indented code blocks are not reported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CodeRegion<'a> {
+    /// A fenced block. `text` is everything between the fence lines and
+    /// starts at byte `start`; `info` is the trimmed info string. `closed`
+    /// is false for a fence that runs to the end of the content.
+    Fence {
+        backtick: bool,
+        info: &'a str,
+        text: &'a str,
+        start: usize,
+        closed: bool,
+    },
+    /// An inline code span with its backtick delimiters: bytes `start..end`.
+    Inline { start: usize, end: usize },
+}
+
+/// The fenced code blocks and inline code spans of `content` in source
+/// order, read with the same Markdown structure as [`mask_code_spans`].
+pub(crate) fn code_regions(content: &str) -> Vec<CodeRegion<'_>> {
+    let mut regions = Vec::new();
+    scan_markdown_spans(
+        content,
+        HtmlCommentMode::Preserve,
+        |_, _| {},
+        |region| regions.push(region),
+    );
+    regions
+}
+
 fn scan_markdown_spans<'a>(
     content: &'a str,
     comment_mode: HtmlCommentMode,
     mut callback: impl FnMut(&str, usize),
-    mut fence_callback: impl FnMut(&'a str, &'a str, usize),
+    mut code_callback: impl FnMut(CodeRegion<'a>),
 ) {
     let bytes = content.as_bytes();
     let len = bytes.len();
@@ -642,13 +681,13 @@ fn scan_markdown_spans<'a>(
                 if run >= fence_min_len {
                     let rest = &after[run..];
                     if rest.bytes().all(|b| matches!(b, b' ' | b'\t')) {
-                        if fence_char == b'`' {
-                            fence_callback(
-                                fence_info,
-                                &content[fence_start..line_start],
-                                fence_start,
-                            );
-                        }
+                        code_callback(CodeRegion::Fence {
+                            backtick: fence_char == b'`',
+                            info: fence_info,
+                            text: &content[fence_start..line_start],
+                            start: fence_start,
+                            closed: true,
+                        });
                         // Closing fence found - exit fenced mode
                         in_fence = false;
                         can_start_indented_code = true;
@@ -764,6 +803,10 @@ fn scan_markdown_spans<'a>(
                 let close = find_closing_backtick(bytes, search_from, paragraph_end, tick_len);
                 match close {
                     Some(close_start) => {
+                        code_callback(CodeRegion::Inline {
+                            start: tick_start,
+                            end: close_start + tick_len,
+                        });
                         // Skip from cursor past the closing run
                         i = close_start + tick_len;
                         inline_skip_until = i;
@@ -790,6 +833,16 @@ fn scan_markdown_spans<'a>(
 
         can_start_indented_code = is_blank_line;
         pos = line_end;
+    }
+
+    if in_fence {
+        code_callback(CodeRegion::Fence {
+            backtick: fence_char == b'`',
+            info: fence_info,
+            text: &content[fence_start..],
+            start: fence_start,
+            closed: false,
+        });
     }
 }
 
@@ -1362,6 +1415,36 @@ mod tests {
     #[test]
     fn test_regex_patterns_compile() {
         let _ = xml_tag_regex();
+    }
+
+    #[test]
+    fn test_code_regions_reports_fences_and_inline_spans() {
+        let content = "a `b` c\n\n```md\nx\n```\n\n~~~\ny\n";
+        assert_eq!(
+            code_regions(content),
+            vec![
+                CodeRegion::Inline { start: 2, end: 5 },
+                CodeRegion::Fence {
+                    backtick: true,
+                    info: "md",
+                    text: "x\n",
+                    start: 15,
+                    closed: true,
+                },
+                CodeRegion::Fence {
+                    backtick: false,
+                    info: "",
+                    text: "y\n",
+                    start: 26,
+                    closed: false,
+                },
+            ]
+        );
+        // Executable fences stay the closed backtick ones.
+        assert_eq!(
+            injected_command_fences("```!\na\n```\n~~~!\nb\n~~~\n```!\nc\n"),
+            vec![("a\n", 5)]
+        );
     }
 
     #[test]

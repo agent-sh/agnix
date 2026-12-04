@@ -1,6 +1,6 @@
 # Rules Reference
 
-This section contains all `763` validation rules generated from `knowledge-base/rules.json`.
+This section contains all `764` validation rules generated from `knowledge-base/rules.json`.
 `125` rules have automatic fixes.
 
 | Rule | Name | Severity | Category | Auto-Fix |
@@ -163,6 +163,7 @@ This section contains all `763` validation rules generated from `knowledge-base/
 | [CC-SK-032](./generated/cc-sk-032.md) | Skill Description Not in Third Person | LOW | Claude Skills | No |
 | [CC-SK-033](./generated/cc-sk-033.md) | Vague Skill Name | LOW | Claude Skills | No |
 | [CC-SK-034](./generated/cc-sk-034.md) | Long Reference File Without Table of Contents | LOW | Claude Skills | No |
+| [CC-SK-035](./generated/cc-sk-035.md) | Injection Example Runs at Skill Load | HIGH | Claude Skills | No |
 | [CC-SET-001](./generated/cc-set-001.md) | Invalid prUrlTemplate Setting | MEDIUM | Claude Settings | No |
 | [CC-SET-002](./generated/cc-set-002.md) | Non-boolean channelsEnabled Setting | MEDIUM | Claude Settings | Yes (unsafe) |
 | [CC-SET-003](./generated/cc-set-003.md) | Invalid worktree.baseRef Value | MEDIUM | Claude Settings | No |

@@ -10,7 +10,7 @@
 | Pi | .pi/settings.json, models.json, mcp.json, keybindings.json, themes, prompts and Pi package resources | 17 |
 | Antigravity CLI | Native settings, .agents/rules, agents, hooks.json, mcp_config.json and plugin manifests | 18 |
 | Grok Code | .grok/config.toml, sandbox profiles, agents, personas, roles, hooks and plugins | 20 |
-| Skills | SKILL.md | 50 |
+| Skills | SKILL.md | 51 |
 | Hooks | settings.json | 32 |
 | Memory (Claude Code) | CLAUDE.md, CLAUDE.local.md, .claude/rules/*.md | 15 |
 | Instructions (Cross-Tool) | AGENTS.md, AGENTS.local.md, AGENTS.override.md | 6 |

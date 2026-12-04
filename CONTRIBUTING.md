@@ -101,7 +101,7 @@ Rule IDs follow the format `[PREFIX]-[NUMBER]` where the prefix indicates the ru
 | `CC-OS-` | 6 | CC-OS-001 through CC-OS-004, CC-OS-006 through CC-OS-007 |
 | `CC-PL-` | 23 | CC-PL-001 through CC-PL-023 |
 | `CC-SET-` | 35 | CC-SET-001 through CC-SET-013, CC-SET-016 through CC-SET-020, CC-SET-022 through CC-SET-023, CC-SET-025 through CC-SET-031, CC-SET-033 through CC-SET-040 |
-| `CC-SK-` | 28 | CC-SK-001 through CC-SK-002, CC-SK-004 through CC-SK-008, CC-SK-010, CC-SK-013 through CC-SK-025, CC-SK-027 through CC-SK-028, CC-SK-030 through CC-SK-034 |
+| `CC-SK-` | 29 | CC-SK-001 through CC-SK-002, CC-SK-004 through CC-SK-008, CC-SK-010, CC-SK-013 through CC-SK-025, CC-SK-027 through CC-SK-028, CC-SK-030 through CC-SK-035 |
 | `CDX-` | 4 | CDX-000, CDX-004 through CDX-006 |
 | `CDX-AG-` | 8 | CDX-AG-001 through CDX-AG-003, CDX-AG-005 through CDX-AG-006, CDX-AG-008 through CDX-AG-010 |
 | `CDX-APP-` | 3 | CDX-APP-001 through CDX-APP-003 |

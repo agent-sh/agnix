@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- CC-SK-035 (HIGH) reports a Claude Code `!` injection example that runs when
+  the skill loads. Claude Code substitutes placeholders without reading
+  Markdown (observed on v2.1.336), so a skill that documents the syntax runs
+  its own example, and a failing example stops the skill from loading. Reported:
+  a recognized inline placeholder inside an inline code span or a
+  `markdown`/`md`/`mdx` fenced block, the ```` ```! ```` form inside another
+  fence, and a placeholder whose command is a stand-in word such as `command`
+  or `<cmd>`. A real command in a plain or non-Markdown fence is not reported
+  (#1932).
+
 ### Changed
 - Advance Antigravity CLI from 1.5.20 to 1.5.22, including the skill
   version and stable-channel selection added in 1.5.21. Generic checks

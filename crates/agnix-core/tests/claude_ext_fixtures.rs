@@ -145,6 +145,14 @@ fn skills_fixture() {
     );
     assert_fires("skills/.claude/skills/commit/SKILL.md", &["CC-SK-006"]);
     assert_fires("skills/.claude/skills/finance/SKILL.md", &["CC-SK-034"]);
+    let injection_docs = check("skills/.claude/skills/injection-docs/SKILL.md");
+    let lines: Vec<usize> = injection_docs
+        .iter()
+        .filter(|d| d.rule == "CC-SK-035")
+        .map(|d| d.line)
+        .collect();
+    // The fenced Markdown example, the padded code span and the stand-in word.
+    assert_eq!(lines, [8, 11, 11], "{injection_docs:?}");
     assert_fires("commands/.claude/commands/deploy.md", &["CC-SK-027"]);
 }
 

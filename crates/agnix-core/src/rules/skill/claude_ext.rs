@@ -11,6 +11,8 @@
 //! - CC-SK-032: description not written in the third person
 //! - CC-SK-033: vague skill name
 //! - CC-SK-034: long bundled reference file without a table of contents
+//! - CC-SK-035: `!` injection example in code, or with a stand-in command,
+//!   that still runs when the skill loads (added 2026-12, issue 1932)
 //! - CC-PL-020: unbraced `$CLAUDE_PLUGIN_ROOT` / `$CLAUDE_PLUGIN_DATA` /
 //!   `$CLAUDE_PROJECT_DIR` in a plugin skill body
 //! - CC-HK-0xx handler checks on skill frontmatter hooks
@@ -53,6 +55,65 @@ static_regex!(
 );
 static_regex!(fn unbraced_plugin_var_regex, r"\$CLAUDE_(PLUGIN_ROOT|PLUGIN_DATA|PROJECT_DIR)\b");
 static_regex!(fn toc_heading_regex, r"(?im)^\s{0,3}#{1,6}\s*(table of contents|contents|toc)\b");
+
+/// Stand-in words that documentation writes where a real command would go.
+const STAND_IN_COMMANDS: &[&str] = &[
+    "command",
+    "cmd",
+    "<command>",
+    "<cmd>",
+    "...",
+    "\u{2026}",
+    "your-command",
+    "your_command",
+    "shell-command",
+];
+
+/// The inline `!` placeholders in `body` that Claude Code recognizes: `!` at
+/// the start of a line or right after whitespace, a backtick, a non-empty
+/// command and a closing backtick on the same line. Returns the byte offset
+/// of each `!` with its command. Code spans and fenced blocks are not
+/// skipped, because Claude Code's preprocessor does not skip them.
+fn recognized_inline_injections(body: &str) -> Vec<(usize, &str)> {
+    let mut found = Vec::new();
+    let mut consumed = 0;
+    for (pos, _) in body.match_indices("!`") {
+        if pos < consumed
+            || body[..pos]
+                .chars()
+                .next_back()
+                .is_some_and(|c| !c.is_whitespace())
+        {
+            continue;
+        }
+        let start = pos + 2;
+        let line_end = body[start..].find('\n').map_or(body.len(), |i| start + i);
+        match body[start..line_end].find('`') {
+            Some(len) if len > 0 => {
+                found.push((pos, &body[start..start + len]));
+                consumed = start + len + 1;
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Whether an injected command is a documentation stand-in, not a command.
+fn is_stand_in_command(command: &str) -> bool {
+    let command = command.trim().to_ascii_lowercase();
+    STAND_IN_COMMANDS.contains(&command.as_str())
+}
+
+/// Whether a fence info string names Markdown, so the block shows Markdown
+/// source and not output.
+fn is_markdown_fence_info(info: &str) -> bool {
+    info.split_whitespace().next().is_some_and(|language| {
+        ["markdown", "md", "mdx"]
+            .iter()
+            .any(|name| language.eq_ignore_ascii_case(name))
+    })
+}
 
 /// Whether `path` is a legacy custom command file (`.claude/commands/**.md`).
 pub(crate) fn is_claude_command_path(path: &Path) -> bool {
@@ -437,6 +498,84 @@ impl ValidationContext<'_> {
                 .with_suggestion(t!("rules.cc_sk_028.control_character_suggestion")),
             );
         }
+    }
+
+    /// CC-SK-035: an injection placeholder written as an example still runs
+    /// when the skill loads, because Claude Code's preprocessor does not read
+    /// Markdown. Observed on Claude Code 2.1.336 (agnix issue 1932): the
+    /// inline form runs inside a fenced block and inside a code span whenever
+    /// the `!` follows whitespace, and the fenced form runs inside an outer
+    /// fence. A real command in a plain or non-Markdown fence is not reported:
+    /// wrapping live output in a fence is a normal pattern.
+    pub(super) fn validate_cc_injection_examples(&mut self) {
+        use crate::parsers::markdown::CodeRegion;
+
+        if !self.config.is_rule_enabled("CC-SK-035") {
+            return;
+        }
+        let body_start = self.parts.body_start.min(self.content.len());
+        let body = self.body();
+        let regions = crate::parsers::markdown::code_regions(body);
+        // (offset in the body, the stand-in command when that is the reason)
+        let mut hits: Vec<(usize, Option<&str>)> = Vec::new();
+        for (pos, command) in recognized_inline_injections(body) {
+            let in_code = regions.iter().any(|region| match *region {
+                CodeRegion::Inline { start, end } => (start..end).contains(&pos),
+                CodeRegion::Fence {
+                    info, text, start, ..
+                } => (start..start + text.len()).contains(&pos) && is_markdown_fence_info(info),
+            });
+            if in_code {
+                hits.push((pos, None));
+            } else if is_stand_in_command(command) {
+                hits.push((pos, Some(command.trim())));
+            }
+        }
+        for region in &regions {
+            let CodeRegion::Fence {
+                info, text, start, ..
+            } = *region
+            else {
+                continue;
+            };
+            // An outer fence that is itself the executable form is one command.
+            if info == "!" {
+                continue;
+            }
+            let mut offset = start;
+            for line in text.split_inclusive('\n') {
+                let line_start = offset;
+                offset += line.len();
+                let opener = line.trim_start();
+                let ticks = opener.bytes().take_while(|b| *b == b'`').count();
+                // The form needs a closing ``` later; the outer fence's own
+                // closing line counts.
+                if ticks >= 3 && opener[ticks..].trim() == "!" && body[offset..].contains("```") {
+                    hits.push((line_start + line.len() - opener.len(), None));
+                }
+            }
+        }
+        hits.sort_unstable_by_key(|(pos, _)| *pos);
+        let mut diagnostics = Vec::with_capacity(hits.len());
+        for (pos, stand_in) in hits {
+            let line_start = body[..pos].rfind('\n').map_or(0, |i| i + 1);
+            let line_end = body[pos..].find('\n').map_or(body.len(), |i| pos + i);
+            let snippet: String = body[line_start..line_end].trim().chars().take(60).collect();
+            let (line, col) = self.line_col_at(body_start + pos);
+            let message = match stand_in {
+                Some(command) => t!(
+                    "rules.cc_sk_035.stand_in",
+                    snippet = snippet.as_str(),
+                    command = command
+                ),
+                None => t!("rules.cc_sk_035.message", snippet = snippet.as_str()),
+            };
+            diagnostics.push(
+                Diagnostic::error(self.path.to_path_buf(), line, col, "CC-SK-035", message)
+                    .with_suggestion(t!("rules.cc_sk_035.suggestion")),
+            );
+        }
+        self.diagnostics.extend(diagnostics);
     }
 
     /// CC-PL-020: "The variables aren't present in the environment of
@@ -869,6 +1008,150 @@ mod validator_tests {
                 .any(|d| d.rule == "CC-SK-028" && d.message.contains("control character")),
             "{diagnostics:?}"
         );
+    }
+
+    fn injection_examples(body: &str) -> Vec<Diagnostic> {
+        validate(
+            ".claude/skills/x/SKILL.md",
+            &format!(
+                "---\nname: x\ndescription: Shows status. Use when asked for status.\n---\n{body}"
+            ),
+        )
+        .into_iter()
+        .filter(|d| d.rule == "CC-SK-035")
+        .collect()
+    }
+
+    /// The forms that ran on Claude Code 2.1.336 (issue 1932) and read as
+    /// documentation.
+    #[test]
+    fn cc_sk_035_reports_examples_that_run() {
+        // A fenced block that shows Markdown source.
+        let hits = injection_examples(
+            "Example:\n\n```markdown\nBranch: !`git branch --show-current`\n```\n",
+        );
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert_eq!(hits[0].level, DiagnosticLevel::Error);
+        assert_eq!(hits[0].line, 8);
+        assert!(
+            hits[0]
+                .message
+                .contains("'Branch: !`git branch --show-current`'"),
+            "{hits:?}"
+        );
+        assert!(hits[0].message.contains("code block"), "{hits:?}");
+        assert!(
+            hits[0]
+                .suggestion
+                .as_deref()
+                .unwrap()
+                .contains("reference file")
+        );
+        for opener in [
+            "```md",
+            "```MDX",
+            "```Markdown title=\"SKILL.md\"",
+            "~~~markdown",
+        ] {
+            let close = &opener[..3];
+            let hits = injection_examples(&format!("{opener}\n!`echo hi`\n{close}\n"));
+            assert_eq!(hits.len(), 1, "{opener}: {hits:?}");
+        }
+        // A code span padded so that the `!` follows a space.
+        let hits = injection_examples("Write `` !`echo hi` `` to inject output.\n");
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert_eq!(hits[0].line, 5);
+        // The fenced form inside an outer fence, whatever the outer info string.
+        for outer in ["````markdown", "````", "````text", "~~~~"] {
+            let close = &outer[..4];
+            let hits = injection_examples(&format!("{outer}\n```!\necho hi\n```\n{close}\n"));
+            assert_eq!(hits.len(), 1, "{outer}: {hits:?}");
+            assert_eq!(hits[0].line, 6);
+        }
+    }
+
+    #[test]
+    fn cc_sk_035_leaves_live_injection_and_inert_text() {
+        for body in [
+            // Prose: the normal case.
+            "Branch: !`git branch --show-current`\n",
+            // Live output wrapped in a plain fence or a non-Markdown language
+            // also runs, and that is what the author wants.
+            "```\n!`git status --short`\n```\n",
+            "```text\n!`git status --short`\n```\n",
+            "~~~diff\n!`git diff --stat`\n~~~\n",
+            "Output:\n\n    !`git status --short`\n",
+            // The executable fence at the top level.
+            "```!\ngit status --short\n```\n",
+            // Not recognized, so it never runs: `!` right after `=` or after
+            // the opening backtick of a code span.
+            "KEY=!`echo hi`\n",
+            "Write `!`echo hi`` to inject output.\n",
+            "Write ``KEY=!`echo hi``` to inject output.\n",
+            "```markdown\nKEY=!`echo hi`\n```\n",
+            // No command between the backticks.
+            "```md\nAn empty !`` placeholder\n```\n",
+        ] {
+            assert!(injection_examples(body).is_empty(), "{body}");
+        }
+        // CC-SK-028 keeps the unrecognized prose placeholder.
+        let diagnostics = validate(
+            ".claude/skills/x/SKILL.md",
+            "---\nname: x\ndescription: Shows status. Use when asked for status.\n---\nKEY=!`echo hi`\n",
+        );
+        assert_eq!(count(&diagnostics, "CC-SK-028"), 1, "{diagnostics:?}");
+        assert_eq!(count(&diagnostics, "CC-SK-035"), 0, "{diagnostics:?}");
+    }
+
+    #[test]
+    fn cc_sk_035_stand_in_command_runs_anywhere() {
+        let hits = injection_examples("Use !`command` to inject output.\n");
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert!(
+            hits[0].message.contains("'command' as a real command"),
+            "{hits:?}"
+        );
+        for body in [
+            "- !`<cmd>`\n",
+            "See !` CMD ` here.\n",
+            "```\n!`...`\n```\n",
+            "```bash\n!`YOUR-COMMAND`\n```\n",
+            "Text\n\n    !`\u{2026}`\n",
+            "!`<command>` !`your_command` !`shell-command`\n",
+        ] {
+            let hits = injection_examples(body);
+            let expected = body.matches("!`").count();
+            assert_eq!(hits.len(), expected, "{body}: {hits:?}");
+            assert!(
+                hits.iter().all(|d| d.message.contains("as a real command")),
+                "{hits:?}"
+            );
+        }
+        // A real command that only starts with a stand-in word is live output.
+        assert!(injection_examples("Now: !`command -v git`\n").is_empty());
+        // One report per placeholder when a stand-in also sits in code.
+        let hits = injection_examples("Write `` !`command` `` here.\n");
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert!(hits[0].message.contains("code block"), "{hits:?}");
+        // One report per occurrence, in source order.
+        let hits = injection_examples("```md\n!`echo a` then !`echo b`\n```\nAlso !`cmd`.\n");
+        assert_eq!(
+            hits.iter().map(|d| (d.line, d.column)).collect::<Vec<_>>(),
+            vec![(6, 1), (6, 16), (8, 6)],
+            "{hits:?}"
+        );
+    }
+
+    #[test]
+    fn cc_sk_035_can_be_disabled() {
+        let mut config = LintConfig::default();
+        config.rules_mut().disabled_rules = vec!["CC-SK-035".to_string()];
+        let diagnostics = SkillValidator.validate(
+            Path::new(".claude/skills/x/SKILL.md"),
+            "---\nname: x\ndescription: Shows status. Use when asked for status.\n---\nUse !`command` here.\n",
+            &config,
+        );
+        assert_eq!(count(&diagnostics, "CC-SK-035"), 0, "{diagnostics:?}");
     }
 
     #[test]

@@ -2920,6 +2920,10 @@ rules:
   cc_sk_034:
     message: Reference file has %{lines} lines and no table of contents near the top (Anthropic's skill guidance asks for one above %{threshold} lines)
     suggestion: Add a short contents list at the top so Claude can see the whole file's scope when it previews it
+  cc_sk_035:
+    message: Injected command in '%{snippet}' is inside a code block and still runs when the skill loads; Claude Code does not skip code spans or fenced blocks
+    stand_in: Example placeholder in '%{snippet}' runs '%{command}' as a real command when the skill loads
+    suggestion: Move the documentation of the injection syntax to a reference file, which the preprocessor does not read, or write the example so that the ! does not follow whitespace
   cc_pl_020:
     message: Plugin content uses %{spelling}, which isn't set in the Bash tool's environment and isn't substituted without braces
     suggestion: Write %{braced} so Claude Code substitutes the path when it loads the content

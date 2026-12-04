@@ -1,8 +1,8 @@
 {
   "description": "Machine-readable source of truth for all validation rules. When adding a new rule, add it here AND in VALIDATION-RULES.md. CI parity tests enforce sync.",
   "version": "1.1.0",
-  "total_rules": 763,
-  "last_updated": "2026-12-02",
+  "total_rules": 764,
+  "last_updated": "2026-12-04",
   "schema": {
     "evidence": {
       "source_type": "spec|vendor_docs|vendor_code|paper|community",
@@ -4578,6 +4578,34 @@
       },
       "good_example": "# reference/finance.md\n## Contents\n- Revenue\n- Costs\n...",
       "bad_example": "# reference/finance.md\n(400 lines with no contents list)"
+    },
+    {
+      "id": "CC-SK-035",
+      "name": "Injection Example Runs at Skill Load",
+      "severity": "HIGH",
+      "category": "claude-skills",
+      "evidence": {
+        "source_type": "community",
+        "source_urls": [
+          "https://code.claude.com/docs/en/skills",
+          "https://github.com/agent-sh/agnix/issues/1932"
+        ],
+        "verified_on": "2026-12-04",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "---\nname: status\ndescription: Shows branch status. Use when asked for status.\n---\nBranch: !`git branch --show-current`\n\nSee reference/injection-syntax.md for how the placeholder is written.",
+      "bad_example": "---\nname: status\ndescription: Shows branch status. Use when asked for status.\n---\nWrite the placeholder like this:\n\n```markdown\nBranch: !`git branch --show-current`\n```"
     },
     {
       "id": "CC-SET-001",
@@ -22122,7 +22150,7 @@
     },
     "claude-skills": {
       "prefix": "CC-SK",
-      "count": 28,
+      "count": 29,
       "description": "Claude Code Skills rules"
     },
     "claude-hooks": {

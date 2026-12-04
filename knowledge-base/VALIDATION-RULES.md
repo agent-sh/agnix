@@ -471,6 +471,13 @@ Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix r
 **Fix**: Manual
 **Source**: github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md, platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
 
+<a id="cc-sk-035"></a>
+### CC-SK-035 [HIGH] Injection Example Runs at Skill Load
+**Requirement**: A skill body SHOULD NOT show the `!` injection syntax in a form Claude Code runs. Claude Code substitutes injection placeholders in the raw text and does not skip Markdown code, so an example inside a code span or a fenced block runs when the skill loads, and a failing example stops the skill from loading. The skills page describes the syntax ("The inline form is only recognized when `!` appears at the start of a line or immediately after whitespace") and does not say whether code is skipped; this rule rests on observed behavior. On Claude Code 2.1.336 (2026-12-04, agnix issue 1932) the inline form ran on a line inside a fenced block (info string `markdown`, and no info string) and inside a double-backtick code span padded with spaces, the ```` ```! ```` form ran inside an outer four-backtick fence, and an inline placeholder right after the opening backtick of a single-backtick span did not run.
+**Detection**: a recognized inline placeholder (`!` at the start of a line or after whitespace, a backtick, a command, a closing backtick on the same line) that sits inside an inline code span, or on a line inside a fenced block whose info string starts with `markdown`, `md` or `mdx`; a ```` ```! ```` opener line inside another fenced block; and, anywhere in the body, a recognized inline placeholder whose command is a stand-in word (`command`, `cmd`, `<command>`, `<cmd>`, `...`, `…`, `your-command`, `your_command`, `shell-command`, case-insensitive). One error per occurrence. A real command in a fenced block with no info string or a non-Markdown language is not reported: wrapping injected output in a fence is a normal pattern. Placeholders Claude Code does not recognize belong to CC-SK-028.
+**Fix**: Manual - move the documentation of the syntax to a reference file, which the preprocessor does not read, or write the example so that the `!` does not follow whitespace
+**Source**: code.claude.com/docs/en/skills, github.com/agent-sh/agnix/issues/1932 (observed on Claude Code 2.1.336)
+
 <a id="cc-set-001"></a>
 ### CC-SET-001 [MEDIUM] Invalid prUrlTemplate Setting
 **Requirement**: `prUrlTemplate` in `.claude/settings.json` (and `.local.json`/`managed-settings.json`) SHOULD be a non-empty string containing at least one of the documented placeholders: `{host}`, `{owner}`, `{repo}`, `{number}`, `{url}`. A template with no placeholder will render the same static URL for every PR badge.
@@ -5506,7 +5513,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Claude Marketplaces | 5 | 4 | 0 | 1 | 0 |
 | Claude MCP | 5 | 2 | 2 | 1 | 1 |
 | Claude Settings | 35 | 2 | 32 | 1 | 12 |
-| Claude Skills | 28 | 9 | 9 | 10 | 7 |
+| Claude Skills | 29 | 10 | 9 | 10 | 7 |
 | Cline | 14 | 6 | 7 | 1 | 2 |
 | Cline Skills | 2 | 0 | 2 | 0 | 1 |
 | Codex CLI | 85 | 31 | 38 | 16 | 8 |
@@ -5537,7 +5544,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Windsurf | 16 | 4 | 7 | 5 | 0 |
 | Windsurf Skills | 1 | 0 | 1 | 0 | 1 |
 | XML | 3 | 0 | 3 | 0 | 3 |
-| **TOTAL** | **763** | **290** | **334** | **139** | **125** |
+| **TOTAL** | **764** | **291** | **334** | **139** | **125** |
 
 
 ---
@@ -5565,10 +5572,10 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 
 ---
 
-**Total Coverage**: 763 validation rules across 46 categories
+**Total Coverage**: 764 validation rules across 46 categories
 
 **Knowledge Base**: 11,036 lines, 320KB, 75+ sources
-**Certainty**: 290 HIGH, 334 MEDIUM, 139 LOW
+**Certainty**: 291 HIGH, 334 MEDIUM, 139 LOW
 **Auto-Fixable**: 125 rules (16%)
 
 ## Pi Native Configuration
