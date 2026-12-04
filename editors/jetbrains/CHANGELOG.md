@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-04
+
+### Changed
+
+- The plugin downloads agnix-lsp 0.63.0.
+- The language server reports CC-SK-035 for Claude Code injection examples that run when a skill loads, and follows Antigravity CLI 1.5.22, Codex 0.173.0, Kiro CLI 3.8.0 and Claude Code v2.1.334.
+
 ## [0.62.1] - 2026-11-30
 
 ### Fixed

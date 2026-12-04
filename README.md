@@ -53,7 +53,7 @@ agnix validates all of it - 764 rules sourced from official specs, academic rese
 On Intel macOS and other platforms without a PyPI wheel, run `cargo install --locked agnix-cli` and then `agnix .`. On supported platforms, run the release directly with uv:
 
 ```console
-$ uvx --from agnix==0.62.1 agnix .
+$ uvx --from agnix==0.63.0 agnix .
 Validating: .
 
 CLAUDE.md:15:1 warning: Generic instruction 'Be helpful and accurate' [fixable]
@@ -72,7 +72,7 @@ https://github.com/user-attachments/assets/72d5fe7c-476f-46ea-be64-5785cf6d5600
 
 ## Install
 
-npm still serves 0.62.0. Until npm publishing is fixed, install 0.62.1 with pip or Cargo, or download a binary for your platform from [GitHub Releases](https://github.com/agent-sh/agnix/releases/latest).
+npm still serves 0.62.0. Until npm publishing is fixed, install 0.63.0 with pip or Cargo, or download a binary for your platform from [GitHub Releases](https://github.com/agent-sh/agnix/releases/latest).
 
 ```bash
 # Homebrew (macOS/Linux)

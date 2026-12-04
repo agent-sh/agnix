@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-04
+
+One new rule brings the catalog to 764: CC-SK-035 reports Claude Code injection examples that run when the skill loads.
+
 ### Added
 - CC-SK-035 (HIGH) reports a Claude Code `!` injection example that runs when
   the skill loads. Claude Code substitutes placeholders without reading
