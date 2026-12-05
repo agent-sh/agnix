@@ -797,14 +797,14 @@ rules:
     type_error: "windows.sandbox 必须是字符串，而不是 %{actual}"
     suggestion: "将 windows.sandbox 设置为 'elevated'、'unelevated' 或 'mxc'。"
   cdx_cfg_036:
-    project: "mcp_servers.%{server}.http_headers_helper_env_vars 设置在项目配置中；Codex 只接受用户配置或管理员配置中的非空列表，否则无法加载配置"
+    project: "mcp_servers.%{server}.http_headers_helper_env_vars 是 Codex 主目录之外的配置文件中的非空列表；如果 Codex 把此文件作为项目层加载，它会拒绝该授权（只接受用户配置或管理员配置中的授权），并且无法加载配置"
     no_url: "mcp_servers.%{server}.http_headers_helper_env_vars 要求同一条目中有字符串 url；缺少它时 Codex 无法加载配置"
     no_helper: "mcp_servers.%{server}.http_headers_helper_env_vars 要求同一条目中有 http_headers_helper，且为可执行文件的绝对路径；缺少它时 Codex 无法加载配置"
     relative_helper: "mcp_servers.%{server}.http_headers_helper '%{path}' 不是绝对路径，而非空的 http_headers_helper_env_vars 要求绝对路径；Codex 无法加载配置"
     not_list: "mcp_servers.%{server}.http_headers_helper_env_vars 必须是环境变量名列表，而不是 %{actual}；Codex 无法加载配置"
     invalid_name: "mcp_servers.%{server}.http_headers_helper_env_vars 中的条目 %{name} 不是有效的环境变量名（必须是不含 '=' 和 NUL 的非空字符串）；Codex 无法加载配置"
     suggestion: "在此条目中同时设置 url、http_headers_helper 的绝对路径和有效的变量名；如果辅助程序不需要额外变量，请移除 http_headers_helper_env_vars"
-    suggestion_project: "将此服务器的 url、http_headers_helper 和 http_headers_helper_env_vars 移到 ~/.codex/config.toml 或管理员配置中，并移除此处的列表"
+    suggestion_project: "如果这是项目配置，请将此服务器的 url、http_headers_helper 和 http_headers_helper_env_vars 移到 ~/.codex/config.toml 或管理员配置中，并移除此处的列表；链接到 Codex 主目录的用户配置无需更改"
   cdx_hk_004:
     no_context: "additionalContextLimit 对 %{event} 钩子无效，这类钩子无法输出 additionalContext；Codex 会忽略它并给出警告"
     unbounded: "additionalContextLimit = 0 会把此 %{event} 钩子的全部 additionalContext 传给模型；单个钩子就可能占满上下文窗口"

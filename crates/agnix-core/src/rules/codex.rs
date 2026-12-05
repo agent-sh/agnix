@@ -173,30 +173,37 @@ const SKILLS_MAX_CONTEXT_TOKENS_CAP: u64 = 10_000;
 /// reference gives the type as `mxc | elevated | unelevated`.
 const VALID_WINDOWS_SANDBOX_VALUES: &[&str] = &["elevated", "unelevated", "mxc"];
 
-pub(super) fn pinned_codex_version(config: &PerFileLintConfig<'_>) -> Option<semver::Version> {
-    let pin = config.tool_versions().codex.as_deref()?.trim();
-    semver::Version::parse(
-        pin.strip_prefix("rust-v")
+/// Whether every Codex release the `[tool_versions] codex` pin can name is
+/// older than `gate` (major, minor, patch). `0.173.0` and the release line
+/// `0.173` are before 0.174.0; `0.174`, `0` and `latest` are not, and neither
+/// is a missing pin (see `version_pin::pin_before`). The pin may carry the
+/// release tag prefix (`rust-v0.174.0`).
+pub(super) fn codex_pinned_before(config: &PerFileLintConfig<'_>, gate: (u64, u64, u64)) -> bool {
+    config.tool_versions().codex.as_deref().is_some_and(|pin| {
+        let pin = pin.trim();
+        let pin = pin
+            .strip_prefix("rust-v")
             .unwrap_or(pin)
-            .trim_start_matches('v'),
-    )
-    .ok()
+            .trim_start_matches('v');
+        crate::rules::version_pin::pin_before(pin, gate)
+    })
 }
 
-/// Whether what Codex rust-v0.174.0 added applies: no pin, or a pin at 0.174.0
-/// or later. Shared by the config, requirements and hook validators.
+/// Whether what Codex rust-v0.174.0 added applies: no pin, or a pin that can
+/// name 0.174.0 or a later release. Shared by the config, requirements and
+/// hook validators.
 pub(super) fn codex_0174_or_unpinned(config: &PerFileLintConfig<'_>) -> bool {
-    pinned_codex_version(config).is_none_or(|v| v >= semver::Version::new(0, 174, 0))
+    !codex_pinned_before(config, (0, 174, 0))
 }
 
 fn known_feature(key: &str, config: &PerFileLintConfig<'_>) -> bool {
     match key {
-        "daemon_updates" => {
-            pinned_codex_version(config).is_none_or(|v| v >= semver::Version::new(0, 173, 0))
+        "daemon_updates" => !codex_pinned_before(config, (0, 173, 0)),
+        // In the schema from 0.168.0 through 0.172.0 only: known when the pin
+        // names nothing but releases of that range.
+        "hosted_search_policy" => {
+            codex_pinned_before(config, (0, 173, 0)) && !codex_pinned_before(config, (0, 168, 0))
         }
-        "hosted_search_policy" => pinned_codex_version(config).is_some_and(|v| {
-            v >= semver::Version::new(0, 168, 0) && v < semver::Version::new(0, 173, 0)
-        }),
         // Added by the tagged rust-v0.174.0 configuration schema (root and
         // profile `[features]`); none are named in the release notes.
         "code_mode_all_tools_schema"
@@ -2623,12 +2630,14 @@ fn validate_codex_config_rules(
     // configuration load error: "A nonempty list requires the URL and absolute
     // helper path in the same user or administrator entry." An empty list
     // needs none of this ("Set an empty list to clear an inherited grant").
+    // The entry checks are errors. The project-layer check is a warning,
+    // because agnix can only guess the layer from where the file sits.
     if config.is_rule_enabled("CDX-CFG-036")
         && codex_0174_or_unpinned(config)
         && let Some(servers) = value_at_path(&root, &["mcp_servers"]).and_then(Value::as_object)
     {
         // The same test CDX-CFG-032 uses: a Codex config outside the Codex
-        // home is a project layer.
+        // home is taken for a project layer.
         let project_config = path.parent().is_some_and(|dot_codex| {
             crate::rules::codex_files::codex_home().is_some()
                 && !crate::rules::codex_files::is_codex_home(dot_codex, config.fs().as_ref())
@@ -2649,83 +2658,87 @@ fn validate_codex_config_rules(
                 ]
             };
             let server = server.as_str();
-            let mut problems: Vec<(Vec<Seg<'_>>, String)> = Vec::new();
             if project_config {
-                // Codex stops at this check, so the entry gets one report.
+                // The location test is a heuristic: a user config kept in a
+                // dotfiles repository and linked into the Codex home looks
+                // like a project layer. So this is a warning that says when
+                // it applies; the entry checks below hold for either layer.
+                let (line, column) = pos(&at(GRANT));
+                diagnostics.push(
+                    Diagnostic::warning(
+                        path.to_path_buf(),
+                        line,
+                        column,
+                        "CDX-CFG-036",
+                        t!("rules.cdx_cfg_036.project", server = server),
+                    )
+                    .with_suggestion(t!("rules.cdx_cfg_036.suggestion_project")),
+                );
+            }
+            let mut problems: Vec<(Vec<Seg<'_>>, String)> = Vec::new();
+            if entry.get("url").and_then(Value::as_str).is_none() {
                 problems.push((
                     at(GRANT),
-                    t!("rules.cdx_cfg_036.project", server = server).to_string(),
+                    t!("rules.cdx_cfg_036.no_url", server = server).to_string(),
                 ));
-            } else {
-                if entry.get("url").and_then(Value::as_str).is_none() {
-                    problems.push((
-                        at(GRANT),
-                        t!("rules.cdx_cfg_036.no_url", server = server).to_string(),
-                    ));
-                }
-                match entry.get("http_headers_helper").and_then(Value::as_str) {
-                    Some(helper) if is_absolute_helper_path(helper) => {}
-                    Some(helper) => problems.push((
-                        at("http_headers_helper"),
-                        t!(
-                            "rules.cdx_cfg_036.relative_helper",
-                            server = server,
-                            path = helper
-                        )
-                        .to_string(),
-                    )),
-                    None => problems.push((
-                        at(GRANT),
-                        t!("rules.cdx_cfg_036.no_helper", server = server).to_string(),
-                    )),
-                }
-                match names.as_array() {
-                    Some(items) => {
-                        for (index, item) in items.iter().enumerate() {
-                            let valid = item.as_str().is_some_and(|name| {
-                                !name.is_empty() && !name.contains(['=', '\0'])
-                            });
-                            if valid {
-                                continue;
-                            }
-                            let shown = item.as_str().map_or_else(
-                                || item.to_string(),
-                                |name| format!("\"{}\"", name.escape_debug()),
-                            );
-                            let mut segs = at(GRANT);
-                            segs.push(Seg::Index(index));
-                            problems.push((
-                                segs,
-                                t!(
-                                    "rules.cdx_cfg_036.invalid_name",
-                                    server = server,
-                                    name = shown
-                                )
-                                .to_string(),
-                            ));
-                        }
-                    }
-                    None => problems.push((
-                        at(GRANT),
-                        t!(
-                            "rules.cdx_cfg_036.not_list",
-                            server = server,
-                            actual = value_type_name(names)
-                        )
-                        .to_string(),
-                    )),
-                }
             }
-            let suggestion = if project_config {
-                t!("rules.cdx_cfg_036.suggestion_project")
-            } else {
-                t!("rules.cdx_cfg_036.suggestion")
-            };
+            match entry.get("http_headers_helper").and_then(Value::as_str) {
+                Some(helper) if is_absolute_helper_path(helper) => {}
+                Some(helper) => problems.push((
+                    at("http_headers_helper"),
+                    t!(
+                        "rules.cdx_cfg_036.relative_helper",
+                        server = server,
+                        path = helper
+                    )
+                    .to_string(),
+                )),
+                None => problems.push((
+                    at(GRANT),
+                    t!("rules.cdx_cfg_036.no_helper", server = server).to_string(),
+                )),
+            }
+            match names.as_array() {
+                Some(items) => {
+                    for (index, item) in items.iter().enumerate() {
+                        let valid = item
+                            .as_str()
+                            .is_some_and(|name| !name.is_empty() && !name.contains(['=', '\0']));
+                        if valid {
+                            continue;
+                        }
+                        let shown = item.as_str().map_or_else(
+                            || item.to_string(),
+                            |name| format!("\"{}\"", name.escape_debug()),
+                        );
+                        let mut segs = at(GRANT);
+                        segs.push(Seg::Index(index));
+                        problems.push((
+                            segs,
+                            t!(
+                                "rules.cdx_cfg_036.invalid_name",
+                                server = server,
+                                name = shown
+                            )
+                            .to_string(),
+                        ));
+                    }
+                }
+                None => problems.push((
+                    at(GRANT),
+                    t!(
+                        "rules.cdx_cfg_036.not_list",
+                        server = server,
+                        actual = value_type_name(names)
+                    )
+                    .to_string(),
+                )),
+            }
             for (segs, message) in problems {
                 let (line, column) = pos(&segs);
                 diagnostics.push(
                     Diagnostic::error(path.to_path_buf(), line, column, "CDX-CFG-036", message)
-                        .with_suggestion(suggestion.clone()),
+                        .with_suggestion(t!("rules.cdx_cfg_036.suggestion")),
                 );
             }
         }
@@ -3595,32 +3608,70 @@ extends = "defined-in-another-layer"
         assert!(user_rules(&broken, Some("0.173.0")).is_empty());
         assert_eq!(user_rules(&broken, Some("0.174.0")).len(), 3);
         assert_eq!(user_rules(&broken, Some("rust-v0.174.0")).len(), 3);
+        // A release line: 0.173 names no release that reads the key, 0.174
+        // does. A bare major or an unreadable pin can name 0.174.0 or later.
+        assert!(user_rules(&broken, Some("0.173")).is_empty());
+        for version in ["0.174", "0", "latest"] {
+            assert_eq!(user_rules(&broken, Some(version)).len(), 3, "{version}");
+        }
+        // Every entry report is an error.
+        assert!(
+            user_rules(&broken, None)
+                .iter()
+                .all(|d| d.level == DiagnosticLevel::Error)
+        );
     }
 
     #[test]
     fn test_cdx_cfg_036_project_config_grant() {
         // "requires user or administrator config": in a project layer a
-        // non-empty list is rejected however complete the entry is, and Codex
-        // stops at that check. An empty list is accepted there.
+        // non-empty list is rejected however complete the entry is. agnix
+        // guesses the layer from where the file sits, and a user config kept
+        // in a dotfiles repository sits outside the Codex home too, so this
+        // is a warning that names the condition. An empty list is accepted.
         if crate::rules::codex_files::codex_home().is_none() {
             return;
         }
         let complete = "[mcp_servers.gateway]\nurl = \"https://example.com/mcp\"\nhttp_headers_helper = \"/usr/local/bin/mcp-headers\"\nhttp_headers_helper_env_vars = [\"CORP_TOKEN_HOME\"]\n";
         let incomplete = "[mcp_servers.gateway]\nhttp_headers_helper_env_vars = [\"A=B\"]\n";
-        for (content, line) in [(complete, 4), (incomplete, 2)] {
+        // A complete entry gets the warning alone. An incomplete one also
+        // gets the entry errors, which hold for a user layer as well.
+        for (content, line, errors) in [(complete, 4, 0), (incomplete, 2, 3)] {
             let diagnostics = validate_config(content);
             let found: Vec<_> = diagnostics
                 .iter()
                 .filter(|d| d.rule == "CDX-CFG-036")
                 .collect();
-            assert_eq!(found.len(), 1, "{found:?}");
-            assert_eq!(found[0].line, line);
-            assert_eq!(found[0].level, DiagnosticLevel::Error);
+            let warnings: Vec<_> = found
+                .iter()
+                .filter(|d| d.level == DiagnosticLevel::Warning)
+                .collect();
+            assert_eq!(warnings.len(), 1, "{found:?}");
+            assert_eq!(warnings[0].line, line);
             assert!(
-                found[0].message.contains("project config"),
+                warnings[0]
+                    .message
+                    .contains("if Codex loads this file as a project layer"),
                 "{}",
-                found[0].message
+                warnings[0].message
             );
+            assert!(
+                warnings[0]
+                    .suggestion
+                    .as_deref()
+                    .is_some_and(|s| s.contains("If this is a project config")),
+                "{:?}",
+                warnings[0].suggestion
+            );
+            assert_eq!(
+                found
+                    .iter()
+                    .filter(|d| d.level == DiagnosticLevel::Error)
+                    .count(),
+                errors,
+                "{found:?}"
+            );
+            assert_eq!(found.len(), 1 + errors, "{found:?}");
         }
         let json = r#"{"mcp_servers": {"gateway": {"url": "https://example.com/mcp", "http_headers_helper": "/usr/local/bin/mcp-headers", "http_headers_helper_env_vars": ["CORP_TOKEN_HOME"]}}}"#;
         assert_eq!(
@@ -3636,12 +3687,26 @@ extends = "defined-in-another-layer"
                 "{clean}"
             );
         }
-        // A pin below 0.174.0 does not read the key.
-        let mut config = LintConfig::default();
-        config.tool_versions_mut().codex = Some("0.173.0".to_owned());
-        let diagnostics =
-            CodexValidator.validate(Path::new(".codex/config.toml"), complete, &config);
-        assert!(rules_of(&diagnostics, "CDX-CFG-036").is_empty());
+        // A pin that names only releases before 0.174.0 does not read the
+        // key. A release line or major that can name 0.174.0, and a pin that
+        // cannot be read, keep the rule.
+        for (version, reports) in [
+            ("0.173.0", 0),
+            ("0.173", 0),
+            ("0.174", 1),
+            ("0", 1),
+            ("latest", 1),
+        ] {
+            let mut config = LintConfig::default();
+            config.tool_versions_mut().codex = Some(version.to_owned());
+            let diagnostics =
+                CodexValidator.validate(Path::new(".codex/config.toml"), complete, &config);
+            assert_eq!(
+                rules_of(&diagnostics, "CDX-CFG-036").len(),
+                reports,
+                "{version}"
+            );
+        }
     }
 
     #[test]

@@ -682,8 +682,7 @@ fn check_handler(
     {
         // Older loaders ignore the unknown field. In 0.173.0 it became a
         // typed optional enum, so an invalid value rejects the entire layer.
-        let pin = super::codex::pinned_codex_version(config);
-        if pin.is_none_or(|version| version >= semver::Version::new(0, 173, 0)) {
+        if !super::codex::codex_pinned_before(config, (0, 173, 0)) {
             let path = field_path("onFailure");
             match policy.as_str() {
                 Some("continue") => {}
@@ -1124,6 +1123,54 @@ mod tests {
         assert!(validate("PreToolUse", command, None).is_empty());
         let mcp = serde_json::json!({"type":"mcp_tool","server":"example","tool":"check","onFailure":true});
         assert_eq!(rules(&validate("Stop", mcp, None)), ["CDX-HK-000"]);
+    }
+
+    #[test]
+    fn partial_codex_pins_select_the_loader_they_can_name() {
+        // A release line is older than a gate only when it ended before it,
+        // and an unreadable pin behaves like no pin.
+        let validate = |handler: Value, version: &str| {
+            let mut config = LintConfig::default();
+            config.tool_versions_mut().codex = Some(version.to_owned());
+            let doc = serde_json::json!({"hooks": {"SessionStart": [{"hooks": [handler]}]}});
+            rules(&CodexHooksValidator.validate(
+                Path::new(".codex/hooks.json"),
+                &doc.to_string(),
+                &config,
+            ))
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+        };
+        // onFailure is typed from 0.173.0.
+        let policy = serde_json::json!({"type":"command","command":"x","onFailure":"unexpected"});
+        for (version, checked) in [
+            ("0.172", false),
+            ("0.173", true),
+            ("0.174", true),
+            ("0", true),
+            ("latest", true),
+        ] {
+            assert_eq!(
+                validate(policy.clone(), version),
+                if checked { vec!["CDX-HK-000"] } else { vec![] },
+                "{version}"
+            );
+        }
+        // An MCP handler reads additionalContextLimit from 0.174.0.
+        let limit = serde_json::json!({"type":"mcp_tool","server":"s","tool":"t","additionalContextLimit":0});
+        for (version, checked) in [
+            ("0.173", false),
+            ("0.174", true),
+            ("0", true),
+            ("latest", true),
+        ] {
+            assert_eq!(
+                validate(limit.clone(), version),
+                if checked { vec!["CDX-HK-004"] } else { vec![] },
+                "{version}"
+            );
+        }
     }
 
     #[test]

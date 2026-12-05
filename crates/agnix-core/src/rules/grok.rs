@@ -328,14 +328,21 @@ fn string_map(v: &Value) -> bool {
         .is_some_and(|map| map.values().all(Value::is_string))
 }
 
+/// Whether the checked Grok CLI can be `minimum` or later: no pin, or a pin
+/// that names at least one such release. `1.0.70` and the release line `0.9`
+/// are below 1.0.71; `1.0`, `1` and `latest` are not (see
+/// `version_pin::pin_before`).
 pub(super) fn grok_at_least(cx: &JsonCx<'_>, minimum: &str) -> bool {
-    cx.config
+    let gate = semver::Version::parse(minimum).expect("fixed Grok release version");
+    !cx.config
         .tool_versions()
         .grok_code
         .as_deref()
-        .and_then(|version| semver::Version::parse(version.trim_start_matches('v')).ok())
-        .is_none_or(|version| {
-            version >= semver::Version::parse(minimum).expect("fixed Grok release version")
+        .is_some_and(|version| {
+            crate::rules::version_pin::pin_before(
+                version.trim_start_matches('v'),
+                (gate.major, gate.minor, gate.patch),
+            )
         })
 }
 

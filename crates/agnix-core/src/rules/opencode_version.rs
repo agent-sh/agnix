@@ -107,19 +107,7 @@ pub(super) fn pinned_text(config: &LintConfig) -> Option<&str> {
 /// pinned or cannot be read. Checks that report more for an older release
 /// use this, so an ambiguous pin never selects the older behavior.
 pub(super) fn pinned_before(config: &LintConfig, gate: (u64, u64, u64)) -> bool {
-    let Some(version) = pinned_text(config) else {
-        return false;
-    };
-    if let Ok(full) = semver::Version::parse(version) {
-        return full < semver::Version::new(gate.0, gate.1, gate.2);
-    }
-    let number = |part: &str| part.parse::<u64>().ok();
-    match version.split_once('.') {
-        None => number(version).is_some_and(|major| major < gate.0),
-        Some((major, minor)) => number(major)
-            .zip(number(minor))
-            .is_some_and(|pin| pin < (gate.0, gate.1)),
-    }
+    pinned_text(config).is_some_and(|version| super::version_pin::pin_before(version, gate))
 }
 
 /// The lines a file is checked against, given whether it uses native V2

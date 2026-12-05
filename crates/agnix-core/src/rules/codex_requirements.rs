@@ -766,6 +766,12 @@ environment = "prod"
             (Some("0.174.0"), true),
             (Some("rust-v0.174.0"), true),
             (Some("0.173.0"), false),
+            // A release line or a bare major: older only when every release
+            // it can name is. An unreadable pin behaves like no pin.
+            (Some("0.173"), false),
+            (Some("0.174"), true),
+            (Some("0"), true),
+            (Some("latest"), true),
         ] {
             let mut config = LintConfig::builder().build().expect("config");
             config.tool_versions_mut().codex = version.map(str::to_owned);

@@ -72,6 +72,7 @@ pub mod prompt;
 pub mod review_md;
 pub mod skill;
 pub(crate) mod tool_contract;
+pub(crate) mod version_pin;
 pub mod windsurf;
 pub mod windsurf_hooks;
 pub mod xml;

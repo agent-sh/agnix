@@ -815,14 +815,14 @@ rules:
     type_error: "windows.sandbox debe ser una cadena, no %{actual}"
     suggestion: "Establece windows.sandbox en 'elevated', 'unelevated' o 'mxc'."
   cdx_cfg_036:
-    project: "mcp_servers.%{server}.http_headers_helper_env_vars esta definido en una configuracion de proyecto; Codex solo acepta una lista no vacia en la configuracion de usuario o de administrador y no carga la configuracion"
+    project: "mcp_servers.%{server}.http_headers_helper_env_vars es una lista no vacia en un archivo de configuracion fuera del directorio de Codex; si Codex carga este archivo como capa de proyecto, rechaza la concesion (solo la acepta en la configuracion de usuario o de administrador) y no carga la configuracion"
     no_url: "mcp_servers.%{server}.http_headers_helper_env_vars necesita una cadena url en la misma entrada; sin ella Codex no carga la configuracion"
     no_helper: "mcp_servers.%{server}.http_headers_helper_env_vars necesita http_headers_helper en la misma entrada, con la ruta absoluta de un ejecutable; sin ello Codex no carga la configuracion"
     relative_helper: "mcp_servers.%{server}.http_headers_helper '%{path}' no es una ruta absoluta, que una lista http_headers_helper_env_vars no vacia exige; Codex no carga la configuracion"
     not_list: "mcp_servers.%{server}.http_headers_helper_env_vars debe ser una lista de nombres de variables de entorno, no %{actual}; Codex no carga la configuracion"
     invalid_name: "La entrada %{name} de mcp_servers.%{server}.http_headers_helper_env_vars no es un nombre de variable de entorno valido (una cadena no vacia sin '=' ni NUL); Codex no carga la configuracion"
     suggestion: "Define url, una ruta absoluta en http_headers_helper y nombres de variable validos en esta entrada, o elimina http_headers_helper_env_vars si el ayudante no necesita variables adicionales"
-    suggestion_project: "Mueve url, http_headers_helper y http_headers_helper_env_vars de este servidor a ~/.codex/config.toml o a una configuracion de administrador, y elimina la lista aqui"
+    suggestion_project: "Si es una configuracion de proyecto, mueve url, http_headers_helper y http_headers_helper_env_vars de este servidor a ~/.codex/config.toml o a una configuracion de administrador y elimina la lista aqui; una configuracion de usuario enlazada al directorio de Codex no necesita cambios"
   cdx_hk_004:
     no_context: "additionalContextLimit no tiene efecto en los hooks de %{event}, que no pueden emitir additionalContext; Codex lo ignora con una advertencia"
     unbounded: "additionalContextLimit = 0 pasa al modelo todo el additionalContext de este hook de %{event}; un solo hook puede llenar la ventana de contexto"
