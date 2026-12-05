@@ -2325,6 +2325,10 @@ rules:
   cdx_cfg_026:
     message: "Unknown key '%{key}' in [permissions.%{profile}.network]. Known keys: %{known}"
     suggestion: Remove or rename the key; network rules of a permission profile go under [permissions.<name>.network]
+  cdx_cfg_027:
+    message: "Invalid windows.sandbox value '%{value}'. Must be one of: %{valid}"
+    type_error: "windows.sandbox must be a string, not %{actual}"
+    suggestion: "Set windows.sandbox to 'elevated', 'unelevated' or 'mxc'."
   cdx_cfg_031:
     capped: "skills.max_context_tokens = %{value} is above the cap; Codex caps explicit values at %{cap} tokens"
     invalid: skills.max_context_tokens must be a positive integer
@@ -2380,6 +2384,7 @@ rules:
   cdx_hk_004:
     no_context: "additionalContextLimit has no effect on %{event} hooks, which cannot emit additionalContext; Codex ignores it with a warning"
     unbounded: "additionalContextLimit = 0 passes this %{event} hook's whole additionalContext to the model; one hook can fill the context window"
+    mcp_clamped: "additionalContextLimit = %{limit} is outside 1 to %{max} for an MCP hook; Codex warns and uses %{max} tokens for this %{event} handler"
     suggestion: Remove additionalContextLimit, or set a positive token limit (the default is about 2,500 tokens)
   cdx_hk_005:
     message: "Codex has no '%{event}' hook event and ignores these hooks without a warning"
@@ -2421,9 +2426,9 @@ rules:
     no_dir: "Managed %{event} hook command is set without %{key}"
     suggestion: Point managed hook commands at absolute script paths under managed_dir, where your device management installs them
   cdx_req_004:
-    mixed: "[experimental_network] combines the domains map with the legacy %{key} list"
-    no_allow: managed_allowed_domains_only = true without administrator allow entries leaves managed commands no allowed destinations
-    suggestion: Use only the [experimental_network.domains] map, and add allow entries when managed_allowed_domains_only is true
+    mixed: "[%{table}] combines the domains map with the legacy %{key} list"
+    no_allow: "managed_allowed_domains_only = true in [%{table}] without administrator allow entries leaves managed commands no allowed destinations"
+    suggestion: "Use only the [%{table}.domains] map, and add allow entries when managed_allowed_domains_only is true"
   kiro_010:
     message: "Steering file sets '%{field}' but no inclusion mode, so Kiro includes it in every interaction"
     suggestion: "Add inclusion: auto (with a description) to load it on demand or inclusion: manual to load it on request; remove the field if the file should always load"

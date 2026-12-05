@@ -20,7 +20,10 @@
 //!   blank commands, blank MCP server or tool names, and matcher groups whose
 //!   regex does not compile are skipped at load (CDX-HK-002).
 //! - `additionalContextLimit` is ignored (with a warning) on events that cannot
-//!   emit additional context; `0` disables spilling entirely (CDX-HK-004).
+//!   emit additional context; `0` disables spilling entirely for a command
+//!   handler. From rust-v0.174.0 an `mcp_tool` handler reads the field too,
+//!   and Codex clamps `0` and values above 10,000 to 10,000 with a warning
+//!   (CDX-HK-004).
 //! - A layer with both `hooks.json` and inline `[hooks]` loads both and warns
 //!   (CDX-HK-003).
 
@@ -66,7 +69,7 @@ pub(crate) const CODEX_HOOK_EVENTS: &[&str] = &[
     "PostModelRequest",
 ];
 
-/// Events whose command hooks can return `additionalContext`; Codex ignores
+/// Events whose hooks can return `additionalContext`; Codex ignores
 /// `additionalContextLimit` everywhere else.
 const CONTEXT_EVENTS: &[&str] = &[
     "PreToolUse",
@@ -91,6 +94,21 @@ const MATCHER_EVENTS: &[&str] = &[
 
 /// Maximum timeout, in seconds, Codex allows for `SessionEnd` and `Interrupt`.
 const SHORT_EVENT_MAX_TIMEOUT: u64 = 3;
+
+/// `MAX_MCP_HOOK_CONTEXT_TOKENS` (openai/codex `codex-rs/protocol/src/hooks.rs`
+/// @ rust-v0.174.0): the ceiling of `additionalContextLimit` on an `mcp_tool`
+/// handler. Codex clamps `0` and anything above it to this value.
+const MAX_MCP_HOOK_CONTEXT_TOKENS: u64 = 10_000;
+
+/// Which handler an `additionalContextLimit` sits on.
+#[derive(Clone, Copy)]
+enum ContextLimitHandler {
+    /// `0` disables spilling; any other whole number is kept.
+    Command,
+    /// `loaded` is false when Codex skips the handler before it normalizes
+    /// the limit, so only the field type is checked.
+    Mcp { loaded: bool },
+}
 
 /// Where a set of hook events was read from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -785,6 +803,7 @@ fn check_handler(
             check_context_limit(
                 event,
                 handler,
+                ContextLimitHandler::Command,
                 &field_path("additionalContextLimit"),
                 check,
                 config,
@@ -879,6 +898,23 @@ fn check_handler(
                 config,
                 diagnostics,
             );
+            // 0.174.0 gave MCP handlers their own `additionalContextLimit`;
+            // older loaders ignore the unknown field. A SessionEnd handler or
+            // one with a blank server or tool is skipped before Codex
+            // normalizes the limit.
+            if super::codex::codex_0174_or_unpinned(config) {
+                check_context_limit(
+                    event,
+                    handler,
+                    ContextLimitHandler::Mcp {
+                        loaded: event != "SessionEnd" && blank.is_empty(),
+                    },
+                    &field_path("additionalContextLimit"),
+                    check,
+                    config,
+                    diagnostics,
+                );
+            }
         }
         "prompt" | "agent" => {
             // Claude Code runs prompt and agent hooks from a shared plugin
@@ -967,12 +1003,18 @@ fn check_timeout(
 fn check_context_limit(
     event: &str,
     handler: &serde_json::Map<String, Value>,
+    kind: ContextLimitHandler,
     path: &[Seg<'_>],
     check: &HookCheck<'_>,
     config: &PerFileLintConfig<'_>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let Some(value) = handler.get("additionalContextLimit") else {
+    // The field is `Option<usize>` with a serde default, so JSON `null`
+    // reads as unset.
+    let Some(value) = handler
+        .get("additionalContextLimit")
+        .filter(|value| !value.is_null())
+    else {
         return;
     };
     let Some(limit) = non_negative_integer(value) else {
@@ -990,11 +1032,25 @@ fn check_context_limit(
         );
         return;
     };
-    if !config.is_rule_enabled("CDX-HK-004") {
+    if matches!(kind, ContextLimitHandler::Mcp { loaded: false })
+        || !config.is_rule_enabled("CDX-HK-004")
+    {
         return;
     }
     let message = if !CONTEXT_EVENTS.contains(&event) {
         Some(t!("rules.cdx_hk_004.no_context", event = event))
+    } else if matches!(kind, ContextLimitHandler::Mcp { .. }) {
+        // `normalize_additional_context_limit`: an MCP limit outside
+        // 1..=10,000 is clamped to 10,000 with a warning, so `0` does not
+        // disable spilling the way it does for a command handler.
+        (limit == 0 || limit > MAX_MCP_HOOK_CONTEXT_TOKENS).then(|| {
+            t!(
+                "rules.cdx_hk_004.mcp_clamped",
+                event = event,
+                limit = limit,
+                max = MAX_MCP_HOOK_CONTEXT_TOKENS
+            )
+        })
     } else if limit == 0 {
         Some(t!("rules.cdx_hk_004.unbounded", event = event))
     } else {
@@ -1068,6 +1124,94 @@ mod tests {
         assert!(validate("PreToolUse", command, None).is_empty());
         let mcp = serde_json::json!({"type":"mcp_tool","server":"example","tool":"check","onFailure":true});
         assert_eq!(rules(&validate("Stop", mcp, None)), ["CDX-HK-000"]);
+    }
+
+    #[test]
+    fn mcp_context_limit_follows_the_0_174_0_loader() {
+        // rust-v0.174.0 reads additionalContextLimit on mcp_tool handlers
+        // (codex-rs/protocol/src/hooks.rs) and clamps 0 and values above
+        // 10,000 to 10,000 with a warning (normalize_additional_context_limit
+        // in codex-rs/hooks/src/engine/discovery.rs). Older loaders ignore
+        // the field.
+        let validate = |event: &str, handler: Value, version: Option<&str>| {
+            let mut config = LintConfig::default();
+            config.tool_versions_mut().codex = version.map(str::to_owned);
+            let doc = serde_json::json!({"hooks": {event: [{"hooks": [handler]}]}});
+            CodexHooksValidator.validate(Path::new(".codex/hooks.json"), &doc.to_string(), &config)
+        };
+        let mcp = |limit: Value| serde_json::json!({"type":"mcp_tool","server":"scanner","tool":"check","additionalContextLimit":limit});
+        for limit in [
+            serde_json::json!(1),
+            serde_json::json!(2500),
+            serde_json::json!(10_000),
+            Value::Null,
+        ] {
+            for version in [None, Some("0.174.0")] {
+                assert!(
+                    validate("SessionStart", mcp(limit.clone()), version).is_empty(),
+                    "{limit} {version:?}"
+                );
+            }
+        }
+        for (limit, shown) in [(0, "= 0 "), (10_001, "= 10001 ")] {
+            for version in [None, Some("0.174.0"), Some("rust-v0.174.0")] {
+                let diagnostics = validate("SessionStart", mcp(serde_json::json!(limit)), version);
+                assert_eq!(rules(&diagnostics), ["CDX-HK-004"], "{limit} {version:?}");
+                assert!(
+                    diagnostics[0].message.contains(shown)
+                        && diagnostics[0].message.contains("10000")
+                        && diagnostics[0].message.contains("MCP"),
+                    "{}",
+                    diagnostics[0].message
+                );
+            }
+        }
+        // An event that cannot emit additionalContext ignores the limit.
+        let stop = validate("Stop", mcp(serde_json::json!(500)), None);
+        assert_eq!(rules(&stop), ["CDX-HK-004"]);
+        assert!(stop[0].message.contains("Stop"), "{}", stop[0].message);
+        // The typed field rejects the whole layer on a wrong type.
+        for bad in [
+            serde_json::json!("x"),
+            serde_json::json!(-1),
+            serde_json::json!(1.5),
+        ] {
+            assert_eq!(
+                rules(&validate("SessionStart", mcp(bad.clone()), None)),
+                ["CDX-HK-000"],
+                "{bad}"
+            );
+        }
+        // Codex skips these handlers before it normalizes the limit.
+        assert_eq!(
+            rules(&validate("SessionEnd", mcp(serde_json::json!(0)), None)),
+            ["CDX-HK-002"]
+        );
+        let blank = serde_json::json!({"type":"mcp_tool","server":" ","tool":"check","additionalContextLimit":0});
+        assert_eq!(
+            rules(&validate("SessionStart", blank, None)),
+            ["CDX-HK-002"]
+        );
+        // 0.173.0 and earlier do not read the field on MCP handlers.
+        for limit in [
+            serde_json::json!(0),
+            serde_json::json!(20_000),
+            serde_json::json!("x"),
+        ] {
+            assert!(
+                validate("SessionStart", mcp(limit.clone()), Some("0.173.0")).is_empty(),
+                "{limit}"
+            );
+        }
+        assert!(validate("Stop", mcp(serde_json::json!(500)), Some("0.173.0")).is_empty());
+        // A command handler keeps its own contract: 0 disables spilling, a
+        // large limit is kept, and null reads as unset.
+        let command = |limit: Value| serde_json::json!({"type":"command","command":"x","additionalContextLimit":limit});
+        assert!(validate("SessionStart", command(serde_json::json!(20_000)), None).is_empty());
+        assert!(validate("SessionStart", command(Value::Null), None).is_empty());
+        let zero = validate("SessionStart", command(serde_json::json!(0)), None);
+        assert_eq!(rules(&zero), ["CDX-HK-004"]);
+        assert!(!zero[0].message.contains("MCP"), "{}", zero[0].message);
     }
 
     #[test]

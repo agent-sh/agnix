@@ -754,6 +754,19 @@ rules:
   cdx_cfg_011:
     non_prefixed_type_error: features.non_prefixed_mcp_tool_names debe ser booleano o un objeto con 'enabled' booleano y 'server_names' como arreglo de cadenas
     non_prefixed_suggestion: Usa un booleano o configura enabled y server_names en [features.non_prefixed_mcp_tool_names]
+  cdx_cfg_027:
+    message: "Valor de windows.sandbox no valido '%{value}'. Debe ser uno de: %{valid}"
+    type_error: "windows.sandbox debe ser una cadena, no %{actual}"
+    suggestion: "Establece windows.sandbox en 'elevated', 'unelevated' o 'mxc'."
+  cdx_hk_004:
+    no_context: "additionalContextLimit no tiene efecto en los hooks de %{event}, que no pueden emitir additionalContext; Codex lo ignora con una advertencia"
+    unbounded: "additionalContextLimit = 0 pasa al modelo todo el additionalContext de este hook de %{event}; un solo hook puede llenar la ventana de contexto"
+    mcp_clamped: "additionalContextLimit = %{limit} esta fuera del rango de 1 a %{max} para un hook MCP; Codex emite una advertencia y usa %{max} tokens para este manejador de %{event}"
+    suggestion: Elimina additionalContextLimit o establece un limite de tokens positivo (el valor predeterminado es de unos 2.500 tokens)
+  cdx_req_004:
+    mixed: "[%{table}] combina el mapa domains con la lista heredada %{key}"
+    no_allow: "managed_allowed_domains_only = true en [%{table}] sin entradas allow del administrador deja a los comandos gestionados sin destinos permitidos"
+    suggestion: "Usa solo el mapa [%{table}.domains] y agrega entradas allow cuando managed_allowed_domains_only sea true"
   cdx_pl_002:
     message: 'Error al analizar plugin.json: %{error}'
     suggestion: Valida la sintaxis JSON en plugin.json - verifica comas faltantes, corchetes o claves sin comillas

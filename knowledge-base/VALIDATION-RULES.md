@@ -3569,6 +3569,7 @@ Rules for Gemini agent markdown files at `.gemini/agents/*.md` (project and `~/.
 <a id="cdx-004"></a>
 ### CDX-004 [MEDIUM] Unknown Config Key
 **0.154 schema refresh**: Accept `allow_symlinked_codex_home` and `thread_unload_delay_secs` added by the tagged Codex 0.154.0 schema.
+**0.174 schema refresh**: Accept the root `[code_mode]`, `[responses]` and `[rollout_trace]` tables. They are in the tagged schema root from rust-v0.171.0 (absent from rust-v0.170.0). Source: [tagged configuration schema](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json).
 **Requirement**: Top-level keys in `.codex/config.toml` SHOULD be from the current configuration schema (`config-schema.json`, top-level `additionalProperties: false`); Codex ignores unknown keys
 **Detection**: Parse TOML, compare top-level keys against known key and table allowlists. `approvalMode` and `fullAutoErrorMode` are settings of the retired TypeScript CLI that the current CLI ignores, and get a message saying so. `allow_managed_hooks_only` gets a message pointing to requirements.toml: "This setting is only supported in `requirements.toml`; putting it in `config.toml` does not enable managed-hooks-only mode."
 **Fix**: [AUTO-FIX, unsafe] Remove unrecognized keys
@@ -3629,6 +3630,7 @@ Rules for Gemini agent markdown files at `.gemini/agents/*.md` (project and `~/.
 **0.169 schema refresh**: Accept the new `tui.collapse_turn_details`, `tui.default_hosts` and `tui.sidebar_width_percent` preferences added by the tagged rust-v0.168.0/rust-v0.169.0 schemas.
 **0.171 schema refresh**: Accept the new `tui.status_line_provider` preference added by the tagged rust-v0.171.0 schema (absent from rust-v0.170.0; not named in release notes). Source: [tagged configuration schema](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/core/config.schema.json).
 **0.172 schema refresh**: Accept `approvals_reviewer` under `apps.<id>.tools.<tool>` (CDX-CFG-024) and the feature names listed under CDX-CFG-011. Source: [tagged configuration schema](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json).
+**0.174 schema refresh**: Accept `tui.default_cloud_environments` and `mcp_servers.<name>.http_headers_helper_env_vars`, both added by the tagged rust-v0.174.0 schema, and the feature names listed under CDX-CFG-011; a pin below 0.174.0 still reports them. On the JSON and YAML path the root `code_mode`, `responses` and `rollout_trace` tables (in the schema from rust-v0.171.0) are accepted as well. Source: [tagged configuration schema](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json).
 **Requirement**: Codex config keys SHOULD match the official schema at top-level and known nested sections (`features`, `tui`, `shell_environment_policy`, `mcp_servers`, `apps`)
 **Detection**: Parse `.codex/config.toml|json|yaml`, compare observed keys against allowlists, and report unknown keys
 Codex 0.173.0 adds `features.daemon_updates` and removes `features.hosted_search_policy`. Pins from 0.168.0 through 0.172.0 accept `hosted_search_policy`.
@@ -3671,6 +3673,7 @@ Codex 0.173.0 adds `features.daemon_updates` and removes `features.hosted_search
 **0.169 schema refresh**: Accept the twelve `[features]` flags added across the tagged rust-v0.168.0 and rust-v0.169.0 schemas: rust-v0.168.0 adds `agent_message_board_mcp`, `async_compaction_root_only`, `cli_resume_account_check`, `command_sessions_world_state`, `guardian_denial_reconsideration`, `guardian_include_additional_context`, `hosted_search_policy`, `image_generation_animation` and `tui_workspace`, and removes both `incremental_tools_legacy` names; rust-v0.169.0 adds `daybreak_program_propagation`, `gateway_setup_wizard`, `mcp_lazy_stdio_startup` and restores both `incremental_tools_legacy` names, so the net allowlist keeps them. Source: [tagged configuration schema](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/core/config.schema.json).
 **0.171 schema refresh**: Accept the nine `[features]` flags added by the tagged rust-v0.170.0 and rust-v0.171.0 schemas, none named in release notes: rust-v0.170.0 adds `multi_environment_mcp`; rust-v0.171.0 adds `catalog_apps_instructions`, `file_backed_tool_audio`, `guardian_nested_approval_context`, `mcp_shared_repl_cwd`, `per_environment_context`, `restored_history_prewarm`, `safe_image_decoder` and `utc_environment_date`. Diffed against the rust-v0.169.0 set pinned on 2026-11-15. Sources: [rust-v0.170.0 schema](https://github.com/openai/codex/blob/rust-v0.170.0/codex-rs/core/config.schema.json), [rust-v0.171.0 schema](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/core/config.schema.json).
 **0.172 schema refresh**: Accept the two `[features]` flags added by the tagged rust-v0.172.0 schema and not named in release notes: `connector_tool_result_passthrough` and `realtime_frames_local`. The same release deprecates `code_mode_host_grpc` ("Code Mode now uses gRPC for all host connections. The `code_mode_host_grpc` setting is deprecated"); the key stays in the schema, so it remains accepted. Diffed against the rust-v0.171.0 set pinned on 2026-11-20. Source: [tagged configuration schema](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json).
+**0.174 schema refresh**: Accept the seven `[features]` flags added by the tagged rust-v0.174.0 schema and not named in release notes: `code_mode_all_tools_schema`, `code_mode_mcp_result_dedup`, `compact_filesystem_context`, `defer_image_generation`, `guardian_native_action_framing`, `statsig_gates` and `web_search_indexed_default`. A pin below 0.174.0 still reports them. The same schema lets `send_message_to_user_async` be a table (`root_agent`, `subagents`, `direct_only`) as well as a boolean; only the key name is checked, so both forms pass. Diffed against the rust-v0.173.0 set pinned on 2026-12-02. Source: [tagged configuration schema](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json).
 **Requirement**: Keys under `[features]` SHOULD use known Codex feature flag names; `non_prefixed_mcp_tool_names` MUST be a boolean or an object with optional boolean `enabled` and string-array `server_names`
 **Detection**: Parse config, report unknown keys under `features`, and validate the structured `non_prefixed_mcp_tool_names` value
 The 0.173.0 feature schema recognizes `daemon_updates` and retires `hosted_search_policy`, which was supported from 0.168.0 through 0.172.0.
@@ -3798,17 +3801,17 @@ The 0.173.0 feature schema recognizes `daemon_updates` and retires `hosted_searc
 
 <a id="cdx-cfg-026"></a>
 ### CDX-CFG-026 [LOW] Unknown Permission Profile Network Key
-**Requirement**: Keys of a permission profile's `[permissions.<name>.network]` table SHOULD be ones Codex defines (`NetworkToml`, `additionalProperties: false`): `enabled`, `domains`, `unix_sockets`, `proxy_url`, `enable_socks5`, `socks_url`, `enable_socks5_udp`, `allow_upstream_proxy`, `allow_local_binding`, `dangerously_allow_non_loopback_proxy`, `dangerously_allow_all_unix_sockets`, `mode`, `mitm`
+**Requirement**: Keys of a permission profile's `[permissions.<name>.network]` table SHOULD be ones Codex defines (`NetworkToml`, `additionalProperties: false`): `enabled`, `domains`, `unix_sockets`, `proxy_url`, `enable_socks5`, `socks_url`, `enable_socks5_udp`, `allow_upstream_proxy`, `allow_local_binding`, `dangerously_allow_non_loopback_proxy`, `dangerously_allow_all_unix_sockets`, `mode`, `mitm`, `transparent_tcp` (in the tagged schema from rust-v0.171.0)
 **Detection**: For each `[permissions.<name>]` profile, report unknown keys of its `network` table at the key. A bare `[permissions.network]` is a profile named `network`, not a network table (the rule formerly checked that table against an older key list).
 **Fix**: Manual
-**Source**: learn.chatgpt.com/docs/permissions, learn.chatgpt.com/docs/config-schema.json
+**Source**: learn.chatgpt.com/docs/permissions, learn.chatgpt.com/docs/config-schema.json, github.com/openai/codex (codex-rs/core/config.schema.json @ rust-v0.174.0)
 
 <a id="cdx-cfg-027"></a>
 ### CDX-CFG-027 [LOW] Invalid Windows Sandbox Value
-**Requirement**: windows.sandbox SHOULD be "elevated" or "unelevated"
+**Requirement**: windows.sandbox SHOULD be "elevated", "unelevated" or "mxc" (the `WindowsSandboxModeToml` enum; the configuration reference gives the type as `mxc | elevated | unelevated`)
 **Detection**: Check enum value
 **Fix**: Manual
-**Source**: github.com/openai/codex (codex-rs/core/config.schema.json @ rust-v0.137.0)
+**Source**: github.com/openai/codex (codex-rs/core/config.schema.json @ rust-v0.174.0), learn.chatgpt.com/docs/config-file/config-reference
 
 <a id="cdx-cfg-028"></a>
 ### CDX-CFG-028 [HIGH] Unsupported Inline MCP bearer_token Field
@@ -4064,9 +4067,9 @@ Validates Codex's admin-written managed `requirements.toml` (system location: `/
 
 ### CDX-REQ-001 [MEDIUM] Unknown Codex requirements.toml Key
 **Requirement**: Top-level keys SHOULD be recognized members of `ConfigRequirementsToml`; Codex silently ignores unknown keys (no `deny_unknown_fields`), so a typo is never enforced
-**Detection**: Compare each top-level key against the rust-v0.146.0 `ConfigRequirementsToml` set, including permission profiles, remote control, browser use, model policy, feedback, and update controls; obsolete `allowed_permissions` is unknown
+**Detection**: Compare each top-level key against the rust-v0.174.0 `ConfigRequirementsToml` set, including permission profiles, remote control, browser use, model policy, feedback, and update controls; obsolete `allowed_permissions` is unknown. The set includes the sixteen fields added between rust-v0.146.0 and rust-v0.173.0 (`additional_developer_instructions`, `allow_browser_and_computer_use`, `allowed_chatgpt_workspaces`, `allowed_login_methods`, `application`, `auto_review`, `chatgpt_base_url`, `cli_auth_credentials_store`, `config_server`, `guardian_extra_policy`, `in_app_browser`, `model_provider`, `model_providers`, `network_proxy`, `otel`, `unsafe_enforce_sqlite_journal_mode`) and `gateway`, which rust-v0.174.0 added; a pin below 0.174.0 still reports `gateway`
 **Fix**: No auto-fix (remove or rename the key)
-**Source**: github.com/openai/codex (codex-rs/config/src/config_requirements.rs @ rust-v0.146.0, docs/config.md)
+**Source**: github.com/openai/codex (codex-rs/config/src/config_requirements.rs @ rust-v0.174.0, docs/config.md)
 
 <a id="cdx-req-002"></a>
 ### CDX-REQ-002 [HIGH] Requirements Rule Without Prompt or Forbidden Decision
@@ -4085,9 +4088,9 @@ Validates Codex's admin-written managed `requirements.toml` (system location: `/
 <a id="cdx-req-004"></a>
 ### CDX-REQ-004 [LOW] Conflicting experimental_network Domain Settings
 **Requirement**: "Do not combine the canonical `domains` map with the legacy `allowed_domains` or `denied_domains` lists." and use `managed_allowed_domains_only = true` "only when you also define administrator-owned `"allow"` entries in `[experimental_network.domains]`".
-**Detection**: Info at a legacy list next to a `domains` map, and at `managed_allowed_domains_only = true` with no allow entry
+**Detection**: Info at a legacy list next to a `domains` map, and at `managed_allowed_domains_only = true` with no allow entry. "Use `[network_proxy]` or its alias `[experimental_network]` in `requirements.toml`": both tables are checked, and each diagnostic names the table it found
 **Fix**: No auto-fix
-**Source**: learn.chatgpt.com/docs/enterprise/managed-configuration
+**Source**: learn.chatgpt.com/docs/enterprise/managed-configuration, github.com/openai/codex (codex-rs/config/src/config_requirements.rs @ rust-v0.174.0)
 
 <a id="cdx-hk-000"></a>
 ### CDX-HK-000 [HIGH] Codex Hooks File Fails to Load
@@ -4122,9 +4125,9 @@ Codex 0.173.0 and later skips a handler that requests `onFailure: "block"` on an
 <a id="cdx-hk-004"></a>
 ### CDX-HK-004 [LOW] additionalContextLimit Ineffective or Unbounded
 **Requirement**: "Avoid setting the limit to `0` unless the hook enforces a strict output cap; otherwise, a single hook can consume the entire context window." and "For events that can't produce additional context, Codex ignores `additionalContextLimit` and reports a configuration warning."
-**Detection**: Info at `additionalContextLimit` on an event other than PreToolUse, PostToolUse, SessionStart, UserPromptSubmit and SubagentStart (the events whose limit Codex keeps), and at `additionalContextLimit = 0` on those events
+**Detection**: Info at `additionalContextLimit` on an event other than PreToolUse, PostToolUse, SessionStart, UserPromptSubmit and SubagentStart (the events whose limit Codex keeps), and at `additionalContextLimit = 0` on a command handler of those events. From Codex 0.174.0 an `mcp_tool` handler reads the field as well: "For MCP hooks, `0` and values above 10,000 trigger a warning and use 10,000", so Info at an MCP limit of `0` or above 10000 on those events, and a limit of the wrong type is CDX-HK-000. A pin below 0.174.0 skips the MCP checks, because older loaders ignore the field there
 **Fix**: No auto-fix
-**Source**: learn.chatgpt.com/docs/hooks; openai/codex codex-rs/hooks/src/engine/discovery.rs
+**Source**: learn.chatgpt.com/docs/hooks; openai/codex codex-rs/hooks/src/engine/discovery.rs and codex-rs/protocol/src/hooks.rs @ rust-v0.174.0
 
 <a id="cdx-hk-005"></a>
 ### CDX-HK-005 [MEDIUM] Unknown Codex Hook Event

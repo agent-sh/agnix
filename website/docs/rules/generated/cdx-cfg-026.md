@@ -13,7 +13,7 @@ keywords: ["CDX-CFG-026", "unknown permission profile network key", "codex cli",
 - **Category**: `Codex CLI`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `Yes (safe)`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-05`
 
 ## Applicability
 
@@ -25,6 +25,7 @@ keywords: ["CDX-CFG-026", "unknown permission profile network key", "codex cli",
 
 - https://learn.chatgpt.com/docs/permissions
 - https://learn.chatgpt.com/docs/config-schema.json
+- https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json
 
 ## Test Coverage Metadata
 

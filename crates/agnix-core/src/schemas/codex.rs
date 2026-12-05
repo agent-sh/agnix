@@ -205,6 +205,12 @@ pub const KNOWN_TABLE_KEYS: &[&str] = &[
     // (`additionalProperties: true` upstream, so nested keys are not
     // enumerated).
     "desktop",
+    // In the tagged rust-v0.171.0 configuration schema root (absent from
+    // rust-v0.170.0): `[code_mode]` session settings, `[responses]`
+    // processing mode and `[rollout_trace]` capture limits.
+    "code_mode",
+    "responses",
+    "rollout_trace",
 ];
 
 /// Single source of truth for whether a Codex config top-level key is known.

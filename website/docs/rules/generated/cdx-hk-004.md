@@ -13,7 +13,7 @@ keywords: ["CDX-HK-004", "additionalcontextlimit ineffective or unbounded", "cod
 - **Category**: `Codex CLI`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-05`
 
 ## Applicability
 
@@ -24,8 +24,8 @@ keywords: ["CDX-HK-004", "additionalcontextlimit ineffective or unbounded", "cod
 ## Evidence Sources
 
 - https://learn.chatgpt.com/docs/hooks
-- https://github.com/openai/codex/blob/main/codex-rs/config/src/hook_config.rs
-- https://github.com/openai/codex/blob/main/codex-rs/hooks/src/engine/discovery.rs
+- https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/protocol/src/hooks.rs
+- https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/hooks/src/engine/discovery.rs
 
 ## Test Coverage Metadata
 

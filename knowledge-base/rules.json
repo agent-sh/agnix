@@ -5673,9 +5673,10 @@
         "source_urls": [
           "https://learn.chatgpt.com/docs/config-file/config-reference",
           "https://learn.chatgpt.com/docs/config-schema.json",
-          "https://learn.chatgpt.com/docs/hooks"
+          "https://learn.chatgpt.com/docs/hooks",
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "codex"
         },
@@ -5911,9 +5912,10 @@
           "https://github.com/openai/codex/blob/rust-v0.154.0/codex-rs/core/config.schema.json",
           "https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/core/config.schema.json",
           "https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json",
-          "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json"
+          "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json"
         ],
-        "verified_on": "2026-12-02",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "codex"
         },
@@ -6090,9 +6092,10 @@
           "https://github.com/openai/codex/blob/rust-v0.170.0/codex-rs/core/config.schema.json",
           "https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/core/config.schema.json",
           "https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json",
-          "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json"
+          "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json"
         ],
-        "verified_on": "2026-12-02",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "codex"
         },
@@ -7369,9 +7372,10 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://learn.chatgpt.com/docs/permissions",
-          "https://learn.chatgpt.com/docs/config-schema.json"
+          "https://learn.chatgpt.com/docs/config-schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "codex"
         },
@@ -7397,9 +7401,10 @@
       "evidence": {
         "source_type": "vendor_code",
         "source_urls": [
-          "https://github.com/openai/codex/blob/rust-v0.137.0/codex-rs/core/config.schema.json"
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json",
+          "https://learn.chatgpt.com/docs/config-file/config-reference"
         ],
-        "verified_on": "2026-06-04",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "codex"
         },
@@ -7693,10 +7698,10 @@
       "evidence": {
         "source_type": "vendor_code",
         "source_urls": [
-          "https://github.com/openai/codex/blob/rust-v0.146.0/codex-rs/config/src/config_requirements.rs",
-          "https://github.com/openai/codex/blob/rust-v0.146.0/docs/config.md"
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/config/src/config_requirements.rs",
+          "https://github.com/openai/codex/blob/rust-v0.174.0/docs/config.md"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "codex",
           "version_range": ">=0.133.0"
@@ -7777,9 +7782,10 @@
       "evidence": {
         "source_type": "vendor_docs",
         "source_urls": [
-          "https://learn.chatgpt.com/docs/enterprise/managed-configuration"
+          "https://learn.chatgpt.com/docs/enterprise/managed-configuration",
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/config/src/config_requirements.rs"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "codex"
         },
@@ -7793,8 +7799,8 @@
       "fix": {
         "autofix": false
       },
-      "good_example": "[experimental_network]\nenabled = true\n\n[experimental_network.domains]\n\"api.openai.com\" = \"allow\"",
-      "bad_example": "[experimental_network]\nallowed_domains = [\"api.openai.com\"]\n\n[experimental_network.domains]\n\"api.openai.com\" = \"allow\""
+      "good_example": "[network_proxy]\nenabled = true\n\n[network_proxy.domains]\n\"api.openai.com\" = \"allow\"",
+      "bad_example": "[network_proxy]\nallowed_domains = [\"api.openai.com\"]\n\n[network_proxy.domains]\n\"api.openai.com\" = \"allow\""
     },
     {
       "id": "CDX-HK-000",
@@ -7922,10 +7928,10 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://learn.chatgpt.com/docs/hooks",
-          "https://github.com/openai/codex/blob/main/codex-rs/config/src/hook_config.rs",
-          "https://github.com/openai/codex/blob/main/codex-rs/hooks/src/engine/discovery.rs"
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/protocol/src/hooks.rs",
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/hooks/src/engine/discovery.rs"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "codex"
         },

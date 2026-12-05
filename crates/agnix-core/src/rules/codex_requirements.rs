@@ -8,9 +8,9 @@
 //! top-level key is silently ignored by Codex and the intended constraint is
 //! never enforced. CDX-REQ-001 surfaces those typos; CDX-REQ-000 reports
 //! invalid TOML syntax. CDX-REQ-002 checks `[rules].prefix_rules` decisions,
-//! CDX-REQ-003 managed hook script paths and CDX-REQ-004 the
-//! `[experimental_network]` domain settings. Inline `[hooks]` also get the
-//! CDX-HK-* hook checks.
+//! CDX-REQ-003 managed hook script paths and CDX-REQ-004 the `[network_proxy]`
+//! (alias `[experimental_network]`) domain settings. Inline `[hooks]` also get
+//! the CDX-HK-* hook checks.
 use crate::{
     config::PerFileLintConfig,
     diagnostics::Diagnostic,
@@ -31,44 +31,79 @@ const RULE_IDS: &[&str] = &[
 ];
 
 /// Known top-level keys of `requirements.toml`, sourced from
-/// `ConfigRequirementsToml` @ openai/codex rust-v0.146.0. Both `features`
+/// `ConfigRequirementsToml` @ openai/codex rust-v0.174.0. Both `features`
 /// (serde rename) and `feature_requirements` (serde alias) are accepted on
-/// disk; the network table is only valid as `experimental_network` (serde
-/// rename - the bare `network` field name is not a valid TOML key).
+/// disk. The network table is `network_proxy` (serde rename) with
+/// `experimental_network` kept as an alias; the bare `network` field name is
+/// not a valid TOML key. `gateway` is new in rust-v0.174.0 and gated in
+/// `known_requirements_keys`.
 const KNOWN_REQUIREMENTS_KEYS: &[&str] = &[
+    "additional_developer_instructions",
     "allow_appshots",
+    "allow_browser_and_computer_use",
     "allow_login_shell",
     "allow_managed_hooks_only",
     "allow_remote_control",
     "allowed_approval_policies",
     "allowed_approvals_reviewers",
+    "allowed_chatgpt_workspaces",
+    "allowed_login_methods",
     "allowed_permission_profiles",
     "allowed_sandbox_modes",
     "allowed_web_search_modes",
+    "application",
     "apps",
+    "auto_review",
     "browser_use",
+    "chatgpt_base_url",
     "check_for_update_on_startup",
+    "cli_auth_credentials_store",
     "computer_use",
+    "config_server",
     "default_permissions",
     "enforce_residency",
     "experimental_network",
     "feature_requirements",
     "features",
     "feedback",
+    "gateway",
+    "guardian_extra_policy",
     "guardian_policy_config",
     "hooks",
+    "in_app_browser",
     "log_dir",
     "marketplaces",
     "mcp_servers",
     "model_catalog_json",
+    "model_provider",
+    "model_providers",
     "models",
+    "network_proxy",
+    "otel",
     "permissions",
     "plugins",
     "remote_sandbox_config",
     "rules",
     "sqlite_home",
+    "unsafe_enforce_sqlite_journal_mode",
     "windows",
 ];
+
+/// The managed network table: `network_proxy` is the serde name and
+/// `experimental_network` its alias.
+const NETWORK_REQUIREMENTS_TABLES: &[&str] = &["network_proxy", "experimental_network"];
+
+/// `KNOWN_REQUIREMENTS_KEYS` for the pinned Codex release. `gateway` (local
+/// gateway enrollment) joined `ConfigRequirementsToml` in rust-v0.174.0, so an
+/// older pin still reports it.
+fn known_requirements_keys(config: &PerFileLintConfig<'_>) -> Vec<&'static str> {
+    let gateway = super::codex::codex_0174_or_unpinned(config);
+    KNOWN_REQUIREMENTS_KEYS
+        .iter()
+        .copied()
+        .filter(|key| gateway || *key != "gateway")
+        .collect()
+}
 
 pub struct CodexRequirementsValidator;
 
@@ -116,8 +151,9 @@ impl Validator for CodexRequirementsValidator {
         // CDX-REQ-001: unknown top-level key. requirements.toml has no
         // deny_unknown_fields upstream, so a typo'd key is silently dropped.
         if config.is_rule_enabled("CDX-REQ-001") {
+            let known = known_requirements_keys(config);
             for key in table.keys() {
-                if !KNOWN_REQUIREMENTS_KEYS.contains(&key.as_str()) {
+                if !known.contains(&key.as_str()) {
                     diagnostics.push(
                         Diagnostic::warning(
                             path.to_path_buf(),
@@ -126,7 +162,7 @@ impl Validator for CodexRequirementsValidator {
                             "CDX-REQ-001",
                             format!(
                                 "Unknown requirements.toml key '{key}'. Codex silently ignores unknown keys, so this constraint will not be enforced. Known keys: {}",
-                                KNOWN_REQUIREMENTS_KEYS.join(", ")
+                                known.join(", ")
                             ),
                         )
                         .with_suggestion(
@@ -217,54 +253,58 @@ impl Validator for CodexRequirementsValidator {
         // CDX-REQ-004: "Do not combine the canonical `domains` map with the
         // legacy `allowed_domains` or `denied_domains` lists", and use
         // `managed_allowed_domains_only = true` "only when you also define
-        // administrator-owned "allow" entries".
-        if config.is_rule_enabled("CDX-REQ-004")
-            && let Some(network) = root.get("experimental_network").and_then(Value::as_object)
-        {
-            let domains = network.get("domains").and_then(Value::as_object);
-            for legacy in ["allowed_domains", "denied_domains"] {
-                if domains.is_some() && network.contains_key(legacy) {
-                    let (line, column) = pos(&[Seg::Key("experimental_network"), Seg::Key(legacy)]);
+        // administrator-owned "allow" entries". Codex reads the table as
+        // `network_proxy` and keeps `experimental_network` as an alias.
+        if config.is_rule_enabled("CDX-REQ-004") {
+            for &table_key in NETWORK_REQUIREMENTS_TABLES {
+                let Some(network) = root.get(table_key).and_then(Value::as_object) else {
+                    continue;
+                };
+                let domains = network.get("domains").and_then(Value::as_object);
+                for legacy in ["allowed_domains", "denied_domains"] {
+                    if domains.is_some() && network.contains_key(legacy) {
+                        let (line, column) = pos(&[Seg::Key(table_key), Seg::Key(legacy)]);
+                        diagnostics.push(
+                            Diagnostic::info(
+                                path.to_path_buf(),
+                                line,
+                                column,
+                                "CDX-REQ-004",
+                                t!("rules.cdx_req_004.mixed", table = table_key, key = legacy),
+                            )
+                            .with_suggestion(t!("rules.cdx_req_004.suggestion", table = table_key)),
+                        );
+                    }
+                }
+                let has_allow = domains.is_some_and(|domains| {
+                    domains
+                        .values()
+                        .any(|effect| effect.as_str() == Some("allow"))
+                }) || network
+                    .get("allowed_domains")
+                    .and_then(Value::as_array)
+                    .is_some_and(|items| !items.is_empty());
+                if network
+                    .get("managed_allowed_domains_only")
+                    .and_then(Value::as_bool)
+                    == Some(true)
+                    && !has_allow
+                {
+                    let (line, column) = pos(&[
+                        Seg::Key(table_key),
+                        Seg::Key("managed_allowed_domains_only"),
+                    ]);
                     diagnostics.push(
                         Diagnostic::info(
                             path.to_path_buf(),
                             line,
                             column,
                             "CDX-REQ-004",
-                            t!("rules.cdx_req_004.mixed", key = legacy),
+                            t!("rules.cdx_req_004.no_allow", table = table_key),
                         )
-                        .with_suggestion(t!("rules.cdx_req_004.suggestion")),
+                        .with_suggestion(t!("rules.cdx_req_004.suggestion", table = table_key)),
                     );
                 }
-            }
-            let has_allow = domains.is_some_and(|domains| {
-                domains
-                    .values()
-                    .any(|effect| effect.as_str() == Some("allow"))
-            }) || network
-                .get("allowed_domains")
-                .and_then(Value::as_array)
-                .is_some_and(|items| !items.is_empty());
-            if network
-                .get("managed_allowed_domains_only")
-                .and_then(Value::as_bool)
-                == Some(true)
-                && !has_allow
-            {
-                let (line, column) = pos(&[
-                    Seg::Key("experimental_network"),
-                    Seg::Key("managed_allowed_domains_only"),
-                ]);
-                diagnostics.push(
-                    Diagnostic::info(
-                        path.to_path_buf(),
-                        line,
-                        column,
-                        "CDX-REQ-004",
-                        t!("rules.cdx_req_004.no_allow"),
-                    )
-                    .with_suggestion(t!("rules.cdx_req_004.suggestion")),
-                );
             }
         }
 
@@ -531,6 +571,63 @@ allowed_domains = []
     }
 
     #[test]
+    fn cdx_req_004_reads_network_proxy_and_its_alias() {
+        // `#[serde(rename = "network_proxy", alias = "experimental_network")]`
+        // on `ConfigRequirementsToml.network`: the same checks apply to both
+        // spellings and each diagnostic names the table it found.
+        for table in ["network_proxy", "experimental_network"] {
+            let content = format!(
+                "[{table}]\nmanaged_allowed_domains_only = true\ndenied_domains = [\"x.example.com\"]\n\n[{table}.domains]\n\"y.example.com\" = \"deny\"\n"
+            );
+            let diagnostics: Vec<_> = validate(&content)
+                .into_iter()
+                .filter(|d| d.rule == "CDX-REQ-004")
+                .collect();
+            let lines: Vec<_> = diagnostics.iter().map(|d| d.line).collect();
+            assert_eq!(lines, [2, 3], "{table}: {diagnostics:?}");
+            // Both messages (no allow entry, then the legacy list) name the
+            // table that was written, not the other spelling.
+            let other = if table == "network_proxy" {
+                "experimental_network"
+            } else {
+                "network_proxy"
+            };
+            assert!(
+                diagnostics.iter().all(|d| {
+                    d.message.contains(&format!("[{table}]")) && !d.message.contains(other)
+                }),
+                "{diagnostics:?}"
+            );
+            assert!(
+                diagnostics
+                    .iter()
+                    .all(|d| d.suggestion.as_deref().is_some_and(
+                        |suggestion| suggestion.contains(&format!("[{table}.domains]"))
+                    )),
+                "{diagnostics:?}"
+            );
+            let clean = format!(
+                "[{table}]\nmanaged_allowed_domains_only = true\n\n[{table}.domains]\n\"api.openai.com\" = \"allow\"\n"
+            );
+            assert!(validate(&clean).is_empty(), "{table}");
+        }
+        // With both tables in one file, each diagnostic names its own table.
+        let both = "[experimental_network]\nmanaged_allowed_domains_only = true\n\n[network_proxy]\nmanaged_allowed_domains_only = true\n";
+        let messages = rules(both, "CDX-REQ-004");
+        assert_eq!(messages.len(), 2, "{messages:?}");
+        assert!(
+            messages[0].contains("[experimental_network]")
+                && !messages[0].contains("network_proxy"),
+            "{messages:?}"
+        );
+        assert!(
+            messages[1].contains("[network_proxy]")
+                && !messages[1].contains("experimental_network"),
+            "{messages:?}"
+        );
+    }
+
+    #[test]
     fn parse_error_flagged() {
         let diags = rules("allowed_sandbox_modes = [unclosed", "CDX-REQ-000");
         assert_eq!(diags.len(), 1, "expected one CDX-REQ-000, got: {diags:?}");
@@ -603,6 +700,103 @@ allowed_sandbox_implementations = ["elevated", "unelevated"]
     }
 
     #[test]
+    fn keys_added_after_0_146_0_not_flagged() {
+        // Every `ConfigRequirementsToml` field of rust-v0.174.0 that the
+        // rust-v0.146.0 list lacked. `gateway` is new in 0.174.0; the rest
+        // were already in rust-v0.173.0.
+        let content = r#"
+additional_developer_instructions = "Follow the company policy."
+allow_browser_and_computer_use = false
+allowed_chatgpt_workspaces = ["ws-123"]
+allowed_login_methods = ["chatgpt"]
+chatgpt_base_url = "https://chatgpt.example.com"
+cli_auth_credentials_store = "keyring"
+guardian_extra_policy = "deny uploads"
+model_provider = "gateway"
+unsafe_enforce_sqlite_journal_mode = false
+
+[gateway]
+base_url = "https://gateway.example.com"
+
+[gateway.auth]
+client_id = "codex"
+
+[application]
+
+[auto_review]
+
+[in_app_browser]
+
+[model_providers.corp]
+name = "Corp"
+base_url = "https://llm.example.com/v1"
+
+[network_proxy]
+enabled = true
+
+[otel]
+environment = "prod"
+"#;
+        let diags = rules(content, "CDX-REQ-001");
+        assert!(diags.is_empty(), "{diags:?}");
+        assert!(rules(content, "CDX-REQ-000").is_empty());
+        // `config_server` is valid too, but Codex rejects it next to
+        // `[gateway]` (which supplies it), so it gets its own document.
+        let server = "[config_server]\nbase_url = \"https://config.example.com\"\n";
+        assert!(rules(server, "CDX-REQ-001").is_empty());
+        // A misspelling is still reported, and the message lists the new keys.
+        let typo = rules(
+            "[gatway]\nbase_url = \"https://gateway.example.com\"\n",
+            "CDX-REQ-001",
+        );
+        assert_eq!(typo.len(), 1, "{typo:?}");
+        assert!(typo[0].contains("gateway") && typo[0].contains("network_proxy"));
+    }
+
+    #[test]
+    fn gateway_follows_the_pinned_codex_release() {
+        // `gateway` joined `ConfigRequirementsToml` in rust-v0.174.0; an older
+        // loader ignores the table like any other unknown key.
+        let gateway = "[gateway]\nbase_url = \"https://gateway.example.com\"\n";
+        // A misspelled table is reported under every pin, so its message
+        // shows the known-key list that pin gets.
+        let typo = "[gatway]\nbase_url = \"https://gateway.example.com\"\n";
+        for (version, accepted) in [
+            (None, true),
+            (Some("0.174.0"), true),
+            (Some("rust-v0.174.0"), true),
+            (Some("0.173.0"), false),
+        ] {
+            let mut config = LintConfig::builder().build().expect("config");
+            config.tool_versions_mut().codex = version.map(str::to_owned);
+            let path = PathBuf::from("/etc/codex/requirements.toml");
+            let unknown_key_messages = |content: &str| -> Vec<String> {
+                CodexRequirementsValidator
+                    .validate_per_file(&path, content, &config.for_path(&path))
+                    .into_iter()
+                    .filter(|d| d.rule == "CDX-REQ-001")
+                    .map(|d| d.message)
+                    .collect()
+            };
+            assert_eq!(
+                unknown_key_messages(gateway).len(),
+                usize::from(!accepted),
+                "{version:?}"
+            );
+            let listed = unknown_key_messages(typo);
+            assert_eq!(listed.len(), 1, "{version:?}: {listed:?}");
+            assert!(listed[0].contains("'gatway'"), "{}", listed[0]);
+            // `gateway` is in the known-key list exactly when the pin reads it.
+            assert_eq!(
+                listed[0].contains(", gateway,"),
+                accepted,
+                "{version:?}: {}",
+                listed[0]
+            );
+        }
+    }
+
+    #[test]
     fn feature_requirements_alias_accepted() {
         let diags = rules("[feature_requirements]\nx = true\n", "CDX-REQ-001");
         assert!(
@@ -634,8 +828,8 @@ allowed_sandbox_implementations = ["elevated", "unelevated"]
 
     #[test]
     fn unknown_table_key_flagged_with_line() {
-        // `network` is the old name; the on-disk key was renamed to
-        // experimental_network, so a bare [network] table is unknown.
+        // `network` is the Rust field name; the on-disk key is network_proxy
+        // (alias experimental_network), so a bare [network] table is unknown.
         let content = "allow_managed_hooks_only = true\n\n[network]\nenabled = true\n";
         let diags = validate(content);
         let req001: Vec<_> = diags.iter().filter(|d| d.rule == "CDX-REQ-001").collect();

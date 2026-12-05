@@ -129,6 +129,8 @@ const KNOWN_PERMISSIONS_NETWORK_KEYS: &[&str] = &[
     "mode",
     "proxy_url",
     "socks_url",
+    // In `NetworkToml` from the tagged rust-v0.171.0 schema.
+    "transparent_tcp",
     "unix_sockets",
 ];
 
@@ -165,7 +167,9 @@ const BUILTIN_PERMISSION_PROFILES: &[&str] = &[":read-only", ":workspace", ":dan
 /// "Explicit values are capped at `10000` tokens." (skills.max_context_tokens)
 const SKILLS_MAX_CONTEXT_TOKENS_CAP: u64 = 10_000;
 
-const VALID_WINDOWS_SANDBOX_VALUES: &[&str] = &["elevated", "unelevated"];
+/// `WindowsSandboxModeToml` (codex-rs/config/src/types.rs); the configuration
+/// reference gives the type as `mxc | elevated | unelevated`.
+const VALID_WINDOWS_SANDBOX_VALUES: &[&str] = &["elevated", "unelevated", "mxc"];
 
 pub(super) fn pinned_codex_version(config: &PerFileLintConfig<'_>) -> Option<semver::Version> {
     let pin = config.tool_versions().codex.as_deref()?.trim();
@@ -177,6 +181,12 @@ pub(super) fn pinned_codex_version(config: &PerFileLintConfig<'_>) -> Option<sem
     .ok()
 }
 
+/// Whether what Codex rust-v0.174.0 added applies: no pin, or a pin at 0.174.0
+/// or later. Shared by the config, requirements and hook validators.
+pub(super) fn codex_0174_or_unpinned(config: &PerFileLintConfig<'_>) -> bool {
+    pinned_codex_version(config).is_none_or(|v| v >= semver::Version::new(0, 174, 0))
+}
+
 fn known_feature(key: &str, config: &PerFileLintConfig<'_>) -> bool {
     match key {
         "daemon_updates" => {
@@ -185,7 +195,38 @@ fn known_feature(key: &str, config: &PerFileLintConfig<'_>) -> bool {
         "hosted_search_policy" => pinned_codex_version(config).is_some_and(|v| {
             v >= semver::Version::new(0, 168, 0) && v < semver::Version::new(0, 173, 0)
         }),
+        // Added by the tagged rust-v0.174.0 configuration schema (root and
+        // profile `[features]`); none are named in the release notes.
+        "code_mode_all_tools_schema"
+        | "code_mode_mcp_result_dedup"
+        | "compact_filesystem_context"
+        | "defer_image_generation"
+        | "guardian_native_action_framing"
+        | "statsig_gates"
+        | "web_search_indexed_default" => codex_0174_or_unpinned(config),
         _ => KNOWN_FEATURE_KEYS.contains(&key),
+    }
+}
+
+/// `[tui]` keys: `KNOWN_TUI_KEYS` plus the keys a pinned release gates.
+fn known_tui_key(key: &str, config: &PerFileLintConfig<'_>) -> bool {
+    match key {
+        // rust-v0.174.0: saved Cloud environment IDs per project (`Tui` in
+        // codex-rs/config/src/types.rs).
+        "default_cloud_environments" => codex_0174_or_unpinned(config),
+        _ => KNOWN_TUI_KEYS.contains(&key),
+    }
+}
+
+/// `[mcp_servers.<name>]` keys: `KNOWN_MCP_SERVER_KEYS` plus the keys a
+/// pinned release gates.
+fn known_mcp_server_key(key: &str, config: &PerFileLintConfig<'_>) -> bool {
+    match key {
+        // rust-v0.174.0: host environment variables passed to the local
+        // `http_headers_helper` (`RawMcpServerConfig` in
+        // codex-rs/config/src/mcp_types.rs).
+        "http_headers_helper_env_vars" => codex_0174_or_unpinned(config),
+        _ => KNOWN_MCP_SERVER_KEYS.contains(&key),
     }
 }
 
@@ -2184,15 +2225,13 @@ fn validate_codex_config_rules(
                         line_for("sandbox"),
                         0,
                         "CDX-CFG-027",
-                        format!(
-                            "Invalid windows.sandbox value '{}'. Must be one of: {}",
-                            sandbox,
-                            VALID_WINDOWS_SANDBOX_VALUES.join(", ")
+                        t!(
+                            "rules.cdx_cfg_027.message",
+                            value = sandbox,
+                            valid = VALID_WINDOWS_SANDBOX_VALUES.join(", ")
                         ),
                     )
-                    .with_suggestion(
-                        "Set windows.sandbox to 'elevated' or 'unelevated'.".to_string(),
-                    ),
+                    .with_suggestion(t!("rules.cdx_cfg_027.suggestion")),
                 );
             }
         } else if !value.is_null() {
@@ -2202,12 +2241,12 @@ fn validate_codex_config_rules(
                     line_for("sandbox"),
                     0,
                     "CDX-CFG-027",
-                    format!(
-                        "windows.sandbox must be a string, not {}",
-                        value_type_name(value)
+                    t!(
+                        "rules.cdx_cfg_027.type_error",
+                        actual = value_type_name(value)
                     ),
                 )
-                .with_suggestion("Set windows.sandbox to 'elevated' or 'unelevated'."),
+                .with_suggestion(t!("rules.cdx_cfg_027.suggestion")),
             );
         }
     }
@@ -2805,7 +2844,7 @@ fn collect_unknown_codex_keys(
 
     if let Some(tui) = root_obj.get("tui").and_then(Value::as_object) {
         for key in tui.keys() {
-            if !KNOWN_TUI_KEYS.contains(&key.as_str()) {
+            if !known_tui_key(key, config) {
                 unknown.push(format!("tui.{key}"));
             }
         }
@@ -2845,7 +2884,7 @@ fn collect_unknown_codex_keys(
                     if key == "bearer_token" && cdx_cfg_028_active {
                         continue;
                     }
-                    if !KNOWN_MCP_SERVER_KEYS.contains(&key.as_str()) {
+                    if !known_mcp_server_key(key, config) {
                         unknown.push(format!("mcp_servers.{server_name}.{key}"));
                     }
                 }
@@ -5604,6 +5643,27 @@ approvals_reviewer = 42
     }
 
     #[test]
+    fn test_cdx_cfg_026_accepts_transparent_tcp() {
+        // `NetworkToml.transparent_tcp` is in the tagged schema from
+        // rust-v0.171.0; a misspelling is still reported.
+        let valid = "[permissions.dev.network]\ntransparent_tcp = true\n";
+        assert!(
+            validate_config(valid)
+                .iter()
+                .all(|d| d.rule != "CDX-CFG-026")
+        );
+        let typo = "[permissions.dev.network]\ntransparent_tpc = true\n";
+        let diagnostics = validate_config(typo);
+        let cdx_026: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.rule == "CDX-CFG-026")
+            .collect();
+        assert_eq!(cdx_026.len(), 1);
+        assert!(cdx_026[0].message.contains("transparent_tpc"));
+        assert!(cdx_026[0].message.contains("transparent_tcp"));
+    }
+
+    #[test]
     fn test_cdx_cfg_026_no_permissions_network_no_diagnostic() {
         let diagnostics = validate_config("model = \"o4-mini\"");
         let cdx_026: Vec<_> = diagnostics
@@ -5648,6 +5708,28 @@ approvals_reviewer = 42
             .filter(|d| d.rule == "CDX-CFG-027")
             .collect();
         assert!(cdx_027.is_empty());
+    }
+
+    #[test]
+    fn test_cdx_cfg_027_valid_windows_sandbox_mxc() {
+        // `mxc` is the third value of the `WindowsSandboxModeToml` enum in
+        // the tagged schema; the message for another value lists all three.
+        let diagnostics = validate_config("[windows]\nsandbox = \"mxc\"");
+        assert!(diagnostics.iter().all(|d| d.rule != "CDX-CFG-027"));
+        let diagnostics = validate_config("[windows]\nsandbox = \"mcx\"");
+        let cdx_027: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.rule == "CDX-CFG-027")
+            .collect();
+        assert_eq!(cdx_027.len(), 1);
+        assert!(cdx_027[0].message.contains("'mcx'"));
+        assert!(cdx_027[0].message.contains("elevated, unelevated, mxc"));
+        assert!(
+            cdx_027[0]
+                .suggestion
+                .as_deref()
+                .is_some_and(|s| s.contains("mxc"))
+        );
     }
 
     #[test]

@@ -11,6 +11,23 @@ fn codex_features_follow_the_release_that_added_or_removed_them() {
         (Some("0.168.0"), "hosted_search_policy", true),
         (Some("0.172.0"), "hosted_search_policy", true),
         (Some("0.173.0"), "hosted_search_policy", false),
+        // The seven flags the tagged rust-v0.174.0 schema adds.
+        (None, "code_mode_all_tools_schema", true),
+        (Some("0.173.0"), "code_mode_all_tools_schema", false),
+        (Some("0.174.0"), "code_mode_all_tools_schema", true),
+        (None, "code_mode_mcp_result_dedup", true),
+        (Some("0.173.0"), "code_mode_mcp_result_dedup", false),
+        (None, "compact_filesystem_context", true),
+        (Some("0.173.0"), "compact_filesystem_context", false),
+        (None, "defer_image_generation", true),
+        (Some("0.173.0"), "defer_image_generation", false),
+        (None, "guardian_native_action_framing", true),
+        (Some("0.173.0"), "guardian_native_action_framing", false),
+        (None, "statsig_gates", true),
+        (Some("0.173.0"), "statsig_gates", false),
+        (None, "web_search_indexed_default", true),
+        (Some("0.173.0"), "web_search_indexed_default", false),
+        (Some("rust-v0.174.0"), "web_search_indexed_default", true),
     ] {
         let mut config = LintConfig::default();
         config.tool_versions_mut().codex = version.map(str::to_owned);
@@ -27,6 +44,113 @@ fn codex_features_follow_the_release_that_added_or_removed_them() {
                 "{version:?} {key} {rule}"
             );
         }
+    }
+}
+
+#[test]
+fn codex_0174_accepts_tagged_schema_additions() {
+    // The tagged rust-v0.174.0 schema adds tui.default_cloud_environments
+    // and mcp_servers.<name>.http_headers_helper_env_vars, and lets
+    // features.send_message_to_user_async be a table. A 0.173.0 pin still
+    // reports the two keys that release does not read.
+    let value = serde_json::json!({
+        "features": {
+            "send_message_to_user_async": {
+                "root_agent": true,
+                "subagents": true,
+                "direct_only": false
+            }
+        },
+        "tui": {"default_cloud_environments": {"/work/app": {"user@host": "env_123"}}},
+        "mcp_servers": {
+            "docs": {
+                "url": "https://mcp.example.com/mcp",
+                "http_headers_helper": "/usr/local/bin/mcp-headers",
+                "http_headers_helper_env_vars": ["CORP_TOKEN_HOME"]
+            }
+        }
+    });
+    let registry = ValidatorRegistry::with_defaults();
+    for (file, content) in [
+        (".codex/config.json", value.to_string()),
+        (".codex/config.yaml", serde_yaml::to_string(&value).unwrap()),
+        (".codex/config.toml", toml::to_string(&value).unwrap()),
+    ] {
+        for version in [None, Some("0.174.0")] {
+            let mut config = LintConfig::default();
+            config.tool_versions_mut().codex = version.map(str::to_owned);
+            let diagnostics = validate_content(Path::new(file), &content, &config, &registry);
+            assert!(
+                diagnostics.is_empty(),
+                "{file} {version:?}: {diagnostics:?}"
+            );
+        }
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().codex = Some("0.173.0".to_owned());
+        let diagnostics = validate_content(Path::new(file), &content, &config, &registry);
+        let mut unknown: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.rule == "CDX-CFG-006")
+            .map(|d| d.message.as_str())
+            .collect();
+        unknown.sort_unstable();
+        assert_eq!(unknown.len(), 2, "{file}: {diagnostics:?}");
+        assert!(
+            unknown[0].contains("mcp_servers.docs.http_headers_helper_env_vars"),
+            "{file}: {unknown:?}"
+        );
+        assert!(
+            unknown[1].contains("tui.default_cloud_environments"),
+            "{file}: {unknown:?}"
+        );
+    }
+}
+
+#[test]
+fn codex_accepts_schema_keys_missed_by_earlier_reviews() {
+    // In the tagged schema since rust-v0.171.0 (absent from rust-v0.170.0):
+    // the root [code_mode], [responses] and [rollout_trace] tables and
+    // permissions.<profile>.network.transparent_tcp. `mxc` has been a
+    // windows.sandbox value in every tagged schema checked from
+    // rust-v0.160.0. A misspelled table is still reported.
+    let value = serde_json::json!({
+        "code_mode": {"heartbeat_interval_s": 5},
+        "responses": {"process_mode": "streaming"},
+        "rollout_trace": {"max_bytes": 1048576, "max_payload_bytes": 65536},
+        "features": {"network_proxy": true},
+        "permissions": {"dev": {"network": {"enabled": true, "transparent_tcp": true}}},
+        "windows": {"sandbox": "mxc"}
+    });
+    let registry = ValidatorRegistry::with_defaults();
+    for (file, content) in [
+        (".codex/config.json", value.to_string()),
+        (".codex/config.yaml", serde_yaml::to_string(&value).unwrap()),
+        (".codex/config.toml", toml::to_string(&value).unwrap()),
+    ] {
+        let diagnostics =
+            validate_content(Path::new(file), &content, &LintConfig::default(), &registry);
+        assert!(diagnostics.is_empty(), "{file}: {diagnostics:?}");
+    }
+    for (file, content, rule) in [
+        (
+            ".codex/config.toml",
+            "[rollout_traces]\nmax_bytes = 1\n",
+            "CDX-004",
+        ),
+        (
+            ".codex/config.json",
+            r#"{"rollout_traces": {"max_bytes": 1}}"#,
+            "CDX-CFG-006",
+        ),
+    ] {
+        let diagnostics =
+            validate_content(Path::new(file), content, &LintConfig::default(), &registry);
+        assert!(
+            diagnostics
+                .iter()
+                .any(|d| d.rule == rule && d.message.contains("rollout_traces")),
+            "{file}: {diagnostics:?}"
+        );
     }
 }
 

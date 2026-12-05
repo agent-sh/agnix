@@ -13,7 +13,7 @@ keywords: ["CDX-REQ-004", "conflicting experimental_network domain settings", "c
 - **Category**: `Codex CLI`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-05`
 
 ## Applicability
 
@@ -24,6 +24,7 @@ keywords: ["CDX-REQ-004", "conflicting experimental_network domain settings", "c
 ## Evidence Sources
 
 - https://learn.chatgpt.com/docs/enterprise/managed-configuration
+- https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/config/src/config_requirements.rs
 
 ## Test Coverage Metadata
 
@@ -38,19 +39,19 @@ The following examples demonstrate what triggers this rule and how to fix it.
 ### Invalid
 
 ```toml
-[experimental_network]
+[network_proxy]
 allowed_domains = ["api.openai.com"]
 
-[experimental_network.domains]
+[network_proxy.domains]
 "api.openai.com" = "allow"
 ```
 
 ### Valid
 
 ```toml
-[experimental_network]
+[network_proxy]
 enabled = true
 
-[experimental_network.domains]
+[network_proxy.domains]
 "api.openai.com" = "allow"
 ```

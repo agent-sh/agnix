@@ -736,6 +736,19 @@ rules:
   cdx_cfg_011:
     non_prefixed_type_error: features.non_prefixed_mcp_tool_names 必须是布尔值，或包含可选布尔值 'enabled' 和字符串数组 'server_names' 的对象
     non_prefixed_suggestion: 使用布尔值，或在 [features.non_prefixed_mcp_tool_names] 中设置 enabled 和 server_names
+  cdx_cfg_027:
+    message: "windows.sandbox 的值 '%{value}' 无效。必须是以下之一: %{valid}"
+    type_error: "windows.sandbox 必须是字符串，而不是 %{actual}"
+    suggestion: "将 windows.sandbox 设置为 'elevated'、'unelevated' 或 'mxc'。"
+  cdx_hk_004:
+    no_context: "additionalContextLimit 对 %{event} 钩子无效，这类钩子无法输出 additionalContext；Codex 会忽略它并给出警告"
+    unbounded: "additionalContextLimit = 0 会把此 %{event} 钩子的全部 additionalContext 传给模型；单个钩子就可能占满上下文窗口"
+    mcp_clamped: "additionalContextLimit = %{limit} 超出了 MCP 钩子允许的 1 到 %{max} 范围；Codex 会给出警告，并对此 %{event} 处理程序使用 %{max} 个令牌"
+    suggestion: 移除 additionalContextLimit，或设置一个正的令牌上限（默认约为 2,500 个令牌）
+  cdx_req_004:
+    mixed: "[%{table}] 同时使用了 domains 映射和旧的 %{key} 列表"
+    no_allow: "[%{table}] 中的 managed_allowed_domains_only = true 但没有管理员的 allow 条目，受管命令将没有任何允许的目标"
+    suggestion: "只使用 [%{table}.domains] 映射，并在 managed_allowed_domains_only 为 true 时添加 allow 条目"
   cdx_pl_002:
     message: '解析 plugin.json 失败: %{error}'
     suggestion: 验证 plugin.json 中的 JSON 语法 - 检查是否缺少逗号、括号或不带引号的键
