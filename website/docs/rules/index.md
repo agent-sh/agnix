@@ -363,7 +363,7 @@ This section contains all `786` validation rules generated from `knowledge-base/
 | [CUR-023](./generated/cur-023.md) | Cursor Skill Uses Legacy globs | LOW | Cursor | Yes (unsafe) |
 | [CUR-024](./generated/cur-024.md) | MCP Field Not Supported for the Transport | MEDIUM | Cursor | No |
 | [CUR-025](./generated/cur-025.md) | Cursor Permission Allows Everything | MEDIUM | Cursor | No |
-| [CUR-026](./generated/cur-026.md) | CLI Setting Ignored in a Project cli.json | MEDIUM | Cursor | No |
+| [CUR-026](./generated/cur-026.md) | Disallowed Key in a Project cli.json | HIGH | Cursor | No |
 | [CUR-027](./generated/cur-027.md) | Ignored permissions.json Entry | MEDIUM | Cursor | No |
 | [CUR-028](./generated/cur-028.md) | Cursor Subagent Without Description | LOW | Cursor | No |
 | [CUR-029](./generated/cur-029.md) | Cursor Subagent Prompt Too Long | LOW | Cursor | No |
@@ -549,7 +549,7 @@ This section contains all `786` validation rules generated from `knowledge-base/
 | [KR-WF-008](./generated/kr-wf-008.md) | Invalid Workflow Watch Configuration | HIGH | Kiro Workflows | No |
 | [KR-WF-009](./generated/kr-wf-009.md) | Workflow Loop Stop File Never Written | MEDIUM | Kiro Workflows | No |
 | [KR-IGN-001](./generated/kr-ign-001.md) | Ineffective Kiro Ignore Negation | MEDIUM | Kiro Ignore | No |
-| [KR-RV-001](./generated/kr-rv-001.md) | REVIEW.md Over the Kiro Reviewer Limit | HIGH | Kiro Reviewer | No |
+| [KR-RV-001](./generated/kr-rv-001.md) | REVIEW.md Over the Kiro Reviewer Limit | MEDIUM | Kiro Reviewer | No |
 | [KR-RV-002](./generated/kr-rv-002.md) | Invalid Kiro Review Rules YAML | MEDIUM | Kiro Reviewer | No |
 | [KR-RV-003](./generated/kr-rv-003.md) | Kiro Review Rule Without A Valid ID Or Rule Text | MEDIUM | Kiro Reviewer | No |
 | [KR-RV-004](./generated/kr-rv-004.md) | Kiro Review Rules Limit Exceeded | MEDIUM | Kiro Reviewer | No |
@@ -712,7 +712,7 @@ This section contains all `786` validation rules generated from `knowledge-base/
 | [CC-MP-003](./generated/cc-mp-003.md) | Invalid Plugin Source, Duplicate Entry or Unresolved Rename | HIGH | Claude Marketplaces | No |
 | [CC-MP-004](./generated/cc-mp-004.md) | Marketplace Entry Fails to Load | HIGH | Claude Marketplaces | No |
 | [CC-MP-005](./generated/cc-mp-005.md) | Marketplace Field Ignored or Missing Metadata | LOW | Claude Marketplaces | No |
-| [CC-RV-001](./generated/cc-rv-001.md) | Subdirectory REVIEW.md in a Skipped Directory | MEDIUM | Claude Code Review | No |
+| [CC-RV-001](./generated/cc-rv-001.md) | REVIEW.md in a Skipped Test Directory | LOW | Claude Code Review | No |
 | [CC-RV-002](./generated/cc-rv-002.md) | REVIEW.md Over a Byte Limit | MEDIUM | Claude Code Review | No |
 | [CC-RV-003](./generated/cc-rv-003.md) | REVIEW.md Include Line Not Applied | MEDIUM | Claude Code Review | No |
 | [CC-RV-004](./generated/cc-rv-004.md) | Too Many Repository Links in REVIEW.md | MEDIUM | Claude Code Review | No |
@@ -790,4 +790,4 @@ This section contains all `786` validation rules generated from `knowledge-base/
 | [GRK-WF-001](./generated/grk-wf-001.md) | Grok Workflow Front-Matter Comment Does Not Load | HIGH | grok | No |
 | [GRK-WF-002](./generated/grk-wf-002.md) | Grok Workflow Front-Matter Key Refused | HIGH | grok | No |
 | [GRK-WF-003](./generated/grk-wf-003.md) | Invalid Grok Workflow Name or Description | HIGH | grok | No |
-| [GRK-WF-004](./generated/grk-wf-004.md) | Repeated Grok Workflow Phase Title | HIGH | grok | No |
+| [GRK-WF-004](./generated/grk-wf-004.md) | Repeated Grok Workflow Phase Title | MEDIUM | grok | No |

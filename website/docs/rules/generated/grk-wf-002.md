@@ -28,7 +28,7 @@ keywords: ["GRK-WF-002", "grok workflow front-matter key refused", "grok", "vali
 
 ## Test Coverage Metadata
 
-- Unit tests: `false`
+- Unit tests: `true`
 - Fixture tests: `true`
 - E2E tests: `false`
 

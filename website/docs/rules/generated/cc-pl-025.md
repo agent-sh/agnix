@@ -25,6 +25,7 @@ keywords: ["CC-PL-025", "plugin hook reaches above the plugin root", "claude plu
 
 - https://code.claude.com/docs/en/plugins/loading
 - https://code.claude.com/docs/en/plugins/troubleshooting
+- https://code.claude.com/docs/en/plugins/host-marketplace
 - https://github.com/anthropics/claude-code/releases/tag/v2.1.335
 
 ## Test Coverage Metadata

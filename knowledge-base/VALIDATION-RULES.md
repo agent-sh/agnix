@@ -5626,7 +5626,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 |----------|-------------|------|--------|-----|--------------|
 | Pi | 19 | 15 | 3 | 1 | 0 |
 | Antigravity CLI | 18 | 12 | 6 | 0 | 0 |
-| Grok Code | 25 | 14 | 10 | 1 | 0 |
+| Grok Code | 25 | 13 | 11 | 1 | 0 |
 | Agent Skills | 22 | 11 | 6 | 5 | 7 |
 | AGENTS.md | 6 | 0 | 1 | 5 | 1 |
 | Amp Checks | 9 | 4 | 4 | 1 | 3 |
@@ -5637,7 +5637,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Claude Output Styles | 6 | 2 | 3 | 1 | 2 |
 | Claude Plugins | 25 | 11 | 12 | 2 | 3 |
 | Claude Marketplaces | 5 | 4 | 0 | 1 | 0 |
-| Claude Code Review | 4 | 0 | 4 | 0 | 0 |
+| Claude Code Review | 4 | 0 | 3 | 1 | 0 |
 | Claude MCP | 5 | 2 | 2 | 1 | 1 |
 | Claude Settings | 36 | 2 | 33 | 1 | 12 |
 | Claude Skills | 29 | 10 | 9 | 10 | 7 |
@@ -5648,7 +5648,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | GitHub Copilot | 33 | 13 | 13 | 7 | 7 |
 | Copilot Skills | 2 | 0 | 2 | 0 | 1 |
 | Cross-Platform | 11 | 0 | 6 | 5 | 0 |
-| Cursor | 39 | 13 | 15 | 11 | 8 |
+| Cursor | 39 | 14 | 14 | 11 | 8 |
 | Cursor Skills | 1 | 0 | 1 | 0 | 1 |
 | Gemini Agents | 6 | 4 | 1 | 1 | 0 |
 | Gemini CLI | 29 | 7 | 12 | 10 | 2 |
@@ -5660,7 +5660,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Kiro Settings | 13 | 1 | 9 | 3 | 4 |
 | Kiro Workflows | 9 | 7 | 2 | 0 | 0 |
 | Kiro Ignore | 1 | 0 | 1 | 0 | 0 |
-| Kiro Reviewer | 6 | 1 | 4 | 1 | 0 |
+| Kiro Reviewer | 6 | 0 | 5 | 1 | 0 |
 | Kiro Skills | 2 | 0 | 1 | 1 | 1 |
 | Kiro Steering | 16 | 4 | 10 | 2 | 1 |
 | MCP | 30 | 14 | 12 | 4 | 7 |
@@ -5672,7 +5672,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Windsurf | 16 | 4 | 7 | 5 | 0 |
 | Windsurf Skills | 1 | 0 | 1 | 0 | 1 |
 | XML | 3 | 0 | 3 | 0 | 3 |
-| **TOTAL** | **786** | **298** | **346** | **142** | **125** |
+| **TOTAL** | **786** | **297** | **346** | **143** | **125** |
 
 
 ---
@@ -5703,7 +5703,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 **Total Coverage**: 786 validation rules across 48 categories
 
 **Knowledge Base**: 11,036 lines, 320KB, 75+ sources
-**Certainty**: 298 HIGH, 346 MEDIUM, 142 LOW
+**Certainty**: 297 HIGH, 346 MEDIUM, 143 LOW
 **Auto-Fixable**: 125 rules (16%)
 
 ## Pi Native Configuration

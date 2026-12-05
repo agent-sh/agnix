@@ -28,7 +28,7 @@ keywords: ["GRK-WF-001", "grok workflow front-matter comment does not load", "gr
 
 ## Test Coverage Metadata
 
-- Unit tests: `false`
+- Unit tests: `true`
 - Fixture tests: `true`
 - E2E tests: `false`
 

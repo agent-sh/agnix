@@ -20,7 +20,21 @@
         "unit": "boolean",
         "fixtures": "boolean",
         "e2e": "boolean"
-      }
+      },
+      "binary_probes": [
+        {
+          "build": "vendor build that was read, with its version (the block is optional: present when a rule relies on reading a distributed build)",
+          "artifact": "download URL of that build",
+          "sha256": "hex digest of the downloaded artifact",
+          "method": "what was done with the artifact",
+          "quotes": [
+            {
+              "file": "path inside the artifact",
+              "text": "the lines relied on, verbatim"
+            }
+          ]
+        }
+      ]
     },
     "fix": {
       "autofix": "boolean - whether this rule has an automatic fix",
@@ -10341,9 +10355,10 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://web.archive.org/web/20261020102504/https://cursor.com/docs/cli/reference/permissions",
-          "https://cursor.com/docs/reference/permissions"
+          "https://cursor.com/docs/reference/permissions",
+          "https://cursor.com/install"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10352,7 +10367,29 @@
           "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Cursor CLI 2026.12.04-3564be9 (the build https://cursor.com/install installs on 2026-12-05)",
+            "artifact": "https://downloads.cursor.com/lab/2026.12.04-3564be9/darwin/arm64/agent-cli-package.tar.gz",
+            "sha256": "9a4e9409f1c7505827289229a8c8327c2ab5796226402f094e1a8cc8e9c5d91d",
+            "method": "Downloaded and unpacked on 2026-12-05; the JavaScript was read as text and nothing was run.",
+            "quotes": [
+              {
+                "file": "dist-package/index.js",
+                "text": "const e=(0,o.join)(t,\".cursor\",\"cli.json\");(0,s.existsSync)(e)&&r.push(e)"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "function m(){return(0,i.join)(a(),\"cli-config.json\")}"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "function a(){const t=process.env.CURSOR_CONFIG_DIR;if(t?.trim())return t;const e=process.env.XDG_CONFIG_HOME;return e?.trim()?(0,i.join)(e,\"cursor\"):(0,i.join)((0,s.homedir)(),\".cursor\")}"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
@@ -10362,30 +10399,81 @@
     },
     {
       "id": "CUR-026",
-      "name": "CLI Setting Ignored in a Project cli.json",
-      "severity": "MEDIUM",
+      "name": "Disallowed Key in a Project cli.json",
+      "severity": "HIGH",
       "category": "cursor",
       "evidence": {
-        "source_type": "vendor_docs",
+        "source_type": "vendor_code",
         "source_urls": [
-          "https://web.archive.org/web/20261008031741/https://cursor.com/docs/cli/reference/configuration"
+          "https://web.archive.org/web/20261008031741/https://cursor.com/docs/cli/reference/configuration",
+          "https://cursor.com/install"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "cursor"
         },
-        "normative_level": "SHOULD",
+        "normative_level": "MUST",
         "tests": {
           "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Cursor CLI 2026.12.04-3564be9 (the build https://cursor.com/install installs on 2026-12-05)",
+            "artifact": "https://downloads.cursor.com/lab/2026.12.04-3564be9/darwin/arm64/agent-cli-package.tar.gz",
+            "sha256": "9a4e9409f1c7505827289229a8c8327c2ab5796226402f094e1a8cc8e9c5d91d",
+            "method": "Downloaded and unpacked on 2026-12-05; the JavaScript was read as text and nothing was run.",
+            "quotes": [
+              {
+                "file": "dist-package/index.js",
+                "text": "const e=(0,o.join)(t,\".cursor\",\"cli.json\");(0,s.existsSync)(e)&&r.push(e)"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "const t=await(0,i.readFile)(o,\"utf8\"),e=JSON.parse(t),a=l.r0.partial().safeParse(e);if(!a.success){const t=`Invalid project config at ${o}: schema validation failed. ${String(a.error)}`;if(!r?.onError)throw new Error(t);r.onError(1,t)}"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "E=i.Ikc({permissions:c})"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "J=i.rej(E.shape)"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "r0:()=>J"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "rej:()=>de"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "function de(t,e){return new ue({type:\"object\",shape:t,catchall:oe(),...s.A2(e)})}"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "onError:(t,e)=>{(0,J.p2)(e),process.exit(t)}"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "function m(){return(0,i.join)(a(),\"cli-config.json\")}"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "function a(){const t=process.env.CURSOR_CONFIG_DIR;if(t?.trim())return t;const e=process.env.XDG_CONFIG_HOME;return e?.trim()?(0,i.join)(e,\"cursor\"):(0,i.join)((0,s.homedir)(),\".cursor\")}"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
       },
       "good_example": "{\n  \"permissions\": { \"allow\": [\"Shell(git)\"], \"deny\": [] }\n}",
-      "bad_example": "{\n  \"editor\": { \"vimMode\": true },\n  \"permissions\": { \"allow\": [\"Shell(git)\"], \"deny\": [] }\n}\n(.cursor/cli.json)"
+      "bad_example": "{\n  \"version\": 1,\n  \"editor\": { \"vimMode\": true },\n  \"permissions\": { \"allow\": [\"Shell(git)\"], \"deny\": [] }\n}\n(.cursor/cli.json)"
     },
     {
       "id": "CUR-027",
@@ -10395,9 +10483,10 @@
       "evidence": {
         "source_type": "vendor_docs",
         "source_urls": [
-          "https://cursor.com/docs/reference/permissions"
+          "https://cursor.com/docs/reference/permissions",
+          "https://cursor.com/install"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10406,13 +10495,67 @@
           "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Cursor CLI 2026.12.04-3564be9 (the build https://cursor.com/install installs on 2026-12-05)",
+            "artifact": "https://downloads.cursor.com/lab/2026.12.04-3564be9/darwin/arm64/agent-cli-package.tar.gz",
+            "sha256": "9a4e9409f1c7505827289229a8c8327c2ab5796226402f094e1a8cc8e9c5d91d",
+            "method": "Downloaded and unpacked on 2026-12-05; the JavaScript was read as text and nothing was run.",
+            "quotes": [
+              {
+                "file": "dist-package/4610.index.js",
+                "text": "function u(e,t){const s=t.toLowerCase();for(const[t,n]of Object.entries(e))if(t.toLowerCase()===s)return n}"
+              },
+              {
+                "file": "dist-package/4610.index.js",
+                "text": "static getPermissionsFilePath(){return(0,o.join)((0,a.WI)(),\"permissions.json\")}"
+              },
+              {
+                "file": "dist-package/4610.index.js",
+                "text": "const a=d(u(n,\"mcpAllowlist\")),c=d(u(n,\"terminalAllowlist\")),h=l(u(n,\"autoReview\")??u(n,\"autoRun\"))"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "function a(){const t=process.env.CURSOR_CONFIG_DIR;if(t?.trim())return t;const e=process.env.XDG_CONFIG_HOME;return e?.trim()?(0,i.join)(e,\"cursor\"):(0,i.join)((0,s.homedir)(),\".cursor\")}"
+              }
+            ]
+          },
+          {
+            "build": "Cursor 3.33.23 desktop (commit 2e11a4762cfadb754c867325465bb36973a214ed)",
+            "artifact": "https://downloads.cursor.com/production/2e11a4762cfadb754c867325465bb36973a214ed/darwin/arm64/Cursor-darwin-arm64.zip",
+            "sha256": "42587543ac30d04887ce697d45f2583040c3a80ee7aeaaaca5fef2c7bda100d6",
+            "method": "Downloaded and unpacked on 2026-12-05; the JavaScript was read as text and nothing was run.",
+            "quotes": [
+              {
+                "file": "Grok Build.app/Contents/Resources/app/out/vs/workbench/workbench.desktop.main.js",
+                "text": "function Qvh(e){const t=e.autoReview??e.autoRun;return{mcpAllowlist:Array.isArray(e.mcpAllowlist)?e.mcpAllowlist.filter(i=>typeof i==\"string\"):void 0,terminalAllowlist:Array.isArray(e.terminalAllowlist)?e.terminalAllowlist.filter(i=>typeof i==\"string\"):void 0,approvalMode:Xvh(e.approvalMode),autoRun:o1l(t)}}"
+              },
+              {
+                "file": "Grok Build.app/Contents/Resources/app/out/vs/workbench/workbench.desktop.main.js",
+                "text": "_getDefaultPermissionsFilePath(e){const t=this._productService.dataFolderName??\".cursor\";return this._uriIdentityService.extUri.joinPath(e,t,\"permissions.json\")}"
+              },
+              {
+                "file": "Grok Build.app/Contents/Resources/app/out/vs/workbench/workbench.desktop.main.js",
+                "text": "const i=t,n=i.autoReview??i.autoRun;return{autoRun:o1l(n)}"
+              },
+              {
+                "file": "Grok Build.app/Contents/Resources/app/extensions/cursor-agent-host/dist/agent-host-daemon/dist/bin/daemon.cjs",
+                "text": "const autoRunConfig=parsed.autoReview??parsed.autoRun;return{autoRun:parsePermissionsAutoRunConfig(autoRunConfig)}"
+              },
+              {
+                "file": "Grok Build.app/Contents/Resources/app/extensions/cursor-agent-host/dist/agent-host-daemon/dist/bin/daemon.cjs",
+                "text": "const path88=(0,import_node_path94.join)(dir,\".cursor\",\"permissions.json\")"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
       },
       "good_example": "{\n  \"mcpAllowlist\": [\"github:*\", \"linear:list_issues\"],\n  \"terminalAllowlist\": [\"git\", \"npm\"]\n}",
-      "bad_example": "{\n  \"mcpAllowlist\": [\"github\"],\n  \"terminalAllowList\": [\"git\"]\n}"
+      "bad_example": "{\n  \"mcpAllowlist\": [\"github\"],\n  \"terminalAllow\": [\"git\"]\n}"
     },
     {
       "id": "CUR-028",
@@ -10693,9 +10836,10 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://web.archive.org/web/20261008031741/https://cursor.com/docs/cli/reference/configuration",
-          "https://web.archive.org/web/20261020102504/https://cursor.com/docs/cli/reference/permissions"
+          "https://web.archive.org/web/20261020102504/https://cursor.com/docs/cli/reference/permissions",
+          "https://cursor.com/install"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10704,7 +10848,33 @@
           "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Cursor CLI 2026.12.04-3564be9 (the build https://cursor.com/install installs on 2026-12-05)",
+            "artifact": "https://downloads.cursor.com/lab/2026.12.04-3564be9/darwin/arm64/agent-cli-package.tar.gz",
+            "sha256": "9a4e9409f1c7505827289229a8c8327c2ab5796226402f094e1a8cc8e9c5d91d",
+            "method": "Downloaded and unpacked on 2026-12-05; the JavaScript was read as text and nothing was run.",
+            "quotes": [
+              {
+                "file": "dist-package/index.js",
+                "text": "const e=(0,o.join)(t,\".cursor\",\"cli.json\");(0,s.existsSync)(e)&&r.push(e)"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "const t=await(0,i.readFile)(o,\"utf8\"),e=JSON.parse(t)"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "function m(){return(0,i.join)(a(),\"cli-config.json\")}"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "function a(){const t=process.env.CURSOR_CONFIG_DIR;if(t?.trim())return t;const e=process.env.XDG_CONFIG_HOME;return e?.trim()?(0,i.join)(e,\"cursor\"):(0,i.join)((0,s.homedir)(),\".cursor\")}"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
@@ -15768,17 +15938,19 @@
     {
       "id": "KR-RV-001",
       "name": "REVIEW.md Over the Kiro Reviewer Limit",
-      "severity": "HIGH",
+      "severity": "MEDIUM",
       "category": "kiro-review",
       "evidence": {
-        "source_type": "vendor_code",
+        "source_type": "vendor_docs",
         "source_urls": [
-          "https://github.com/kirodotdev/kiro-reviewer-action/blob/main/README.md",
-          "https://github.com/kirodotdev/kiro-reviewer-action/blob/v0.0.2/src/limits.ts"
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/src/limits.ts",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
         ],
         "verified_on": "2026-12-05",
         "applies_to": {
-          "tool": "kiro"
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
         },
         "normative_level": "MUST",
         "tests": {
@@ -20407,6 +20579,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/plugins/loading",
           "https://code.claude.com/docs/en/plugins/troubleshooting",
+          "https://code.claude.com/docs/en/plugins/host-marketplace",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.335"
         ],
         "verified_on": "2026-12-05",
@@ -20567,8 +20740,8 @@
     },
     {
       "id": "CC-RV-001",
-      "name": "Subdirectory REVIEW.md in a Skipped Directory",
-      "severity": "MEDIUM",
+      "name": "REVIEW.md in a Skipped Test Directory",
+      "severity": "LOW",
       "category": "claude-review",
       "evidence": {
         "source_type": "vendor_docs",
@@ -20579,7 +20752,7 @@
         "applies_to": {
           "tool": "claude-code"
         },
-        "normative_level": "MUST",
+        "normative_level": "SHOULD",
         "tests": {
           "unit": true,
           "fixtures": true,
@@ -22702,10 +22875,56 @@
         },
         "normative_level": "MUST",
         "tests": {
-          "unit": false,
+          "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Grok Build CLI 2.0.13 (https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/latest answers 2.0.13 on 2026-12-05)",
+            "artifact": "https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/agent-host-2.0.13-macos-aarch64",
+            "sha256": "f32e573dfcc432013d72bfba2f185999040760ca2a1609bbae72a63f599921aa",
+            "method": "Downloaded on 2026-12-05, digest equal to the published .sha256; read with strings -a and never run. The quotes are lines of the workflows guide bundled in the binary and message strings of its workflow loader.",
+            "quotes": [
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "The first line is exactly `/**`, with no spaces around it and no byte-order mark before it (only blank lines and a `#!` first line may come before it), every line up to the closing ` */` starts with ` *`, and the keys sit between two `---` lines."
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "Each value is one line and can't contain `*/`."
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "lists each file it left out and why, such as a broken front matter or code above it"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "the front-matter comment's first line must be exactly `/**`, with no spaces around it"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "every front-matter comment line must start with ` *`"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "the front-matter comment must close with a bare ` */` line"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "front matter is missing its opening ---"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "front matter is missing its closing ---"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "the file starts with a byte-order mark (BOM): save it as UTF-8 without one"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
@@ -22731,10 +22950,24 @@
         },
         "normative_level": "MUST",
         "tests": {
-          "unit": false,
+          "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Grok Build CLI 2.0.13 (https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/latest answers 2.0.13 on 2026-12-05)",
+            "artifact": "https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/agent-host-2.0.13-macos-aarch64",
+            "sha256": "f32e573dfcc432013d72bfba2f185999040760ca2a1609bbae72a63f599921aa",
+            "method": "Downloaded on 2026-12-05, digest equal to the published .sha256; read with strings -a and never run. The quotes are lines of the workflows guide bundled in the binary and message strings of its workflow loader.",
+            "quotes": [
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "front-matter lines must be `key: value`"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
@@ -22760,10 +22993,40 @@
         },
         "normative_level": "MUST",
         "tests": {
-          "unit": false,
+          "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Grok Build CLI 2.0.13 (https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/latest answers 2.0.13 on 2026-12-05)",
+            "artifact": "https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/agent-host-2.0.13-macos-aarch64",
+            "sha256": "f32e573dfcc432013d72bfba2f185999040760ca2a1609bbae72a63f599921aa",
+            "method": "Downloaded on 2026-12-05, digest equal to the published .sha256; read with strings -a and never run. The quotes are lines of the workflows guide bundled in the binary and message strings of its workflow loader.",
+            "quotes": [
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "`name` (required): lowercase letters and digits joined by single hyphens, at most 64 bytes, and the same as the file name without `.js`."
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "`description` (required, at most 1024 bytes)"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "`when_to_use` (optional, at most 2048 bytes)"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": " must be at most "
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": " UTF-8 bytes (got "
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
@@ -22774,7 +23037,7 @@
     {
       "id": "GRK-WF-004",
       "name": "Repeated Grok Workflow Phase Title",
-      "severity": "HIGH",
+      "severity": "MEDIUM",
       "category": "grok",
       "evidence": {
         "source_type": "vendor_docs",
@@ -22789,10 +23052,36 @@
         },
         "normative_level": "MUST",
         "tests": {
-          "unit": false,
+          "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Grok Build CLI 2.0.13 (https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/latest answers 2.0.13 on 2026-12-05)",
+            "artifact": "https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/agent-host-2.0.13-macos-aarch64",
+            "sha256": "f32e573dfcc432013d72bfba2f185999040760ca2a1609bbae72a63f599921aa",
+            "method": "Downloaded on 2026-12-05, digest equal to the published .sha256; read with strings -a and never run. The quotes are lines of the workflows guide bundled in the binary and message strings of its workflow loader.",
+            "quotes": [
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "At most 64 phases, with unique titles."
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "duplicate phase title: "
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "the front matter must have at most "
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": " `phase` lines (got "
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false

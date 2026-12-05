@@ -2,14 +2,14 @@
 id: grk-wf-004
 title: "GRK-WF-004: Repeated Grok Workflow Phase Title - grok"
 sidebar_label: "GRK-WF-004"
-description: "agnix rule GRK-WF-004 checks for repeated grok workflow phase title in grok files. Severity: HIGH. See examples and fix guidance."
+description: "agnix rule GRK-WF-004 checks for repeated grok workflow phase title in grok files. Severity: MEDIUM. See examples and fix guidance."
 keywords: ["GRK-WF-004", "repeated grok workflow phase title", "grok", "validation", "agnix", "linter"]
 ---
 
 ## Summary
 
 - **Rule ID**: `GRK-WF-004`
-- **Severity**: `HIGH`
+- **Severity**: `MEDIUM`
 - **Category**: `grok`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
@@ -28,7 +28,7 @@ keywords: ["GRK-WF-004", "repeated grok workflow phase title", "grok", "validati
 
 ## Test Coverage Metadata
 
-- Unit tests: `false`
+- Unit tests: `true`
 - Fixture tests: `true`
 - E2E tests: `false`
 

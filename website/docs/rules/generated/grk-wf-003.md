@@ -28,7 +28,7 @@ keywords: ["GRK-WF-003", "invalid grok workflow name or description", "grok", "v
 
 ## Test Coverage Metadata
 
-- Unit tests: `false`
+- Unit tests: `true`
 - Fixture tests: `true`
 - E2E tests: `false`
 
