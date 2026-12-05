@@ -33,6 +33,13 @@ allowed_domains = ["api.openai.com"]
 url = "https://example.com/mcp"
 default_tools_approval_mode = "manual"
 
+# CDX-CFG-036: a helper environment grant in a project config, with a helper
+# path that is not absolute.
+[mcp_servers.gateway]
+url = "https://example.com/mcp"
+http_headers_helper = "./mcp-headers.sh"
+http_headers_helper_env_vars = ["GATEWAY_TOKEN_HOME"]
+
 # CDX-HK-003: inline hooks next to .codex/hooks.json.
 [[hooks.Stop]]
 [[hooks.Stop.hooks]]

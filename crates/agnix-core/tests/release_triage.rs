@@ -52,7 +52,9 @@ fn codex_0174_accepts_tagged_schema_additions() {
     // The tagged rust-v0.174.0 schema adds tui.default_cloud_environments
     // and mcp_servers.<name>.http_headers_helper_env_vars, and lets
     // features.send_message_to_user_async be a table. A 0.173.0 pin still
-    // reports the two keys that release does not read.
+    // reports the two keys that release does not read. The list is empty
+    // because this is a project config, where Codex rejects a non-empty one
+    // (CDX-CFG-036).
     let value = serde_json::json!({
         "features": {
             "send_message_to_user_async": {
@@ -66,7 +68,7 @@ fn codex_0174_accepts_tagged_schema_additions() {
             "docs": {
                 "url": "https://mcp.example.com/mcp",
                 "http_headers_helper": "/usr/local/bin/mcp-headers",
-                "http_headers_helper_env_vars": ["CORP_TOKEN_HOME"]
+                "http_headers_helper_env_vars": []
             }
         }
     });

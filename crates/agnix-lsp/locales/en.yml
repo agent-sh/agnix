@@ -2354,6 +2354,15 @@ rules:
     default: "default_permissions = \"%{value}\" names no built-in profile (:read-only, :workspace, :danger-full-access)"
     suggestion: Extend :read-only, :workspace or a named profile without cycles
     fix: "Use the built-in profile %{value}"
+  cdx_cfg_036:
+    project: "mcp_servers.%{server}.http_headers_helper_env_vars is set in a project config; Codex accepts a non-empty list only in user or administrator config and fails to load the configuration"
+    no_url: "mcp_servers.%{server}.http_headers_helper_env_vars needs a url string in the same entry; Codex fails to load the configuration without it"
+    no_helper: "mcp_servers.%{server}.http_headers_helper_env_vars needs http_headers_helper in the same entry, set to an absolute executable path; Codex fails to load the configuration without it"
+    relative_helper: "mcp_servers.%{server}.http_headers_helper '%{path}' is not an absolute path, which a non-empty http_headers_helper_env_vars requires; Codex fails to load the configuration"
+    not_list: "mcp_servers.%{server}.http_headers_helper_env_vars must be a list of environment variable names, not %{actual}; Codex fails to load the configuration"
+    invalid_name: "mcp_servers.%{server}.http_headers_helper_env_vars entry %{name} is not a valid environment variable name (a non-empty string without '=' or NUL); Codex fails to load the configuration"
+    suggestion: "Set url, an absolute http_headers_helper path and valid variable names in this entry, or remove http_headers_helper_env_vars when the helper needs no extra variables"
+    suggestion_project: "Move this server's url, http_headers_helper and http_headers_helper_env_vars to ~/.codex/config.toml or an administrator config, and remove the list here"
   cdx_hk_000:
     invalid_failure_policy: 'onFailure must be "continue" or "block"'
     message: "%{reason}; Codex cannot load %{scope} and skips every hook in it"

@@ -7667,6 +7667,37 @@
       "bad_example": "[permissions.project-edit]\nextends = \":danger-full-access\""
     },
     {
+      "id": "CDX-CFG-036",
+      "name": "Invalid MCP Header Helper Environment Grant",
+      "severity": "HIGH",
+      "category": "codex",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/config/src/mcp_header_helper.rs",
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/config/src/mcp_header_helper_tests.rs",
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/config/src/state.rs",
+          "https://learn.chatgpt.com/docs/config-schema.json"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "codex",
+          "version_range": ">=0.174.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "# ~/.codex/config.toml\n[mcp_servers.gateway]\nurl = \"https://example.com/mcp\"\nhttp_headers_helper = \"/usr/local/bin/mcp-headers\"\nhttp_headers_helper_env_vars = [\"CORP_TOKEN_HOME\"]",
+      "bad_example": "# ~/.codex/config.toml\n[mcp_servers.gateway]\nurl = \"https://example.com/mcp\"\nhttp_headers_helper = \"./mcp-headers\"\nhttp_headers_helper_env_vars = [\"CORP_TOKEN_HOME\"]"
+    },
+    {
       "id": "CDX-REQ-000",
       "name": "Codex requirements.toml TOML Parse Error",
       "severity": "HIGH",

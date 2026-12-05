@@ -2901,6 +2901,7 @@ fn test_validate_project_finds_codex_invalid_fixtures() {
         "CDX-CFG-033",
         "CDX-CFG-034",
         "CDX-CFG-035",
+        "CDX-CFG-036",
         "CDX-DEP-001",
         "CDX-HK-000",
         "CDX-HK-001",

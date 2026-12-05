@@ -6,7 +6,8 @@
 //! - CDX-005: project_doc_max_bytes type/range (HIGH) - must be a nonnegative integer (schema has no maximum)
 //! - CDX-006: Invalid project_doc_fallback_filenames (HIGH) - must be unique non-empty filenames
 //! - CDX-CFG-*: Codex config schema/value checks (approval, sandbox, permission
-//!   profiles, enums, unknown keys, keys ignored in project config, etc.)
+//!   profiles, enums, unknown keys, keys ignored in project config, MCP header
+//!   helper environment grants, etc.)
 //! - CDX-AG-*: AGENTS.md checks for the files Codex reads (AGENTS.md and
 //!   AGENTS.override.md)
 //! - CDX-APP-*: App, tool approval, skills and profile configuration
@@ -81,6 +82,7 @@ const CODEX_CONFIG_RULE_IDS: &[&str] = &[
     "CDX-CFG-033",
     "CDX-CFG-034",
     "CDX-CFG-035",
+    "CDX-CFG-036",
     "CDX-APP-001",
     "CDX-APP-002",
     "CDX-APP-003",
@@ -2614,6 +2616,121 @@ fn validate_codex_config_rules(
         }
     }
 
+    // CDX-CFG-036: Codex checks a non-empty `http_headers_helper_env_vars`
+    // list in every enabled config layer before the layers merge
+    // (`validate_http_headers_helper_grants` in codex-rs/config/src/
+    // mcp_header_helper.rs @ rust-v0.174.0), and each failure is a
+    // configuration load error: "A nonempty list requires the URL and absolute
+    // helper path in the same user or administrator entry." An empty list
+    // needs none of this ("Set an empty list to clear an inherited grant").
+    if config.is_rule_enabled("CDX-CFG-036")
+        && codex_0174_or_unpinned(config)
+        && let Some(servers) = value_at_path(&root, &["mcp_servers"]).and_then(Value::as_object)
+    {
+        // The same test CDX-CFG-032 uses: a Codex config outside the Codex
+        // home is a project layer.
+        let project_config = path.parent().is_some_and(|dot_codex| {
+            crate::rules::codex_files::codex_home().is_some()
+                && !crate::rules::codex_files::is_codex_home(dot_codex, config.fs().as_ref())
+        });
+        const GRANT: &str = "http_headers_helper_env_vars";
+        for (server, entry) in servers {
+            let Some(names) = entry
+                .get(GRANT)
+                .filter(|value| !value.is_null() && !value.as_array().is_some_and(Vec::is_empty))
+            else {
+                continue;
+            };
+            let at = |field: &'static str| {
+                vec![
+                    Seg::Key("mcp_servers"),
+                    Seg::Key(server.as_str()),
+                    Seg::Key(field),
+                ]
+            };
+            let server = server.as_str();
+            let mut problems: Vec<(Vec<Seg<'_>>, String)> = Vec::new();
+            if project_config {
+                // Codex stops at this check, so the entry gets one report.
+                problems.push((
+                    at(GRANT),
+                    t!("rules.cdx_cfg_036.project", server = server).to_string(),
+                ));
+            } else {
+                if entry.get("url").and_then(Value::as_str).is_none() {
+                    problems.push((
+                        at(GRANT),
+                        t!("rules.cdx_cfg_036.no_url", server = server).to_string(),
+                    ));
+                }
+                match entry.get("http_headers_helper").and_then(Value::as_str) {
+                    Some(helper) if is_absolute_helper_path(helper) => {}
+                    Some(helper) => problems.push((
+                        at("http_headers_helper"),
+                        t!(
+                            "rules.cdx_cfg_036.relative_helper",
+                            server = server,
+                            path = helper
+                        )
+                        .to_string(),
+                    )),
+                    None => problems.push((
+                        at(GRANT),
+                        t!("rules.cdx_cfg_036.no_helper", server = server).to_string(),
+                    )),
+                }
+                match names.as_array() {
+                    Some(items) => {
+                        for (index, item) in items.iter().enumerate() {
+                            let valid = item.as_str().is_some_and(|name| {
+                                !name.is_empty() && !name.contains(['=', '\0'])
+                            });
+                            if valid {
+                                continue;
+                            }
+                            let shown = item.as_str().map_or_else(
+                                || item.to_string(),
+                                |name| format!("\"{}\"", name.escape_debug()),
+                            );
+                            let mut segs = at(GRANT);
+                            segs.push(Seg::Index(index));
+                            problems.push((
+                                segs,
+                                t!(
+                                    "rules.cdx_cfg_036.invalid_name",
+                                    server = server,
+                                    name = shown
+                                )
+                                .to_string(),
+                            ));
+                        }
+                    }
+                    None => problems.push((
+                        at(GRANT),
+                        t!(
+                            "rules.cdx_cfg_036.not_list",
+                            server = server,
+                            actual = value_type_name(names)
+                        )
+                        .to_string(),
+                    )),
+                }
+            }
+            let suggestion = if project_config {
+                t!("rules.cdx_cfg_036.suggestion_project")
+            } else {
+                t!("rules.cdx_cfg_036.suggestion")
+            };
+            for (segs, message) in problems {
+                let (line, column) = pos(&segs);
+                diagnostics.push(
+                    Diagnostic::error(path.to_path_buf(), line, column, "CDX-CFG-036", message)
+                        .with_suggestion(suggestion.clone()),
+                );
+            }
+        }
+    }
+
     // CDX-HK-*: inline [hooks] tables use the same event structure as
     // hooks.json. Only the TOML config is a real Codex layer.
     if let (Some(hooks), Some(spans)) = (root.get("hooks"), toml_spans.as_ref()) {
@@ -3024,6 +3141,14 @@ fn is_suspicious_fallback_filename(filename: &str) -> bool {
     filename.contains('/') || filename.contains('\\') || is_windows_absolute_path(filename)
 }
 
+/// Whether an `http_headers_helper` value is an absolute path on Unix
+/// (`/usr/bin/helper`) or on Windows (`C:\tools\helper.exe`, a UNC path).
+/// Codex asks `Path::is_absolute` on the machine that loads the config; a
+/// config written for the other platform is not reported.
+fn is_absolute_helper_path(value: &str) -> bool {
+    value.starts_with('/') || value.starts_with("\\\\") || is_windows_absolute_path(value)
+}
+
 fn is_windows_absolute_path(value: &str) -> bool {
     let bytes = value.as_bytes();
     bytes.len() >= 3
@@ -3346,6 +3471,177 @@ extends = "defined-in-another-layer"
         fixed.replace_range(fix.start_byte..fix.end_byte, &fix.replacement);
         assert!(fixed.starts_with("default_permissions = \":workspace\"\n"));
         assert!(toml::from_str::<toml::Table>(&fixed).is_ok());
+    }
+
+    #[test]
+    fn test_cdx_cfg_036_header_helper_environment_grants() {
+        // `validate_http_headers_helper_grants` (codex-rs/config/src/
+        // mcp_header_helper.rs @ rust-v0.174.0). The user config lives in the
+        // Codex home; without a known home no file is a project layer, so the
+        // same-entry checks apply to any path.
+        let user = crate::rules::codex_files::codex_home().map_or_else(
+            || std::path::PathBuf::from(".codex/config.toml"),
+            |home| home.join("config.toml"),
+        );
+        let user_rules = |content: &str, version: Option<&str>| {
+            let mut config = LintConfig::default();
+            config.tool_versions_mut().codex = version.map(str::to_owned);
+            let diagnostics = CodexValidator.validate(&user, content, &config);
+            diagnostics
+                .into_iter()
+                .filter(|d| d.rule == "CDX-CFG-036")
+                .collect::<Vec<_>>()
+        };
+        let entry = |rest: &str| format!("[mcp_servers.gateway]\n{rest}");
+
+        // Nearest valid inputs: the three settings together, with a Unix, a
+        // Windows drive or a UNC helper path; an empty list, which needs no
+        // URL and no absolute path; and a shell-command helper with no list.
+        for valid in [
+            "url = \"https://example.com/mcp\"\nhttp_headers_helper = \"/usr/local/bin/mcp-headers\"\nhttp_headers_helper_env_vars = [\"CORP_TOKEN_HOME\", \"lower_case-1\"]\n",
+            "url = \"https://example.com/mcp\"\nhttp_headers_helper = 'C:\\tools\\mcp-headers.exe'\nhttp_headers_helper_env_vars = [\"CORP_TOKEN_HOME\"]\n",
+            "url = \"https://example.com/mcp\"\nhttp_headers_helper = 'C:/tools/mcp-headers.exe'\nhttp_headers_helper_env_vars = [\"CORP_TOKEN_HOME\"]\n",
+            "url = \"https://example.com/mcp\"\nhttp_headers_helper = '\\\\host\\share\\mcp-headers.exe'\nhttp_headers_helper_env_vars = [\"CORP_TOKEN_HOME\"]\n",
+            "http_headers_helper = \"./mcp-headers\"\nhttp_headers_helper_env_vars = []\n",
+            "http_headers_helper_env_vars = []\n",
+            "url = \"https://example.com/mcp\"\nhttp_headers_helper = \"mcp-headers --json\"\n",
+        ] {
+            let found = user_rules(&entry(valid), None);
+            assert!(found.is_empty(), "{valid}: {found:?}");
+        }
+
+        // No URL in the entry: reported at the list.
+        let found = user_rules(
+            &entry(
+                "http_headers_helper = \"/usr/local/bin/mcp-headers\"\nhttp_headers_helper_env_vars = [\"CORP_TOKEN_HOME\"]\n",
+            ),
+            None,
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].line, 3);
+        assert_eq!(found[0].level, DiagnosticLevel::Error);
+        assert!(found[0].message.contains("url"), "{}", found[0].message);
+
+        // A helper that is not an absolute path: reported at the helper.
+        for helper in [
+            "./mcp-headers",
+            "~/bin/mcp-headers",
+            "mcp-headers",
+            "bin\\\\mcp-headers.exe",
+        ] {
+            let found = user_rules(
+                &entry(&format!(
+                    "url = \"https://example.com/mcp\"\nhttp_headers_helper = \"{helper}\"\nhttp_headers_helper_env_vars = [\"CORP_TOKEN_HOME\"]\n"
+                )),
+                None,
+            );
+            assert_eq!(found.len(), 1, "{helper}: {found:?}");
+            assert_eq!(found[0].line, 3, "{helper}");
+            assert!(
+                found[0].message.contains("is not an absolute path"),
+                "{}",
+                found[0].message
+            );
+        }
+
+        // No helper at all, and a helper of the wrong type.
+        for helper in ["", "http_headers_helper = 5\n"] {
+            let found = user_rules(
+                &entry(&format!(
+                    "url = \"https://example.com/mcp\"\n{helper}http_headers_helper_env_vars = [\"CORP_TOKEN_HOME\"]\n"
+                )),
+                None,
+            );
+            assert_eq!(found.len(), 1, "{helper}: {found:?}");
+            assert!(
+                found[0].message.contains("needs http_headers_helper"),
+                "{}",
+                found[0].message
+            );
+        }
+
+        // Names: empty, with '=', with NUL, or not a string. One report each.
+        let found = user_rules(
+            &entry(
+                "url = \"https://example.com/mcp\"\nhttp_headers_helper = \"/usr/local/bin/mcp-headers\"\nhttp_headers_helper_env_vars = [\"OK\", \"\", \"A=B\", \"A\\u0000B\", 5]\n",
+            ),
+            None,
+        );
+        assert_eq!(found.len(), 4, "{found:?}");
+        assert!(found.iter().all(|d| d.line == 4), "{found:?}");
+        for needle in ["\"\"", "\"A=B\"", "\"A\\0B\"", " 5 "] {
+            assert!(
+                found.iter().any(|d| d.message.contains(needle)),
+                "{needle}: {found:?}"
+            );
+        }
+        assert!(found.iter().all(|d| !d.message.contains("\"OK\"")));
+
+        // Not a list.
+        let found = user_rules(
+            &entry(
+                "url = \"https://example.com/mcp\"\nhttp_headers_helper = \"/usr/local/bin/mcp-headers\"\nhttp_headers_helper_env_vars = \"CORP_TOKEN_HOME\"\n",
+            ),
+            None,
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].message.contains("list"), "{}", found[0].message);
+
+        // Every failed condition of one entry is reported.
+        let broken = entry("http_headers_helper_env_vars = [\"A=B\"]\n");
+        assert_eq!(user_rules(&broken, None).len(), 3);
+
+        // Codex before 0.174.0 does not read the key (CDX-CFG-006 reports it).
+        assert!(user_rules(&broken, Some("0.173.0")).is_empty());
+        assert_eq!(user_rules(&broken, Some("0.174.0")).len(), 3);
+        assert_eq!(user_rules(&broken, Some("rust-v0.174.0")).len(), 3);
+    }
+
+    #[test]
+    fn test_cdx_cfg_036_project_config_grant() {
+        // "requires user or administrator config": in a project layer a
+        // non-empty list is rejected however complete the entry is, and Codex
+        // stops at that check. An empty list is accepted there.
+        if crate::rules::codex_files::codex_home().is_none() {
+            return;
+        }
+        let complete = "[mcp_servers.gateway]\nurl = \"https://example.com/mcp\"\nhttp_headers_helper = \"/usr/local/bin/mcp-headers\"\nhttp_headers_helper_env_vars = [\"CORP_TOKEN_HOME\"]\n";
+        let incomplete = "[mcp_servers.gateway]\nhttp_headers_helper_env_vars = [\"A=B\"]\n";
+        for (content, line) in [(complete, 4), (incomplete, 2)] {
+            let diagnostics = validate_config(content);
+            let found: Vec<_> = diagnostics
+                .iter()
+                .filter(|d| d.rule == "CDX-CFG-036")
+                .collect();
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert_eq!(found[0].line, line);
+            assert_eq!(found[0].level, DiagnosticLevel::Error);
+            assert!(
+                found[0].message.contains("project config"),
+                "{}",
+                found[0].message
+            );
+        }
+        let json = r#"{"mcp_servers": {"gateway": {"url": "https://example.com/mcp", "http_headers_helper": "/usr/local/bin/mcp-headers", "http_headers_helper_env_vars": ["CORP_TOKEN_HOME"]}}}"#;
+        assert_eq!(
+            rules_of(&validate_config_json(json), "CDX-CFG-036").len(),
+            1
+        );
+        for clean in [
+            "[mcp_servers.gateway]\nhttp_headers_helper_env_vars = []\n",
+            "[mcp_servers.gateway]\nurl = \"https://example.com/mcp\"\nhttp_headers_helper = \"./mcp-headers\"\n",
+        ] {
+            assert!(
+                rules_of(&validate_config(clean), "CDX-CFG-036").is_empty(),
+                "{clean}"
+            );
+        }
+        // A pin below 0.174.0 does not read the key.
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().codex = Some("0.173.0".to_owned());
+        let diagnostics =
+            CodexValidator.validate(Path::new(".codex/config.toml"), complete, &config);
+        assert!(rules_of(&diagnostics, "CDX-CFG-036").is_empty());
     }
 
     #[test]
