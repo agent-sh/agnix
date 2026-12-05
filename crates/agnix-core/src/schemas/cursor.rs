@@ -137,6 +137,13 @@ pub struct GlobValidation {
 ///
 /// Returns parsed frontmatter if present, or None if no frontmatter exists.
 pub fn parse_mdc_frontmatter(content: &str) -> Option<ParsedMdcFrontmatter> {
+    // Cursor reads the frontmatter of a rule saved with a UTF-8 BOM. Its rule
+    // parser (`cursor-rule-bodies` in the agent executor of Cursor 3.33.23
+    // and of the Cursor CLI) begins with `content.trimStart()` before it
+    // looks for `---`, and JavaScript's `trimStart` removes U+FEFF; the CLI's
+    // file reader also drops a leading U+FEFF. Line numbers are unchanged
+    // because the BOM is on the first line.
+    let content = content.strip_prefix('\u{FEFF}').unwrap_or(content);
     if !content.starts_with("---") {
         return None;
     }
@@ -260,9 +267,14 @@ pub fn is_body_empty(body: &str) -> bool {
     body.trim().is_empty()
 }
 
-/// Check if content is empty (for files without frontmatter)
+/// Check if content is empty (for files without frontmatter). A UTF-8 BOM
+/// alone is no content: Rust's `trim` keeps U+FEFF, so it is dropped first.
 pub fn is_content_empty(content: &str) -> bool {
-    content.trim().is_empty()
+    content
+        .strip_prefix('\u{FEFF}')
+        .unwrap_or(content)
+        .trim()
+        .is_empty()
 }
 
 #[cfg(test)]
@@ -342,6 +354,25 @@ description: Empty body test
         let result = parse_mdc_frontmatter(content).unwrap();
         assert!(result.schema.is_some());
         assert!(is_body_empty(&result.body));
+    }
+
+    #[test]
+    fn test_parse_frontmatter_after_bom() {
+        let content =
+            "\u{FEFF}---\ndescription: TypeScript rules\nalwaysApply: true\n---\n# Rules\n";
+        let result = parse_mdc_frontmatter(content).expect("BOM-prefixed frontmatter should parse");
+        assert!(result.parse_error.is_none());
+        let schema = result.schema.as_ref().expect("expected schema");
+        assert_eq!(schema.description.as_deref(), Some("TypeScript rules"));
+        assert_eq!(result.start_line, 1);
+        assert_eq!(result.end_line, 4);
+        assert_eq!(result.body, "# Rules");
+        assert!(result.unknown_keys.is_empty());
+    }
+
+    #[test]
+    fn test_parse_no_frontmatter_after_bom() {
+        assert!(parse_mdc_frontmatter("\u{FEFF}# Just markdown").is_none());
     }
 
     #[test]
@@ -451,6 +482,9 @@ alwaysApply: false
     fn test_empty_content() {
         assert!(is_content_empty(""));
         assert!(is_content_empty("   \n\t  "));
+        assert!(is_content_empty("\u{FEFF}"));
+        assert!(is_content_empty("\u{FEFF}  \n"));
+        assert!(!is_content_empty("\u{FEFF}# Instructions"));
         assert!(!is_content_empty("# Instructions"));
     }
 

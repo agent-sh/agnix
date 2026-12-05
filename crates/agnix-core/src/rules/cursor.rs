@@ -2297,9 +2297,16 @@ impl Validator for CursorValidator {
                     )
                     .with_suggestion(t!("rules.cur_002.suggestion"));
 
-                    // Unsafe auto-fix: insert template frontmatter at start of file.
+                    // Unsafe auto-fix: insert template frontmatter at the start of
+                    // the file, after a UTF-8 BOM when the file has one, so the
+                    // BOM stays the first character.
+                    let insert_at = if content.starts_with('\u{FEFF}') {
+                        '\u{FEFF}'.len_utf8()
+                    } else {
+                        0
+                    };
                     diagnostic = diagnostic.with_fix(Fix::insert(
-                        0,
+                        insert_at,
                         "---\ndescription: \nglobs: \n---\n",
                         t!("rules.cur_002.fix"),
                         false,
@@ -2680,6 +2687,76 @@ description: Valid
         let diagnostics = validate_mdc(content);
         let cur_002: Vec<_> = diagnostics.iter().filter(|d| d.rule == "CUR-002").collect();
         assert!(cur_002.is_empty());
+    }
+
+    #[test]
+    fn test_cur_002_frontmatter_after_bom_is_read() {
+        // Cursor's rule parser trims the start of the file (U+FEFF included)
+        // before it looks for `---`, so a rule saved with a UTF-8 BOM has its
+        // frontmatter. CUR-002 used to report it as missing, and its fix
+        // inserted a second block.
+        let plain = "---\ndescription: TypeScript rules\nglobs: \"**/*.ts\"\n---\n# Rules\n";
+        let with_bom = format!("\u{FEFF}{plain}");
+        let diagnostics = validate_mdc(&with_bom);
+        assert!(
+            diagnostics.iter().all(|d| d.rule != "CUR-002"),
+            "{diagnostics:?}"
+        );
+        // The BOM changes nothing else: same findings, same lines.
+        let findings = |content: &str| {
+            validate_mdc(content)
+                .into_iter()
+                .map(|d| (d.rule, d.line))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(findings(&with_bom), findings(plain));
+
+        // The frontmatter is checked like any other: an unknown key is still
+        // reported, on its own line.
+        let content = "\u{FEFF}---\ndescription: TypeScript rules\nscope: all\n---\n# Rules\n";
+        let diagnostics = validate_mdc(content);
+        assert!(
+            diagnostics.iter().all(|d| d.rule != "CUR-002"),
+            "{diagnostics:?}"
+        );
+        let cur_005: Vec<_> = diagnostics.iter().filter(|d| d.rule == "CUR-005").collect();
+        assert_eq!(cur_005.len(), 1, "{diagnostics:?}");
+        assert_eq!(cur_005[0].line, 3, "{diagnostics:?}");
+    }
+
+    #[test]
+    fn test_cur_002_fix_keeps_the_bom_first() {
+        // A BOM-prefixed rule with no frontmatter still gets CUR-002, and the
+        // inserted block goes after the BOM.
+        let content = "\u{FEFF}# Rules without frontmatter\n";
+        let diagnostics = validate_mdc(content);
+        let cur_002: Vec<_> = diagnostics.iter().filter(|d| d.rule == "CUR-002").collect();
+        assert_eq!(cur_002.len(), 1, "{diagnostics:?}");
+        let fix = &cur_002[0].fixes[0];
+        assert_eq!(fix.start_byte, '\u{FEFF}'.len_utf8());
+        assert_eq!(fix.end_byte, fix.start_byte);
+        let mut fixed = content.to_string();
+        fixed.insert_str(fix.start_byte, &fix.replacement);
+        assert_eq!(
+            fixed,
+            "\u{FEFF}---\ndescription: \nglobs: \n---\n# Rules without frontmatter\n"
+        );
+        // The fixed file has exactly one frontmatter block and no CUR-002.
+        let again = validate_mdc(&fixed);
+        assert!(again.iter().all(|d| d.rule != "CUR-002"), "{again:?}");
+    }
+
+    #[test]
+    fn test_cur_002_bom_only_file_is_empty() {
+        let diagnostics = validate_mdc("\u{FEFF}");
+        assert!(
+            diagnostics.iter().all(|d| d.rule != "CUR-002"),
+            "{diagnostics:?}"
+        );
+        assert!(
+            diagnostics.iter().any(|d| d.rule == "CUR-001"),
+            "{diagnostics:?}"
+        );
     }
 
     // ===== CUR-003: Invalid YAML Frontmatter =====
