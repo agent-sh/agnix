@@ -299,10 +299,11 @@ rules:
     use_http_loopback_callbacks_matching_callback_ports: "Usa callbacks HTTP de loopback, puertos de callback coincidentes y las opciones de cliente auto/dcr/cimd documentadas."
   pi_mcp_006:
     message: "El comando MCP de Pi contiene argumentos. Pi ejecuta command como un único ejecutable, así que el servidor no arranca."
+    message_before_1_8: "El comando MCP de Pi contiene argumentos. Pi ejecuta command como un único ejecutable: el servidor no arranca en Linux ni en macOS, y tampoco en Windows a partir de Pi 1.8.0."
     suggestion: "Deja solo el ejecutable en command y pasa los argumentos a la lista args."
   pi_mcp_007:
-    message: "Pi ignora el campo MCP desconocido '%{field}'."
-    suggestion: "Usa un campo del esquema mcp.json publicado por Pi. Un nombre de campo mal escrito cambia el comportamiento sin avisar."
+    message: "Campo MCP de Pi desconocido '%{field}'. Pi conserva los campos desconocidos al cargar, así que un nombre de campo mal escrito cambia el comportamiento sin avisar."
+    suggestion: "Usa un nombre de campo del esquema mcp.json publicado por Pi."
   pi_mdl_001:
     schema_message: "El campo de configuración %{field} incumple la restricción %{keyword} documentada."
     schema_suggestion: "Usa los tipos de valores y las opciones de la referencia de configuración de la herramienta."

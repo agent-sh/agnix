@@ -2062,25 +2062,36 @@ fn pi_mcp_schema_id_leaves_other_mcp_files_with_their_own_rules() {
     assert!(found.contains(&"CUR-024".into()), "{found:?}");
 }
 
-/// Rule IDs for a Pi project mcp.json whose "tools" server has this command,
-/// with the given files present.
-fn pi_command_rules(command: &str, files: &[&str]) -> Vec<String> {
+/// PI-MCP-006 diagnostics for /project/.pi/mcp.json, in a project rooted at
+/// /project with the given files present, whose "tools" server is `server`.
+fn pi_command_diagnostics(
+    server: serde_json::Value,
+    files: &[&str],
+    pin: Option<&str>,
+) -> Vec<agnix_core::Diagnostic> {
     let fs = std::sync::Arc::new(agnix_core::fs::MockFileSystem::new());
     for file in files {
         fs.add_file(file, "");
     }
     let mut config = LintConfig::default();
     config.set_fs(fs);
-    let content = serde_json::json!({"mcpServers": {"tools": {"command": command}}}).to_string();
+    config.set_root_dir("/project".into());
+    config.tool_versions_mut().pi = pin.map(str::to_string);
+    let content = serde_json::json!({"mcpServers": {"tools": server}}).to_string();
     validate_content(
-        Path::new(".pi/mcp.json"),
+        Path::new("/project/.pi/mcp.json"),
         &content,
         &config,
         &ValidatorRegistry::with_defaults(),
     )
     .into_iter()
-    .map(|diagnostic| diagnostic.rule)
+    .filter(|diagnostic| diagnostic.rule == "PI-MCP-006")
     .collect()
+}
+
+/// Whether PI-MCP-006 reports this command, with the given files present.
+fn pi_command_reported(command: &str, files: &[&str]) -> bool {
+    !pi_command_diagnostics(serde_json::json!({"command": command}), files, None).is_empty()
 }
 
 #[test]
@@ -2095,15 +2106,92 @@ fn pi_mcp_command_with_embedded_arguments_is_reported() {
         "my-server --stdio",
         "node.exe C:\\srv\\server.js",
     ] {
-        let found = pi_command_rules(command, &[]);
-        assert!(found.contains(&"PI-MCP-006".into()), "{command}: {found:?}");
+        assert!(pi_command_reported(command, &[]), "{command}");
     }
-    // A path followed by arguments, when the path is an existing file.
-    let found = pi_command_rules(
+    // A path followed by arguments, when the path is an existing file inside
+    // the project root.
+    for command in ["/project/bin/server --stdio", "bin/server --stdio"] {
+        assert!(
+            pi_command_reported(command, &["/project/bin/server"]),
+            "{command}"
+        );
+    }
+    // Without a configured project root the check is lexical only.
+    let content = r#"{"mcpServers":{"tools":{"command":"npx -y example-mcp"}}}"#;
+    assert!(rules(".pi/mcp.json", content).contains(&"PI-MCP-006".into()));
+}
+
+#[test]
+fn pi_mcp_command_check_does_not_look_outside_the_project_root() {
+    // These files exist, but outside /project: a path with spaces and a path
+    // plus arguments cannot be told apart there, so neither is reported.
+    let outside = [
+        "/usr/local/bin/node",
+        "/srv/mcp/server.js",
+        "/project/../opt/server",
+    ];
+    for command in [
         "/usr/local/bin/node /srv/mcp/server.js",
-        &["/usr/local/bin/node", "/srv/mcp/server.js"],
-    );
-    assert!(found.contains(&"PI-MCP-006".into()), "{found:?}");
+        "/project/../usr/local/bin/node /srv/mcp/server.js",
+        "../opt/server --stdio",
+        "~/bin/server --stdio",
+    ] {
+        assert!(!pi_command_reported(command, &outside), "{command}");
+    }
+    // A relative path resolves against the server's cwd when it sets one.
+    let server = serde_json::json!({"command": "bin/server --stdio", "cwd": "tools"});
+    assert!(pi_command_diagnostics(server, &["/project/bin/server"], None).is_empty());
+}
+
+#[test]
+fn pi_mcp_command_with_arguments_is_a_warning_for_a_pin_before_1_8_0() {
+    // v1.8.0 notes: on Windows such a command "is now quoted as one command
+    // and fails, as it already did on Linux".
+    let server = || serde_json::json!({"command": "npx -y example-mcp"});
+    for pin in [
+        "1.7.0",
+        "v1.6.1",
+        " 1.7.9 ",
+        "1.8.0-beta.1",
+        "1.7",
+        "1.4",
+        "0.99",
+        "0",
+    ] {
+        let found = pi_command_diagnostics(server(), &[], Some(pin));
+        assert_eq!(found.len(), 1, "{pin}");
+        assert_eq!(
+            found[0].level,
+            agnix_core::DiagnosticLevel::Warning,
+            "{pin}"
+        );
+        assert!(
+            found[0].message.contains("Windows"),
+            "{pin}: {}",
+            found[0].message
+        );
+    }
+    // Unpinned, 1.8.0 or later, and pins that can name 1.8.0 or later.
+    for pin in [
+        None,
+        Some("1.8.0"),
+        Some("1.9.2"),
+        Some("2.0.0"),
+        Some("1.8"),
+        Some("1"),
+        Some("2"),
+        Some("latest"),
+        Some("1.x"),
+    ] {
+        let found = pi_command_diagnostics(server(), &[], pin);
+        assert_eq!(found.len(), 1, "{pin:?}");
+        assert_eq!(
+            found[0].level,
+            agnix_core::DiagnosticLevel::Error,
+            "{pin:?}"
+        );
+        assert!(!found[0].message.contains("Windows"), "{pin:?}");
+    }
 }
 
 #[test]
@@ -2125,14 +2213,17 @@ fn pi_mcp_command_that_pi_can_run_is_not_reported() {
         ),
         // Neither part exists here, so a path with spaces cannot be ruled out.
         ("/usr/local/bin/node /srv/mcp/server.js", &[]),
+        ("/project/bin/node /project/server.js", &[]),
+        // The whole string is a file in the project.
+        ("/project/my tools/server", &["/project/my tools/server"]),
+        (
+            "bin/my server",
+            &["/project/bin/my server", "/project/bin/my"],
+        ),
         // A relative path whose first folder has a space, present in the project.
-        ("my tools/server", &["my tools/server"]),
+        ("my tools/server", &["/project/my tools/server"]),
     ] {
-        let found = pi_command_rules(command, files);
-        assert!(
-            !found.contains(&"PI-MCP-006".into()),
-            "{command}: {found:?}"
-        );
+        assert!(!pi_command_reported(command, files), "{command}");
     }
     // Arguments in args, and a command on an HTTP entry, which Pi does not run.
     for content in [

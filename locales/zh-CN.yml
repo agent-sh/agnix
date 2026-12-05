@@ -299,10 +299,11 @@ rules:
     use_http_loopback_callbacks_matching_callback_ports: "请使用 HTTP 回环回调、匹配的回调端口，以及文档规定的 auto/dcr/cimd 客户端选项。"
   pi_mcp_006:
     message: "Pi MCP 的 command 中包含参数。Pi 将 command 作为单个可执行文件运行，因此服务器无法启动。"
+    message_before_1_8: "Pi MCP 的 command 中包含参数。Pi 将 command 作为单个可执行文件运行：服务器在 Linux 和 macOS 上无法启动，从 Pi 1.8.0 起在 Windows 上也无法启动。"
     suggestion: "请在 command 中只保留可执行文件，并将参数移到 args 数组中。"
   pi_mcp_007:
-    message: "Pi 会忽略未知的 MCP 字段 '%{field}'。"
-    suggestion: "请使用 Pi 已发布的 mcp.json 架构中的字段。字段名拼写错误会在没有提示的情况下改变行为。"
+    message: "未知的 Pi MCP 字段 '%{field}'。Pi 在加载时会保留未知字段，因此字段名拼写错误会在没有提示的情况下改变行为。"
+    suggestion: "请使用 Pi 已发布的 mcp.json 架构中的字段名。"
   pi_mdl_001:
     schema_message: "配置字段 %{field} 不符合文档规定的 %{keyword} 约束。"
     schema_suggestion: "请使用工具配置参考中规定的值类型和选项。"

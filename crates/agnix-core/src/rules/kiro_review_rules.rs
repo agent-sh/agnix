@@ -106,14 +106,73 @@ fn kiro_reads(path: &Path, config: &PerFileLintConfig<'_>) -> bool {
     at_root && super::kiro_steering::project_uses_kiro(path, config)
 }
 
-/// Whether the YAML parser that locates keys also rejects the document.
-fn has_syntax_error(content: &str) -> bool {
-    for event in granit_parser::Parser::new_from_str(content) {
-        if event.is_err() {
-            return true;
+/// Most nodes a document may have, with every alias counted as a copy of its
+/// anchor, for the document to be built and checked. A file within the 128 KB
+/// limit that uses no aliases stays below it (a node takes at least two
+/// bytes); aliases can multiply a small file past any memory budget
+/// (`a: &a [x, x, ...]`, `b: &b [*a, *a, ...]`, `c: [*b, *b, ...]`).
+const MAX_EXPANDED_NODES: usize = 100_000;
+
+/// What one pass over the YAML events finds, without building the document.
+struct Scan {
+    /// The parser that locates keys rejects the document.
+    syntax_error: bool,
+    /// Nodes of the document once every alias is replaced by a copy of its
+    /// anchor, which is what deserializing it builds. Saturates.
+    expanded_nodes: usize,
+}
+
+fn scan(content: &str) -> Scan {
+    use granit_parser::Event;
+    // Nodes under each anchor, and (anchor, nodes so far) of each collection
+    // that is still open.
+    let mut anchored: HashMap<usize, usize> = HashMap::new();
+    let mut open: Vec<(usize, usize)> = Vec::new();
+    let mut total = 0usize;
+    fn add(open: &mut [(usize, usize)], total: &mut usize, nodes: usize) {
+        match open.last_mut() {
+            Some((_, count)) => *count = count.saturating_add(nodes),
+            None => *total = total.saturating_add(nodes),
         }
     }
-    false
+    for event in granit_parser::Parser::new_from_str(content) {
+        let Ok((event, _)) = event else {
+            return Scan {
+                syntax_error: true,
+                expanded_nodes: total,
+            };
+        };
+        match event {
+            Event::Scalar(_, _, anchor, _) => {
+                if anchor != 0 {
+                    anchored.insert(anchor, 1);
+                }
+                add(&mut open, &mut total, 1);
+            }
+            // An alias inside its own anchor has no size yet; the
+            // deserializer rejects that document.
+            Event::Alias(anchor) => {
+                let nodes = anchored.get(&anchor).copied().unwrap_or(1);
+                add(&mut open, &mut total, nodes);
+            }
+            Event::SequenceStart(_, anchor, _) | Event::MappingStart(_, anchor, _) => {
+                open.push((anchor, 1));
+            }
+            Event::SequenceEnd | Event::MappingEnd => {
+                if let Some((anchor, nodes)) = open.pop() {
+                    if anchor != 0 {
+                        anchored.insert(anchor, nodes);
+                    }
+                    add(&mut open, &mut total, nodes);
+                }
+            }
+            _ => {}
+        }
+    }
+    Scan {
+        syntax_error: false,
+        expanded_nodes: total,
+    }
 }
 
 struct Checker<'a> {
@@ -153,30 +212,42 @@ impl<'a> Checker<'a> {
             );
         }
 
-        let document = match serde_yaml::from_str::<Value>(self.content) {
-            Ok(document) => document,
-            Err(error) => {
-                // KR-RV-002. A document only one parser rejects (duplicate
-                // keys, several documents) may still load in Kiro: it is
-                // neither reported nor checked further.
-                if has_syntax_error(self.content) {
-                    let at = error
-                        .location()
-                        .map_or((1, 1), |location| (location.line(), location.column()));
-                    self.warn(
-                        "KR-RV-002",
-                        at,
-                        t!("rules.kr_rv_002.message", error = error.to_string()).to_string(),
-                        t!("rules.kr_rv_002.suggestion").to_string(),
-                    );
-                }
-                return;
+        // Guards before the document is built: the nesting limit the other
+        // YAML validators apply, and a bound on what aliases expand to. A
+        // file past either is not checked further.
+        if crate::parsers::frontmatter::check_yaml_depth(self.content).is_err() {
+            return;
+        }
+        let scan = scan(self.content);
+        if scan.syntax_error {
+            // KR-RV-002, when the second parser rejects the document too.
+            // That parse builds nothing, so aliases cost no memory.
+            if let Err(error) = serde_yaml::from_str::<serde::de::IgnoredAny>(self.content) {
+                let at = error
+                    .location()
+                    .map_or((1, 1), |location| (location.line(), location.column()));
+                self.warn(
+                    "KR-RV-002",
+                    at,
+                    t!("rules.kr_rv_002.message", error = error.to_string()).to_string(),
+                    t!("rules.kr_rv_002.suggestion").to_string(),
+                );
             }
+            return;
+        }
+        if scan.expanded_nodes > MAX_EXPANDED_NODES {
+            return;
+        }
+        // A document only one parser rejects (duplicate keys, several
+        // documents) may still load in Kiro: it is neither reported nor
+        // checked further.
+        let Ok(document) = serde_yaml::from_str::<Value>(self.content) else {
+            return;
         };
 
         // A YAML merge key (`<<: *defaults`) contributes its fields to the
         // rule; a document whose merge keys do not resolve is checked as
-        // written.
+        // written. The copy is bounded by MAX_EXPANDED_NODES.
         let mut merged = document.clone();
         let document = if merged.apply_merge().is_ok() {
             merged
@@ -531,6 +602,64 @@ file-exclusions:
             ))
             .is_empty()
         );
+    }
+
+    /// A document whose aliases expand to a million nodes: 100 scalars,
+    /// repeated 100 times, repeated 100 times, with a broken custom rule.
+    fn alias_bomb() -> String {
+        let list = |item: &str| vec![item; 100].join(", ");
+        format!(
+            "a: &a [{}]\nb: &b [{}]\nc: [{}]\ncustom-rules:\n  - id: a b\n",
+            list("x"),
+            list("*a"),
+            list("*b")
+        )
+    }
+
+    #[test]
+    fn alias_expansion_is_bounded_before_the_document_is_built() {
+        let bomb = alias_bomb();
+        assert!(bomb.len() < 2_000);
+        let scanned = scan(&bomb);
+        assert!(!scanned.syntax_error);
+        assert!(
+            scanned.expanded_nodes > 1_000_000,
+            "{}",
+            scanned.expanded_nodes
+        );
+        // Not built, so not checked: the broken id goes unreported.
+        assert!(validate(&bomb).is_empty());
+        // Deeper chains saturate instead of overflowing.
+        let mut deep = String::from("l0: &l0 [x, x, x, x, x, x, x, x, x, x]\n");
+        for level in 1..40 {
+            let previous = level - 1;
+            let items = vec![format!("*l{previous}"); 10].join(", ");
+            deep.push_str(&format!("l{level}: &l{level} [{items}]\n"));
+        }
+        assert!(scan(&deep).expanded_nodes > MAX_EXPANDED_NODES);
+        assert!(validate(&deep).is_empty());
+        // A broken document is still reported without being built.
+        let broken = format!("{bomb}extra: [unclosed\n");
+        let diagnostics = validate(&broken);
+        assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+        assert_eq!(diagnostics[0].rule, "KR-RV-002");
+
+        // Ordinary alias use stays within the bound and is checked.
+        let modest = "patterns: &ts ['src/**/*.ts']\ncustom-rules:\n  - id: a b\n    rule: x\n    file-patterns: *ts\n  - id: ok\n    rule: y\n    file-patterns: *ts\n";
+        assert!(scan(modest).expanded_nodes < 100);
+        assert_eq!(found(modest), [("KR-RV-003", 3)]);
+    }
+
+    #[test]
+    fn nesting_past_the_yaml_depth_limit_is_not_checked() {
+        let nested = format!(
+            "custom-rules:\n  - id: a b\nextra: {}x{}\n",
+            "[".repeat(40),
+            "]".repeat(40)
+        );
+        assert!(validate(&nested).is_empty());
+        // The same file without the deep value is checked.
+        assert_eq!(found("custom-rules:\n  - id: a b\nextra: [[x]]\n").len(), 2);
     }
 
     #[test]

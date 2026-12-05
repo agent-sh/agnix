@@ -291,10 +291,11 @@ rules:
     use_http_loopback_callbacks_matching_callback_ports: "Use HTTP loopback callbacks, matching callback ports, and the documented auto/dcr/cimd client options."
   pi_mcp_006:
     message: "Pi MCP command contains arguments. Pi runs command as one executable, so the server fails to start."
+    message_before_1_8: "Pi MCP command contains arguments. Pi runs command as one executable: the server fails to start on Linux and macOS, and on Windows from Pi 1.8.0."
     suggestion: "Keep only the executable in command and move the arguments to the args array."
   pi_mcp_007:
-    message: "Pi ignores the unknown MCP field '%{field}'."
-    suggestion: "Use a field from Pi's published mcp.json schema. A mistyped field name changes behavior silently."
+    message: "Unknown Pi MCP field '%{field}'. Pi keeps unknown fields at load time, so a mistyped field name changes behavior silently."
+    suggestion: "Use a field name from Pi's published mcp.json schema."
   pi_mdl_001:
     schema_message: "Configuration field %{field} violates the documented %{keyword} constraint."
     schema_suggestion: "Use the value types and choices in the tool's configuration reference."

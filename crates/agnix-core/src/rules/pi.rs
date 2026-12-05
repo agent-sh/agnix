@@ -290,45 +290,73 @@ fn unknown_fields(
 /// `"npx -y foo"` names a program that does not exist.
 ///
 /// A space can also belong to a path (`C:\Program Files\nodejs\node.exe`),
-/// so only two shapes are reported: a first word without a path separator,
-/// which is a program name looked up on PATH, and a path whose leading part,
-/// up to some space, is an existing file while the whole string is not.
-fn embedded_arguments(cx: &JsonCx<'_>, command: &str) -> bool {
+/// so the check is lexical: a first word without a path separator, followed
+/// by whitespace, is a program name looked up on PATH with arguments after
+/// it. A command whose first word is a path is reported only when the file
+/// system settles it, and only inside the configured project root: a leading
+/// part, up to some space, is an existing file there while the whole string
+/// is not. Nothing outside the project root is looked at, as in the other
+/// validators (GM-023 compares paths with the extension root and stats only
+/// below it).
+///
+/// `relative_to_cwd`: the server sets `cwd`, so a relative path does not
+/// resolve against the project root.
+fn embedded_arguments(cx: &JsonCx<'_>, command: &str, relative_to_cwd: bool) -> bool {
     let command = command.trim();
     let Some((program, _)) = command.split_once(char::is_whitespace) else {
         return false;
     };
     let fs = cx.config.fs();
+    // The path `text` names inside the project root, if it names one.
+    let in_project = |text: &str| -> Option<std::path::PathBuf> {
+        let root = cx.config.root_dir()?;
+        let candidate = Path::new(text);
+        if candidate
+            .components()
+            .any(|part| matches!(part, std::path::Component::ParentDir))
+            || (relative_to_cwd && candidate.is_relative())
+        {
+            return None;
+        }
+        let path = root.join(candidate);
+        path.starts_with(root).then_some(path)
+    };
     if !program.contains(['/', '\\']) {
         // A relative path whose first folder has a space (`my tools/server`)
-        // starts the same way; Pi resolves it against the session directory.
-        let config_dir = cx.path.parent();
-        let project_dir = config_dir.and_then(Path::parent);
-        let root_dir = cx.config.root_dir().map(|root| root.as_path());
-        return ![root_dir, project_dir, config_dir]
-            .into_iter()
-            .flatten()
-            .any(|dir| fs.exists(&dir.join(command)));
+        // starts the same way.
+        return !in_project(command).is_some_and(|path| fs.exists(&path));
     }
-    // Pi expands a leading `~/` to the home directory.
-    let expand = |value: &str| match value.strip_prefix("~/") {
-        Some(rest) => native::home_dir().map(|home| home.join(rest)),
-        None => Some(std::path::PathBuf::from(value)),
-    };
-    let existing = |value: &str, file: bool| {
-        expand(value).is_some_and(|path| {
-            path.is_absolute()
-                && if file {
-                    fs.is_file(&path)
-                } else {
-                    fs.exists(&path)
-                }
-        })
-    };
-    !existing(command, false)
+    // Pi expands a leading `~` to the home directory, outside the project.
+    if program.starts_with('~') {
+        return false;
+    }
+    !in_project(command).is_some_and(|path| fs.exists(&path))
         && command
             .match_indices(char::is_whitespace)
-            .any(|(index, _)| existing(&command[..index], true))
+            .any(|(index, _)| in_project(&command[..index]).is_some_and(|path| fs.is_file(&path)))
+}
+
+/// Whether every release the `tool_versions.pi` pin can name is older than
+/// `gate`, read the way OpenCode's `pinned_before` reads its pin: a full
+/// version is compared directly, a major.minor pin is older when its minor
+/// line ended before the gate's, and a bare major only when the major is
+/// lower. `false` without a pin or for a pin that cannot be read, so an
+/// ambiguous pin counts as current.
+fn pi_pinned_before(config: &crate::config::LintConfig, gate: (u64, u64, u64)) -> bool {
+    let Some(version) = config.tool_versions().pi.as_deref() else {
+        return false;
+    };
+    let version = version.trim().trim_start_matches(['v', 'V']);
+    if let Ok(full) = semver::Version::parse(version) {
+        return full < semver::Version::new(gate.0, gate.1, gate.2);
+    }
+    let number = |part: &str| part.parse::<u64>().ok();
+    match version.split_once('.') {
+        None => number(version).is_some_and(|major| major < gate.0),
+        Some((major, minor)) => number(major)
+            .zip(number(minor))
+            .is_some_and(|pin| pin < (gate.0, gate.1)),
+    }
 }
 
 fn mcp(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value, project: bool) {
@@ -545,14 +573,26 @@ fn mcp(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value, project: bool) {
             }
         } else if let Some(command) = local {
             unknown_fields(cx, root, &base, object, &MCP_FIELDS.stdio);
-            if embedded_arguments(cx, command) {
+            if embedded_arguments(cx, command, object.contains_key("cwd")) {
+                // "On Windows, an MCP command with embedded arguments ... is
+                // now quoted as one command and fails, as it already did on
+                // Linux" (v1.8.0 notes): a pin below 1.8.0 may be a Windows
+                // setup where the command still runs.
+                let (level, message) = if pi_pinned_before(cx.config, (1, 8, 0)) {
+                    (
+                        DiagnosticLevel::Warning,
+                        t!("rules.pi_mcp_006.message_before_1_8"),
+                    )
+                } else {
+                    (DiagnosticLevel::Error, t!("rules.pi_mcp_006.message"))
+                };
                 issue(
                     cx,
                     root,
                     "PI-MCP-006",
                     &format!("{base}/command"),
-                    DiagnosticLevel::Error,
-                    t!("rules.pi_mcp_006.message").as_ref(),
+                    level,
+                    message.as_ref(),
                     t!("rules.pi_mcp_006.suggestion").as_ref(),
                 );
             }
