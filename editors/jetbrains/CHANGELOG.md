@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.63.1] - 2026-12-05
+
+### Changed
+
+- The plugin downloads agnix-lsp 0.63.1.
+- The language server follows Claude Code v2.1.337, Codex 0.174.0, OpenCode 2 v2.4.5, Pi v1.8.0, Antigravity CLI 1.5.25 and Grok Build 2.0.9.
+
+### Fixed
+
+- A YAML comment in the frontmatter of a Cursor rule or a Copilot instruction file is no longer reported as an unknown key.
+- A Copilot instruction, agent or prompt file saved with a UTF-8 BOM keeps its frontmatter.
+
 ## [0.63.0] - 2026-12-04
 
 ### Changed

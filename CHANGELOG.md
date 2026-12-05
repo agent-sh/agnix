@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.63.1] - 2026-12-05
+
+A patch release with no new rules; the catalog stays at 764. It follows the December 5 review of new releases of ten tools and removes false positives on Claude Code, Codex, OpenCode, Antigravity, Grok, Copilot and Cursor configuration. Existing rules also check a few new surfaces (the Pi MCP `protocol` option, the Antigravity `title` setting, the Codex MCP hook context limit, more Claude Code settings scopes), so a configuration that was clean on 0.63.0 can get a new finding.
+
 ### Fixed
 - GitHub Copilot instruction, agent and prompt files saved with a UTF-8 BOM
   keep their frontmatter. VS Code drops the BOM, but agnix did not find the
