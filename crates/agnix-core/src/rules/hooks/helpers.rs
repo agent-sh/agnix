@@ -251,6 +251,21 @@ const STOP_FAILURE_MATCHERS: &[&str] = &[
     "cloud_credential_error",
     "unknown",
 ];
+/// `Interrupt` matcher values. The hooks reference has no `Interrupt`
+/// section yet, so neither part comes from it:
+/// - The matcher field is `source`. That is read from the v2.1.336 and
+///   v2.1.337 binaries, whose matcher switch has
+///   `case"SessionStart":case"Interrupt":return e.source`.
+/// - The value set is the type of `source` in `InterruptHookInput`
+///   (`mods/types/claude-code.d.ts`): `'user' | 'session' | 'system'`, "Who
+///   stopped the turn" - a person, another session's Claude, or a
+///   PermissionRequest hook, a plugin, a permission check, or an app or
+///   service acting by itself.
+///
+/// The declarations do not date the event: the type is already in the file
+/// at tag v2.1.334 (and absent at v2.1.333). The 2.1.335 floor rests on the
+/// v2.1.335 release note and the binaries (see `HooksSchema::EVENTS_SINCE`).
+const INTERRUPT_MATCHERS: &[&str] = &["user", "session", "system"];
 const INSTRUCTIONS_LOADED_MATCHERS: &[&str] = &[
     "session_start",
     "nested_traversal",
@@ -285,6 +300,7 @@ fn known_matcher_values(
         "ConfigChange" => Some(CONFIG_CHANGE_MATCHERS),
         "DirectoryAdded" => Some(DIRECTORY_ADDED_MATCHERS),
         "StopFailure" => Some(STOP_FAILURE_MATCHERS),
+        "Interrupt" => Some(INTERRUPT_MATCHERS),
         "InstructionsLoaded" => Some(INSTRUCTIONS_LOADED_MATCHERS),
         _ => None,
     }
@@ -312,8 +328,17 @@ fn has_unknown_exact_matcher(event: &str, matcher: &str, valid_values: &[&str]) 
         .any(|value| !valid_values.contains(&value))
 }
 
+/// The Claude Code release that introduced `event`, as `2.<minor>.<patch>`,
+/// for the events listed in [`HooksSchema::EVENTS_SINCE`].
+fn event_since(event: &str) -> Option<String> {
+    HooksSchema::EVENTS_SINCE
+        .iter()
+        .find(|(name, _, _)| *name == event)
+        .map(|(_, minor, patch)| format!("2.{minor}.{patch}"))
+}
+
 /// The pinned Claude Code release when it predates `event`, which that
-/// release then ignores with a warning dialog at start.
+/// release then never runs.
 pub(super) fn event_after_pin(config: &PerFileLintConfig<'_>, event: &str) -> Option<String> {
     HooksSchema::EVENTS_SINCE
         .iter()
@@ -346,19 +371,34 @@ pub(super) fn validate_cc_hk_001_event_name(
     if HooksSchema::VALID_EVENTS.contains(&event) {
         // An event the pinned release predates never runs there.
         if let Some(version) = event_after_pin(config, event) {
-            diagnostics.push(
-                Diagnostic::error(
-                    path.to_path_buf(),
-                    1,
-                    0,
-                    "CC-HK-001",
-                    t!(
-                        "rules.cc_hk_001.version_event",
-                        event = event,
-                        version = version.as_str()
-                    ),
+            let since = event_since(event).unwrap_or_default();
+            // The start dialog is documented for `PreSkillShellCommand` only
+            // ("on 2.1.331 and older, a settings file naming it opens a dialog
+            // at start"). For the other gated events the message keeps to
+            // what holds on every older release: the event does not exist
+            // there, so its hooks never run.
+            let message = if event == "PreSkillShellCommand" {
+                t!(
+                    "rules.cc_hk_001.version_event",
+                    event = event,
+                    version = version.as_str()
                 )
-                .with_suggestion(t!("rules.cc_hk_001.version_event_suggestion").to_string()),
+            } else {
+                t!(
+                    "rules.cc_hk_001.version_event_unknown",
+                    event = event,
+                    version = version.as_str(),
+                    since = since.as_str()
+                )
+            };
+            diagnostics.push(
+                Diagnostic::error(path.to_path_buf(), 1, 0, "CC-HK-001", message).with_suggestion(
+                    t!(
+                        "rules.cc_hk_001.version_event_suggestion",
+                        since = since.as_str()
+                    )
+                    .to_string(),
+                ),
             );
             return false;
         }

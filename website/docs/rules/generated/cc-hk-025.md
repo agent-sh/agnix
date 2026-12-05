@@ -13,7 +13,7 @@ keywords: ["CC-HK-025", "invalid matcher value", "claude hooks", "validation", "
 - **Category**: `Claude Hooks`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-22`
+- **Verified On**: `2026-12-05`
 
 ## Applicability
 
@@ -25,6 +25,7 @@ keywords: ["CC-HK-025", "invalid matcher value", "claude hooks", "validation", "
 
 - https://code.claude.com/docs/en/hooks
 - https://code.claude.com/docs/en/hooks-guide
+- https://github.com/anthropics/claude-code/blob/v2.1.337/mods/types/claude-code.d.ts
 
 ## Test Coverage Metadata
 

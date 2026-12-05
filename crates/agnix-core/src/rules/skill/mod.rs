@@ -365,9 +365,11 @@ const VALID_MODELS_DESC: &str = "default, best, fable, sonnet, opus, haiku, opus
 const BUILTIN_AGENTS: &[&str] = &["Explore", "Plan", "general-purpose"];
 
 /// Known Claude Code tool names for CC-SK-008. Union of the current built-in
-/// tools reference (code.claude.com/docs/en/tools, verified 2026-07-31 - adds
-/// Artifact, EndConversation, ReportFindings, SendUserFile, and Workflow)
-/// plus legacy/internal names kept for version tolerance. Alphabetized.
+/// tools reference (code.claude.com/docs/en/tools-reference, verified
+/// 2026-12-05 - adds ListPlugins, ListSkills, REPL, SearchPlugins,
+/// SearchSkills, SendFeedback, SuggestPluginInstall, SuggestSkills, and the
+/// lowercase propose_skills, which sorts last) plus legacy/internal names
+/// kept for version tolerance. Alphabetized.
 const KNOWN_TOOLS: &[&str] = &[
     "Agent",
     "Artifact",
@@ -387,16 +389,22 @@ const KNOWN_TOOLS: &[&str] = &[
     "LSP",
     "ListAgents",
     "ListMcpResourcesTool",
+    "ListPlugins",
+    "ListSkills",
     "Monitor",
     "MultiTool",
     "NotebookEdit",
     "PowerShell",
     "PushNotification",
+    "REPL",
     "Read",
     "ReadMcpResourceTool",
     "RemoteTrigger",
     "ReportFindings",
     "ScheduleWakeup",
+    "SearchPlugins",
+    "SearchSkills",
+    "SendFeedback",
     "SendMessage",
     "SendMessageTool",
     "SendUserFile",
@@ -404,6 +412,8 @@ const KNOWN_TOOLS: &[&str] = &[
     "Skill",
     "StatusBarMessageTool",
     "SubagentHandback",
+    "SuggestPluginInstall",
+    "SuggestSkills",
     "Task",
     "TaskCreate",
     "TaskGet",
@@ -421,6 +431,7 @@ const KNOWN_TOOLS: &[&str] = &[
     "WebSearch",
     "Workflow",
     "Write",
+    "propose_skills",
 ];
 
 /// Known top-level frontmatter fields for CC-SK-017

@@ -202,11 +202,16 @@ impl Hook {
 
 impl HooksSchema {
     /// Hook events and the Claude Code release that introduced each one. A
-    /// pinned release older than that ignores the event: `PreSkillShellCommand`
-    /// arrived in v2.1.332 and "on 2.1.331 and older, a settings file naming
-    /// it opens a dialog at start".
+    /// pinned release older than that never runs the event's hooks:
+    /// `PreSkillShellCommand` arrived in v2.1.332 and "on 2.1.331 and older, a
+    /// settings file naming it opens a dialog at start"; `Interrupt` arrived
+    /// in v2.1.335 ("Added an `Interrupt` hook event that fires when a turn is
+    /// interrupted", release notes) and the v2.1.334 binary has no such event:
+    /// its hook loader drops it with "unknown hook event; entry ignored". The
+    /// type declarations (`mods/types/claude-code.d.ts`) already carry
+    /// `InterruptHookInput` at tag v2.1.334, so they do not date the event.
     pub const EVENTS_SINCE: &'static [(&'static str, u64, u64)] =
-        &[("PreSkillShellCommand", 1, 332)];
+        &[("PreSkillShellCommand", 1, 332), ("Interrupt", 1, 335)];
 
     /// Valid hook event names (case-sensitive)
     pub const VALID_EVENTS: &'static [&'static str] = &[
@@ -244,6 +249,7 @@ impl HooksSchema {
         "PermissionDenied",
         "PostToolBatch",
         "StopFailure",
+        "Interrupt",
     ];
 
     /// Tool-related events (matcher recommended via CC-HK-003 hint)
@@ -281,6 +287,9 @@ impl HooksSchema {
         "DirectoryAdded",
         "FileChanged",
         "StopFailure",
+        // v2.1.335. Matched on `source` per the v2.1.336 and v2.1.337
+        // binaries; the hooks reference has no `Interrupt` section yet.
+        "Interrupt",
         "InstructionsLoaded",
         "UserPromptExpansion",
         "Elicitation",

@@ -1428,7 +1428,7 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://code.claude.com/docs/en/sub-agents",
-          "https://code.claude.com/docs/en/tools"
+          "https://code.claude.com/docs/en/tools-reference"
         ],
         "verified_on": "2026-10-04",
         "applies_to": {
@@ -1456,7 +1456,7 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://code.claude.com/docs/en/sub-agents",
-          "https://code.claude.com/docs/en/tools"
+          "https://code.claude.com/docs/en/tools-reference"
         ],
         "verified_on": "2026-10-04",
         "applies_to": {
@@ -1802,9 +1802,10 @@
           "https://code.claude.com/docs/en/hooks",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.219",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.251",
-          "https://github.com/anthropics/claude-code/releases/tag/v2.1.332"
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.332",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.335"
         ],
-        "verified_on": "2026-11-25",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2430,9 +2431,10 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://code.claude.com/docs/en/hooks",
-          "https://code.claude.com/docs/en/hooks-guide"
+          "https://code.claude.com/docs/en/hooks-guide",
+          "https://github.com/anthropics/claude-code/blob/v2.1.337/mods/types/claude-code.d.ts"
         ],
-        "verified_on": "2026-10-22",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "claude-code",
           "file_types": [
@@ -3979,10 +3981,10 @@
         "source_urls": [
           "https://code.claude.com/docs/en/skills",
           "https://code.claude.com/docs/en/settings",
-          "https://code.claude.com/docs/en/tools",
+          "https://code.claude.com/docs/en/tools-reference",
           "https://code.claude.com/docs/en/permissions"
         ],
-        "verified_on": "2026-10-04",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -5450,9 +5452,12 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://code.claude.com/docs/en/settings",
-          "https://code.claude.com/docs/en/settings-reference"
+          "https://code.claude.com/docs/en/settings-reference",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.335",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.336",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.337"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "claude-code"
         },

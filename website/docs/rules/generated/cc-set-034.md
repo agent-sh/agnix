@@ -13,7 +13,7 @@ keywords: ["CC-SET-034", "settings key ignored at this scope", "claude settings"
 - **Category**: `Claude Settings`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-05`
 
 ## Applicability
 
@@ -25,6 +25,9 @@ keywords: ["CC-SET-034", "settings key ignored at this scope", "claude settings"
 
 - https://code.claude.com/docs/en/settings
 - https://code.claude.com/docs/en/settings-reference
+- https://github.com/anthropics/claude-code/releases/tag/v2.1.335
+- https://github.com/anthropics/claude-code/releases/tag/v2.1.336
+- https://github.com/anthropics/claude-code/releases/tag/v2.1.337
 
 ## Test Coverage Metadata
 

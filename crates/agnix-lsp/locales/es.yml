@@ -379,7 +379,8 @@ rules:
     message: 'Evento de hook invalido ''%{event}'', eventos validos: %{valid}'
     fix: Reemplazar '%{old}' con '%{new}'
     version_event: "Evento de hook no válido '%{event}' para Claude Code %{version}: el evento existe desde v2.1.332 y las versiones anteriores lo ignoran con un diálogo al iniciar."
-    version_event_suggestion: "Actualiza la versión fijada a v2.1.332 o posterior, o elimina el hook."
+    version_event_unknown: "Evento de hook no válido '%{event}' para Claude Code %{version}: el evento existe desde v%{since} y las versiones anteriores no lo conocen, por lo que el hook nunca se ejecuta en ellas."
+    version_event_suggestion: "Actualiza la versión fijada a v%{since} o posterior, o elimina el hook."
   cc_hk_002:
     message: 'El hook %{hook_type} en %{location} no es compatible con los eventos ''%{event}'''
     suggestion: 'Usa un evento compatible para este hook %{hook_type}, o usa ''type'': ''command'''

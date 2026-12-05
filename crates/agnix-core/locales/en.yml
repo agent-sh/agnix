@@ -627,7 +627,8 @@ rules:
     message: 'Invalid hook event ''%{event}'', valid events: %{valid}'
     fix: Replace '%{old}' with '%{new}'
     version_event: "Invalid hook event '%{event}' for Claude Code %{version}: the event exists from v2.1.332, and older versions ignore it with a dialog at start."
-    version_event_suggestion: "Upgrade the pinned version to v2.1.332 or later, or remove the hook."
+    version_event_unknown: "Invalid hook event '%{event}' for Claude Code %{version}: the event exists from v%{since}, and older versions do not know it, so the hook never runs there."
+    version_event_suggestion: "Upgrade the pinned version to v%{since} or later, or remove the hook."
   cc_hk_002:
     message: '%{hook_type} hook at %{location} is not supported on ''%{event}'' events'
     suggestion: 'Use a supported event for this %{hook_type} hook, or use ''type'': ''command'' instead'

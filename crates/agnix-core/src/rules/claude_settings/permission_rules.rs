@@ -83,8 +83,11 @@ pub(super) fn parse_rule(text: &str) -> Option<ParsedRule<'_>> {
     }
 }
 
-/// Built-in tools from the tools reference, plus names of removed or legacy
-/// tools, which "are exempt" from Claude Code's unknown-tool warning.
+/// Built-in tools from the tools reference
+/// (code.claude.com/docs/en/tools-reference, all 54 names as of 2026-12-05),
+/// plus names of removed or legacy tools, which "are exempt" from Claude
+/// Code's unknown-tool warning. `propose_skills` is listed for parity with
+/// the page; the check already exempts names with `_`.
 const KNOWN_TOOLS: &[&str] = &[
     "Agent",
     "Artifact",
@@ -104,21 +107,28 @@ const KNOWN_TOOLS: &[&str] = &[
     "LSP",
     "ListAgents",
     "ListMcpResourcesTool",
+    "ListPlugins",
+    "ListSkills",
     "Monitor",
     "NotebookEdit",
     "PowerShell",
     "PushNotification",
+    "REPL",
     "Read",
     "ReadMcpResourceTool",
     "RemoteTrigger",
     "ReportFindings",
     "ScheduleWakeup",
+    "SearchPlugins",
+    "SearchSkills",
     "SendFeedback",
     "SendMessage",
     "SendUserFile",
     "ShareOnboardingGuide",
     "Skill",
     "SubagentHandback",
+    "SuggestPluginInstall",
+    "SuggestSkills",
     "TaskCreate",
     "TaskGet",
     "TaskList",
@@ -131,6 +141,7 @@ const KNOWN_TOOLS: &[&str] = &[
     "WebSearch",
     "Workflow",
     "Write",
+    "propose_skills",
     // Removed or renamed tools ("TaskOutput", the legacy MultiEdit, and the
     // Task name the Agent tool replaced)
     "BashOutput",

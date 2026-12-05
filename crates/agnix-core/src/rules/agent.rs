@@ -122,9 +122,14 @@ const KNOWN_AGENT_FIELDS: &[&str] = &[
 
 /// Known Claude Code tools for CC-AG-009 and CC-AG-010.
 ///
-/// Mirrors the built-in tools reference (code.claude.com/docs/en/tools,
-/// verified 2026-08-27) plus legacy/internal names kept for version
-/// tolerance. Alphabetized.
+/// Mirrors the built-in tools reference (code.claude.com/docs/en/tools-reference,
+/// verified 2026-12-05) plus legacy/internal names kept for version
+/// tolerance. Alphabetized. The page's names "are the exact strings you use
+/// in permission rules, subagent tool lists, and hook matchers", which
+/// includes the Code Mode `REPL` tool, the claude.ai catalog tools
+/// (`ListPlugins`, `ListSkills`, `SearchPlugins`, `SearchSkills`,
+/// `SuggestPluginInstall`, `SuggestSkills`) and the lowercase
+/// `propose_skills`, which sorts last.
 ///
 /// Tools that subagents never receive (`AskUserQuestion`, `Workflow`,
 /// `ScheduleWakeup`, …) stay listed here: per the sub-agents reference those
@@ -149,16 +154,21 @@ const KNOWN_AGENT_TOOLS: &[&str] = &[
     "LSP",
     "ListAgents",
     "ListMcpResourcesTool",
+    "ListPlugins",
+    "ListSkills",
     "Monitor",
     "MultiTool",
     "NotebookEdit",
     "PowerShell",
     "PushNotification",
+    "REPL",
     "Read",
     "ReadMcpResourceTool",
     "RemoteTrigger",
     "ReportFindings",
     "ScheduleWakeup",
+    "SearchPlugins",
+    "SearchSkills",
     "SendFeedback",
     "SendMessage",
     "SendUserFile",
@@ -166,6 +176,8 @@ const KNOWN_AGENT_TOOLS: &[&str] = &[
     "Skill",
     "StatusBarMessageTool",
     "SubagentHandback",
+    "SuggestPluginInstall",
+    "SuggestSkills",
     "Task",
     "TaskCreate",
     "TaskGet",
@@ -181,6 +193,7 @@ const KNOWN_AGENT_TOOLS: &[&str] = &[
     "WebSearch",
     "Workflow",
     "Write",
+    "propose_skills",
 ];
 
 const RULE_IDS: &[&str] = &[

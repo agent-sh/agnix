@@ -376,7 +376,8 @@ rules:
     message: '无效的 hook 事件 ''%{event}''，有效事件: %{valid}'
     fix: 将 '%{old}' 替换为 '%{new}'
     version_event: "Claude Code %{version} 的 hook 事件 '%{event}' 无效：该事件从 v2.1.332 起存在，更早的版本会在启动时弹窗并忽略它。"
-    version_event_suggestion: "请将固定的版本升级到 v2.1.332 或更高，或移除该 hook。"
+    version_event_unknown: "Claude Code %{version} 的 hook 事件 '%{event}' 无效：该事件从 v%{since} 起存在，更早的版本不认识它，因此该 hook 在这些版本中永远不会运行。"
+    version_event_suggestion: "请将固定的版本升级到 v%{since} 或更高，或移除该 hook。"
   cc_hk_002:
     message: '%{location} 中的 %{hook_type} hook 不支持 ''%{event}'' 事件'
     suggestion: '为此 %{hook_type} hook 使用受支持的事件，或改用 ''type'': ''command'''

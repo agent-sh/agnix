@@ -1697,6 +1697,488 @@ fn claude_code_pins_below_2_1_332_keep_the_error_for_pre_skill_shell_command() {
 }
 
 #[test]
+fn claude_code_021335_accepts_interrupt_hook_event() {
+    // v2.1.335: "Added an `Interrupt` hook event that fires when a turn is
+    // interrupted and says whether a person, another session or the system
+    // stopped it". The hooks reference has no `Interrupt` section yet. The
+    // matcher field, `source`, is read from the v2.1.336 and v2.1.337 binaries
+    // (`case"SessionStart":case"Interrupt":return e.source`), and its values
+    // from the type declarations (`'user' | 'session' | 'system'` in
+    // `mods/types/claude-code.d.ts`). The declarations already carry the type
+    // at tag v2.1.334, so the 2.1.335 floor rests on the release note and on
+    // the v2.1.334 binary, which lacks the event.
+    fn pinned(version: &str) -> LintConfig {
+        LintConfig::builder()
+            .tool_versions(agnix_core::config::ToolVersions {
+                claude_code: Some(version.to_string()),
+                ..Default::default()
+            })
+            .build()
+            .unwrap()
+    }
+    fn hooks(event: &str, matcher: Option<&str>) -> String {
+        let matcher = matcher
+            .map(|value| format!(r#""matcher":"{value}","#))
+            .unwrap_or_default();
+        format!(
+            r#"{{"hooks":{{"{event}":[{{{matcher}"hooks":[{{"type":"command","command":"echo x"}}]}}]}}}}"#
+        )
+    }
+    let registry = ValidatorRegistry::with_defaults();
+    let unpinned = LintConfig::default();
+    let frontmatter = "---\nname: demo\ndescription: Demo hooks\nhooks:\n  Interrupt:\n    - matcher: user\n      hooks:\n        - type: command\n          command: echo x\n---\nRun checks.\n";
+    let files = [".claude/settings.json", ".claude/hooks/hooks.json"];
+
+    // The latest release knows the event and its three `source` values.
+    for path in files {
+        for matcher in [None, Some("user"), Some("session|system")] {
+            let content = hooks("Interrupt", matcher);
+            let diagnostics = validate_content(Path::new(path), &content, &unpinned, &registry);
+            assert!(
+                diagnostics
+                    .iter()
+                    .all(|d| !["CC-HK-001", "CC-HK-018", "CC-HK-025"].contains(&d.rule.as_str())),
+                "{path} {matcher:?}: {diagnostics:?}"
+            );
+        }
+        // A value `source` never takes is still reported.
+        let content = hooks("Interrupt", Some("bogus"));
+        let diagnostics = validate_content(Path::new(path), &content, &unpinned, &registry);
+        assert_eq!(
+            diagnostics.iter().filter(|d| d.rule == "CC-HK-025").count(),
+            1,
+            "{path}: {diagnostics:?}"
+        );
+        // The name stays case-sensitive, and the typo fix offers it.
+        let content = hooks("interrupt", None);
+        let diagnostics = validate_content(Path::new(path), &content, &unpinned, &registry);
+        let error = diagnostics.iter().find(|d| d.rule == "CC-HK-001").unwrap();
+        assert!(
+            error.suggestion.as_deref().unwrap().contains("Interrupt"),
+            "{path}: {error:?}"
+        );
+        assert!(error.fixes.first().is_some_and(|fix| fix.safe));
+    }
+    for (path, rule) in [
+        (".claude/agents/demo.md", "CC-AG-011"),
+        (".claude/skills/demo/SKILL.md", "CC-SK-010"),
+    ] {
+        let diagnostics = validate_content(Path::new(path), frontmatter, &unpinned, &registry);
+        assert!(
+            diagnostics.iter().all(|d| d.rule != rule),
+            "{path}: {diagnostics:?}"
+        );
+    }
+
+    // The v2.1.334 binary has no such event: its hook loader reports
+    // "unknown hook event; entry ignored", so the hook never runs there. The
+    // start dialog is documented for PreSkillShellCommand only, and the
+    // Interrupt message does not claim it.
+    let settings = hooks("Interrupt", None);
+    for (path, content, rule) in [
+        (".claude/settings.json", settings.as_str(), "CC-HK-001"),
+        (".claude/hooks/hooks.json", settings.as_str(), "CC-HK-001"),
+        (".claude/agents/demo.md", frontmatter, "CC-AG-011"),
+        (".claude/skills/demo/SKILL.md", frontmatter, "CC-SK-010"),
+    ] {
+        for version in ["2.1.334", "2.1.335", "2.2.0"] {
+            let config = pinned(version);
+            let diagnostics = validate_content(Path::new(path), content, &config, &registry);
+            let errors: Vec<_> = diagnostics.iter().filter(|d| d.rule == rule).collect();
+            let old = version == "2.1.334";
+            assert_eq!(
+                errors.len(),
+                usize::from(old),
+                "{path} {version}: {diagnostics:?}"
+            );
+            if old && rule == "CC-HK-001" {
+                assert!(errors[0].message.contains("2.1.335"), "{:?}", errors[0]);
+                assert!(!errors[0].message.contains("dialog"), "{:?}", errors[0]);
+                assert!(
+                    errors[0].suggestion.as_deref().unwrap().contains("2.1.335"),
+                    "{:?}",
+                    errors[0]
+                );
+                assert!(errors[0].fixes.is_empty());
+                // The typo fix does not offer an event that pin lacks.
+                let typo = content.replace("Interrupt", "interrupt");
+                let diagnostics = validate_content(Path::new(path), &typo, &config, &registry);
+                let error = diagnostics.iter().find(|d| d.rule == rule).unwrap();
+                assert!(!error.message.contains("Interrupt"), "{error:?}");
+            }
+        }
+    }
+
+    // The PreSkillShellCommand gate keeps its own release and wording.
+    let diagnostics = validate_content(
+        Path::new(".claude/settings.json"),
+        &hooks("PreSkillShellCommand", None),
+        &pinned("2.1.331"),
+        &registry,
+    );
+    let error = diagnostics.iter().find(|d| d.rule == "CC-HK-001").unwrap();
+    assert!(error.message.contains("2.1.332"), "{error:?}");
+    assert!(error.message.contains("dialog"), "{error:?}");
+    assert!(
+        error.suggestion.as_deref().unwrap().contains("2.1.332"),
+        "{error:?}"
+    );
+}
+
+/// CC-SET-034 hits for `content` in a Claude Code settings file at `path`.
+fn claude_code_scope_findings(path: &str, content: &str) -> Vec<String> {
+    validate_content(
+        Path::new(path),
+        content,
+        &LintConfig::default(),
+        &ValidatorRegistry::with_defaults(),
+    )
+    .into_iter()
+    .filter(|d| d.rule == "CC-SET-034")
+    .map(|d| d.message)
+    .collect()
+}
+
+#[test]
+fn claude_code_021336_reports_new_managed_only_keys() {
+    // v2.1.336: "Added the `allowedAdminConsoleOrgUUIDs` managed setting".
+    // v2.1.335: "Windows: Added the `disableWindowsBashCommandSplit` managed
+    // setting". The settings reference index lists both with Scope `Managed`.
+    for (key, content) in [
+        (
+            "allowedAdminConsoleOrgUUIDs",
+            r#"{"allowedAdminConsoleOrgUUIDs": ["0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34"]}"#,
+        ),
+        (
+            "disableWindowsBashCommandSplit",
+            r#"{"disableWindowsBashCommandSplit": true}"#,
+        ),
+    ] {
+        for (path, expected) in [
+            (".claude/settings.json", 1),
+            (".claude/settings.local.json", 1),
+            (".claude/managed-settings.json", 0),
+        ] {
+            let found = claude_code_scope_findings(path, content);
+            assert_eq!(found.len(), expected, "{key} in {path}: {found:?}");
+            assert!(found.iter().all(|message| message.contains(key)));
+        }
+    }
+}
+
+#[test]
+fn claude_code_021337_reports_launch_only_env_variable() {
+    // v2.1.337: "set `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1` to opt out". The
+    // settings reference lists it among the variables "which Claude Code
+    // reads from the launch environment only, are ignored from every file".
+    let content = r#"{"env": {"CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR": "1"}}"#;
+    for path in [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        ".claude/managed-settings.json",
+    ] {
+        let found = claude_code_scope_findings(path, content);
+        assert_eq!(found.len(), 1, "{path}: {found:?}");
+        assert!(found[0].contains("CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR"));
+    }
+}
+
+#[test]
+fn claude_code_settings_index_scopes_read_on_2026_12_05() {
+    // Keys whose Scope in the settings reference index is not `Any file` and
+    // that the CC-SET-034 table lacked: (key path, content, project, local,
+    // managed).
+    for (key, content, project, local, managed) in [
+        // Managed
+        (
+            "attributionProjectPolicy",
+            r#"{"attributionProjectPolicy": {"default": "0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34"}}"#,
+            1,
+            1,
+            0,
+        ),
+        (
+            "disableDirectMcpSkills",
+            r#"{"disableDirectMcpSkills": false}"#,
+            1,
+            1,
+            0,
+        ),
+        (
+            "disableRemotePreviewScripts",
+            r#"{"disableRemotePreviewScripts": true}"#,
+            1,
+            1,
+            0,
+        ),
+        (
+            "enforceAnthropicSignIn",
+            r#"{"enforceAnthropicSignIn": true}"#,
+            1,
+            1,
+            0,
+        ),
+        // User or managed
+        ("axScreenReader", r#"{"axScreenReader": true}"#, 1, 1, 0),
+        (
+            "permissions.denyInsteadOfPrompting",
+            r#"{"permissions": {"denyInsteadOfPrompting": true}}"#,
+            1,
+            1,
+            0,
+        ),
+        (
+            "sshHostCommands",
+            r#"{"sshHostCommands": [{"id": "dev", "name": "Dev box", "command": "acme-dev create"}]}"#,
+            1,
+            1,
+            0,
+        ),
+        // "Claude Code ignores a `true` in a project's `.claude/settings.json`
+        // or `.claude/settings.local.json`. ... A `false` counts from any file".
+        (
+            "sandbox.allowNestedUserNamespaces",
+            r#"{"sandbox": {"allowNestedUserNamespaces": true}}"#,
+            1,
+            1,
+            0,
+        ),
+        (
+            "sandbox.allowNestedUserNamespaces",
+            r#"{"sandbox": {"allowNestedUserNamespaces": false}}"#,
+            0,
+            0,
+            0,
+        ),
+    ] {
+        for (path, expected) in [
+            (".claude/settings.json", project),
+            (".claude/settings.local.json", local),
+            (".claude/managed-settings.json", managed),
+        ] {
+            let found = claude_code_scope_findings(path, content);
+            assert_eq!(found.len(), expected, "{content} in {path}: {found:?}");
+            assert!(found.iter().all(|message| message.contains(key)));
+        }
+    }
+}
+
+#[test]
+fn claude_code_env_variables_ignored_per_settings_reference_2026_12_05() {
+    // "Variables Claude Code ignores in `env`" (settings reference).
+    // Project and local settings can't set these; managed settings can.
+    for var in [
+        "OTEL_RESOURCE_INCLUDE_HOST",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",
+        "CLAUDE_CODE_OAUTH_SCOPES",
+        "CLAUDE_AX_SCREEN_READER",
+        "CLAUDE_AX_STARTUP_QUIET_MS",
+    ] {
+        let content = format!(r#"{{"env": {{"{var}": "1"}}}}"#);
+        for (path, expected) in [
+            (".claude/settings.json", 1),
+            (".claude/settings.local.json", 1),
+            (".claude/managed-settings.json", 0),
+        ] {
+            let found = claude_code_scope_findings(path, &content);
+            assert_eq!(found.len(), expected, "{var} in {path}: {found:?}");
+            assert!(found.iter().all(|message| message.contains(var)));
+        }
+    }
+    // Read "from the launch environment only" and "ignored from every file".
+    for var in [
+        "CLAUDE_CODE_ATTRIBUTION_PROJECT",
+        "CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT",
+        "CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT",
+        "CLAUDE_CODE_DISABLE_ULTRAREVIEW_TRUST_CHECK",
+        "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS",
+        "CLAUDE_CODE_WARN_DISK_FREE_GIB",
+        "CLAUDE_CODE_WARN_MEMORY_FREE_GIB",
+    ] {
+        let content = format!(r#"{{"env": {{"{var}": "1"}}}}"#);
+        for path in [".claude/settings.json", ".claude/managed-settings.json"] {
+            let found = claude_code_scope_findings(path, &content);
+            assert_eq!(found.len(), 1, "{var} in {path}: {found:?}");
+            assert!(found[0].contains(var));
+        }
+    }
+    // A variable the section does not name stays unreported.
+    let content = r#"{"env": {"CLAUDE_CODE_WEBFETCH_SILENCE_MS": "0"}}"#;
+    assert!(claude_code_scope_findings(".claude/settings.json", content).is_empty());
+}
+
+#[test]
+fn claude_code_tools_reference_names_read_on_2026_12_05_are_known() {
+    // Every name in the first column of the tools reference table
+    // (code.claude.com/docs/en/tools-reference) as read on 2026-12-05, in the
+    // page's order. The page says its names "are the exact strings you use in
+    // permission rules, subagent tool lists, and hook matchers", so each one
+    // has to pass in all three places agnix checks tool names.
+    const TOOLS_REFERENCE_NAMES: &[&str] = &[
+        "Agent",
+        "Artifact",
+        "AskUserQuestion",
+        "Bash",
+        "CronCreate",
+        "CronDelete",
+        "CronList",
+        "Edit",
+        "EndConversation",
+        "EnterPlanMode",
+        "EnterWorktree",
+        "ExitPlanMode",
+        "ExitWorktree",
+        "Glob",
+        "Grep",
+        "ListAgents",
+        "ListMcpResourcesTool",
+        "ListPlugins",
+        "ListSkills",
+        "LSP",
+        "Monitor",
+        "NotebookEdit",
+        "PowerShell",
+        "propose_skills",
+        "PushNotification",
+        "Read",
+        "ReadMcpResourceTool",
+        "RemoteTrigger",
+        "REPL",
+        "ReportFindings",
+        "ScheduleWakeup",
+        "SearchPlugins",
+        "SearchSkills",
+        "SendFeedback",
+        "SendMessage",
+        "SendUserFile",
+        "ShareOnboardingGuide",
+        "Skill",
+        "SubagentHandback",
+        "SuggestPluginInstall",
+        "SuggestSkills",
+        "TaskCreate",
+        "TaskGet",
+        "TaskList",
+        "TaskOutput",
+        "TaskStop",
+        "TaskUpdate",
+        "TodoWrite",
+        "ToolSearch",
+        "WaitForMcpServers",
+        "WebFetch",
+        "WebSearch",
+        "Workflow",
+        "Write",
+    ];
+    assert_eq!(TOOLS_REFERENCE_NAMES.len(), 54);
+    let registry = ValidatorRegistry::with_defaults();
+    let config = LintConfig::default();
+    for name in TOOLS_REFERENCE_NAMES {
+        for field in ["tools", "disallowedTools"] {
+            let agent = format!(
+                "---\nname: catalog\ndescription: Looks things up\n{field}: {name}\n---\nLook things up.\n"
+            );
+            let diagnostics = validate_content(
+                Path::new(".claude/agents/catalog.md"),
+                &agent,
+                &config,
+                &registry,
+            );
+            assert!(
+                diagnostics
+                    .iter()
+                    .all(|d| d.rule != "CC-AG-009" && d.rule != "CC-AG-010"),
+                "{field}: {name}: {diagnostics:?}"
+            );
+        }
+        for field in ["allowed-tools", "disallowed-tools"] {
+            let skill = format!(
+                "---\nname: catalog\ndescription: Use when looking things up\n{field}: {name}\n---\nLook things up.\n"
+            );
+            let diagnostics = validate_content(
+                Path::new(".claude/skills/catalog/SKILL.md"),
+                &skill,
+                &config,
+                &registry,
+            );
+            assert!(
+                diagnostics.iter().all(|d| d.rule != "CC-SK-008"),
+                "{field}: {name}: {diagnostics:?}"
+            );
+        }
+        for list in ["deny", "ask"] {
+            let settings = format!(r#"{{"permissions": {{"{list}": ["{name}"]}}}}"#);
+            let diagnostics = validate_content(
+                Path::new(".claude/settings.json"),
+                &settings,
+                &config,
+                &registry,
+            );
+            assert!(
+                diagnostics.iter().all(|d| d.rule != "CC-SET-035"),
+                "{list}: {name}: {diagnostics:?}"
+            );
+        }
+    }
+    // The names the earlier lists lacked, among them the lowercase
+    // `propose_skills`, are on the page.
+    for name in [
+        "REPL",
+        "ListPlugins",
+        "ListSkills",
+        "SearchPlugins",
+        "SearchSkills",
+        "SuggestPluginInstall",
+        "SuggestSkills",
+        "SendFeedback",
+        "propose_skills",
+    ] {
+        assert!(TOOLS_REFERENCE_NAMES.contains(&name), "{name}");
+    }
+    // A name the table lacks still gets the unknown-tool error or warning.
+    let agent = "---\nname: catalog\ndescription: Looks things up\ntools: Read, propose_skill\n---\nLook things up.\n";
+    let diagnostics = validate_content(
+        Path::new(".claude/agents/catalog.md"),
+        agent,
+        &config,
+        &registry,
+    );
+    assert!(
+        diagnostics.iter().any(|d| d.rule == "CC-AG-009"),
+        "{diagnostics:?}"
+    );
+    let skill = "---\nname: catalog\ndescription: Use when looking things up\nallowed-tools: Read propose_skill\n---\nLook things up.\n";
+    let diagnostics = validate_content(
+        Path::new(".claude/skills/catalog/SKILL.md"),
+        skill,
+        &config,
+        &registry,
+    );
+    assert!(
+        diagnostics.iter().any(|d| d.rule == "CC-SK-008"),
+        "{diagnostics:?}"
+    );
+    let diagnostics = validate_content(
+        Path::new(".claude/settings.json"),
+        r#"{"permissions": {"deny": ["Repl", "ListThings"]}}"#,
+        &config,
+        &registry,
+    );
+    let warnings: Vec<_> = diagnostics
+        .iter()
+        .filter(|d| d.rule == "CC-SET-035")
+        .collect();
+    assert_eq!(warnings.len(), 2, "{diagnostics:?}");
+    assert!(
+        warnings
+            .iter()
+            .any(|d| d.suggestion.as_deref().is_some_and(|s| s.contains("REPL"))),
+        "{warnings:?}"
+    );
+}
+
+#[test]
 fn claude_code_021331_accepts_optional_plugin_dependencies() {
     // v2.1.331: "Added `optionalDependencies` to plugin manifests: plugins
     // that install with the plugin listing them and can be disabled or

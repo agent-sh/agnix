@@ -13,7 +13,7 @@ keywords: ["CC-HK-001", "invalid hook event", "claude hooks", "validation", "agn
 - **Category**: `Claude Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `Yes (safe/unsafe)`
-- **Verified On**: `2026-11-25`
+- **Verified On**: `2026-12-05`
 
 ## Applicability
 
@@ -27,6 +27,7 @@ keywords: ["CC-HK-001", "invalid hook event", "claude hooks", "validation", "agn
 - https://github.com/anthropics/claude-code/releases/tag/v2.1.219
 - https://github.com/anthropics/claude-code/releases/tag/v2.1.251
 - https://github.com/anthropics/claude-code/releases/tag/v2.1.332
+- https://github.com/anthropics/claude-code/releases/tag/v2.1.335
 
 ## Test Coverage Metadata
 

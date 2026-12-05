@@ -2,11 +2,13 @@
 //! that sets them.
 //!
 //! Data-driven from the Scope column of the settings reference "Settings
-//! index" (code.claude.com/docs/en/settings-reference, page dated
-//! 2026-10-14): "Claude Code ignores the key in a repository file. Look for
-//! `User, local, or managed`, `User or managed`, `User`, `Managed`, or
-//! `Global config` in the Scope column". Keys with scope `Any file` are not
-//! listed. Per-key exceptions from the Scope lines are encoded below.
+//! index" (code.claude.com/docs/en/settings-reference, read 2026-12-05,
+//! 255 keys): "Scope lists the files it can go in". The settings page
+//! (code.claude.com/docs/en/settings) says what happens elsewhere: "Claude
+//! Code ignores the key in a repository file. Look for `User, local, or
+//! managed`, `User or managed`, `User`, `Managed`, or `Global config` in
+//! the Scope column". Keys with scope `Any file` are not listed. Per-key
+//! exceptions from the Scope lines are encoded below.
 
 use crate::{
     diagnostics::Diagnostic,
@@ -90,17 +92,23 @@ impl KeyScope {
 /// Left out on purpose:
 /// - `autoContinueAtUsageLimit`: "a project or local settings file that sets
 ///   it turns the feature off rather than being ignored".
-/// - `bashEditDiffEnabled`: only `true` is ignored in repository files (see
+/// - `bashEditDiffEnabled` and `sandbox.allowNestedUserNamespaces`: only
+///   `true` is ignored in repository files (see
 ///   [`TRUE_IGNORED_IN_REPOSITORY`]).
 const SCOPED_KEYS: &[(&str, KeyScope)] = &[
     // Managed
     ("allowAllClaudeAiMcps", KeyScope::Managed),
     ("allowClaudeInChromeWithManagedMcp", KeyScope::Managed),
+    // v2.1.336
+    ("allowedAdminConsoleOrgUUIDs", KeyScope::Managed),
     ("allowedChannelPlugins", KeyScope::Managed),
     ("allowedProviders", KeyScope::Managed),
     ("allowManagedHooksOnly", KeyScope::Managed),
     ("allowManagedMcpServersOnly", KeyScope::Managed),
     ("allowManagedPermissionRulesOnly", KeyScope::Managed),
+    // v2.1.305: "ignores the key in user, project, and local settings and in
+    // `--settings`, with a warning"
+    ("attributionProjectPolicy", KeyScope::Managed),
     ("availableModelsMatch", KeyScope::Managed),
     ("blockedMarketplaces", KeyScope::Managed),
     ("browserExternalPageTools", KeyScope::Managed),
@@ -110,8 +118,16 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
     ("disableBrowserExternalNavigation", KeyScope::Managed),
     ("disableCommandPluginSources", KeyScope::Managed),
     ("disableDesktopLocalSessions", KeyScope::Managed),
+    // Skills from MCP servers, v2.1.331
+    ("disableDirectMcpSkills", KeyScope::Managed),
     ("disableMobileSimulatorTools", KeyScope::Managed),
+    // "The desktop app reads this key; the terminal CLI ignores it."
+    ("disableRemotePreviewScripts", KeyScope::Managed),
     ("disableSideloadFlags", KeyScope::Managed),
+    // Named in the v2.1.335 notes; "Requires Claude Code v2.1.319 or later"
+    ("disableWindowsBashCommandSplit", KeyScope::Managed),
+    // v2.1.329
+    ("enforceAnthropicSignIn", KeyScope::Managed),
     ("forceRemoteSettingsRefresh", KeyScope::Managed),
     ("gatewayInternalNetworks", KeyScope::Managed),
     ("managedMcpServers", KeyScope::Managed),
@@ -138,12 +154,20 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
     ("appendPlugins", KeyScope::UserOrManaged),
     ("askUserQuestionTimeout", KeyScope::UserOrManaged),
     ("autoMode", KeyScope::UserOrManaged),
+    // "Claude Code ignores the key in project and local settings" (applies
+    // "only from user, managed or `--settings` settings (since 2.1.305)")
+    ("axScreenReader", KeyScope::UserOrManaged),
     ("desktopSessionCleanupPeriodDays", KeyScope::UserOrManaged),
     ("dialogExpiry", KeyScope::UserOrManaged),
     ("feedbackDrafts", KeyScope::UserOrManaged),
     ("footerLinksRegexes", KeyScope::UserOrManaged),
     ("forceLoginGatewayUrl", KeyScope::UserOrManaged),
     ("modelPicker", KeyScope::UserOrManaged),
+    // v2.1.319: "A repository can't set it for you."
+    (
+        "permissions.denyInsteadOfPrompting",
+        KeyScope::UserOrManaged,
+    ),
     ("pluginConfigs", KeyScope::UserOrManaged),
     ("prependPlugins", KeyScope::UserOrManaged),
     ("processWrapper", KeyScope::UserOrManaged),
@@ -161,6 +185,8 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
     ("skipAutoPermissionPrompt", KeyScope::UserOrManaged),
     ("spellcheck", KeyScope::UserOrManaged),
     ("sshConfigs", KeyScope::UserOrManaged),
+    // "Only the desktop app reads this key."
+    ("sshHostCommands", KeyScope::UserOrManaged),
     ("vimInsertModeRemaps", KeyScope::UserOrManaged),
     // User, local, or managed
     (
@@ -193,7 +219,14 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
 /// - `remoteControlAtStartup`: "a project or local `true` is ignored"
 /// - `bashEditDiffEnabled`: "a `true` in a repository's `.claude/settings.json`
 ///   or `.claude/settings.local.json` can't turn the recording on"
-const TRUE_IGNORED_IN_REPOSITORY: &[&str] = &["remoteControlAtStartup", "bashEditDiffEnabled"];
+/// - `sandbox.allowNestedUserNamespaces` (v2.1.305): "Claude Code ignores a
+///   `true` in a project's `.claude/settings.json` or
+///   `.claude/settings.local.json`. ... A `false` counts from any file"
+const TRUE_IGNORED_IN_REPOSITORY: &[&str] = &[
+    "remoteControlAtStartup",
+    "bashEditDiffEnabled",
+    "sandbox.allowNestedUserNamespaces",
+];
 
 /// `permissions.defaultMode` values that "don't take effect from project or
 /// local settings".
@@ -230,11 +263,17 @@ const ENV_IGNORED_IN_REPOSITORY: &[&str] = &[
     "OTEL_LOG_TOOL_DETAILS",
     "OTEL_EXPORTER_PROMETHEUS_HOST",
     "OTEL_EXPORTER_PROMETHEUS_PORT",
+    // "`OTEL_RESOURCE_INCLUDE_HOST`, which adds the machine's name and ID"
+    "OTEL_RESOURCE_INCLUDE_HOST",
     "CLAUDE_CODE_PROCESS_WRAPPER",
     "CLAUDE_CODE_SYNC_SKILLS",
     "CLAUDE_CODE_SYNC_PLUGINS",
     "CLAUDE_CODE_PLUGIN_CACHE_DIR",
     "CLAUDE_CODE_PLUGIN_SEED_DIR",
+    // "Variables that set your claude.ai sign-in"
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",
+    "CLAUDE_CODE_OAUTH_SCOPES",
     "CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS",
     "CLAUDE_AFK_TIMEOUT_MS",
     "CLAUDE_AFK_COUNTDOWN_MS",
@@ -251,16 +290,32 @@ const ENV_IGNORED_EVERYWHERE: &[&str] = &[
     "CLAUDE_CODE_MESSAGING_TOKEN",
     "CLAUDE_CODE_PROJECT_DIR_NAME",
     "CLAUDE_CODE_RESTRICTED",
+    // v2.1.305: "To name a Project in a settings file, use
+    // `attributionProject`."
+    "CLAUDE_CODE_ATTRIBUTION_PROJECT",
     "CLAUDE_CODE_DISABLE_POWERSHELL_CMD_RM_DENY",
     "CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT",
     "CLAUDE_CODE_DISABLE_SUBSTITUTION_RM_PROMPT",
     "CLAUDE_CODE_DISABLE_INLINE_SHELL_RM_PROMPT",
+    "CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT",
+    "CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT",
+    "CLAUDE_CODE_DISABLE_ULTRAREVIEW_TRUST_CHECK",
+    // v2.1.337: the opt-out for "`claude -p` and SDK runs to end with
+    // `is_error: true` and exit 1 when auto mode could not check an action"
+    "CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR",
+    "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS",
+    // v2.1.304
+    "CLAUDE_CODE_WARN_DISK_FREE_GIB",
+    "CLAUDE_CODE_WARN_MEMORY_FREE_GIB",
 ];
 
 fn env_ignored_in_repository(name: &str) -> bool {
+    // "The screen reader mode variable `CLAUDE_AX_SCREEN_READER` and the other
+    // variables whose names start with `CLAUDE_AX_`"
     if ENV_IGNORED_IN_REPOSITORY.contains(&name)
         || name.starts_with("XDG_")
         || name.starts_with("ProgramFiles")
+        || name.starts_with("CLAUDE_AX_")
     {
         return true;
     }

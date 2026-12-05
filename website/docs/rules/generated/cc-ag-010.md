@@ -24,7 +24,7 @@ keywords: ["CC-AG-010", "invalid tool name in disallowedtools", "claude agents",
 ## Evidence Sources
 
 - https://code.claude.com/docs/en/sub-agents
-- https://code.claude.com/docs/en/tools
+- https://code.claude.com/docs/en/tools-reference
 
 ## Test Coverage Metadata
 
