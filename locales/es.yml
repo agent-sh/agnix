@@ -7,6 +7,9 @@ rules:
   oc_agm_003:
     message: "OpenCode %{version} solo lee AGENTS.md e ignora este CLAUDE.md; OpenCode 2.3.1 y posteriores leen CLAUDE.md donde no existe AGENTS.md"
     suggestion: "Mueve las instrucciones a AGENTS.md (CLAUDE.md puede importarlo con @AGENTS.md), o actualiza a OpenCode 2.3.1 o posterior y cambia la versión fijada en [tool_versions] opencode"
+  oc_agm_004:
+    message: "%{file} ocupa %{bytes} bytes; OpenCode 2.4.4 y posteriores omiten sin avisar un archivo de instrucciones de más de %{limit} bytes (512 KiB), así que el agente no recibe nada de él"
+    suggestion: "Mantén cada archivo de instrucciones en 512 KiB o menos: recórtalo, o reparte las instrucciones entre archivos AGENTS.md anidados o varias entradas de instructions"
   agy_ag_001:
     frontmatter_error: "La personalización de Antigravity requiere frontmatter YAML válido."
     frontmatter_suggestion: "Agrega un objeto frontmatter completo con los campos nativos obligatorios."

@@ -19885,6 +19885,36 @@
       "bad_example": "CLAUDE.md only, in a project with .opencode/ and [tool_versions] opencode = \"2.3.0\""
     },
     {
+      "id": "OC-AGM-004",
+      "name": "Instruction File Over 512 KiB Skipped by OpenCode",
+      "severity": "MEDIUM",
+      "category": "opencode",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/anomalyco/opencode/blob/v2.4.4/packages/core/src/session/instructions.ts",
+          "https://github.com/anomalyco/opencode/blob/v2.4.4/packages/core/src/config/plugin/instruction.ts",
+          "https://github.com/anomalyco/opencode/blob/v2.4.3/packages/core/src/config/plugin/instruction.ts"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "opencode",
+          "version_range": ">=2.4.4"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": false,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "AGENTS.md of 40 KiB, with long reference material in nested AGENTS.md files or separate instructions entries",
+      "bad_example": "AGENTS.md of 600 KiB in a project with .opencode/"
+    },
+    {
       "id": "OC-SK-002",
       "name": "Duplicate OpenCode Skill ID",
       "severity": "LOW",

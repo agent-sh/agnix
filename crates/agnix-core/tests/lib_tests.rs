@@ -2849,6 +2849,49 @@ fn test_validate_project_finds_opencode_invalid_fixtures() {
 }
 
 #[test]
+fn test_validate_project_reports_oversized_opencode_instruction_files() {
+    // OC-AGM-004 through path detection, the registry and the validators.
+    // The files are written here because a fixture would have to be over
+    // 512 KiB.
+    let temp = tempfile::TempDir::new().unwrap();
+    let project = temp.path().join("project");
+    for dir in [".git", ".opencode", "docs", "legacy"] {
+        std::fs::create_dir_all(project.join(dir)).unwrap();
+    }
+    let line = "Keep each change small and covered by a test before you open a pull request.\n";
+    let over = format!("# Guidance\n\n{}", line.repeat(512 * 1024 / line.len() + 1));
+    assert!(over.len() > 512 * 1024 && over.len() < 1024 * 1024);
+    std::fs::write(project.join("AGENTS.md"), &over).unwrap();
+    std::fs::write(project.join("legacy/CLAUDE.md"), &over).unwrap();
+    std::fs::write(project.join("docs/guide.md"), &over).unwrap();
+    std::fs::write(project.join("docs/short.md"), "# Short guide\n").unwrap();
+    std::fs::write(
+        project.join("opencode.json"),
+        r#"{"instructions": ["docs/guide.md", "docs/short.md"]}"#,
+    )
+    .unwrap();
+    let reported = |config: &LintConfig| {
+        let result = validate_project(&project, config).unwrap();
+        let mut files: Vec<String> = result
+            .diagnostics
+            .iter()
+            .filter(|d| d.rule == "OC-AGM-004")
+            .map(|d| d.file.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        files.sort();
+        files
+    };
+    assert_eq!(
+        reported(&LintConfig::default()),
+        ["AGENTS.md", "CLAUDE.md", "opencode.json"]
+    );
+    // OpenCode 2.4.3 read these files without a size check.
+    let mut pinned = LintConfig::default();
+    pinned.tool_versions_mut().opencode = Some("2.4.3".to_string());
+    assert!(reported(&pinned).is_empty());
+}
+
+#[test]
 fn test_validate_project_finds_codex_hidden_dir() {
     // Test validate_project walks .codex directory (hidden dot-directory)
     let temp = tempfile::TempDir::new().unwrap();

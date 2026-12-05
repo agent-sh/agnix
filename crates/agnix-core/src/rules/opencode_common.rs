@@ -11,7 +11,7 @@ use crate::{
     diagnostics::{Diagnostic, Fix},
     fs::FileSystem,
     rules::config_span::yaml_key_pos,
-    rules::opencode_version::{OpenCodeLines, lines_for, pinned_before},
+    rules::opencode_version::{OpenCodeLine, OpenCodeLines, lines_for, pinned_before, pinned_line},
     schemas::kiro_json::{JsonNode, JsonValue, LineIndex, closest_name, parse_json_document},
 };
 use rust_i18n::t;
@@ -1576,6 +1576,21 @@ fn user_home() -> Option<PathBuf> {
 #[cfg(not(feature = "filesystem"))]
 fn user_home() -> Option<PathBuf> {
     None
+}
+
+/// OC-AGM-004: the largest instruction file OpenCode 2.4.4 and later read.
+/// `MAX_BYTES = 512 * 1024` in packages/core/src/session/instructions.ts:
+/// "a file this large is not guidance, so it is skipped instead of crowding
+/// out history". The check is `size > MAX_BYTES`, so a file of exactly this
+/// size is still read. A larger one is dropped whole, with no log line.
+pub(crate) const INSTRUCTION_MAX_BYTES: u64 = 512 * 1024;
+
+/// Whether the targeted release skips an instruction file over
+/// [`INSTRUCTION_MAX_BYTES`]. OpenCode 1 reads the whole file, and OpenCode 2
+/// before 2.4.4 read AGENTS.md, CLAUDE.md and `instructions` targets without
+/// a size check, so a pin that names only those releases is not reported.
+pub(crate) fn skips_oversized_instructions(config: &crate::config::LintConfig) -> bool {
+    pinned_line(config) != Some(OpenCodeLine::V1) && !pinned_before(config, (2, 4, 4))
 }
 
 /// The global OpenCode config directory (`$XDG_CONFIG_HOME/opencode`, else

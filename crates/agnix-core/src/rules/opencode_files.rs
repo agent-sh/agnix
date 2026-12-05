@@ -10,7 +10,9 @@
 //!   `mode/`, `modes/`, `tool/`, `plugin/`, `skill/`): OC-DEP-008.
 //! - AGENTS.md in OpenCode projects: OC-AGM-002. CLAUDE.md without an
 //!   AGENTS.md beside it, when the pin names only OpenCode 2 releases before
-//!   2.3.1: OC-AGM-003 (2.3.1 and later read it, as OpenCode 1 does).
+//!   2.3.1: OC-AGM-003 (2.3.1 and later read it, as OpenCode 1 does). Either
+//!   file over 512 KiB where OpenCode 2.4.4 or later would load it:
+//!   OC-AGM-004.
 //! - Skills: OC-SK-002 (the same skill ID in two discovery sources).
 
 use crate::{
@@ -18,9 +20,9 @@ use crate::{
     diagnostics::Diagnostic,
     parsers::frontmatter::{FrontmatterParts, check_yaml_depth, split_frontmatter},
     rules::opencode_common::{
-        AgentSource, Node, Out, Val, agent_needs_description, check_agent, check_command_entry,
-        find_opencode_project, from_yaml, is_user_or_system_dir, opencode_global_dir,
-        shell_blocks_with_arguments,
+        AgentSource, INSTRUCTION_MAX_BYTES, Node, Out, Val, agent_needs_description, check_agent,
+        check_command_entry, find_opencode_project, from_yaml, is_user_or_system_dir,
+        opencode_global_dir, shell_blocks_with_arguments, skips_oversized_instructions,
     },
     rules::opencode_version::{
         OpenCodeLine, OpenCodeLines, lines_for, pinned_before, pinned_line, pinned_text,
@@ -513,7 +515,7 @@ impl Validator for OpenCodeModuleValidator {
 // AGENTS.md and CLAUDE.md
 // ============================================================================
 
-const INSTRUCTION_RULE_IDS: &[&str] = &["OC-AGM-002", "OC-AGM-003"];
+const INSTRUCTION_RULE_IDS: &[&str] = &["OC-AGM-002", "OC-AGM-003", "OC-AGM-004"];
 
 /// Credential prefixes for OC-AGM-002.
 const SECRET_PREFIXES: &[&str] = &[
@@ -564,7 +566,7 @@ impl Validator for OpenCodeInstructionValidator {
         if file_name != "AGENTS.md" && file_name != "CLAUDE.md" {
             return out.diags;
         }
-        if !out.on("OC-AGM-002") && !out.on("OC-AGM-003") {
+        if !out.on("OC-AGM-002") && !out.on("OC-AGM-003") && !out.on("OC-AGM-004") {
             return out.diags;
         }
         let dir = path.parent().unwrap_or(Path::new(""));
@@ -610,6 +612,32 @@ impl Validator for OpenCodeInstructionValidator {
                 (1, 1),
                 t!("rules.oc_agm_003.message", version = version),
                 t!("rules.oc_agm_003.suggestion"),
+            );
+        }
+        // OC-AGM-004: the file is over the limit where OpenCode would load
+        // it. AGENTS.md is read in every directory of the project and from
+        // the global config directory. CLAUDE.md is the fallback only where
+        // no AGENTS.md sits beside it, and never in the global or a system
+        // config directory. `content` has CRLF folded to LF, so it is never
+        // longer than the file on disk and the check cannot over-report.
+        let loaded = file_name == "AGENTS.md"
+            || (!global
+                && !is_user_or_system_dir(dir)
+                && !config.fs().exists(&dir.join("AGENTS.md")));
+        if loaded
+            && content.len() as u64 > INSTRUCTION_MAX_BYTES
+            && skips_oversized_instructions(config)
+        {
+            out.warn(
+                "OC-AGM-004",
+                (1, 1),
+                t!(
+                    "rules.oc_agm_004.message",
+                    file = file_name,
+                    bytes = content.len(),
+                    limit = INSTRUCTION_MAX_BYTES
+                ),
+                t!("rules.oc_agm_004.suggestion"),
             );
         }
         out.diags
@@ -972,6 +1000,104 @@ mod tests {
             &config,
         );
         assert_eq!(rules(&agents), ["OC-AGM-002"]);
+    }
+
+    /// OpenCode 2.4.4 and later skip an instruction file whose size is over
+    /// `MAX_BYTES = 512 * 1024` (`size > MAX_BYTES`), so 524,288 bytes is the
+    /// largest file that still loads.
+    #[test]
+    fn instruction_files_over_512_kib_are_reported_from_2_4_4() {
+        const LIMIT: usize = 512 * 1024;
+        let at_limit = "a".repeat(LIMIT);
+        let over = "a".repeat(LIMIT + 1);
+        let fs = MockFileSystem::new();
+        fs.add_dir("/p");
+        fs.add_dir("/p/.opencode");
+        fs.add_dir("/p/claude-only");
+        fs.add_dir("/p/both");
+        fs.add_file("/p/both/AGENTS.md", "# Rules");
+        fs.add_dir("/q");
+        let config = config_with(fs);
+        let check = |version: Option<&str>, path: &str, content: &str| {
+            let mut config = config.clone();
+            config.tool_versions_mut().opencode = version.map(str::to_string);
+            OpenCodeInstructionValidator
+                .validate(Path::new(path), content, &config)
+                .into_iter()
+                .filter(|d| d.rule == "OC-AGM-004")
+                .collect::<Vec<_>>()
+        };
+
+        // The boundary: exactly 512 KiB loads, one byte more does not.
+        assert!(check(None, "/p/AGENTS.md", &at_limit).is_empty());
+        let found = check(None, "/p/AGENTS.md", &over);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].level, crate::diagnostics::DiagnosticLevel::Warning);
+        assert!(
+            found[0]
+                .message
+                .starts_with("AGENTS.md is 524289 bytes; OpenCode 2.4.4 and later skip"),
+            "{}",
+            found[0].message
+        );
+        // The limit counts bytes, not characters: 262,144 two-byte characters
+        // are exactly 512 KiB, one more is over.
+        assert!(check(None, "/p/AGENTS.md", &"é".repeat(LIMIT / 2)).is_empty());
+        assert_eq!(
+            check(None, "/p/AGENTS.md", &"é".repeat(LIMIT / 2 + 1)).len(),
+            1
+        );
+
+        // Unpinned, a bare major and every pin that can name 2.4.4 or later.
+        for version in ["2.4.4", "2.4.5", "2.4", "2.5", "2", "3.0.0"] {
+            assert_eq!(
+                check(Some(version), "/p/AGENTS.md", &over).len(),
+                1,
+                "{version}"
+            );
+        }
+        // OpenCode 2 before 2.4.4 and OpenCode 1 read the whole file.
+        for version in ["2.4.3", "2.3", "2.0.0", "1.19.6", "1.19", "1"] {
+            assert!(
+                check(Some(version), "/p/AGENTS.md", &over).is_empty(),
+                "{version}"
+            );
+        }
+
+        // A nested AGENTS.md is read on its own and has the same limit.
+        assert_eq!(check(None, "/p/both/AGENTS.md", &over).len(), 1);
+        // CLAUDE.md is loaded only where no AGENTS.md sits beside it.
+        let claude = check(None, "/p/claude-only/CLAUDE.md", &over);
+        assert_eq!(claude.len(), 1, "{claude:?}");
+        assert!(
+            claude[0].message.starts_with("CLAUDE.md is 524289 bytes"),
+            "{}",
+            claude[0].message
+        );
+        assert!(check(None, "/p/claude-only/CLAUDE.md", &at_limit).is_empty());
+        assert!(check(None, "/p/both/CLAUDE.md", &over).is_empty());
+        // No OpenCode evidence: nothing is reported.
+        assert!(check(None, "/q/AGENTS.md", &over).is_empty());
+        assert!(check(None, "/q/CLAUDE.md", &over).is_empty());
+    }
+
+    /// The global AGENTS.md goes through the same bounded read. A CLAUDE.md in
+    /// the global config directory is not loaded from there on any release.
+    #[test]
+    fn oversized_global_agents_md_is_reported_but_not_a_global_claude_md() {
+        let Some(global) = opencode_global_dir() else {
+            return;
+        };
+        let over = "a".repeat(512 * 1024 + 1);
+        let fs = MockFileSystem::new();
+        fs.add_dir(&global);
+        let config = config_with(fs);
+        let agents =
+            OpenCodeInstructionValidator.validate(&global.join("AGENTS.md"), &over, &config);
+        assert_eq!(rules(&agents), ["OC-AGM-004"], "{agents:?}");
+        let claude =
+            OpenCodeInstructionValidator.validate(&global.join("CLAUDE.md"), &over, &config);
+        assert!(claude.is_empty(), "{claude:?}");
     }
 
     #[test]

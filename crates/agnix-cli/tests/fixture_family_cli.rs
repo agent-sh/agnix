@@ -297,6 +297,50 @@ fn test_cli_reports_opencode_claude_md_only_for_pins_before_2_3_1() {
     }
 }
 
+// OC-AGM-004: OpenCode 2.4.4 and later skip an instruction file over 512 KiB
+// (AGENTS.md, the fallback CLAUDE.md, a local `instructions` target). The
+// files are generated here because a fixture would have to be over 512 KiB.
+#[test]
+fn test_cli_reports_oversized_opencode_instruction_files() {
+    const LIMIT: usize = 512 * 1024;
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    for dir in [".git", ".opencode", "docs", "legacy"] {
+        std::fs::create_dir_all(project.join(dir)).unwrap();
+    }
+    let line = "Keep each change small and covered by a test before you open a pull request.\n";
+    let over = format!("# Guidance\n\n{}", line.repeat(LIMIT / line.len() + 1));
+    assert!(over.len() > LIMIT && over.len() < 2 * LIMIT);
+    std::fs::write(project.join("AGENTS.md"), &over).unwrap();
+    std::fs::write(project.join("legacy/CLAUDE.md"), &over).unwrap();
+    std::fs::write(project.join("docs/guide.md"), &over).unwrap();
+    std::fs::write(
+        project.join("opencode.json"),
+        r#"{"instructions": ["docs/guide.md"]}"#,
+    )
+    .unwrap();
+
+    let unpinned = run_json(&project);
+    assert_eq!(count_rule(&unpinned, "OC-AGM-004"), 3, "{unpinned}");
+    for (version, expected) in [
+        ("2.4.4", 3),
+        ("2.4", 3),
+        ("2", 3),
+        ("2.4.3", 0),
+        ("2.3", 0),
+        ("1.19.6", 0),
+    ] {
+        let pin = format!("[tool_versions]\nopencode = \"{version}\"\n");
+        let json = run_json_with_config(&project, &pin);
+        assert_eq!(count_rule(&json, "OC-AGM-004"), expected, "pin {version}");
+    }
+
+    // Exactly 512 KiB still loads, so only the other two files are reported.
+    std::fs::write(project.join("AGENTS.md"), "a".repeat(LIMIT)).unwrap();
+    let at_limit = run_json(&project);
+    assert_eq!(count_rule(&at_limit, "OC-AGM-004"), 2, "{at_limit}");
+}
+
 #[test]
 fn test_cli_reports_pe_fixtures() {
     // PE-001 is retired; PE-004 is reported for the ambiguous-term fixture.

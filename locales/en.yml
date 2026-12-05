@@ -1691,6 +1691,9 @@ rules:
   oc_agm_003:
     message: "OpenCode %{version} reads AGENTS.md only and ignores this CLAUDE.md; OpenCode 2.3.1 and later read CLAUDE.md where no AGENTS.md exists"
     suggestion: "Move the guidance into AGENTS.md (CLAUDE.md can import it with @AGENTS.md), or upgrade to OpenCode 2.3.1 or later and update the [tool_versions] opencode pin"
+  oc_agm_004:
+    message: "%{file} is %{bytes} bytes; OpenCode 2.4.4 and later skip an instruction file over %{limit} bytes (512 KiB) without a warning, so the agent gets none of it"
+    suggestion: "Keep each instruction file at 512 KiB or less: trim it, or split the guidance across nested AGENTS.md files or several instructions entries"
   oc_agm_002:
     message: "Possible credential in AGENTS.md; OpenCode project instructions are committed and shared with everyone using the repository"
     suggestion: "Remove the secret and reference an environment variable instead"

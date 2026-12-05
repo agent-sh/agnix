@@ -3284,6 +3284,13 @@ OpenCode 1 (`opencode-ai`) and OpenCode 2 (`@opencode/cli`, released 2026-09-11)
 **Fix**: No auto-fix
 **Source**: opencode.ai/v2/docs/instructions, github.com/anomalyco/opencode/releases/tag/v2.3.1
 
+<a id="oc-agm-004"></a>
+### OC-AGM-004 [MEDIUM] Instruction File Over 512 KiB Skipped by OpenCode
+**Requirement**: An instruction file SHOULD be at most 524,288 bytes. OpenCode 2.4.4 and later load every instruction file through one bounded read: `MAX_BYTES = 512 * 1024`, "Guidance belongs in context; a file this large is not guidance, so it is skipped instead of crowding out history." A file whose size is over the limit (`size > MAX_BYTES`, so exactly 512 KiB still loads) is treated as absent: it is not truncated and nothing is logged. The read serves the global AGENTS.md, the AGENTS.md or fallback CLAUDE.md of each project directory, and local `instructions` targets. OpenCode 2 before 2.4.4 and OpenCode 1 read these files without a size check.
+**Detection**: Warning for an AGENTS.md in an OpenCode project or in the global config directory, and for a CLAUDE.md with no AGENTS.md in the same directory (not in the global or a system config directory), whose content is over 524,288 bytes; warning at an `instructions` entry of `opencode.json` that is a literal relative path to an existing file over 524,288 bytes. Nothing when `[tool_versions] opencode` pins 1.x or names only releases before 2.4.4 (a full version below it, or `2.0` to `2.3`). Glob, `~/`, absolute and URL `instructions` entries are not resolved. agnix measures AGENTS.md and CLAUDE.md after folding CRLF to LF, so the count never exceeds the bytes on disk, and it does not read files over 1 MiB (those get a file read error instead)
+**Fix**: No auto-fix
+**Source**: github.com/anomalyco/opencode/blob/v2.4.4/packages/core/src/session/instructions.ts, github.com/anomalyco/opencode/blob/v2.4.4/packages/core/src/config/plugin/instruction.ts
+
 <a id="oc-sk-002"></a>
 ### OC-SK-002 [LOW] Duplicate OpenCode Skill ID
 **Requirement**: "Skills are selected by ID. If two sources define git-release, the source registered later supplies the skill that OpenCode loads" (order: `.claude/skills`, `.agents/skills`, `~/.config/opencode/skills`, project `.opencode/skills`) / "Avoid duplicate IDs unless you intend to override an earlier skill." (OpenCode 1: "Ensure skill names are unique across all locations")

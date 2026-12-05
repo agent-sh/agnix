@@ -14,11 +14,12 @@ use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, Fix},
     rules::opencode_common::{
-        AgentSource, BUILTIN_AGENTS, Member, Node, Out, V2_TOP_LEVEL_KEYS, Val,
-        agent_needs_description, check_agent, check_command_entry, check_mixed_entry, check_model,
-        check_permission_v1, check_permissions_v2, check_policies, config_has_v2_markers,
-        is_credential_name, is_literal_secret, is_user_or_system_dir, opencode_global_dir,
-        parse_config, rename_fix, shell_variable, string_fix,
+        AgentSource, BUILTIN_AGENTS, INSTRUCTION_MAX_BYTES, Member, Node, Out, V2_TOP_LEVEL_KEYS,
+        Val, agent_needs_description, check_agent, check_command_entry, check_mixed_entry,
+        check_model, check_permission_v1, check_permissions_v2, check_policies,
+        config_has_v2_markers, is_credential_name, is_literal_secret, is_user_or_system_dir,
+        opencode_global_dir, parse_config, rename_fix, shell_variable,
+        skips_oversized_instructions, string_fix,
     },
     rules::opencode_files::markdown_agent_in_directory,
     rules::opencode_version::{OpenCodeLines, lines_for, pinned_version},
@@ -465,6 +466,7 @@ impl Cx<'_, '_, '_> {
             Vec::new()
         };
         let fs = self.out.config.fs().clone();
+        let skips_oversized = skips_oversized_instructions(self.out.config);
         for item in items {
             let Some(entry) = item.str() else {
                 self.out.error(
@@ -504,12 +506,41 @@ impl Cx<'_, '_, '_> {
             if entry.starts_with('~') || Path::new(entry).has_root() || roots.is_empty() {
                 continue;
             }
-            if !roots.iter().any(|root| fs.exists(&root.join(entry))) {
+            let found: Vec<PathBuf> = roots
+                .iter()
+                .map(|root| root.join(entry))
+                .filter(|target| fs.exists(target))
+                .collect();
+            if found.is_empty() {
                 self.out.error(
                     "OC-002",
                     item.pos,
                     t!("rules.oc_002.not_found", path = entry),
                     t!("rules.oc_002.suggestion"),
+                );
+                continue;
+            }
+            // OC-AGM-004: a literal relative target goes through the same
+            // bounded read as AGENTS.md. Globs, `~/` and absolute entries
+            // are not resolved here, and a URL is fetched without the limit.
+            if skips_oversized
+                && let Some(bytes) = found
+                    .iter()
+                    .filter_map(|target| fs.metadata(target).ok())
+                    .filter(|metadata| metadata.is_file)
+                    .map(|metadata| metadata.len)
+                    .find(|bytes| *bytes > INSTRUCTION_MAX_BYTES)
+            {
+                self.out.warn(
+                    "OC-AGM-004",
+                    item.pos,
+                    t!(
+                        "rules.oc_agm_004.message",
+                        file = entry,
+                        bytes = bytes,
+                        limit = INSTRUCTION_MAX_BYTES
+                    ),
+                    t!("rules.oc_agm_004.suggestion"),
                 );
             }
         }
@@ -4461,6 +4492,68 @@ mod tests {
             &config,
         );
         assert_eq!(rules_of(&unknown), ["OC-CFG-004"]);
+    }
+
+    /// OC-AGM-004 on `instructions`: a literal relative target that resolves
+    /// goes through the same 512 KiB read as AGENTS.md from OpenCode 2.4.4.
+    #[test]
+    fn oversized_instructions_targets_are_reported_from_2_4_4() {
+        use crate::fs::MockFileSystem;
+        use std::sync::Arc;
+        const LIMIT: usize = 512 * 1024;
+        let fs = MockFileSystem::new();
+        fs.add_dir("/p/docs");
+        fs.add_dir("/p/docs/reference");
+        fs.add_file("/p/docs/at-limit.md", "a".repeat(LIMIT));
+        fs.add_file("/p/docs/over.md", "a".repeat(LIMIT + 1));
+        let mut config = LintConfig::default();
+        config.set_fs(Arc::new(fs));
+        let check = |version: Option<&str>, entries: &str| {
+            let mut config = config.clone();
+            config.tool_versions_mut().opencode = version.map(str::to_string);
+            OpenCodeValidator
+                .validate(
+                    Path::new("/p/opencode.json"),
+                    &format!(r#"{{"instructions": [{entries}]}}"#),
+                    &config,
+                )
+                .into_iter()
+                .filter(|d| d.rule == "OC-AGM-004")
+                .collect::<Vec<_>>()
+        };
+
+        let found = check(None, r#""docs/at-limit.md", "docs/over.md""#);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].level, DiagnosticLevel::Warning);
+        assert!(
+            found[0]
+                .message
+                .starts_with("docs/over.md is 524289 bytes; OpenCode 2.4.4 and later skip"),
+            "{}",
+            found[0].message
+        );
+        // A file at the limit, a directory, a glob that would match the large
+        // file and a missing file (OC-002) are not reported.
+        assert!(
+            check(
+                None,
+                r#""docs/at-limit.md", "docs/reference", "docs/*.md", "docs/missing.md""#
+            )
+            .is_empty()
+        );
+        for version in ["2.4.4", "2.4", "2"] {
+            assert_eq!(
+                check(Some(version), r#""docs/over.md""#).len(),
+                1,
+                "{version}"
+            );
+        }
+        for version in ["2.4.3", "2.3", "1.19.6"] {
+            assert!(
+                check(Some(version), r#""docs/over.md""#).is_empty(),
+                "{version}"
+            );
+        }
     }
 
     #[test]

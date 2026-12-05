@@ -7,6 +7,9 @@ rules:
   oc_agm_003:
     message: "OpenCode %{version} 只读取 AGENTS.md，会忽略此 CLAUDE.md；OpenCode 2.3.1 及更高版本会在没有 AGENTS.md 的目录中读取 CLAUDE.md"
     suggestion: "将指引移到 AGENTS.md（CLAUDE.md 可通过 @AGENTS.md 导入），或升级到 OpenCode 2.3.1 或更高版本并更新 [tool_versions] opencode 中固定的版本"
+  oc_agm_004:
+    message: "%{file} 大小为 %{bytes} 字节；OpenCode 2.4.4 及更高版本会直接跳过超过 %{limit} 字节（512 KiB）的指令文件，且不给出警告，代理读不到其中任何内容"
+    suggestion: "将每个指令文件控制在 512 KiB 以内：精简内容，或把指引拆分到嵌套的 AGENTS.md 文件或多个 instructions 条目中"
   agy_ag_001:
     frontmatter_error: "Antigravity 自定义配置需要有效的 YAML frontmatter。"
     frontmatter_suggestion: "请添加完整的 frontmatter 对象，并包含必需的原生字段。"
