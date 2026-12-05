@@ -686,7 +686,7 @@ This section contains all `764` validation rules generated from `knowledge-base/
 | [OC-CMD-003](./generated/oc-cmd-003.md) | template in Markdown Command Frontmatter | LOW | OpenCode | No |
 | [OC-DEP-008](./generated/oc-dep-008.md) | Legacy Singular .opencode Subdirectory | LOW | OpenCode | No |
 | [OC-DEP-009](./generated/oc-dep-009.md) | Field Ignored by OpenCode 2 | MEDIUM | OpenCode | No |
-| [OC-AGM-003](./generated/oc-agm-003.md) | CLAUDE.md Ignored by OpenCode 2 | MEDIUM | OpenCode | No |
+| [OC-AGM-003](./generated/oc-agm-003.md) | CLAUDE.md Ignored by OpenCode 2 Before 2.3.1 | MEDIUM | OpenCode | No |
 | [OC-SK-002](./generated/oc-sk-002.md) | Duplicate OpenCode Skill ID | LOW | OpenCode | No |
 | [OC-TOOL-001](./generated/oc-tool-001.md) | Custom Tool Shadows Built-in Tool | LOW | OpenCode | No |
 | [CC-PL-017](./generated/cc-pl-017.md) | Unknown Plugin Manifest Field | MEDIUM | Claude Plugins | No |

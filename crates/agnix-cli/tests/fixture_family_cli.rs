@@ -100,7 +100,11 @@ fn opencode_project_detection_respects_repository_boundaries() {
             }
             let file = nested.join("CLAUDE.md");
             std::fs::write(&file, "# Project instructions\n").unwrap();
-            let outside = run_json(&file);
+            // OC-AGM-003 needs a pin below OpenCode 2.3.1 (2.3.1 and later
+            // read CLAUDE.md where no AGENTS.md exists), so the project is
+            // pinned to observe which directory counts as the project.
+            let pin = "[tool_versions]\nopencode = \"2.3.0\"\n";
+            let outside = run_json_with_config(&file, pin);
             assert_eq!(
                 count_rule(&outside, "OC-AGM-003"),
                 0,
@@ -115,7 +119,14 @@ fn opencode_project_detection_respects_repository_boundaries() {
                 std::fs::create_dir_all(inside.parent().unwrap()).unwrap();
                 std::fs::write(&inside, "{}").unwrap();
             }
-            assert_has_rule(&run_json(&file), "OC-AGM-003");
+            assert_has_rule(&run_json_with_config(&file, pin), "OC-AGM-003");
+            // Unpinned, the same project is not reported.
+            let unpinned = run_json(&file);
+            assert_eq!(
+                count_rule(&unpinned, "OC-AGM-003"),
+                0,
+                "unpinned, marker {marker}, git_file={git_file}: {unpinned}"
+            );
         }
     }
 }
@@ -260,10 +271,31 @@ make_cli_test!(
         "OC-CMD-001",
         "OC-TOOL-001",
         "OC-AGM-002",
-        "OC-AGM-003",
         "OC-SK-002"
     ]
 );
+
+// OC-AGM-003: OpenCode 2.3.1 restored the CLAUDE.md fallback, so v2/CLAUDE.md
+// (no AGENTS.md beside it) is reported only for a pin that names OpenCode 2
+// releases below 2.3.1: a full version, or a minor line that ended before it.
+#[test]
+fn test_cli_reports_opencode_claude_md_only_for_pins_before_2_3_1() {
+    let path = workspace_root().join("tests/fixtures/opencode-invalid");
+    let unpinned = run_json(&path);
+    assert_eq!(count_rule(&unpinned, "OC-AGM-003"), 0, "unpinned");
+    for (version, expected) in [
+        ("2.3.0", 1),
+        ("2.2", 1),
+        ("2.3", 0),
+        ("2.3.1", 0),
+        ("2", 0),
+        ("1.19.6", 0),
+    ] {
+        let pin = format!("[tool_versions]\nopencode = \"{version}\"\n");
+        let json = run_json_with_config(&path, &pin);
+        assert_eq!(count_rule(&json, "OC-AGM-003"), expected, "pin {version}");
+    }
+}
 
 #[test]
 fn test_cli_reports_pe_fixtures() {

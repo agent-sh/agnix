@@ -1686,9 +1686,8 @@ rules:
     message: "Command '%{command}' puts %{placeholder} inside a shell block; shell blocks run outside OpenCode's permission checks"
     suggestion: "Pass arguments to the agent instead, or validate them in a script you control"
   oc_agm_003:
-    message: "OpenCode 2 reads AGENTS.md only; this CLAUDE.md is ignored"
-    both_lines: "OpenCode 1 uses this CLAUDE.md only because no AGENTS.md exists here; OpenCode 2 ignores it"
-    suggestion: "Move shared guidance into AGENTS.md (CLAUDE.md can import it with @AGENTS.md)"
+    message: "OpenCode %{version} reads AGENTS.md only and ignores this CLAUDE.md; OpenCode 2.3.1 and later read CLAUDE.md where no AGENTS.md exists"
+    suggestion: "Move the guidance into AGENTS.md (CLAUDE.md can import it with @AGENTS.md), or upgrade to OpenCode 2.3.1 or later and update the [tool_versions] opencode pin"
   oc_agm_002:
     message: "Possible credential in AGENTS.md; OpenCode project instructions are committed and shared with everyone using the repository"
     suggestion: "Remove the secret and reference an environment variable instead"

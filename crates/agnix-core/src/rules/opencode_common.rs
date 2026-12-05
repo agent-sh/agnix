@@ -11,7 +11,7 @@ use crate::{
     diagnostics::{Diagnostic, Fix},
     fs::FileSystem,
     rules::config_span::yaml_key_pos,
-    rules::opencode_version::{OpenCodeLines, lines_for},
+    rules::opencode_version::{OpenCodeLines, lines_for, pinned_before},
     schemas::kiro_json::{JsonNode, JsonValue, LineIndex, closest_name, parse_json_document},
 };
 use rust_i18n::t;
@@ -1207,29 +1207,33 @@ pub(crate) fn check_policies(
     field: &str,
     lines: OpenCodeLines,
 ) {
-    const LEGACY_ACTIONS: &[&str] = &["provider.use", "tool.use", "integration.use"];
-    const ACTIONS: &[&str] = &[
-        "provider.use",
-        "tool.use",
-        "integration.connect",
-        "integration.use",
-        "mcp.use",
-        "skill.use",
-        "plugin.use",
+    // `ConfigPolicy.Action` in upstream schema order, each with the first
+    // OpenCode 2 release that decodes it (`None`: every release). "Older
+    // clients ignore these statements", so an older pin keeps reporting them.
+    type Added = Option<(u64, u64, u64)>;
+    const ACTIONS: &[(&str, Added)] = &[
+        ("provider.use", None),
+        ("tool.use", None),
+        ("experimental.tool.auto", Some((2, 4, 4))),
+        ("experimental.permission.save", Some((2, 4, 4))),
+        ("integration.connect", Some((2, 2, 3))),
+        ("integration.use", None),
+        ("mcp.use", Some((2, 2, 3))),
+        ("skill.use", Some((2, 2, 3))),
+        ("plugin.use", Some((2, 2, 3))),
+        ("websearch.use", Some((2, 2, 6))),
     ];
-    let separate_actions = !lines.v1_only()
-        && out
-            .config
-            .get_opencode_version()
-            .and_then(|version| {
-                semver::Version::parse(version.trim().trim_start_matches(['v', 'V'])).ok()
-            })
-            .is_none_or(|version| version >= semver::Version::new(2, 2, 3));
-    let actions = if separate_actions {
-        ACTIONS
-    } else {
-        LEGACY_ACTIONS
-    };
+    let config = out.config;
+    // An action is rejected when every release the pin can name predates it:
+    // a full version below the gate, or a major.minor line that ended before
+    // it (`2.3` has no 2.4.4 action; `2.4` and a bare `2` may).
+    let since = |gate: (u64, u64, u64)| !lines.v1_only() && !pinned_before(config, gate);
+    let separate_actions = since((2, 2, 3));
+    let actions: Vec<&str> = ACTIONS
+        .iter()
+        .filter(|&&(_, added)| added.is_none_or(since))
+        .map(|&(action, _)| action)
+        .collect();
     let Some(items) = node.arr() else {
         if !node.is_null() {
             out.error(
@@ -1311,7 +1315,8 @@ pub(crate) fn check_policies(
             );
         }
         let shape_problem = match action {
-            "tool.use" => {
+            // The two experimental actions take the `tool.use` resource form.
+            "tool.use" | "experimental.tool.auto" | "experimental.permission.save" => {
                 (resource != "*" && !resource.contains(':')).then_some("<action>:<value>")
             }
             "integration.use" if !separate_actions => (resource != "*"

@@ -19648,9 +19648,11 @@
           "https://opencode.ai/v2/docs/policies/",
           "https://opencode.ai/config.json",
           "https://opencode.ai/docs/config/",
-          "https://github.com/anomalyco/opencode/blob/v2.2.3/packages/schema/src/config/policy.ts"
+          "https://github.com/anomalyco/opencode/blob/v2.2.3/packages/schema/src/config/policy.ts",
+          "https://github.com/anomalyco/opencode/blob/v2.4.4/packages/schema/src/config/policy.ts",
+          "https://opencode.ai/docs/enterprise/"
         ],
-        "verified_on": "2026-10-30",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "opencode"
         },
@@ -19810,7 +19812,7 @@
     },
     {
       "id": "OC-AGM-003",
-      "name": "CLAUDE.md Ignored by OpenCode 2",
+      "name": "CLAUDE.md Ignored by OpenCode 2 Before 2.3.1",
       "severity": "MEDIUM",
       "category": "opencode",
       "evidence": {
@@ -19818,12 +19820,14 @@
         "source_urls": [
           "https://opencode.ai/v2/docs/instructions/",
           "https://opencode.ai/v2/docs/migrate-v1/",
-          "https://opencode.ai/docs/rules/"
+          "https://opencode.ai/docs/rules/",
+          "https://github.com/anomalyco/opencode/releases/tag/v2.3.1",
+          "https://github.com/anomalyco/opencode/blob/v2.3.0/services/site/src/docs/content/instructions.mdx"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "opencode",
-          "version_range": ">=2.0.0"
+          "version_range": ">=2.0.0 <2.3.1"
         },
         "normative_level": "SHOULD",
         "tests": {
@@ -19836,7 +19840,7 @@
         "autofix": false
       },
       "good_example": "AGENTS.md (CLAUDE.md may import it)",
-      "bad_example": "CLAUDE.md only, in a project with .opencode/"
+      "bad_example": "CLAUDE.md only, in a project with .opencode/ and [tool_versions] opencode = \"2.3.0\""
     },
     {
       "id": "OC-SK-002",

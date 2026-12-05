@@ -2791,7 +2791,6 @@ fn test_validate_project_finds_opencode_invalid_fixtures() {
         "OC-AG-010",
         "OC-AG-011",
         "OC-AGM-002",
-        "OC-AGM-003",
         "OC-CFG-005",
         "OC-CFG-015",
         "OC-CFG-017",
@@ -2822,6 +2821,23 @@ fn test_validate_project_finds_opencode_invalid_fixtures() {
             "Should report {rule} from the opencode-invalid fixture. Rules found: {found:?}"
         );
     }
+    // OpenCode 2.3.1 restored the CLAUDE.md fallback: OC-AGM-003 needs a pin
+    // below OpenCode 2.3.1 and reports v2/CLAUDE.md, which has no AGENTS.md
+    // beside it.
+    assert!(
+        !found.contains("OC-AGM-003"),
+        "OC-AGM-003 must not fire on an unpinned project. Rules found: {found:?}"
+    );
+    let mut pinned = LintConfig::default();
+    pinned.tool_versions_mut().opencode = Some("2.3.0".to_string());
+    let pinned_result = validate_project(&fixtures_dir.join("opencode-invalid"), &pinned).unwrap();
+    let claude_md: Vec<_> = pinned_result
+        .diagnostics
+        .iter()
+        .filter(|d| d.rule == "OC-AGM-003")
+        .collect();
+    assert_eq!(claude_md.len(), 1, "{claude_md:?}");
+    assert!(claude_md[0].file.ends_with("v2/CLAUDE.md"), "{claude_md:?}");
     // Markdown agents are OpenCode agents, not Claude subagents.
     assert!(
         !result

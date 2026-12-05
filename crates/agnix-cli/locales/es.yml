@@ -4,6 +4,9 @@
 rules:
   oc_pol_001:
     suggestion: "Usa una acción de política compatible con tu versión de OpenCode, un recurso de texto y effect allow o deny"
+  oc_agm_003:
+    message: "OpenCode %{version} solo lee AGENTS.md e ignora este CLAUDE.md; OpenCode 2.3.1 y posteriores leen CLAUDE.md donde no existe AGENTS.md"
+    suggestion: "Mueve las instrucciones a AGENTS.md (CLAUDE.md puede importarlo con @AGENTS.md), o actualiza a OpenCode 2.3.1 o posterior y cambia la versión fijada en [tool_versions] opencode"
   agy_ag_001:
     frontmatter_error: "La personalización de Antigravity requiere frontmatter YAML válido."
     frontmatter_suggestion: "Agrega un objeto frontmatter completo con los campos nativos obligatorios."

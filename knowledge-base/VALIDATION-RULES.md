@@ -3152,10 +3152,10 @@ OpenCode 1 (`opencode-ai`) and OpenCode 2 (`@opencode/cli`, released 2026-09-11)
 
 <a id="oc-pol-001"></a>
 ### OC-POL-001 [HIGH] Invalid Policy Statement
-**Requirement**: Each statement has `action`, string `resource` and `effect` (`allow` or `deny`). OpenCode 2.2.3 actions are `provider.use`, `tool.use`, `integration.connect`, `integration.use`, `mcp.use`, `skill.use` and `plugin.use`. Earlier V2 releases accept only the first two and `integration.use`. `tool.use` resources use `<action>:<value>`; earlier `integration.use` resources use `mcp:<server>`, `skill:<id>` or `plugin:<target>`. In 2.2.3, `integration.use` accepts integration/account IDs and legacy prefixed resources decode into the separate MCP/skill/plugin actions. OpenCode 1 `experimental.policies` supports only `provider.use`.
-**Detection**: Error for a statement OpenCode drops (non-object, unknown member, unsupported action or effect, non-string resource) in `policies` or `experimental.policies`; warning for a `tool.use` resource without its prefix form or a legacy `integration.use` resource without its prefix when an older version is pinned; error for a non-provider.use statement in `experimental.policies` when OpenCode 1 is pinned. Shadow checks compare normalized legacy actions on 2.2.3 or later.
+**Requirement**: Each statement has `action`, string `resource` and `effect` (`allow` or `deny`). The actions are, in schema order, `provider.use`, `tool.use`, `experimental.tool.auto`, `experimental.permission.save`, `integration.connect`, `integration.use`, `mcp.use`, `skill.use`, `plugin.use` and `websearch.use`. `integration.connect`, `mcp.use`, `skill.use` and `plugin.use` need OpenCode 2.2.3, `websearch.use` needs 2.2.6 and the two experimental actions need 2.4.4: "Older clients ignore these statements." Earlier V2 releases accept only `provider.use`, `tool.use` and `integration.use`. `tool.use`, `experimental.tool.auto` and `experimental.permission.save` resources use `<action>:<value>` ("resource as for `tool.use`"); a `websearch.use` resource is a web search provider ID; earlier `integration.use` resources use `mcp:<server>`, `skill:<id>` or `plugin:<target>`. In 2.2.3, `integration.use` accepts integration/account IDs and legacy prefixed resources decode into the separate MCP/skill/plugin actions. OpenCode 1 `experimental.policies` supports only `provider.use`.
+**Detection**: Error for a statement OpenCode drops (non-object, unknown member, unsupported action or effect, non-string resource) in `policies` or `experimental.policies`. `[tool_versions] opencode` selects the action list: a full version is compared with the release that added each action, and a major.minor pin rejects an action only when that minor line ended before the action arrived (`2.3` rejects the 2.4.4 actions and `2.1` the 2.2.3 and 2.2.6 actions, while `2.4` and `2.2` accept the actions that arrived on their line). Unpinned or pinned to a bare major, the current release is assumed. Warning for a `tool.use`, `experimental.tool.auto` or `experimental.permission.save` resource without its prefix form or a legacy `integration.use` resource without its prefix when an older version is pinned; error for a non-provider.use statement in `experimental.policies` when OpenCode 1 is pinned. Shadow checks compare normalized legacy actions on 2.2.3 or later.
 **Fix**: No auto-fix
-**Source**: opencode.ai/v2/docs/policies
+**Source**: opencode.ai/v2/docs/policies, opencode.ai/docs/enterprise
 
 <a id="oc-cmd-001"></a>
 ### OC-CMD-001 [MEDIUM] Command Argument Inside Shell Block
@@ -3277,11 +3277,11 @@ OpenCode 1 (`opencode-ai`) and OpenCode 2 (`@opencode/cli`, released 2026-09-11)
 **Source**: opencode.ai/v2/docs/instructions, opencode.ai/docs/rules
 
 <a id="oc-agm-003"></a>
-### OC-AGM-003 [MEDIUM] CLAUDE.md Ignored by OpenCode 2
-**Requirement**: "OpenCode V2 recognizes AGENTS.md only. It does not use CLAUDE.md as a fallback." / "If a V1 setup relied on a CLAUDE.md fallback, move that guidance into the applicable AGENTS.md." (OpenCode 1: "`CLAUDE.md` in your project directory (used if no `AGENTS.md` exists)")
-**Detection**: For a CLAUDE.md with no AGENTS.md in the same directory, in an OpenCode project: warning when the project targets OpenCode 2 only (native OpenCode 2 config or a 2.x pin), info when it targets both lines, nothing when OpenCode 1 is pinned
+### OC-AGM-003 [MEDIUM] CLAUDE.md Ignored by OpenCode 2 Before 2.3.1
+**Requirement**: OpenCode 2.0.0 through 2.3.0 read AGENTS.md only: "OpenCode V2 recognizes `AGENTS.md` only. It does not use `CLAUDE.md` as a fallback." (instructions page at v2.3.0). OpenCode 2.3.1 restored the OpenCode 1 fallback: "OpenCode again reads `CLAUDE.md` in any directory that has no `AGENTS.md`, and falls back to `~/.claude/CLAUDE.md` when the global `AGENTS.md` is missing." (v2.3.1 release notes) / "In any directory without an `AGENTS.md`, OpenCode reads `CLAUDE.md` instead." (OpenCode 1: "`CLAUDE.md` in your project directory (used if no `AGENTS.md` exists)")
+**Detection**: Warning for a CLAUDE.md with no AGENTS.md in the same directory, in an OpenCode project, when `[tool_versions] opencode` names only OpenCode 2 releases below 2.3.1: a full version (for example `2.3.0`) or a minor line that ended before it (`2.0`, `2.1`, `2.2`). Nothing when the version is not pinned, is a bare major (`2`), is `2.3` (2.3.1 and 2.3.2 are on that line and read the file), is 2.3.1 or later, or is 1.x. Nothing for a CLAUDE.md in the global or a system config directory: the global loader reads `~/.config/opencode/AGENTS.md` and, from 2.3.1, `~/.claude/CLAUDE.md`, so a CLAUDE.md there is no global instruction file on any release
 **Fix**: No auto-fix
-**Source**: opencode.ai/v2/docs/instructions
+**Source**: opencode.ai/v2/docs/instructions, github.com/anomalyco/opencode/releases/tag/v2.3.1
 
 <a id="oc-sk-002"></a>
 ### OC-SK-002 [LOW] Duplicate OpenCode Skill ID

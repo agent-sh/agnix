@@ -4,8 +4,9 @@
 //! (`opencode-ai`, docs at opencode.ai/docs) and OpenCode 2 (`@opencode/cli`,
 //! released 2026-09-11, docs at opencode.ai/v2/docs). OpenCode 2 reads V1
 //! configuration ("supported V1 and native V2 fields may coexist at the top
-//! level") but ignores some V1 fields and does not read CLAUDE.md, while
-//! OpenCode 1 does not know the native V2 keys. Validators therefore check
+//! level") but ignores some V1 fields, while OpenCode 1 does not know the
+//! native V2 keys. OpenCode 2 before 2.3.1 also read AGENTS.md only; 2.3.1
+//! restored the OpenCode 1 CLAUDE.md fallback. Validators therefore check
 //! each file against the lines it targets:
 //!
 //! - `[tool_versions] opencode` pins one line: 1.x selects V1, 2.x or later V2.
@@ -87,6 +88,40 @@ pub(super) fn pinned_version(config: &LintConfig) -> Option<semver::Version> {
     })
 }
 
+/// The pin as written (`2.2`, `2.3.0`), without surrounding space or a
+/// leading `v`.
+pub(super) fn pinned_text(config: &LintConfig) -> Option<&str> {
+    Some(
+        config
+            .get_opencode_version()?
+            .trim()
+            .trim_start_matches(['v', 'V']),
+    )
+}
+
+/// Whether every release the pin can name is older than `gate`
+/// (major, minor, patch). A full pin is compared directly. A major.minor pin
+/// is older when its minor line ended before the gate's: `2.2` is before
+/// 2.3.1, but `2.3` is not, because 2.3.1 is a 2.3 release. A bare major is
+/// older only when the major is lower. `false` when the version is not
+/// pinned or cannot be read. Checks that report more for an older release
+/// use this, so an ambiguous pin never selects the older behavior.
+pub(super) fn pinned_before(config: &LintConfig, gate: (u64, u64, u64)) -> bool {
+    let Some(version) = pinned_text(config) else {
+        return false;
+    };
+    if let Ok(full) = semver::Version::parse(version) {
+        return full < semver::Version::new(gate.0, gate.1, gate.2);
+    }
+    let number = |part: &str| part.parse::<u64>().ok();
+    match version.split_once('.') {
+        None => number(version).is_some_and(|major| major < gate.0),
+        Some((major, minor)) => number(major)
+            .zip(number(minor))
+            .is_some_and(|pin| pin < (gate.0, gate.1)),
+    }
+}
+
 /// The lines a file is checked against, given whether it uses native V2
 /// fields. A pinned version always wins.
 pub(crate) fn lines_for(config: &LintConfig, v2_markers: bool) -> OpenCodeLines {
@@ -126,6 +161,50 @@ mod tests {
             assert_eq!(pinned_line(&config_with(Some(version))), line, "{version}");
         }
         assert_eq!(pinned_line(&config_with(None)), None);
+    }
+
+    #[test]
+    fn pinned_before_needs_every_named_release_to_be_older() {
+        let gate = (2, 3, 1);
+        for (version, before) in [
+            // Full versions compare directly.
+            ("2.3.0", true),
+            (" v2.2.7 ", true),
+            ("2.3.1-beta.1", true),
+            ("1.19.6", true),
+            ("2.3.1", false),
+            ("2.4.5", false),
+            // A major.minor line is older only when it ended before the gate.
+            ("2.0", true),
+            ("2.2", true),
+            ("1.19", true),
+            ("2.3", false),
+            ("2.4", false),
+            // A bare major is older only when the major is lower.
+            ("1", true),
+            ("2", false),
+            ("3", false),
+            ("latest", false),
+            ("2.x", false),
+            ("2.2.x", false),
+        ] {
+            assert_eq!(
+                pinned_before(&config_with(Some(version)), gate),
+                before,
+                "{version}"
+            );
+        }
+        assert!(!pinned_before(&config_with(None), gate));
+        // The gate's own minor line is never older, also for a .0 gate.
+        assert!(!pinned_before(&config_with(Some("2.4")), (2, 4, 0)));
+        assert!(pinned_before(&config_with(Some("2.3")), (2, 4, 0)));
+        assert_eq!(pinned_text(&config_with(Some(" v2.2 "))), Some("2.2"));
+        assert_eq!(pinned_text(&config_with(None)), None);
+        // A major.minor pin still selects its first patch for the other gates.
+        assert_eq!(
+            pinned_version(&config_with(Some("2.3"))),
+            Some(semver::Version::new(2, 3, 0))
+        );
     }
 
     #[test]

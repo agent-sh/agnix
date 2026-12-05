@@ -876,6 +876,153 @@ fn opencode_223_policy_actions_preserve_old_version_and_invalid_action_checks() 
 }
 
 #[test]
+fn opencode_policy_actions_follow_the_release_that_added_them() {
+    let registry = ValidatorRegistry::with_defaults();
+    let pol_001 = |version: Option<&str>, field: &str, action: &str, resource: &str| {
+        let policies = serde_json::json!([{"action":action,"resource":resource,"effect":"deny"}]);
+        let content = if field == "policies" {
+            serde_json::json!({"policies": policies})
+        } else {
+            serde_json::json!({"experimental":{"policies":policies}})
+        };
+        validate_content(
+            Path::new("opencode.json"),
+            &content.to_string(),
+            &opencode_pin(version),
+            &registry,
+        )
+        .into_iter()
+        .filter(|d| d.rule == "OC-POL-001")
+        .collect::<Vec<_>>()
+    };
+    // websearch.use decodes from 2.2.6; the two experimental actions from 2.4.4.
+    for (version, action, resource, accepted) in [
+        (None, "websearch.use", "exa", true),
+        (Some("2.2.6"), "websearch.use", "*", true),
+        (Some("2.4.5"), "websearch.use", "opencode", true),
+        (Some("2.2.5"), "websearch.use", "exa", false),
+        (Some("2.2.2"), "websearch.use", "exa", false),
+        (Some("1.19.6"), "websearch.use", "exa", false),
+        (None, "experimental.tool.auto", "shell:*", true),
+        (None, "experimental.permission.save", "*", true),
+        (
+            Some("2.4.4"),
+            "experimental.tool.auto",
+            "shell:git push *",
+            true,
+        ),
+        (
+            Some("2.4.4"),
+            "experimental.permission.save",
+            "shell:*",
+            true,
+        ),
+        (Some("2.4.5"), "experimental.tool.auto", "*", true),
+        (Some("2.4.3"), "experimental.tool.auto", "shell:*", false),
+        (Some("2.4.3"), "experimental.permission.save", "*", false),
+        (Some("2.2.6"), "experimental.tool.auto", "shell:*", false),
+        (Some("1.19.6"), "experimental.permission.save", "*", false),
+        (None, "experimental.tool.save", "*", false),
+        // A major.minor pin rejects an action when that line ended before the
+        // action arrived. The line the action arrived in, and a bare major,
+        // can still name a release that has it.
+        (Some("2.3"), "experimental.tool.auto", "shell:*", false),
+        (Some("2.2"), "experimental.permission.save", "*", false),
+        (Some("2.4"), "experimental.tool.auto", "shell:*", true),
+        (Some("2.5"), "experimental.permission.save", "*", true),
+        (Some("2"), "experimental.tool.auto", "shell:*", true),
+        (Some("2.1"), "websearch.use", "exa", false),
+        (Some("1.19"), "websearch.use", "exa", false),
+        (Some("2.2"), "websearch.use", "exa", true),
+        (Some("2"), "websearch.use", "exa", true),
+        (Some("2.1"), "mcp.use", "docs", false),
+        (Some("2.0"), "integration.connect", "github", false),
+        (Some("2.2"), "mcp.use", "docs", true),
+    ] {
+        for field in ["policies", "experimental"] {
+            let found = pol_001(version, field, action, resource);
+            assert_eq!(
+                found.is_empty(),
+                accepted,
+                "{version:?}/{field}/{action}: {found:?}"
+            );
+            assert!(
+                found
+                    .iter()
+                    .all(|d| d.level == agnix_core::DiagnosticLevel::Error),
+                "{version:?}/{field}/{action}: {found:?}"
+            );
+        }
+    }
+
+    // The message lists the accepted actions in upstream schema order.
+    for (version, listed) in [
+        (
+            None,
+            "provider.use, tool.use, experimental.tool.auto, experimental.permission.save, \
+             integration.connect, integration.use, mcp.use, skill.use, plugin.use, websearch.use",
+        ),
+        (
+            Some("2.4.3"),
+            "provider.use, tool.use, integration.connect, integration.use, mcp.use, skill.use, \
+             plugin.use, websearch.use",
+        ),
+        (
+            Some("2.2.5"),
+            "provider.use, tool.use, integration.connect, integration.use, mcp.use, skill.use, \
+             plugin.use",
+        ),
+        (Some("2.2.2"), "provider.use, tool.use, integration.use"),
+        (Some("1.19.6"), "provider.use, tool.use, integration.use"),
+        (
+            Some("2"),
+            "provider.use, tool.use, experimental.tool.auto, experimental.permission.save, \
+             integration.connect, integration.use, mcp.use, skill.use, plugin.use, websearch.use",
+        ),
+        (
+            Some("2.3"),
+            "provider.use, tool.use, integration.connect, integration.use, mcp.use, skill.use, \
+             plugin.use, websearch.use",
+        ),
+        (
+            Some("2.2"),
+            "provider.use, tool.use, integration.connect, integration.use, mcp.use, skill.use, \
+             plugin.use, websearch.use",
+        ),
+        (Some("2.1"), "provider.use, tool.use, integration.use"),
+    ] {
+        let found = pol_001(version, "policies", "provider.uze", "openai");
+        assert_eq!(found.len(), 1, "{version:?}: {found:?}");
+        assert!(
+            found[0]
+                .message
+                .contains(&format!("is not one of {listed})")),
+            "{version:?}: {}",
+            found[0].message
+        );
+    }
+
+    // The experimental actions take the tool.use resource form; websearch.use
+    // takes a bare provider ID.
+    for (action, resource, shaped) in [
+        ("experimental.tool.auto", "shell", false),
+        ("experimental.permission.save", "shell", false),
+        ("experimental.tool.auto", "shell:*", true),
+        ("experimental.permission.save", "*", true),
+        ("websearch.use", "exa", true),
+    ] {
+        let found = pol_001(None, "policies", action, resource);
+        assert_eq!(found.is_empty(), shaped, "{action}/{resource}: {found:?}");
+        assert!(
+            found
+                .iter()
+                .all(|d| d.level == agnix_core::DiagnosticLevel::Warning),
+            "{action}/{resource}: {found:?}"
+        );
+    }
+}
+
+#[test]
 fn claude_21314_accepts_write_boundary_and_monitor_hook_conditions() {
     let content = r#"{"permissions":{"blockWritesOutsideWorkingDirectories":true},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"echo check","if":"Monitor(tail *)"}]}]}}"#;
     let diagnostics = validate_content(

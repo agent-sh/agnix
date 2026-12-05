@@ -8,7 +8,9 @@
 //!   OC-TOOL-001.
 //! - Files in the legacy singular directories (`agent/`, `command/`,
 //!   `mode/`, `modes/`, `tool/`, `plugin/`, `skill/`): OC-DEP-008.
-//! - AGENTS.md and CLAUDE.md in OpenCode projects: OC-AGM-002, OC-AGM-003.
+//! - AGENTS.md in OpenCode projects: OC-AGM-002. CLAUDE.md without an
+//!   AGENTS.md beside it, when the pin names only OpenCode 2 releases before
+//!   2.3.1: OC-AGM-003 (2.3.1 and later read it, as OpenCode 1 does).
 //! - Skills: OC-SK-002 (the same skill ID in two discovery sources).
 
 use crate::{
@@ -17,10 +19,12 @@ use crate::{
     parsers::frontmatter::{FrontmatterParts, check_yaml_depth, split_frontmatter},
     rules::opencode_common::{
         AgentSource, Node, Out, Val, agent_needs_description, check_agent, check_command_entry,
-        find_opencode_project, from_yaml, opencode_global_dir, shell_blocks_with_arguments,
+        find_opencode_project, from_yaml, is_user_or_system_dir, opencode_global_dir,
+        shell_blocks_with_arguments,
     },
     rules::opencode_version::{
-        OpenCodeLine, OpenCodeLines, lines_for, pinned_line, pinned_version,
+        OpenCodeLine, OpenCodeLines, lines_for, pinned_before, pinned_line, pinned_text,
+        pinned_version,
     },
     rules::{Validator, ValidatorMetadata},
 };
@@ -524,6 +528,18 @@ const SECRET_PREFIXES: &[&str] = &[
     "github_pat_",
 ];
 
+/// The pin as written when every release it can name is an OpenCode 2
+/// release that reads AGENTS.md only. OpenCode 2.3.1 restored the OpenCode 1
+/// fallback ("OpenCode again reads `CLAUDE.md` in any directory that has no
+/// `AGENTS.md`"), so the current release of either line reads the file.
+/// `2.0`, `2.1` and `2.2` qualify like a full version below 2.3.1; `2.3`
+/// (2.3.1 is on that line) and a bare `2` do not.
+fn pin_ignoring_claude_md(config: &LintConfig) -> Option<&str> {
+    (pinned_line(config) == Some(OpenCodeLine::V2) && pinned_before(config, (2, 3, 1)))
+        .then(|| pinned_text(config))
+        .flatten()
+}
+
 pub struct OpenCodeInstructionValidator;
 
 impl Validator for OpenCodeInstructionValidator {
@@ -553,14 +569,9 @@ impl Validator for OpenCodeInstructionValidator {
         }
         let dir = path.parent().unwrap_or(Path::new(""));
         let global = opencode_global_dir().is_some_and(|global| dir == global);
-        let project = if global {
-            Some((dir.to_path_buf(), lines_for(config, false)))
-        } else {
-            find_opencode_project(dir, config)
-        };
-        let Some((_, lines)) = project else {
+        if !global && find_opencode_project(dir, config).is_none() {
             return out.diags;
-        };
+        }
         if file_name == "AGENTS.md" {
             // CDX-AG-002 reports the first secret line of every AGENTS.md
             // (Codex reads it too); that line is not reported a second time.
@@ -585,22 +596,21 @@ impl Validator for OpenCodeInstructionValidator {
                     );
                 }
             }
-        } else if !config.fs().exists(&dir.join("AGENTS.md")) && !lines.v1_only() {
-            if lines.v2_only() {
-                out.warn(
-                    "OC-AGM-003",
-                    (1, 1),
-                    t!("rules.oc_agm_003.message"),
-                    t!("rules.oc_agm_003.suggestion"),
-                );
-            } else {
-                out.info(
-                    "OC-AGM-003",
-                    (1, 1),
-                    t!("rules.oc_agm_003.both_lines"),
-                    t!("rules.oc_agm_003.suggestion"),
-                );
-            }
+        } else if !global
+            && !is_user_or_system_dir(dir)
+            && let Some(version) = pin_ignoring_claude_md(config)
+            && !config.fs().exists(&dir.join("AGENTS.md"))
+        {
+            // Not in the global or a system config directory: the global
+            // loader reads AGENTS.md there and, from 2.3.1, ~/.claude/CLAUDE.md.
+            // A CLAUDE.md in that directory is no global instruction file on
+            // any release, so upgrading would not make OpenCode read it.
+            out.warn(
+                "OC-AGM-003",
+                (1, 1),
+                t!("rules.oc_agm_003.message", version = version),
+                t!("rules.oc_agm_003.suggestion"),
+            );
         }
         out.diags
     }
@@ -820,10 +830,11 @@ mod tests {
         fs.add_dir("/p/.opencode");
         fs.add_file("/p/CLAUDE.md", "# Rules");
         let config = config_with(fs);
+        // The current release of either line reads a CLAUDE.md that has no
+        // AGENTS.md beside it, so an unpinned project is not reported.
         let claude =
             OpenCodeInstructionValidator.validate(Path::new("/p/CLAUDE.md"), "# Rules", &config);
-        assert_eq!(rules(&claude), ["OC-AGM-003"]);
-        assert_eq!(claude[0].level, crate::diagnostics::DiagnosticLevel::Info);
+        assert!(claude.is_empty(), "{claude:?}");
         // With only OpenCode selected, CDX-AG-002 does not run and OC-AGM-002
         // reports the secret. (Unscoped, CDX-AG-002 owns that line; see
         // `oc_agm_002_skips_the_line_cdx_ag_002_reports`.)
@@ -869,20 +880,98 @@ mod tests {
         assert_eq!(rules(&agents), ["OC-AGM-002", "OC-AGM-002"]);
     }
 
+    /// OpenCode 2.3.1 restored the CLAUDE.md fallback, so OC-AGM-003 needs a
+    /// pin that names only OpenCode 2 releases below 2.3.1.
     #[test]
-    fn claude_md_is_a_warning_when_the_project_targets_opencode_2() {
+    fn claude_md_is_reported_only_for_an_opencode_2_pin_before_2_3_1() {
         let fs = MockFileSystem::new();
         fs.add_dir("/p");
         fs.add_file("/p/opencode.json", "{\"permissions\": []}");
         fs.add_file("/p/CLAUDE.md", "# Rules");
+        fs.add_dir("/q");
+        fs.add_file("/q/opencode.json", "{\"permissions\": []}");
+        fs.add_file("/q/CLAUDE.md", "# Rules");
+        fs.add_file("/q/AGENTS.md", "# Rules");
         let config = config_with(fs);
-        let diagnostics =
-            OpenCodeInstructionValidator.validate(Path::new("/p/CLAUDE.md"), "# Rules", &config);
-        assert_eq!(diagnostics.len(), 1);
-        assert_eq!(
-            diagnostics[0].level,
-            crate::diagnostics::DiagnosticLevel::Warning
+        let check = |version: Option<&str>, path: &str| {
+            let mut config = config.clone();
+            config.tool_versions_mut().opencode = version.map(str::to_string);
+            OpenCodeInstructionValidator.validate(Path::new(path), "# Rules", &config)
+        };
+        // Full versions, and the major.minor lines that ended before 2.3.1.
+        for version in [
+            "2.0.0",
+            "2.2.7",
+            "2.3.0",
+            "v2.3.0",
+            "2.3.1-beta.1",
+            "2.0",
+            "2.1",
+            "2.2",
+            "v2.2",
+        ] {
+            let diagnostics = check(Some(version), "/p/CLAUDE.md");
+            assert_eq!(rules(&diagnostics), ["OC-AGM-003"], "{version}");
+            assert_eq!(
+                diagnostics[0].level,
+                crate::diagnostics::DiagnosticLevel::Warning,
+                "{version}"
+            );
+            // The message names the pin as written.
+            let named = format!("OpenCode {} reads", version.trim_start_matches('v'));
+            assert!(
+                diagnostics[0].message.starts_with(&named),
+                "{version}: {}",
+                diagnostics[0].message
+            );
+        }
+        // Unpinned (also with native OpenCode 2 config), a bare major, the 2.3
+        // line (2.3.1 and 2.3.2 read the file), 2.3.1 or later, and OpenCode 1.
+        for version in [
+            None,
+            Some("2"),
+            Some("2.3"),
+            Some("2.4"),
+            Some("2.3.1"),
+            Some("2.4.5"),
+            Some("3"),
+            Some("1"),
+            Some("1.19"),
+            Some("1.19.6"),
+        ] {
+            let diagnostics = check(version, "/p/CLAUDE.md");
+            assert!(diagnostics.is_empty(), "{version:?}: {diagnostics:?}");
+        }
+        // An AGENTS.md beside it wins on every release.
+        assert!(check(Some("2.3.0"), "/q/CLAUDE.md").is_empty());
+    }
+
+    /// The global loader reads `AGENTS.md` in the global config directory
+    /// and, from 2.3.1, `~/.claude/CLAUDE.md`. A CLAUDE.md in the global
+    /// config directory is no global instruction file on any release, so the
+    /// "ignored before 2.3.1" finding does not apply there.
+    #[test]
+    fn claude_md_in_the_global_config_directory_is_not_reported() {
+        let Some(global) = opencode_global_dir() else {
+            return;
+        };
+        let fs = MockFileSystem::new();
+        fs.add_dir(&global);
+        fs.add_file(global.join("opencode.json"), "{}");
+        fs.add_file(global.join("CLAUDE.md"), "# Rules");
+        let mut config = config_with(fs);
+        config.tool_versions_mut().opencode = Some("2.3.0".to_string());
+        let claude =
+            OpenCodeInstructionValidator.validate(&global.join("CLAUDE.md"), "# Rules", &config);
+        assert!(claude.is_empty(), "{claude:?}");
+        // The directory is still checked as an OpenCode location.
+        config.set_tools(vec!["opencode".to_string()]);
+        let agents = OpenCodeInstructionValidator.validate(
+            &global.join("AGENTS.md"),
+            "token: ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+            &config,
         );
+        assert_eq!(rules(&agents), ["OC-AGM-002"]);
     }
 
     #[test]

@@ -13,7 +13,7 @@ keywords: ["OC-POL-001", "invalid policy statement", "opencode", "validation", "
 - **Category**: `OpenCode`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-30`
+- **Verified On**: `2026-12-05`
 
 ## Applicability
 
@@ -27,6 +27,8 @@ keywords: ["OC-POL-001", "invalid policy statement", "opencode", "validation", "
 - https://opencode.ai/config.json
 - https://opencode.ai/docs/config/
 - https://github.com/anomalyco/opencode/blob/v2.2.3/packages/schema/src/config/policy.ts
+- https://github.com/anomalyco/opencode/blob/v2.4.4/packages/schema/src/config/policy.ts
+- https://opencode.ai/docs/enterprise/
 
 ## Test Coverage Metadata
 
