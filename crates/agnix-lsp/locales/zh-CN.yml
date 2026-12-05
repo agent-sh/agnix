@@ -610,6 +610,12 @@ rules:
   cur_008:
     message: alwaysApply 必须是布尔值（true/false），而不是带引号的字符串
     suggestion: '使用 alwaysApply: true 或 alwaysApply: false，不要加引号。YAML 将引号值解析为字符串。'
+  cur_026:
+    message: "项目的 .cursor/cli.json 中不允许出现 '%{key}'：Cursor CLI 在该文件中只接受 'permissions'，遇到其他任何键都会报 'Invalid project config' 并停止运行"
+    suggestion: "项目文件中只保留 'permissions'；CLI 设置应写入 Cursor 配置目录（CURSOR_CONFIG_DIR，其次 $XDG_CONFIG_HOME/cursor，最后 ~/.cursor）中的 cli-config.json"
+  cur_027:
+    key_case: "permissions.json 的键 '%{key}' 在参考文档中写作 '%{canonical}'；Cursor CLI 匹配该键时不区分大小写，而编辑器的设置加载器要求拼写完全一致"
+    key_case_suggestion: "请将该键写为 '%{canonical}'"
   cln_001:
     message_empty: Cline 规则文件为空
     message_no_content: Cline 规则文件在 frontmatter 之后没有内容

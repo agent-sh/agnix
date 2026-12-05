@@ -1,12 +1,15 @@
 //! Cursor CLI configuration and allowlists: CUR-025 (broad allow entries),
-//! CUR-026 (CLI settings that have no effect in a project file), CUR-027
+//! CUR-026 (keys other than `permissions` in a project file), CUR-027
 //! (ignored permissions.json entries) and CUR-039 (invalid CLI config).
 //!
-//! The Cursor CLI reads `~/.cursor/cli-config.json` (global) and
-//! `<project>/.cursor/cli.json` ("Only permissions can be configured at the
-//! project level"), in "Pure JSON format (no comments)". The editor and CLI
-//! allowlists live in `permissions.json` (`~/.cursor/permissions.json` and
-//! `<workspace>/.cursor/permissions.json`, JSONC).
+//! The Cursor CLI reads `cli-config.json` from its config directory
+//! (`CURSOR_CONFIG_DIR`, else `$XDG_CONFIG_HOME/cursor`, else `~/.cursor`) and
+//! `.cursor/cli.json` from every directory between the git root and the
+//! working directory ("Only permissions can be configured at the project
+//! level"), in "Pure JSON format (no comments)". The allowlists live in
+//! `permissions.json` (JSONC): the editor reads `~/.cursor/permissions.json`
+//! and `<workspace>/.cursor/permissions.json`, the CLI reads only
+//! `permissions.json` in its config directory.
 
 use crate::{
     config::PerFileLintConfig,
@@ -21,29 +24,23 @@ use std::path::Path;
 /// `Write(...)`, `WebFetch(...)`, `Mcp(server:tool)`).
 const PERMISSION_TYPES: &[&str] = &["Shell", "Read", "Write", "WebFetch", "Mcp"];
 
-/// CLI settings that "must be set globally" (configuration reference,
-/// "Optional fields" and "Required fields" other than `version` and
-/// `permissions`).
-const GLOBAL_ONLY_KEYS: &[&str] = &[
-    "editor",
-    "channel",
-    "model",
-    "maxMode",
-    "hasChangedDefaultModel",
-    "notifications",
-    "hints",
-    "rewind",
-    "suggestNextPrompt",
-    "display",
+/// permissions.json top-level fields. The reference lists `mcpAllowlist`,
+/// `terminalAllowlist` and `autoRun` ("All fields are optional. Unknown keys
+/// are ignored."); the loaders also read `autoReview` (as
+/// `autoReview ?? autoRun`) and the editor's settings loader reads
+/// `approvalMode`.
+const PERMISSIONS_JSON_FIELDS: &[&str] = &[
+    "mcpAllowlist",
+    "terminalAllowlist",
+    "autoRun",
+    "autoReview",
     "approvalMode",
-    "sandbox",
-    "network",
-    "attribution",
 ];
 
-/// permissions.json top-level fields ("All fields are optional. Unknown keys
-/// are ignored.").
-const PERMISSIONS_JSON_FIELDS: &[&str] = &["mcpAllowlist", "terminalAllowlist", "autoRun"];
+/// Fields the CLI looks up with `key.toLowerCase()`. The editor's settings
+/// loader and the per-repo file reader use the exact names.
+const CASE_INSENSITIVE_FIELDS: &[&str] =
+    &["mcpAllowlist", "terminalAllowlist", "autoRun", "autoReview"];
 
 /// Validate `.cursor/cli.json` or `~/.cursor/cli-config.json`.
 pub(crate) fn validate_cli_config(
@@ -97,17 +94,18 @@ pub(crate) fn validate_cli_config(
         return cx.diagnostics;
     };
 
+    // The CLI checks a project file against a strict schema whose only key is
+    // `permissions` and stops with "Invalid project config at <path>: schema
+    // validation failed" for any other key, `version` included.
     if project && cx.enabled("CUR-026") {
-        for member in members {
-            if GLOBAL_ONLY_KEYS.contains(&member.key.as_str()) {
-                cx.push(
-                    DiagnosticLevel::Warning,
-                    "CUR-026",
-                    key_span(member),
-                    t!("rules.cur_026.message", key = member.key.as_str()),
-                    t!("rules.cur_026.suggestion", key = member.key.as_str()),
-                );
-            }
+        for member in members.iter().filter(|member| member.key != "permissions") {
+            cx.push(
+                DiagnosticLevel::Error,
+                "CUR-026",
+                key_span(member),
+                t!("rules.cur_026.message", key = member.key.as_str()),
+                t!("rules.cur_026.suggestion"),
+            );
         }
     }
 
@@ -260,10 +258,34 @@ pub(crate) fn validate_permissions_json(
     };
 
     for member in members {
-        let key = member.key.as_str();
-        if !PERMISSIONS_JSON_FIELDS.contains(&key) {
+        let written = member.key.as_str();
+        // `field` is the name the loaders know the key by.
+        let field = if PERMISSIONS_JSON_FIELDS.contains(&written) {
+            written
+        } else if let Some(canonical) = CASE_INSENSITIVE_FIELDS
+            .iter()
+            .copied()
+            .find(|field| field.eq_ignore_ascii_case(written))
+        {
+            // Read by the CLI, not by the editor's settings loader: a note,
+            // and the entries are still checked.
             if cx.enabled("CUR-027") {
-                let suggestion = match closest_name(key, PERMISSIONS_JSON_FIELDS) {
+                cx.push(
+                    DiagnosticLevel::Info,
+                    "CUR-027",
+                    key_span(member),
+                    t!(
+                        "rules.cur_027.key_case",
+                        key = written,
+                        canonical = canonical
+                    ),
+                    t!("rules.cur_027.key_case_suggestion", canonical = canonical),
+                );
+            }
+            canonical
+        } else {
+            if cx.enabled("CUR-027") {
+                let suggestion = match closest_name(written, PERMISSIONS_JSON_FIELDS) {
                     Some(close) => t!("rules.cur_027.unknown_key_suggestion", key = close),
                     None => t!("rules.cur_027.unknown_key_suggestion_none"),
                 };
@@ -271,15 +293,16 @@ pub(crate) fn validate_permissions_json(
                     DiagnosticLevel::Warning,
                     "CUR-027",
                     key_span(member),
-                    t!("rules.cur_027.unknown_key", key = key),
+                    t!("rules.cur_027.unknown_key", key = written),
                     suggestion,
                 );
             }
             continue;
-        }
-        if key == "autoRun" {
+        };
+        if !matches!(field, "mcpAllowlist" | "terminalAllowlist") {
             continue;
         }
+        let key = written;
         let Some(entries) = member.value.value.as_array() else {
             if cx.enabled("CUR-027") {
                 cx.push(
@@ -313,7 +336,7 @@ pub(crate) fn validate_permissions_json(
                 }
                 continue;
             };
-            if key != "mcpAllowlist" {
+            if field != "mcpAllowlist" {
                 continue;
             }
             // "Entries that do not contain a `:` are ignored."
@@ -390,7 +413,7 @@ mod tests {
   }
 }"#;
         assert!(validate("/home/u/.cursor/cli-config.json", global).is_empty());
-        let project = r#"{ "version": 1, "permissions": { "allow": ["Shell(git)"], "deny": [] } }"#;
+        let project = r#"{ "permissions": { "allow": ["Shell(git)"], "deny": [] } }"#;
         assert!(validate(".cursor/cli.json", project).is_empty());
     }
 
@@ -410,14 +433,46 @@ mod tests {
     }
 
     #[test]
-    fn cur_026_global_settings_in_project_file() {
-        let content = "{\n  \"version\": 1,\n  \"editor\": { \"vimMode\": true },\n  \"approvalMode\": \"unrestricted\",\n  \"permissions\": { \"allow\": [] }\n}";
+    fn cur_026_project_file_holds_only_permissions() {
+        // A CLI setting, a setting the 2026-10 reference did not list, the
+        // version and a key that is no setting at all: the strict project
+        // schema refuses each of them.
+        let content = "{\n  \"version\": 1,\n  \"editor\": { \"vimMode\": true },\n  \"statusLine\": {},\n  \"notes\": \"shared\",\n  \"permissions\": { \"allow\": [], \"deny\": [] }\n}";
         let diagnostics = validate(".cursor/cli.json", content);
         let cur_026 = rule(&diagnostics, "CUR-026");
-        assert_eq!(cur_026.len(), 2);
-        assert_eq!(cur_026[0].line, 3);
+        assert_eq!(cur_026.len(), 4, "{cur_026:#?}");
+        assert!(cur_026.iter().all(|d| d.level == DiagnosticLevel::Error));
+        let mut lines: Vec<_> = cur_026.iter().map(|d| d.line).collect();
+        lines.sort_unstable();
+        assert_eq!(lines, [2, 3, 4, 5]);
+        assert!(cur_026.iter().any(|d| d.message.contains("'version'")));
+        assert!(
+            cur_026
+                .iter()
+                .all(|d| d.suggestion.as_deref().unwrap().contains("cli-config.json"))
+        );
         // The same keys are fine in the global file.
-        assert!(validate("/home/u/.cursor/cli-config.json", content).is_empty());
+        assert!(
+            rule(
+                &validate("/home/u/.cursor/cli-config.json", content),
+                "CUR-026"
+            )
+            .is_empty()
+        );
+
+        // Nearest valid project files: permissions alone, and an empty object.
+        for valid in [
+            r#"{ "permissions": { "allow": ["Shell(git)"], "deny": [] } }"#,
+            "{}",
+        ] {
+            assert!(validate(".cursor/cli.json", valid).is_empty(), "{valid}");
+        }
+        // The schema key is matched exactly.
+        let other_case = r#"{ "Permissions": { "allow": [], "deny": [] } }"#;
+        assert_eq!(
+            rule(&validate(".cursor/cli.json", other_case), "CUR-026").len(),
+            1
+        );
     }
 
     #[test]
@@ -444,10 +499,11 @@ mod tests {
 
     #[test]
     fn cur_027_ignored_permissions_entries() {
-        let content = "{\n  // shared allowlist\n  \"mcpAllowlist\": [\"github:*\", \"linear\", 7],\n  \"terminalAllowlist\": [\"git\", \"npm\",],\n  \"mcpAllowList\": [\"x:y\"],\n  \"autoRun\": { \"allow_instructions\": [\"Reads are fine.\"] }\n}";
+        let content = "{\n  // shared allowlist\n  \"mcpAllowlist\": [\"github:*\", \"linear\", 7],\n  \"terminalAllowlist\": [\"git\", \"npm\",],\n  \"mcpAllowlst\": [\"x:y\"],\n  \"autoRun\": { \"allow_instructions\": [\"Reads are fine.\"] }\n}";
         let diagnostics = validate(".cursor/permissions.json", content);
         let cur_027 = rule(&diagnostics, "CUR-027");
         assert_eq!(cur_027.len(), 3, "{cur_027:#?}");
+        assert!(cur_027.iter().all(|d| d.level == DiagnosticLevel::Warning));
         assert!(cur_027.iter().all(|d| d.line == 3 || d.line == 5));
         let typo = cur_027.iter().find(|d| d.line == 5).unwrap();
         assert!(typo.suggestion.as_deref().unwrap().contains("mcpAllowlist"));
@@ -459,5 +515,65 @@ mod tests {
             .len(),
             1
         );
+    }
+
+    #[test]
+    fn cur_027_keys_the_loaders_read() {
+        // Every loader reads autoReview before autoRun, and the editor's
+        // settings loader reads approvalMode.
+        let accepted = r#"{
+  "mcpAllowlist": ["github:*"],
+  "terminalAllowlist": ["git"],
+  "autoReview": { "allow_instructions": ["Reads are fine."], "block_instructions": [] },
+  "autoRun": { "allow_instructions": [] },
+  "approvalMode": "allowlist"
+}"#;
+        assert!(validate(".cursor/permissions.json", accepted).is_empty());
+        assert!(validate("/home/u/.cursor/permissions.json", accepted).is_empty());
+
+        // The CLI ignores letter case in four keys and the editor's settings
+        // loader does not: a note, and the entries are still checked.
+        let cased = "{\n  \"mcpallowlist\": [\"github\"],\n  \"TerminalAllowList\": [\"git\"],\n  \"AutoReview\": {},\n  \"autorun\": {}\n}";
+        let diagnostics = validate(".cursor/permissions.json", cased);
+        let cur_027 = rule(&diagnostics, "CUR-027");
+        let notes: Vec<_> = cur_027
+            .iter()
+            .filter(|d| d.level == DiagnosticLevel::Info)
+            .collect();
+        assert_eq!(notes.len(), 4, "{cur_027:#?}");
+        let note = notes.iter().find(|d| d.line == 2).unwrap();
+        assert!(note.message.contains("'mcpallowlist'"));
+        assert!(
+            note.suggestion
+                .as_deref()
+                .unwrap()
+                .contains("'mcpAllowlist'")
+        );
+        let warnings: Vec<_> = cur_027
+            .iter()
+            .filter(|d| d.level == DiagnosticLevel::Warning)
+            .collect();
+        assert_eq!(warnings.len(), 1, "{cur_027:#?}");
+        assert_eq!(warnings[0].line, 2);
+        assert!(warnings[0].message.contains("'github'"));
+
+        // Keys no loader reads are still reported: a name that is not a
+        // field, approvalMode in another case (only the exact name is read)
+        // and a misspelled autoReview.
+        let unknown = "{\n  \"allowlist\": [\"git\"],\n  \"approvalmode\": \"allowlist\",\n  \"autoRevew\": {}\n}";
+        let diagnostics = validate(".cursor/permissions.json", unknown);
+        let cur_027 = rule(&diagnostics, "CUR-027");
+        assert_eq!(cur_027.len(), 3, "{cur_027:#?}");
+        assert!(cur_027.iter().all(|d| d.level == DiagnosticLevel::Warning));
+        let suggestion = |line: usize| {
+            cur_027
+                .iter()
+                .find(|d| d.line == line)
+                .and_then(|d| d.suggestion.clone())
+                .unwrap()
+        };
+        assert!(suggestion(3).contains("'approvalMode'"));
+        assert!(suggestion(4).contains("'autoReview'"));
+        assert!(!suggestion(2).contains("Did you mean"));
     }
 }

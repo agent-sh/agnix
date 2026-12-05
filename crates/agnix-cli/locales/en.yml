@@ -1345,8 +1345,8 @@ rules:
     suggestion: "Allow specific domains, MCP servers or tools instead"
     all_mcp_tools: "mcpAllowlist entry '*:*' lets every MCP tool run without approval; Cursor notes allowlists are not a security boundary"
   cur_026:
-    message: "'%{key}' has no effect in a project .cursor/cli.json: only permissions can be configured at the project level"
-    suggestion: "Move '%{key}' to ~/.cursor/cli-config.json"
+    message: "'%{key}' is not allowed in a project .cursor/cli.json: the Cursor CLI accepts only 'permissions' there and stops with 'Invalid project config' for any other key"
+    suggestion: "Keep only 'permissions' in the project file; CLI settings go in cli-config.json in the Cursor config directory (CURSOR_CONFIG_DIR, else $XDG_CONFIG_HOME/cursor, else ~/.cursor)"
   cur_027:
     parse_error: "permissions.json cannot be parsed (%{error}); Cursor then falls back to the IDE allowlists"
     parse_error_suggestion: Fix the JSON (comments are allowed)
@@ -1354,6 +1354,8 @@ rules:
     unknown_key: "Unknown permissions.json key '%{key}'; Cursor ignores unknown keys"
     unknown_key_suggestion: "Did you mean '%{key}'?"
     unknown_key_suggestion_none: "Use mcpAllowlist, terminalAllowlist or autoRun"
+    key_case: "permissions.json key '%{key}' is spelled '%{canonical}' in the reference; the Cursor CLI matches it without regard to letter case, the editor's settings loader needs the exact spelling"
+    key_case_suggestion: "Write the key as '%{canonical}'"
     not_array: "'%{key}' must be an array of strings (found %{got}); Cursor ignores it"
     not_array_suggestion: Use an array of strings
     non_string: "Non-string entry in '%{key}' (%{got}); Cursor silently drops it"

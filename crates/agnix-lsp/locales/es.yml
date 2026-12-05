@@ -624,6 +624,12 @@ rules:
   cur_008:
     message: alwaysApply debe ser un booleano (true/false), no una cadena entre comillas
     suggestion: 'Usa alwaysApply: true o alwaysApply: false sin comillas. YAML interpreta valores entre comillas como cadenas.'
+  cur_026:
+    message: "'%{key}' no está permitido en un .cursor/cli.json de proyecto: la CLI de Cursor solo acepta 'permissions' ahí y se detiene con 'Invalid project config' ante cualquier otra clave"
+    suggestion: "Deja solo 'permissions' en el archivo del proyecto; los ajustes de la CLI van en cli-config.json, dentro del directorio de configuración de Cursor (CURSOR_CONFIG_DIR, si no $XDG_CONFIG_HOME/cursor, si no ~/.cursor)"
+  cur_027:
+    key_case: "La clave '%{key}' de permissions.json se escribe '%{canonical}' en la referencia; la CLI de Cursor la reconoce sin distinguir mayúsculas de minúsculas, el cargador de ajustes del editor exige la grafía exacta"
+    key_case_suggestion: "Escribe la clave como '%{canonical}'"
   cln_001:
     message_empty: El archivo de reglas de Cline esta vacio
     message_no_content: El archivo de reglas de Cline no tiene contenido despues del frontmatter
