@@ -96,3 +96,7 @@ The 1.5.21 and 1.5.22 `PostToolUse` changes affect the payload exchanged when a 
 | `cargo test -p agnix-cli --test rule_parity` | - | 21 passed, 0 failed |
 
 `node scripts/sync-rule-bookkeeping.js --check` passed after regeneration. The rule count is unchanged (no rule added or removed), so AGENTS.md is untouched.
+
+## Correction (2026-12-05)
+
+The constraint-level comparison in the antigravity-settings finding removed "titles" from both sides, which also removed the `title` setting and `$defs/title` from the live schema. With names kept, the live schema (the same sentinel hash, `11a23052cc00`) has `properties.title` and `$defs.title`, which the vendored bundle lacked. The three raw differences against the October 25 capture stand. The bundle and `sources.json` were corrected in the [December 5 review](2026-12-05-release-triage.md).

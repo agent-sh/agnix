@@ -86,3 +86,7 @@ exactly. Full current-contract-to-validator comparison (per source):
 `rules.json` `verified_on` advances to 2026-11-22 for CC-AG-019,
 MCP-012, MCP-018, MCP-021 and CC-PL-004. MCP spec revision in
 `SpecRevisions` is unchanged (2026-07-28 is still latest).
+
+## Correction (2026-12-05)
+
+The removal of the `title` setting described above is not confirmed upstream, and the bundle should not have dropped it. The 2026-10-25 Wayback capture and the live schema of 2026-12-05 (sha256 `d7dc7367...`, sentinel hash `11a23052cc00`) both carry `properties.title` and `$defs.title`, and the settings page documents `statusLine` and `title` together. A derivation that keeps names under `properties` and `$defs` reproduces this day's bundle plus exactly those two blocks, so the refresh removed the setting together with the `title` annotations. The response fetched on 2026-11-22 (sha256 `0d88365f...`) is not archived, so a short-lived upstream removal cannot be excluded. From 2026-11-22 until the 2026-12-05 fix an invalid `title` object produced no AGY-CFG-002. See the [December 5 review](2026-12-05-release-triage.md).
