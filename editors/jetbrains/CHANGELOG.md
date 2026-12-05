@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-06
+
+### Changed
+
+- The plugin downloads agnix-lsp 0.64.0, which has 22 new rules. In this plugin they show on the files it already opens for the server, such as Pi `mcp.json` (PI-MCP-006, PI-MCP-007), Grok hook files (GRK-HK-004) and Claude Code `plugin.json` (CC-PL-024). `REVIEW.md`, `REVIEW_RULES.yaml` and Grok workflow files are not opened for the server yet.
+
+### Fixed
+
+- A Cursor `.mdc` rule saved with a UTF-8 BOM is no longer reported as missing its frontmatter.
+
 ## [0.63.1] - 2026-12-05
 
 ### Changed

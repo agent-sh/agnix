@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-06
+
+22 new rules bring the catalog to 786. They come from the December 5 release review: Claude Code Review instructions (`REVIEW.md`), the Kiro Reviewer preview (`REVIEW.md` and `REVIEW_RULES.yaml`), Grok Build workflows and a Grok hook rule, plugin and settings checks for Claude Code, single rules for Codex and OpenCode, and two for Pi. The Cursor CLI rules follow the CLI that cursor.com/install distributed on 2026-12-05.
+
 ### Added
 - Claude Code Review instructions: `REVIEW.md` at the repository root and in
   subdirectories is checked against what the managed Code Review service does,
@@ -137,8 +141,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the config directory as the CLI resolves it: `CURSOR_CONFIG_DIR`, else
   `$XDG_CONFIG_HOME/cursor`, else `~/.cursor`.
 - `knowledge-base/rules.json` evidence can carry an optional `binary_probes`
-  block (build, artifact, sha256, quoted lines); the four Cursor CLI rules use
-  it.
+  block (build, artifact, sha256, quoted lines); the four Cursor CLI rules and
+  the four Grok workflow rules use it.
 - Release watcher: GitHub Copilot is tracked through stable `microsoft/vscode`
   releases, by the first tag of each release (`X.Y.0`, or the bare `X.Y` that
   1.110 used), so recovery builds do not open a second issue. The earlier
