@@ -20,6 +20,12 @@
 //! `when_to_use` "at most 2048 bytes", "At most 64 phases, with unique
 //! titles", and "Each value is one line and can't contain `*/`". The loader's
 //! own messages in that binary name the same refusals.
+//!
+//! Levels follow the source. What the public page states is an error. What
+//! only the bundled guide and the loader messages of the 2.0.13 binary state
+//! (the exact shape of the comment, the byte-order mark, a line with no
+//! colon, the byte limits, the 64-phase cap, and that a repeated phase title
+//! is refused) is a warning until a public page states it.
 
 use crate::{
     config::PerFileLintConfig,
@@ -27,6 +33,7 @@ use crate::{
     rules::config_json::JsonCx,
 };
 use rust_i18n::t;
+use std::collections::HashSet;
 use std::path::Path;
 
 /// The public changelog introduces JavaScript workflows with Grok Build
@@ -49,9 +56,24 @@ fn is_workflow_name(name: &str) -> bool {
         })
 }
 
+/// A refusal the public workflows page states.
 fn error(cx: &mut JsonCx<'_>, rule: &str, line: usize, message: &str, suggestion: &str) {
     if cx.enabled(rule) {
         cx.push_at(DiagnosticLevel::Error, rule, (line, 1), message, suggestion);
+    }
+}
+
+/// A refusal read only in the 2.0.13 binary (its bundled guide and its loader
+/// messages): a warning until a public page states it.
+fn probe_only(cx: &mut JsonCx<'_>, rule: &str, line: usize, message: &str, suggestion: &str) {
+    if cx.enabled(rule) {
+        cx.push_at(
+            DiagnosticLevel::Warning,
+            rule,
+            (line, 1),
+            message,
+            suggestion,
+        );
     }
 }
 
@@ -89,16 +111,21 @@ type FrontMatter<'a> = (usize, Vec<(usize, &'a str)>);
 /// file.
 fn front_matter<'a>(cx: &mut JsonCx<'_>, content: &'a str) -> Option<FrontMatter<'a>> {
     const RULE: &str = "GRK-WF-001";
-    if content.starts_with('\u{FEFF}') {
-        error(
-            cx,
-            RULE,
-            1,
-            t!("rules.grk_wf_001.bom").as_ref(),
-            t!("rules.grk_wf_001.bom_suggestion").as_ref(),
-        );
-        return None;
-    }
+    // Probe only ("no byte-order mark before it"). The mark sits on line 1,
+    // so the rest of the file is still checked against the public page.
+    let content = match content.strip_prefix('\u{FEFF}') {
+        Some(rest) => {
+            probe_only(
+                cx,
+                RULE,
+                1,
+                t!("rules.grk_wf_001.bom").as_ref(),
+                t!("rules.grk_wf_001.bom_suggestion").as_ref(),
+            );
+            rest
+        }
+        None => content,
+    };
     let mut lines = content
         .split('\n')
         .map(|line| line.strip_suffix('\r').unwrap_or(line))
@@ -121,12 +148,23 @@ fn front_matter<'a>(cx: &mut JsonCx<'_>, content: &'a str) -> Option<FrontMatter
     };
     if opening != "/**" {
         if opening.trim_start().starts_with("/**") {
-            error(
+            // Probe only: "The first line is exactly `/**`".
+            probe_only(
                 cx,
                 RULE,
                 opening_line,
                 t!("rules.grk_wf_001.first_line").as_ref(),
                 t!("rules.grk_wf_001.first_line_suggestion").as_ref(),
+            );
+        } else if opening.starts_with("#!") {
+            // Probe only: the public page allows "a `#!` line" before the
+            // comment, the bundled guide "a `#!` first line".
+            probe_only(
+                cx,
+                RULE,
+                opening_line,
+                t!("rules.grk_wf_001.shebang_line").as_ref(),
+                t!("rules.grk_wf_001.shebang_line_suggestion").as_ref(),
             );
         } else {
             error(
@@ -140,7 +178,8 @@ fn front_matter<'a>(cx: &mut JsonCx<'_>, content: &'a str) -> Option<FrontMatter
         return None;
     }
 
-    // The comment body, up to the bare ` */` line.
+    // The comment body, up to the bare ` */` line. The shape of the comment
+    // (the ` *` prefix, the bare close, the two `---` lines) is probe only.
     let mut body = Vec::new();
     let mut closed = false;
     for (number, line) in lines {
@@ -149,7 +188,7 @@ fn front_matter<'a>(cx: &mut JsonCx<'_>, content: &'a str) -> Option<FrontMatter
             break;
         }
         if line.contains("*/") {
-            error(
+            probe_only(
                 cx,
                 RULE,
                 number,
@@ -159,7 +198,7 @@ fn front_matter<'a>(cx: &mut JsonCx<'_>, content: &'a str) -> Option<FrontMatter
             return None;
         }
         let Some(text) = line.strip_prefix(" *") else {
-            error(
+            probe_only(
                 cx,
                 RULE,
                 number,
@@ -171,7 +210,7 @@ fn front_matter<'a>(cx: &mut JsonCx<'_>, content: &'a str) -> Option<FrontMatter
         body.push((number, text.trim()));
     }
     if !closed {
-        error(
+        probe_only(
             cx,
             RULE,
             opening_line,
@@ -190,7 +229,7 @@ fn front_matter<'a>(cx: &mut JsonCx<'_>, content: &'a str) -> Option<FrontMatter
         .filter(|(_, (_, text))| *text == "---")
         .map(|(index, _)| index);
     let (Some(first), Some(second)) = (delimiters.next(), delimiters.next()) else {
-        error(
+        probe_only(
             cx,
             RULE,
             opening_line,
@@ -217,12 +256,13 @@ fn entries<'a>(lines: &[(usize, &'a str)]) -> Vec<Entry<'a>> {
 }
 
 /// GRK-WF-002: "Any other key, or a key other than `phase` given twice,
-/// stops the file from loading".
+/// stops the file from loading". A line with no colon is probe only (the
+/// loader message "front-matter lines must be `key: value`").
 fn keys(cx: &mut JsonCx<'_>, lines: &[(usize, &str)]) {
     const RULE: &str = "GRK-WF-002";
     for (line, text) in lines {
         if !text.is_empty() && !text.contains(':') {
-            error(
+            probe_only(
                 cx,
                 RULE,
                 *line,
@@ -260,7 +300,7 @@ fn keys(cx: &mut JsonCx<'_>, lines: &[(usize, &str)]) {
 }
 
 /// GRK-WF-003: the required `name` and `description`, the name's form and
-/// file name, and the size limits.
+/// file name (public page), and the size limits (probe only).
 fn name_and_description(
     cx: &mut JsonCx<'_>,
     path: &Path,
@@ -311,7 +351,7 @@ fn name_and_description(
         if let Some(entry) = first(key)
             && entry.value.len() > max
         {
-            error(
+            probe_only(
                 cx,
                 RULE,
                 entry.line,
@@ -329,14 +369,17 @@ fn name_and_description(
 }
 
 /// GRK-WF-004: "Repeat the key once per phase, in order, with a different
-/// title each time", and at most 64 phases.
+/// title each time", and at most 64 phases. The public page asks for
+/// different titles without saying what a repeated one does; that it is
+/// refused, and the cap, are probe only.
 fn phases(cx: &mut JsonCx<'_>, lines: &[(usize, &str)]) {
     const RULE: &str = "GRK-WF-004";
     let phases: Vec<Entry<'_>> = entries(lines)
         .into_iter()
         .filter(|entry| entry.key == "phase")
         .collect();
-    let mut titles: Vec<&str> = Vec::new();
+    // A set: a file can hold tens of thousands of phase lines.
+    let mut titles: HashSet<&str> = HashSet::with_capacity(phases.len());
     for phase in &phases {
         // `<title> -- <detail>`; the detail is optional.
         let title = phase
@@ -347,25 +390,215 @@ fn phases(cx: &mut JsonCx<'_>, lines: &[(usize, &str)]) {
         if title.is_empty() {
             continue;
         }
-        if titles.contains(&title) {
-            error(
+        if !titles.insert(title) {
+            probe_only(
                 cx,
                 RULE,
                 phase.line,
                 t!("rules.grk_wf_004.duplicate_title", title = title).as_ref(),
                 t!("rules.grk_wf_004.duplicate_title_suggestion").as_ref(),
             );
-        } else {
-            titles.push(title);
         }
     }
     if phases.len() > MAX_PHASES {
-        error(
+        probe_only(
             cx,
             RULE,
             phases[MAX_PHASES].line,
             t!("rules.grk_wf_004.too_many", count = phases.len()).as_ref(),
             t!("rules.grk_wf_004.too_many_suggestion").as_ref(),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::config::LintConfig;
+    use crate::diagnostics::DiagnosticLevel::{self, Error, Warning};
+    use crate::rules::Validator;
+    use crate::rules::grok::GrokValidator;
+    use std::path::Path;
+    use std::time::{Duration, Instant};
+
+    const PATH: &str = ".grok/workflows/survey.js";
+    const HEAD: &str = " * name: survey\n * description: Survey a topic\n";
+
+    /// A workflow file whose front matter holds the given key lines.
+    fn with(front: &str) -> String {
+        format!("/**\n * ---\n{front} * ---\n */\nexport default async function survey() {{}}\n")
+    }
+
+    fn found(path: &str, content: &str) -> Vec<(String, DiagnosticLevel, usize)> {
+        GrokValidator
+            .validate(Path::new(path), content, &LintConfig::default())
+            .into_iter()
+            .map(|diagnostic| (diagnostic.rule, diagnostic.level, diagnostic.line))
+            .collect()
+    }
+
+    fn one(
+        rule: &str,
+        level: DiagnosticLevel,
+        line: usize,
+    ) -> Vec<(String, DiagnosticLevel, usize)> {
+        vec![(rule.to_string(), level, line)]
+    }
+
+    #[test]
+    fn what_the_public_page_states_is_an_error() {
+        let valid = with(HEAD);
+        assert!(found(PATH, &valid).is_empty());
+
+        // "an import or "use strict"; above it stops the file from loading",
+        // "Only blank lines and a #! line may come before it".
+        for content in [
+            format!("import fs from 'node:fs';\n{valid}"),
+            format!("\"use strict\";\n{valid}"),
+            format!("// @ts-check\n{valid}"),
+            "export default async function survey() {}\n".to_string(),
+        ] {
+            assert_eq!(
+                found(PATH, &content),
+                one("GRK-WF-001", Error, 1),
+                "{content:?}"
+            );
+        }
+        // "Any other key, or a key other than phase given twice, stops the
+        // file from loading".
+        for front in [
+            format!("{HEAD} * model: grok-build\n"),
+            format!("{HEAD} * description: Again\n"),
+        ] {
+            assert_eq!(
+                found(PATH, &with(&front)),
+                one("GRK-WF-002", Error, 5),
+                "{front:?}"
+            );
+        }
+        // name and description are "Required: Yes"; the name is "Lowercase
+        // letters and digits joined by single hyphens. It must match the
+        // file name without .js".
+        for (front, line) in [
+            (" * description: Survey a topic\n", 2),
+            (" * name: survey\n", 2),
+            (" * name: Survey\n * description: Survey a topic\n", 3),
+            (" * name: review\n * description: Survey a topic\n", 3),
+        ] {
+            assert_eq!(
+                found(PATH, &with(front)),
+                one("GRK-WF-003", Error, line),
+                "{front:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_only_the_binary_states_is_a_warning() {
+        let valid = with(HEAD);
+        // GRK-WF-001: the byte-order mark and the exact shape of the comment.
+        for (content, line) in [
+            (format!("\u{FEFF}{valid}"), 1),
+            (valid.replacen("/**", "/** survey", 1), 1),
+            (valid.replacen("/**", " /**", 1), 1),
+            // The public page allows "a #! line", the bundled guide "a #!
+            // first line".
+            (format!("\n#!/usr/bin/env node\n{valid}"), 2),
+            (valid.replacen(" * name: survey", "name: survey", 1), 3),
+            (valid.replacen(" */", " * closes here */", 1), 6),
+            (valid.replacen("Survey a topic", "Survey */ a topic", 1), 4),
+            (valid.replacen(" */\n", "", 1), 6),
+            (valid.replacen(" * ---\n", "", 1), 1),
+            (
+                "/**\n * Survey a topic.\n */\nexport default async function survey() {}\n"
+                    .to_string(),
+                1,
+            ),
+        ] {
+            assert_eq!(
+                found(PATH, &content),
+                one("GRK-WF-001", Warning, line),
+                "{content:?}"
+            );
+        }
+        // GRK-WF-002: a line with no colon.
+        let front = format!("{HEAD} * just words\n");
+        assert_eq!(found(PATH, &with(&front)), one("GRK-WF-002", Warning, 5));
+
+        // GRK-WF-003: the byte limits. The limit itself is accepted.
+        let name = "a".repeat(65);
+        let front = format!(" * name: {name}\n * description: Survey a topic\n");
+        assert_eq!(
+            found(&format!(".grok/workflows/{name}.js"), &with(&front)),
+            one("GRK-WF-003", Warning, 3)
+        );
+        for (length, expected) in [(1024, vec![]), (1025, one("GRK-WF-003", Warning, 4))] {
+            let front = format!(" * name: survey\n * description: {}\n", "d".repeat(length));
+            assert_eq!(found(PATH, &with(&front)), expected, "{length} bytes");
+        }
+        let front = format!("{HEAD} * when_to_use: {}\n", "w".repeat(2049));
+        assert_eq!(found(PATH, &with(&front)), one("GRK-WF-003", Warning, 5));
+
+        // GRK-WF-004: the public page asks for "a different title each
+        // time" and does not say a repeated one is refused; the cap of 64.
+        let front = format!("{HEAD} * phase: Explore -- Read the code\n * phase: Explore\n");
+        assert_eq!(found(PATH, &with(&front)), one("GRK-WF-004", Warning, 6));
+        let phases = |count: usize| {
+            (1..=count)
+                .map(|index| format!(" * phase: Step {index}\n"))
+                .collect::<String>()
+        };
+        assert!(found(PATH, &with(&format!("{HEAD}{}", phases(64)))).is_empty());
+        assert_eq!(
+            found(PATH, &with(&format!("{HEAD}{}", phases(65)))),
+            one("GRK-WF-004", Warning, 69)
+        );
+    }
+
+    #[test]
+    fn a_byte_order_mark_does_not_hide_what_the_public_page_refuses() {
+        let content = format!("\u{FEFF}{}", with(&format!("{HEAD} * model: grok-build\n")));
+        assert_eq!(
+            found(PATH, &content),
+            vec![
+                ("GRK-WF-001".to_string(), Warning, 1),
+                ("GRK-WF-002".to_string(), Error, 5),
+            ]
+        );
+    }
+
+    #[test]
+    fn many_phase_lines_are_checked_in_linear_time() {
+        // 200,000 distinct titles, about 4 MiB. Comparing each title with
+        // every earlier one is 2 * 10^10 comparisons, which takes minutes;
+        // a set takes well under a second.
+        let mut front = String::from(HEAD);
+        for index in 0..200_000 {
+            front.push_str(&format!(" * phase: Step {index}\n"));
+        }
+        let content = with(&front);
+        assert!(content.len() > 4 * 1024 * 1024);
+        let start = Instant::now();
+        let diagnostics = found(PATH, &content);
+        let elapsed = start.elapsed();
+        // One finding, for the 65th phase line (file line 69).
+        assert_eq!(diagnostics, one("GRK-WF-004", Warning, 69));
+        assert!(elapsed < Duration::from_secs(5), "took {elapsed:?}");
+
+        // The same when every line repeats one title: one finding per
+        // repeated line and one for the count.
+        let mut front = String::from(HEAD);
+        for _ in 0..20_000 {
+            front.push_str(" * phase: Explore\n");
+        }
+        let start = Instant::now();
+        let diagnostics = found(PATH, &with(&front));
+        let elapsed = start.elapsed();
+        assert_eq!(diagnostics.len(), 20_000);
+        assert!(
+            diagnostics
+                .iter()
+                .all(|(rule, level, _)| rule == "GRK-WF-004" && *level == Warning)
+        );
+        assert!(elapsed < Duration::from_secs(5), "took {elapsed:?}");
     }
 }

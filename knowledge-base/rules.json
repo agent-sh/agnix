@@ -22872,10 +22872,56 @@
         },
         "normative_level": "MUST",
         "tests": {
-          "unit": false,
+          "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Grok Build CLI 2.0.13 (https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/latest answers 2.0.13 on 2026-12-05)",
+            "artifact": "https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/agent-host-2.0.13-macos-aarch64",
+            "sha256": "f32e573dfcc432013d72bfba2f185999040760ca2a1609bbae72a63f599921aa",
+            "method": "Downloaded on 2026-12-05, digest equal to the published .sha256; read with strings -a and never run. The quotes are lines of the workflows guide bundled in the binary and message strings of its workflow loader.",
+            "quotes": [
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "The first line is exactly `/**`, with no spaces around it and no byte-order mark before it (only blank lines and a `#!` first line may come before it), every line up to the closing ` */` starts with ` *`, and the keys sit between two `---` lines."
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "Each value is one line and can't contain `*/`."
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "lists each file it left out and why, such as a broken front matter or code above it"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "the front-matter comment's first line must be exactly `/**`, with no spaces around it"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "every front-matter comment line must start with ` *`"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "the front-matter comment must close with a bare ` */` line"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "front matter is missing its opening ---"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "front matter is missing its closing ---"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "the file starts with a byte-order mark (BOM): save it as UTF-8 without one"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
@@ -22901,10 +22947,24 @@
         },
         "normative_level": "MUST",
         "tests": {
-          "unit": false,
+          "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Grok Build CLI 2.0.13 (https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/latest answers 2.0.13 on 2026-12-05)",
+            "artifact": "https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/agent-host-2.0.13-macos-aarch64",
+            "sha256": "f32e573dfcc432013d72bfba2f185999040760ca2a1609bbae72a63f599921aa",
+            "method": "Downloaded on 2026-12-05, digest equal to the published .sha256; read with strings -a and never run. The quotes are lines of the workflows guide bundled in the binary and message strings of its workflow loader.",
+            "quotes": [
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "front-matter lines must be `key: value`"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
@@ -22930,10 +22990,40 @@
         },
         "normative_level": "MUST",
         "tests": {
-          "unit": false,
+          "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Grok Build CLI 2.0.13 (https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/latest answers 2.0.13 on 2026-12-05)",
+            "artifact": "https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/agent-host-2.0.13-macos-aarch64",
+            "sha256": "f32e573dfcc432013d72bfba2f185999040760ca2a1609bbae72a63f599921aa",
+            "method": "Downloaded on 2026-12-05, digest equal to the published .sha256; read with strings -a and never run. The quotes are lines of the workflows guide bundled in the binary and message strings of its workflow loader.",
+            "quotes": [
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "`name` (required): lowercase letters and digits joined by single hyphens, at most 64 bytes, and the same as the file name without `.js`."
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "`description` (required, at most 1024 bytes)"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "`when_to_use` (optional, at most 2048 bytes)"
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": " must be at most "
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": " UTF-8 bytes (got "
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
@@ -22944,7 +23034,7 @@
     {
       "id": "GRK-WF-004",
       "name": "Repeated Grok Workflow Phase Title",
-      "severity": "HIGH",
+      "severity": "MEDIUM",
       "category": "grok",
       "evidence": {
         "source_type": "vendor_docs",
@@ -22959,10 +23049,36 @@
         },
         "normative_level": "MUST",
         "tests": {
-          "unit": false,
+          "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Grok Build CLI 2.0.13 (https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/latest answers 2.0.13 on 2026-12-05)",
+            "artifact": "https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/agent-host-2.0.13-macos-aarch64",
+            "sha256": "f32e573dfcc432013d72bfba2f185999040760ca2a1609bbae72a63f599921aa",
+            "method": "Downloaded on 2026-12-05, digest equal to the published .sha256; read with strings -a and never run. The quotes are lines of the workflows guide bundled in the binary and message strings of its workflow loader.",
+            "quotes": [
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "At most 64 phases, with unique titles."
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "duplicate phase title: "
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "the front matter must have at most "
+              },
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": " `phase` lines (got "
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
