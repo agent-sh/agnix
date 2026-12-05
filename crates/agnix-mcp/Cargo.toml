@@ -16,7 +16,10 @@ path = "src/main.rs"
 [dependencies]
 agnix-core = { workspace = true }
 agnix-rules = { workspace = true }
-rmcp = { version = "3.1", features = ["server", "macros", "transport-io"] }
+# Default features are off to leave out rmcp's optional chrono dependency
+# (RUSTSEC-2026-0543, unmaintained). The list is rmcp's default set minus
+# chrono, plus the stdio transport.
+rmcp = { version = "3.12", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
 tokio = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

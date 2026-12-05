@@ -181,6 +181,11 @@ async fn stdio_bounds_lines_and_recovers_before_eof() {
     peer.send_raw(&tools_frame(7, MAX_LINE_BYTES)).await;
     peer.tools_result(7).await;
     peer.send_raw(&tools_frame(8, MAX_LINE_BYTES + 1)).await;
+    // rmcp 3.12.1 answers an oversized request with its ID instead of
+    // dropping the line, so the client is not left waiting for a reply.
+    let rejected = peer.next().await;
+    assert_eq!(rejected["id"], 8, "{rejected}");
+    assert_eq!(rejected["error"]["code"], -32600, "{rejected}");
     peer.send(json!({"jsonrpc":"2.0", "id":9, "method":"tools/list"}))
         .await;
     peer.tools_result(9).await;

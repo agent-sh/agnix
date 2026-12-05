@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file is no longer read as a key. A comment with a colon, such as
   `# Note: applies to Rust files`, got a false CUR-005 or COP-004 "unknown
   frontmatter key '# Note'" warning.
+- `agnix-mcp` answers a request line over 16 MiB with a JSON-RPC
+  `Invalid request` error that carries the request ID. It used to drop the
+  line without a reply, which left the client waiting (rmcp 3.12.1).
 
 ### Changed
 - The npm package is now `@avifen/agnix`, starting with 0.63.0: `npx @avifen/agnix .` or `npm install -g @avifen/agnix`. The installed command is still `agnix`. The unscoped `agnix` package stays at 0.62.0 and gets no further releases for now.

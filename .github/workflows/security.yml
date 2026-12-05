@@ -55,16 +55,14 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install cargo-audit
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-audit@0.22.1
       - name: Run security audit
         # Current ignores must stay in sync with deny.toml and
         # docs/RUSTSEC-ADVISORIES.md. The two iai-callgrind ignores are
-        # dev-only with no safe upstream upgrade yet; chrono is unmaintained
-        # only (no vulnerability) and reaches the tree non-optionally through
-        # rmcp (still true in rmcp 3.11.0, 2026-11-17).
-        run: cargo audit --deny warnings --ignore RUSTSEC-2025-0141 --ignore RUSTSEC-2026-0173 --ignore RUSTSEC-2026-0543
+        # dev-only with no safe upstream upgrade yet.
+        run: cargo audit --deny warnings --ignore RUSTSEC-2025-0141 --ignore RUSTSEC-2026-0173
 
   npm:
     name: npm Security Audit
@@ -85,6 +83,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda # v2.1.4
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check all

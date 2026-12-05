@@ -30,14 +30,10 @@ fn rustsec_ids(content: &str) -> BTreeSet<String> {
 }
 
 fn current_ignored_advisory_ids() -> BTreeSet<String> {
-    [
-        "RUSTSEC-2025-0141",
-        "RUSTSEC-2026-0173",
-        "RUSTSEC-2026-0543",
-    ]
-    .into_iter()
-    .map(str::to_owned)
-    .collect()
+    ["RUSTSEC-2025-0141", "RUSTSEC-2026-0173"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
 }
 
 #[test]
@@ -100,6 +96,7 @@ fn stale_absent_crate_advisories_are_not_ignored() {
         "RUSTSEC-2025-0067",
         "RUSTSEC-2025-0068",
         "RUSTSEC-2026-0009",
+        "RUSTSEC-2026-0543",
     ] {
         assert!(
             !security_workflow.contains(stale_id),
