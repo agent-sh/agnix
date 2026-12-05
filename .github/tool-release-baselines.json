@@ -18,7 +18,8 @@
         "claude_marketplace",
         "claude_mcp",
         "claude_settings",
-        "agents_md"
+        "agents_md",
+        "review_md"
       ],
       "github_repo": "anthropics/claude-code",
       "last_known_version": "v2.1.337",
@@ -38,7 +39,8 @@
           ".claude/rules/**/*.md",
           ".claude/output-styles/*.md",
           ".claude/commands/**/*.md",
-          ".claude-plugin/marketplace.json"
+          ".claude-plugin/marketplace.json",
+          "REVIEW.md"
         ],
         "relevant": [
           "New or renamed top-level keys in settings.json / managed-settings.json",
@@ -224,6 +226,8 @@
         "kiro_not_loaded",
         "kiro_workflow",
         "kiro_ignore",
+        "kiro_review_rules",
+        "review_md",
         "agents_md",
         "per_client_skill"
       ],
@@ -248,6 +252,7 @@
           "POWER.md, power plugin.json, power mcp.json, power steering/*.md",
           ".kiro/workflows/*.workflow.{json,yaml,yml}",
           ".kiroignore, ~/.kiro/settings/kiroignore",
+          "REVIEW.md and REVIEW_RULES.yaml (repository root, Kiro Reviewer preview)",
           ".kiro/skills/*/SKILL.md",
           "AGENTS.md"
         ],
@@ -283,10 +288,10 @@
         "mcp"
       ],
       "github_repo": "microsoft/vscode",
-      "release_tag_regex": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "release_tag_regex": "^[0-9]+\\.[0-9]+\\.0$",
       "last_known_version": "1.149.0",
       "tracked": true,
-      "notes": "Tracks stable VS Code releases in microsoft/vscode. The Copilot Chat extension, the surface where new instruction-file features and schema changes land first, now lives in that repository (extensions/copilot, version 0.77.0 at tag 1.149.0). The earlier source, microsoft/vscode-copilot-chat, is archived: its README says the project 'has been moved into the main VS Code repository', and its last release is v0.43.0 from 2026-04-07. Because that source stopped in April 2026, the baseline starts at VS Code 1.149.0 (2026-12-02), the latest stable release on 2026-12-05; the releases between v0.43.0 and 1.149.0 were not reviewed one by one. The Copilot customization docs at https://docs.github.com/en/copilot/customizing-copilot are covered separately by the monthly spec-drift check (the github-copilot sentinel hash still matched on 2026-12-05). release_tag_regex keeps the entry on X.Y.Z tags; it skips the copilot/0.4x extension releases (tags v0.44.1, v0.44.2, v0.45.1) that the same repository published in April 2026. The body of a VS Code release is only the URL of its release-notes page (https://code.visualstudio.com/updates/v1_149 for 1.149.0), so the watcher opens the issue with that link and runs no LLM triage on it.",
+      "notes": "Tracks stable VS Code releases in microsoft/vscode. The Copilot Chat extension, the surface where new instruction-file features and schema changes land first, now lives in that repository (extensions/copilot, version 0.77.0 at tag 1.149.0). The earlier source, microsoft/vscode-copilot-chat, is archived: its README says the project 'has been moved into the main VS Code repository', and its last release is v0.43.0 from 2026-04-07. Because that source stopped in April 2026, the baseline starts at VS Code 1.149.0 (2026-12-02), the latest stable release on 2026-12-05; the releases between v0.43.0 and 1.149.0 were not reviewed one by one. The Copilot customization docs at https://docs.github.com/en/copilot/customizing-copilot are covered separately by the monthly spec-drift check (the github-copilot sentinel hash still matched on 2026-12-05). release_tag_regex keeps the entry on X.Y.0 tags, one per VS Code release: it skips recovery builds (1.145.1 to 1.145.3, for example, share the 1.145 notes page) and the copilot/0.4x extension releases (tags v0.44.1, v0.44.2, v0.45.1) that the same repository published in April 2026. The body of a VS Code release is only the URL of its release-notes page (https://code.visualstudio.com/updates/v1_149 for 1.149.0), so the watcher opens the issue with that link and runs no LLM triage on it.",
       "changes_of_interest": {
         "config_surfaces": [
           ".github/copilot-instructions.md",
@@ -574,6 +579,7 @@
       "display_name": "Grok Code",
       "validators": [
         "grok",
+        "grok_workflow",
         "per_client_skill",
         "skill",
         "mcp"
@@ -598,7 +604,8 @@
           "plugin.json",
           ".mcp.json",
           "agents/*.md",
-          "skills/*/SKILL.md"
+          "skills/*/SKILL.md",
+          ".grok/workflows/*.js and $GROK_HOME/workflows/*.js (front-matter comment)"
         ],
         "relevant": [
           "Changed field types, defaults or scope",

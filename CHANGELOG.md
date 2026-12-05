@@ -7,6 +7,151 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Claude Code Review instructions: `REVIEW.md` at the repository root and in
+  subdirectories is checked against what the managed Code Review service does,
+  in repositories that use Claude Code (a `.claude/` directory, a `CLAUDE.md`,
+  or `claude-code` in `tools`). The local `/code-review` command does not read
+  `REVIEW.md`. CC-RV-001 (LOW) notes a `REVIEW.md` in or below a test code
+  directory (`test`, `tests`, `__tests__`), which the Code Review service
+  skips; a file under another skipped directory, such as `vendor/` or
+  `fixtures/`, gets no finding. CC-RV-002 (MEDIUM) reports a subdirectory file
+  over the shared 150,000 byte budget, an include that brings the root file
+  and its includes to 150,000 bytes, and a skill include over 30,000 bytes.
+  CC-RV-003 (MEDIUM) reports include lines that stay as plain text or are
+  skipped: a path into a subdirectory, a name that differs from the file by
+  case, a missing file, a missing or symlinked skill file, a ninth include,
+  and an include in a subdirectory `REVIEW.md`. CC-RV-004 (MEDIUM) reports
+  more than 64 inline Markdown links to repository files, past which the Code
+  Review service skips the whole root file. A `REVIEW.md` that was not linted
+  before (under `docs/`, `.github/`, `examples/` and similar) stays unlinted.
+  A `REVIEW.md` in a repository that shows neither Claude Code nor Kiro, and a
+  subdirectory `REVIEW.md` in a repository that shows only Kiro, is linted as
+  before. In editors, a `REVIEW.md` shows only the CC-RV and KR-RV rules.
+- Kiro Reviewer (preview, Kiro CLI 3.8.1; the format follows the
+  kiro-reviewer-action README): KR-RV-001 (MEDIUM) reports a root `REVIEW.md`
+  over 131,072 bytes, which makes Kiro Reviewer skip the pull request.
+  `REVIEW_RULES.yaml` at the repository root of a Kiro project is checked too.
+  All six rules decide the same way: Kiro is in `tools`, or the repository has
+  a `.kiro/` directory or a workflow that runs
+  `kirodotdev/kiro-reviewer-action`; the file is at the project root; a Kiro
+  CLI pin below 3.8.1 turns them off. KR-RV-002 (MEDIUM) reports invalid YAML,
+  which fails the review. KR-RV-003 (MEDIUM) reports a custom rule without an
+  `id` or a `rule`, and an `id` that has other characters than letters,
+  digits, `-` and `_`, is longer than 64 characters or is repeated. KR-RV-004
+  (MEDIUM) reports a rule text over 4,000 characters, more than 20
+  `file-patterns` and a file over 128 KB. KR-RV-005 (LOW) reports a custom
+  rule field other than `id`, `rule`, `blocking` and `file-patterns`.
+  KR-RV-006 (MEDIUM) reports a `confidence-threshold` outside 1-10.
+- Claude Code plugins: CC-PL-024 (LOW) notes a plugin with files in its
+  top-level `bin/` folder, which claude.ai and Cowork do not install.
+  CC-PL-025 (MEDIUM) warns when a hook in a plugin's `hooks/hooks.json`
+  reaches above the plugin root, as in
+  `${CLAUDE_PLUGIN_ROOT}/../shared/run.sh`; such files are not copied when the
+  plugin is installed and the hook fails in cloud sessions.
+- Claude Code settings: CC-SET-041 (MEDIUM) warns when a managed settings file
+  sets `allowedAdminConsoleOrgUUIDs` together with `forceLoginOrgUUID`, where
+  Claude Code ignores the first.
+- CDX-CFG-036 (HIGH): a non-empty
+  `mcp_servers.<name>.http_headers_helper_env_vars` list that Codex 0.174.0
+  refuses to load. Codex checks the list in every config layer before merging:
+  it must be in user or administrator config, in an entry that also sets `url`
+  and an absolute `http_headers_helper` path, and every name must be a
+  non-empty string without `=` or NUL. A failure in a user or administrator
+  layer stops the configuration from loading. Reported as errors: a missing
+  `url`; a missing or non-absolute helper (`./helper`, `~/bin/helper`, a bare
+  command name); and each invalid name. A list in a config file outside the
+  Codex home also gets a warning that Codex refuses the grant if it loads the
+  file as a project layer. An empty list is never reported, Unix, Windows
+  drive and UNC absolute paths are all accepted, and a `codex` pin that names
+  only releases before 0.174.0 (`0.173.0`, or the release line `0.173`) skips
+  the rule.
+- OC-AGM-004 (MEDIUM): an instruction file over 512 KiB that OpenCode skips.
+  OpenCode 2.4.4 and later read AGENTS.md, the fallback CLAUDE.md and local
+  `instructions` targets through one bounded read and drop a file over 524,288
+  bytes whole, with no warning, so the agent gets none of it. agnix reports an
+  oversized AGENTS.md (in an OpenCode project or the global config directory),
+  a CLAUDE.md with no AGENTS.md beside it, and an `instructions` entry that is
+  a literal relative path to an oversized file. Not reported when
+  `[tool_versions] opencode` pins 1.x or names only releases before 2.4.4,
+  which read the whole file.
+- PI-MCP-006 (HIGH) reports a Pi stdio `command` that holds arguments, such as
+  `"npx -y foo"`. Pi runs `command` as one executable, so the server fails to
+  start (on Linux and macOS always, on Windows since Pi 1.8.0). With
+  `[tool_versions] pi` pinned below 1.8.0 it is a warning. A path with spaces,
+  such as `C:\Program Files\nodejs\node.exe`, is not reported.
+- PI-MCP-007 (LOW) reports a field in a Pi `mcp.json` that Pi's published
+  schema does not list: at the top level, in a server entry and in `oauth` and
+  `auth`. Pi keeps unknown fields at load time, so a mistyped name such as
+  `timeoutMs` changes behavior silently.
+- Grok Build workflows: a workflow is a `.js` file in `.grok/workflows/` or
+  `$GROK_HOME/workflows/`; when its front-matter comment is broken, Grok
+  leaves the file out and only `/workflow list` says why. agnix reads that
+  comment and never the module. GRK-WF-001 (HIGH): code above the front-matter
+  comment, or no such comment, is an error; a malformed comment (first line
+  not exactly `/**`, a line without ` *`, a close that is not a bare ` */`, a
+  missing `---` pair), a UTF-8 BOM and a `#!` line below line 1 are warnings.
+  GRK-WF-002 (HIGH): an unknown key or a repeated `name`, `description` or
+  `when_to_use` is an error; a line that is not `key: value` is a warning.
+  GRK-WF-003 (HIGH): a missing `name` or `description`, a name that is not
+  lowercase letters and digits joined by single hyphens or that differs from
+  the file name is an error; a value over its size limit is a warning.
+  GRK-WF-004 (MEDIUM): a repeated phase title or more than 64 phases, both
+  warnings. The warnings rest on the guide and loader messages inside Grok
+  Build 2.0.13, which no public page states yet. All four apply to Grok Build
+  2.0.5 or later.
+- GRK-HK-004 (MEDIUM): `"failClosed": true` on a Grok hook whose event is not
+  `PreToolUse` or `UserPromptSubmit`. Grok ignores it there, so a failing hook
+  does not block anything. Applies from CLI 1.0.71.
+
+### Fixed
+- CUR-002 no longer reports "missing frontmatter" on a Cursor `.mdc` rule
+  saved with a UTF-8 BOM, and its fix no longer inserts a second frontmatter
+  block into such a file. Cursor reads the frontmatter after a BOM; agnix now
+  does the same. For a BOM-prefixed rule that really has no frontmatter, the
+  inserted block goes after the BOM.
+- CUR-026 follows the Cursor CLI loader: every top-level key other than
+  `permissions` in a project `.cursor/cli.json` is an error, `version`
+  included. Cursor CLI 2026.12.04-3564be9 checks the project file against a
+  strict schema and exits with "Invalid project config at <path>: schema
+  validation failed"; it does not ignore the key. The rule is renamed
+  "Disallowed Key in a Project cli.json" and moves from MEDIUM to HIGH, so
+  configs that produced a warning, or nothing for `version` and unlisted keys,
+  now fail the lint.
+- CUR-027 no longer reports `autoReview` and `approvalMode` in
+  `permissions.json` as unknown keys: the Cursor CLI and editor read
+  `autoReview ?? autoRun`, and the editor reads `approvalMode`. A key that
+  matches `mcpAllowlist`, `terminalAllowlist`, `autoRun` or `autoReview` only
+  when letter case is ignored is an info note (the CLI accepts it, the
+  editor's settings loader does not) instead of an "unknown key" warning.
+
+### Changed
+- CUR-025, CUR-026 and CUR-039 no longer describe the Cursor CLI as legacy, as
+  the 0.63.1 notes did. Their documentation pages moved (archived captures
+  remain the citation), and the CLI that cursor.com/install distributes still
+  reads `.cursor/cli.json` and `cli-config.json`. Rule text and messages name
+  the config directory as the CLI resolves it: `CURSOR_CONFIG_DIR`, else
+  `$XDG_CONFIG_HOME/cursor`, else `~/.cursor`.
+- `knowledge-base/rules.json` evidence can carry an optional `binary_probes`
+  block (build, artifact, sha256, quoted lines); the four Cursor CLI rules use
+  it.
+- Release watcher: GitHub Copilot is tracked through stable `microsoft/vscode`
+  releases. The earlier source, `microsoft/vscode-copilot-chat`, is archived
+  and published its last release (v0.43.0) on 2026-04-07, so the entry could
+  not report again. The baseline starts at VS Code 1.149.0. Releases between
+  v0.43.0 and 1.149.0 were not reviewed one by one; the Copilot customization
+  docs stay covered by the monthly spec-drift check. A release whose body is
+  only a link, as every VS Code release is, now opens its issue with that
+  link. It used to go to the LLM triage, which finds nothing in a bare URL and
+  suppresses the issue.
+- The vendored Pi license file carries both upstream copyright notices:
+  Earendil Inc. (upstream's notice since 2026-11-26) and Mario Zechner (the
+  notice under which the vendored schemas were published).
+- A partial version pin is read by release line for Codex and Grok, as it
+  already was for OpenCode: `codex = "0.173"` names only releases before
+  0.174.0 and skips the 0.174.0 checks, and `grok_code = "1.0"` skips the
+  2.0.5 workflow rules. Such pins used to count as unpinned.
+
 ## [0.63.1] - 2026-12-05
 
 A patch release with no new rules; the catalog stays at 764. It follows the December 5 review of new releases of ten tools and removes false positives on Claude Code, Codex, OpenCode, Antigravity, Grok, Copilot and Cursor configuration. Existing rules also check a few new surfaces (the Pi MCP `protocol` option, the Antigravity `title` setting, the Codex MCP hook context limit, more Claude Code settings scopes), so a configuration that was clean on 0.63.0 can get a new finding.

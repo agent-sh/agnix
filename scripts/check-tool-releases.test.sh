@@ -84,11 +84,13 @@ else
   fail=$((fail + 1))
 fi
 
-# microsoft/vscode: stable VS Code tags are X.Y.Z. The same repository holds
-# the copilot/0.4x extension releases (tags v0.44.1 to v0.45.1), and a
-# suffixed tag must not be read as stable either.
+# microsoft/vscode: one X.Y.0 tag per VS Code release. Recovery builds
+# (X.Y.1 and up) share that release's notes page and must not open a second
+# issue. The same repository holds the copilot/0.4x extension releases (tags
+# v0.44.1 to v0.45.1), and a suffixed tag must not be read as stable either.
 vscode_releases='[
   {"tag_name":"1.150.0-insider","draft":false,"prerelease":false},
+  {"tag_name":"1.149.1","draft":false,"prerelease":false},
   {"tag_name":"v0.45.1","name":"copilot/0.45.1","draft":false,"prerelease":false},
   {"tag_name":"1.149.0","draft":false,"prerelease":false},
   {"tag_name":"1.148.0","draft":false,"prerelease":false}

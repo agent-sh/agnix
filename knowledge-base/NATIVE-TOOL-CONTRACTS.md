@@ -1,6 +1,6 @@
 # Pi, Antigravity CLI and Grok Code contracts
 
-Verified on 2026-10-29. These three tools add 55 rules: 17 Pi, 18 Antigravity CLI and 20 Grok Code. The catalog contains 757 rules across 46 categories and 66 validators. Tiers remain the owner's maintenance priorities: Pi A, Antigravity CLI B and Grok Code B.
+First verified on 2026-10-29; the counts are as of 2026-12-05. These three tools have 62 rules: 19 Pi, 18 Antigravity CLI and 25 Grok Code. The catalog contains 786 rules across 48 categories and 68 validators. Tiers remain the owner's maintenance priorities: Pi A, Antigravity CLI B and Grok Code B.
 
 ## Qualified sources
 

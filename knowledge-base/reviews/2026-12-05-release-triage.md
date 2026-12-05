@@ -128,3 +128,40 @@ Hook events, sandbox profile keys, the plugin manifest and agent frontmatter are
 ## Baselines
 
 Claude Code v2.1.337, Codex CLI rust-v0.174.0, OpenCode 2 v2.4.5, Kiro CLI 3.8.1, Pi v1.8.0, Antigravity CLI 1.5.25, Grok Build 2.0.9, Kimi Code 2.9.0, Cursor 3.33.23, Gemini CLI v0.72.0. The live markers were re-read on 2026-12-05 before the baselines moved.
+
+## Follow-up: owner decisions (2026-12-05, after v0.63.1)
+
+The owner said to go ahead on the open items above. What was done, and what was left out.
+
+### Rules added from the proposals
+
+Each proposal was re-checked against its source before a rule was written, and a check was dropped where the source did not state it precisely. 22 rules were added; the catalog is 786.
+
+- Claude Code: CC-RV-001 to CC-RV-004 for `REVIEW.md` (skipped directories, the 150,000-byte budget and the 30,000-byte skill include, include lines that are not applied, more than 64 repository links), all from the [customization page](https://code.claude.com/docs/en/code-review-customize.md). CC-PL-024 for a plugin with files under a top-level `bin/` (manifest reference, and the 2.1.336 `claude plugin validate` warning). CC-PL-025 for a plugin hook that reaches above the plugin root (the loading reference says files outside the plugin directory are not copied; the v2.1.335 note says such a hook fails in cloud sessions). CC-SET-041 for `allowedAdminConsoleOrgUUIDs` beside `forceLoginOrgUUID` in one managed file (settings reference).
+- Kiro Reviewer: KR-RV-001 for a root `REVIEW.md` over 131,072 bytes, and KR-RV-002 to KR-RV-006 for `REVIEW_RULES.yaml` (invalid YAML, rule `id` and `rule` text, the documented limits, unknown rule fields, a confidence threshold outside 1 to 10). The source is the public `kirodotdev/kiro-reviewer-action` README and its `src/limits.ts`; the feature is a preview with no docs page, so the `REVIEW_RULES.yaml` rules stay at MEDIUM or LOW although a failed review would justify HIGH.
+- Codex: CDX-CFG-036 for a non-empty `http_headers_helper_env_vars` list that `validate_http_headers_helper_grants` rejects at 0.174.0.
+- OpenCode: OC-AGM-004 for an instruction file over 524,288 bytes, which 2.4.4 and later skip whole and without a log line (`packages/core/src/session/instructions.ts`). The docs do not mention the limit; the evidence is the tagged source.
+- Pi: PI-MCP-006 for a stdio `command` that holds arguments (docs: "`command` is one executable"; the transport spawns without a shell), and PI-MCP-007 for a field the published `mcp.json` schema does not list.
+- Grok Build: GRK-WF-001 to GRK-WF-004 for the front-matter comment of `.grok/workflows/*.js`, and GRK-HK-004 for `failClosed` on an event other than `PreToolUse` and `UserPromptSubmit`. Several workflow checks (the exact comment shape, the size limits, the 64-phase limit) rest on the guide bundled in the 2.0.13 binary and its loader messages, not on the public page; `VALIDATION-RULES.md` marks each one.
+
+Left out: the Antigravity portable hooks validator (Agent Plugins 1.1.0 is not published on agent-plugins.org) and the Antigravity MCP tool-name prefix limit (thresholds unpublished); Grok `keybindings.toml` (no documented schema); the Gemini CLI OAuth URL check (tier D, runtime behavior); a note about OpenCode's global `~/.claude/CLAUDE.md` fallback. Individual checks that the authors dropped for lack of a precise statement are listed in each rule's section of `VALIDATION-RULES.md`.
+
+### The Copilot release source
+
+`microsoft/vscode-copilot-chat` says the project "has been moved into the main VS Code repository". The watcher now follows stable `microsoft/vscode` releases (one `X.Y.0` tag per release; a tag filter keeps recovery builds such as `1.145.1` and the `v0.4x` Copilot tags in that repository out). The baseline starts at 1.149.0, the live marker on 2026-12-05. Releases between v0.43.0 and 1.149.0 were not reviewed one by one; the Copilot customization docs stay covered by the monthly spec-drift check, whose hash still matched. VS Code release bodies are a bare link, and the watcher used to send such a body to the LLM triage, which answers "None" and suppresses the issue; a link-only body now opens the issue with the link. VS Code ships about weekly, so this entry will open about one issue a week.
+
+### The Cursor CLI rules stay
+
+The statement above that the Cursor CLI rules describe a legacy tool was wrong. `cursor.com/install` still installs a Cursor CLI (build 2026.12.04-3564be9, commands `agent` and `cursor-agent`) whose JavaScript reads `cli-config.json` from the config directory and `.cursor/cli.json` from the git root down to the working directory. `cursor.com/cli` advertises Grok Build instead, and no evidence was found that the Grok Build binary reads those files. So the documentation moved, not the files: CUR-025, CUR-026 and CUR-039 stay, citing the archived pages for their quoted text and the current build for the fact that the files are read. The same read of the CLI corrected two rules; see the changelog.
+
+### Cursor rule files with a UTF-8 BOM
+
+Cursor reads the frontmatter after a BOM: the rule parser in the CLI and in the 3.33.23 desktop build starts with `trimStart()`, which removes U+FEFF. agnix now strips the BOM before reading `.mdc` frontmatter, and the CUR-002 fix no longer inserts a second frontmatter block.
+
+### The vendored Pi license
+
+Upstream replaced the copyright line of its LICENSE on 2026-11-26 ("Copyright (c) 2025 Mario Zechner" became "Copyright (c) 2026 Earendil Inc."). The four vendored schemas were authored before that, so `PI-LICENSE` carries both lines, upstream's current one first.
+
+### Not done: the Zed upstream pull request
+
+The branch `avifenesh/extensions:update-agnix-v0.63.1-upstream` is ready. Zed's AI policy does not allow autonomous agents to contribute and asks for the pull request text in the contributor's own words, so opening it is the owner's step.
