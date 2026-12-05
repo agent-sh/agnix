@@ -1,0 +1,6 @@
+{
+  "name": "bin-tools",
+  "version": "1.0.0",
+  "description": "Ships a command-line tool and hooks that call a shared script",
+  "author": { "name": "Example" }
+}

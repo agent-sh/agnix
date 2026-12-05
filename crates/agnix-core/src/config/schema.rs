@@ -21,6 +21,7 @@ pub(in crate::config) const KNOWN_RULE_PREFIXES: &[&str] = &[
     "CC-MP-",
     "CC-MCP-",
     "CC-SET-",
+    "CC-RV-",
     "CDX-",
     "XML-",
     "MCP-",

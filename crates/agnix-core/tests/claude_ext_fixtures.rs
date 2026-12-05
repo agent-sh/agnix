@@ -108,6 +108,37 @@ fn plugin_fixture() {
 }
 
 #[test]
+fn plugin_bin_and_hook_escape_fixture() {
+    let manifest = check("plugin-bin/.claude-plugin/plugin.json");
+    let bin: Vec<_> = manifest.iter().filter(|d| d.rule == "CC-PL-024").collect();
+    assert_eq!(bin.len(), 1, "{manifest:?}");
+    assert_eq!(bin[0].level, DiagnosticLevel::Info);
+    assert!(bin[0].message.contains("bin/lint-all"), "{:?}", bin[0]);
+
+    let hooks = check("plugin-bin/hooks/hooks.json");
+    let lines: Vec<usize> = hooks
+        .iter()
+        .filter(|d| d.rule == "CC-PL-025")
+        .map(|d| d.line)
+        .collect();
+    // The shell-form command and the exec-form argument; the hook that stays
+    // inside the plugin is not reported.
+    assert_eq!(lines, [7, 8], "{hooks:?}");
+}
+
+#[test]
+fn managed_settings_fixture() {
+    let diagnostics = check("managed-settings/.claude/managed-settings.json");
+    let found: Vec<_> = diagnostics
+        .iter()
+        .filter(|d| d.rule == "CC-SET-041")
+        .collect();
+    assert_eq!(found.len(), 1, "{diagnostics:?}");
+    assert_eq!(found[0].line, 3);
+    assert!(diagnostics.iter().all(|d| d.rule != "CC-SET-034"));
+}
+
+#[test]
 fn agents_fixture() {
     assert_fires(
         "agents/.claude/agents/a-reviewer.md",

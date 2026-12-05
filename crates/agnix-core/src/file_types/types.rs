@@ -74,6 +74,10 @@ pub enum FileType {
     ClaudeIgnore,
     /// Claude Code legacy custom command files (.claude/commands/**/*.md)
     ClaudeCommand,
+    /// Review instructions (REVIEW.md at the repository root and in
+    /// subdirectories) in a repository that uses Claude Code, whose Code
+    /// Review reads them, or Kiro, whose reviewer reads the root file
+    ReviewMd,
     /// Cursor project rules (.cursor/rules/*.md, .cursor/rules/*.mdc, including nested dirs)
     CursorRule,
     /// Cursor hooks configuration (.cursor/hooks.json)
@@ -270,6 +274,7 @@ impl fmt::Display for FileType {
             FileType::ClaudeMemoryIndex => "ClaudeMemoryIndex",
             FileType::ClaudeIgnore => "ClaudeIgnore",
             FileType::ClaudeCommand => "ClaudeCommand",
+            FileType::ReviewMd => "ReviewMd",
             FileType::CursorRule => "CursorRule",
             FileType::CursorHooks => "CursorHooks",
             FileType::CursorAgent => "CursorAgent",
@@ -358,6 +363,7 @@ mod tests {
             (FileType::ClaudeMemoryIndex, "ClaudeMemoryIndex"),
             (FileType::ClaudeIgnore, "ClaudeIgnore"),
             (FileType::ClaudeCommand, "ClaudeCommand"),
+            (FileType::ReviewMd, "ReviewMd"),
             (FileType::CursorRule, "CursorRule"),
             (FileType::CursorHooks, "CursorHooks"),
             (FileType::CursorAgent, "CursorAgent"),
@@ -443,6 +449,7 @@ mod tests {
             FileType::ClaudeRule,
             FileType::ClaudeOutputStyle,
             FileType::ClaudeCommand,
+            FileType::ReviewMd,
             FileType::CursorRule,
             FileType::CursorHooks,
             FileType::CursorAgent,
@@ -542,6 +549,7 @@ mod tests {
             FileType::ClaudeRule,
             FileType::ClaudeOutputStyle,
             FileType::ClaudeCommand,
+            FileType::ReviewMd,
             FileType::CursorRule,
             FileType::CursorHooks,
             FileType::CursorAgent,

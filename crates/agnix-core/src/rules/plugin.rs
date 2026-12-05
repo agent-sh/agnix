@@ -39,6 +39,9 @@ const RULE_IDS: &[&str] = &[
     "CC-PL-021",
     "CC-PL-022",
     "CC-PL-023",
+    "CC-PL-024",
+    // CC-PL-025 is checked on a plugin's hooks/hooks.json (HooksValidator).
+    "CC-PL-025",
 ];
 
 /// Whether a plugin `name` matches the documented kebab-case identifier form:
@@ -202,6 +205,28 @@ fn classify_outside_manifest(
     OutsideManifest::Unknown
 }
 
+/// The first file in `dir` or below it, in path order, for CC-PL-024. The
+/// walk stops a few levels down: a `bin/` folder is shallow in practice.
+fn first_file_below(
+    dir: &Path,
+    fs: &dyn crate::fs::FileSystem,
+    depth: usize,
+) -> Option<std::path::PathBuf> {
+    const MAX_DEPTH: usize = 6;
+    let mut entries = fs.read_dir(dir).ok()?;
+    entries.sort_by(|a, b| a.path.cmp(&b.path));
+    if let Some(file) = entries.iter().find(|entry| entry.metadata.is_file) {
+        return Some(file.path.clone());
+    }
+    if depth >= MAX_DEPTH {
+        return None;
+    }
+    entries
+        .iter()
+        .filter(|entry| entry.metadata.is_dir)
+        .find_map(|entry| first_file_below(&entry.path, fs, depth + 1))
+}
+
 pub struct PluginValidator;
 
 impl Validator for PluginValidator {
@@ -312,6 +337,34 @@ impl Validator for PluginValidator {
                     }
                 }
             }
+        }
+
+        // CC-PL-024: "claude.ai and Cowork don't install a plugin that has a
+        // top-level `bin/` directory" (plugin manifest reference). `claude
+        // plugin validate` warns from v2.1.336 once the folder holds a file at
+        // any depth ("claude.ai refuses a plugin with files in its bin/
+        // folder, though Claude Code loads it") and says nothing about an
+        // empty folder, so an empty one is not reported here either.
+        if is_in_claude_plugin
+            && config.is_rule_enabled("CC-PL-024")
+            && let Some(root) = plugin_dir.and_then(Path::parent)
+            && let Some(file) = first_file_below(&root.join("bin"), config.fs().as_ref(), 0)
+        {
+            let shown = file
+                .strip_prefix(root)
+                .unwrap_or(&file)
+                .to_string_lossy()
+                .replace('\\', "/");
+            diagnostics.push(
+                Diagnostic::info(
+                    path.to_path_buf(),
+                    1,
+                    0,
+                    "CC-PL-024",
+                    t!("rules.cc_pl_024.message", file = shown.as_str()),
+                )
+                .with_suggestion(t!("rules.cc_pl_024.suggestion")),
+            );
         }
 
         let raw_value: serde_json::Value = match serde_json::from_str(content) {
@@ -4335,5 +4388,81 @@ mod tests_claude_ext {
         // secret, tone default, channels label, lsp port
         assert_eq!(h.len(), 4, "{diagnostics:?}");
         assert!(h.iter().all(|d| d.level == DiagnosticLevel::Error));
+    }
+
+    #[test]
+    fn cc_pl_024_files_in_top_level_bin() {
+        // `claude plugin validate` (2.1.337) warns for a file, a dotfile and a
+        // file in a nested folder alike.
+        for (file, shown) in [
+            ("bin/lint-all", "bin/lint-all"),
+            ("bin/.gitkeep", "bin/.gitkeep"),
+            ("bin/sub/tool", "bin/sub/tool"),
+        ] {
+            let (_t, diagnostics) = plugin(r#"{"name": "p"}"#, &[(file, "#!/bin/sh\n")]);
+            let h = hits(&diagnostics, "CC-PL-024");
+            assert_eq!(h.len(), 1, "{file}: {diagnostics:?}");
+            assert_eq!(h[0].level, DiagnosticLevel::Info);
+            assert!(h[0].message.contains(shown), "{:?}", h[0]);
+        }
+    }
+
+    #[test]
+    fn cc_pl_024_not_reported_without_files_in_bin() {
+        // No bin/ folder, and executables kept elsewhere.
+        let (_t, diagnostics) = plugin(
+            r#"{"name": "p"}"#,
+            &[
+                ("scripts/lint-all", "#!/bin/sh\n"),
+                ("skills/x/bin/tool", "#!/bin/sh\n"),
+            ],
+        );
+        assert!(
+            hits(&diagnostics, "CC-PL-024").is_empty(),
+            "{diagnostics:?}"
+        );
+
+        // An empty bin/ folder: `claude plugin validate` says nothing.
+        let temp = TempDir::new().unwrap();
+        fs::create_dir_all(temp.path().join("bin/empty")).unwrap();
+        let path = temp.path().join(".claude-plugin/plugin.json");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, r#"{"name": "p"}"#).unwrap();
+        let diagnostics =
+            PluginValidator.validate(&path, r#"{"name": "p"}"#, &LintConfig::default());
+        assert!(
+            hits(&diagnostics, "CC-PL-024").is_empty(),
+            "{diagnostics:?}"
+        );
+
+        // A bin/ file next to a manifest that is not in .claude-plugin/.
+        let temp = TempDir::new().unwrap();
+        fs::create_dir_all(temp.path().join("bin")).unwrap();
+        fs::write(temp.path().join("bin/tool"), "#!/bin/sh\n").unwrap();
+        let path = temp.path().join("plugin.json");
+        let manifest = r#"{"name": "p", "displayName": "P"}"#;
+        fs::write(&path, manifest).unwrap();
+        let diagnostics = PluginValidator.validate(&path, manifest, &LintConfig::default());
+        assert!(
+            hits(&diagnostics, "CC-PL-024").is_empty(),
+            "{diagnostics:?}"
+        );
+    }
+
+    #[test]
+    fn cc_pl_024_can_be_disabled() {
+        let temp = TempDir::new().unwrap();
+        fs::create_dir_all(temp.path().join("bin")).unwrap();
+        fs::write(temp.path().join("bin/tool"), "#!/bin/sh\n").unwrap();
+        let path = temp.path().join(".claude-plugin/plugin.json");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, r#"{"name": "p"}"#).unwrap();
+        let mut config = LintConfig::default();
+        config.rules_mut().disabled_rules = vec!["CC-PL-024".to_string()];
+        let diagnostics = PluginValidator.validate(&path, r#"{"name": "p"}"#, &config);
+        assert!(
+            hits(&diagnostics, "CC-PL-024").is_empty(),
+            "{diagnostics:?}"
+        );
     }
 }

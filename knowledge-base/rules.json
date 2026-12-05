@@ -5641,6 +5641,33 @@
       "bad_example": "{\"claudeMdExcludes\": [\"packages/web/CLAUDE.md\"], \"autoMemoryDirectory\": \"memory\"}"
     },
     {
+      "id": "CC-SET-041",
+      "name": "allowedAdminConsoleOrgUUIDs Ignored Beside forceLoginOrgUUID",
+      "severity": "MEDIUM",
+      "category": "claude-settings",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/settings-reference"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "managed-settings.json:\n{\"allowedAdminConsoleOrgUUIDs\": [\"0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34\"]}",
+      "bad_example": "managed-settings.json:\n{\"forceLoginOrgUUID\": \"0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34\", \"allowedAdminConsoleOrgUUIDs\": [\"0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34\"]}"
+    },
+    {
       "id": "CDX-000",
       "name": "TOML Parse Error",
       "severity": "HIGH",
@@ -15739,6 +15766,34 @@
       "bad_example": "secrets/\n!secrets/public.txt"
     },
     {
+      "id": "KR-RV-001",
+      "name": "REVIEW.md Over the Kiro Reviewer Limit",
+      "severity": "HIGH",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/main/README.md",
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/v0.0.2/src/limits.ts"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "kiro"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "REVIEW.md (2,000 bytes):\n# Review guidance\n\n- All database access goes through `src/db/`.",
+      "bad_example": "REVIEW.md (140,000 bytes)"
+    },
+    {
       "id": "KR-RV-002",
       "name": "Invalid Kiro Review Rules YAML",
       "severity": "MEDIUM",
@@ -20314,6 +20369,64 @@
       "bad_example": "{\n  \"userConfig\": {\n    \"api_token\": { \"type\": \"string\", \"title\": \"API token\", \"description\": \"Token\", \"secret\": true }\n  }\n}"
     },
     {
+      "id": "CC-PL-024",
+      "name": "Plugin Ships a Top-Level bin Folder",
+      "severity": "LOW",
+      "category": "claude-plugins",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/plugins/manifest-reference",
+          "https://code.claude.com/docs/en/plugins/components",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.336"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "my-plugin/\n  .claude-plugin/plugin.json\n  scripts/lint.sh",
+      "bad_example": "my-plugin/\n  .claude-plugin/plugin.json\n  bin/lint"
+    },
+    {
+      "id": "CC-PL-025",
+      "name": "Plugin Hook Reaches Above the Plugin Root",
+      "severity": "MEDIUM",
+      "category": "claude-plugins",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/plugins/loading",
+          "https://code.claude.com/docs/en/plugins/troubleshooting",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.335"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "{\n  \"hooks\": {\n    \"PostToolUse\": [\n      { \"matcher\": \"Edit\", \"hooks\": [{ \"type\": \"command\", \"command\": \"\\\"${CLAUDE_PLUGIN_ROOT}\\\"/scripts/format.sh\" }] }\n    ]\n  }\n}",
+      "bad_example": "{\n  \"hooks\": {\n    \"PostToolUse\": [\n      { \"matcher\": \"Edit\", \"hooks\": [{ \"type\": \"command\", \"command\": \"\\\"${CLAUDE_PLUGIN_ROOT}\\\"/../shared/format.sh\" }] }\n    ]\n  }\n}"
+    },
+    {
       "id": "CC-MP-001",
       "name": "Marketplace Parse Error or Missing Required Field",
       "severity": "HIGH",
@@ -20451,6 +20564,114 @@
       },
       "good_example": "{\n  \"name\": \"acme-tools\",\n  \"description\": \"Acme plugins\",\n  \"owner\": { \"name\": \"Acme\" },\n  \"plugins\": [{ \"name\": \"formatter\", \"source\": \"./plugins/formatter\" }]\n}",
       "bad_example": "{\n  \"name\": \"acme-tools\",\n  \"owner\": { \"name\": \"Acme\" },\n  \"plugin\": [],\n  \"plugins\": [{ \"name\": \"formatter\", \"source\": \"./plugins/formatter\" }]\n}"
+    },
+    {
+      "id": "CC-RV-001",
+      "name": "Subdirectory REVIEW.md in a Skipped Directory",
+      "severity": "MEDIUM",
+      "category": "claude-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/code-review-customize"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "services/billing/REVIEW.md",
+      "bad_example": "services/billing/tests/REVIEW.md"
+    },
+    {
+      "id": "CC-RV-002",
+      "name": "REVIEW.md Over a Byte Limit",
+      "severity": "MEDIUM",
+      "category": "claude-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/code-review-customize"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "REVIEW.md (4,000 bytes):\n@review-security.md\n\nreview-security.md (20,000 bytes)",
+      "bad_example": "REVIEW.md (4,000 bytes):\n@review-security.md\n\nreview-security.md (160,000 bytes)"
+    },
+    {
+      "id": "CC-RV-003",
+      "name": "REVIEW.md Include Line Not Applied",
+      "severity": "MEDIUM",
+      "category": "claude-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/code-review-customize"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "# Review instructions\n\n@review-security.md\n@.claude/skills/api-review/SKILL.md",
+      "bad_example": "# Review instructions\n\n@docs/review-rules.md\n@Review-Security.md"
+    },
+    {
+      "id": "CC-RV-004",
+      "name": "Too Many Repository Links in REVIEW.md",
+      "severity": "MEDIUM",
+      "category": "claude-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/code-review-customize"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "See the [API guide](docs/api.md) and https://example.com/style for conventions.",
+      "bad_example": "A REVIEW.md with 65 or more links such as [handler](src/handlers/a.ts)"
     },
     {
       "id": "KR-PM-001",
@@ -22626,6 +22847,11 @@
       "count": 5,
       "description": "Claude Code plugin marketplace rules"
     },
+    "claude-review": {
+      "prefix": "CC-RV",
+      "count": 4,
+      "description": "Claude Code Review instructions (REVIEW.md) rules"
+    },
     "mcp": {
       "prefix": "MCP",
       "count": 30,
@@ -22788,8 +23014,8 @@
     },
     "kiro-review": {
       "prefix": "KR-RV",
-      "count": 5,
-      "description": "Kiro reviewer rule file (REVIEW_RULES.yaml) rules"
+      "count": 6,
+      "description": "Kiro Reviewer files (REVIEW.md and REVIEW_RULES.yaml) rules"
     },
     "claude-settings": {
       "prefix": "CC-SET",

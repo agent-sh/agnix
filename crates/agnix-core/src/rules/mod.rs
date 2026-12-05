@@ -69,6 +69,7 @@ pub mod pi;
 pub mod plugin;
 pub mod project_level;
 pub mod prompt;
+pub mod review_md;
 pub mod skill;
 pub(crate) mod tool_contract;
 pub mod windsurf;

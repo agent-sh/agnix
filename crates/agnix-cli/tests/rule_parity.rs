@@ -240,10 +240,10 @@ fn extract_implemented_rule_ids() -> BTreeSet<String> {
     // Known rule ID prefixes to filter out false positives
     let valid_prefixes = [
         "PI-", "AGY-", "GRK-", "AS-", "CC-SK-", "CC-HK-", "CC-AG-", "CC-MEM-", "CC-OS-", "CC-PL-",
-        "CC-MP-", "CC-MCP-", "CC-SET-", "AGM-", "MCP-", "COP-", "CUR-", "CLN-", "CDX-", "OC-",
-        "GM-", "GM-AG-", "XML-", "REF-", "PE-", "XP-", "VER-", "WS-", "CR-SK-", "CL-SK-", "CP-SK-",
-        "CX-SK-", "OC-SK-", "WS-SK-", "KR-SK-", "KR-AG-", "KR-PM-", "KR-HK-", "KR-PW-", "KR-MCP-",
-        "KR-SET-", "KR-WF-", "KR-IGN-", "KR-RV-", "KIRO-", "AMP-SK-", "AMP-", "RC-SK-",
+        "CC-MP-", "CC-MCP-", "CC-SET-", "CC-RV-", "KR-RV-", "AGM-", "MCP-", "COP-", "CUR-", "CLN-",
+        "CDX-", "OC-", "GM-", "GM-AG-", "XML-", "REF-", "PE-", "XP-", "VER-", "WS-", "CR-SK-",
+        "CL-SK-", "CP-SK-", "CX-SK-", "OC-SK-", "WS-SK-", "KR-SK-", "KR-AG-", "KR-PM-", "KR-HK-",
+        "KR-PW-", "KR-MCP-", "KR-SET-", "KR-WF-", "KR-IGN-", "KIRO-", "AMP-SK-", "AMP-", "RC-SK-",
     ];
 
     fn extract_from_file(
@@ -374,6 +374,7 @@ fn infer_fixture_coverage(rules: &[RuleEntry]) -> HashMap<String, Vec<String>> {
         ),
         ("claude-plugins", vec!["valid/plugins", "invalid/plugins"]),
         ("claude-marketplaces", vec!["claude-ext/marketplace"]),
+        ("claude-review", vec!["review-md"]),
         ("claude-mcp", vec!["claude-ext/mcp"]),
         ("agents-md", vec!["agents_md"]),
         ("mcp", vec!["mcp"]),
@@ -412,7 +413,7 @@ fn infer_fixture_coverage(rules: &[RuleEntry]) -> HashMap<String, Vec<String>> {
         ),
         ("kiro-workflows", vec!["kiro-detect"]),
         ("kiro-ignore", vec!["kiro-detect"]),
-        ("kiro-review", vec!["kiro-review"]),
+        ("kiro-review", vec!["kiro-review", "review-md"]),
         ("amp-skills", vec!["per_client_skills", "amp-skills"]),
         ("amp-checks", vec!["amp-checks", "amp-skills"]),
         ("roo-code-skills", vec!["per_client_skills"]),
@@ -632,6 +633,7 @@ fn test_rules_json_integrity() {
         "agents-md",
         "claude-plugins",
         "claude-marketplaces",
+        "claude-review",
         "mcp",
         "claude-mcp",
         "copilot",

@@ -610,6 +610,40 @@ pub(super) fn check_ignored_at_scope(
     ignored
 }
 
+/// CC-SET-041: `allowedAdminConsoleOrgUUIDs` beside `forceLoginOrgUUID` in a
+/// managed settings file. "Claude Code ignores the key in HKCU, in
+/// server-managed settings, in `policyHelper` output, and in a source that
+/// also sets `forceLoginOrgUUID`" (settings reference). One file is one
+/// source; keys spread over drop-in fragments are not compared.
+pub(super) fn check_admin_console_orgs_beside_force_login(
+    path: &Path,
+    content: &str,
+    root: &JsonNode,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let (Some(allowed), Some(force_login)) = (
+        member_at(root, "allowedAdminConsoleOrgUUIDs"),
+        member_at(root, "forceLoginOrgUUID"),
+    ) else {
+        return;
+    };
+    if allowed.value.value.is_null() || force_login.value.value.is_null() {
+        return;
+    }
+    let (line, column) = LineIndex::new(content).line_col(allowed.key_start);
+    let file = file_label(SettingsScope::Managed, path);
+    diagnostics.push(
+        Diagnostic::warning(
+            path.to_path_buf(),
+            line,
+            column,
+            "CC-SET-041",
+            t!("rules.cc_set_041.message", file = file.as_str()),
+        )
+        .with_suggestion(t!("rules.cc_set_041.suggestion")),
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

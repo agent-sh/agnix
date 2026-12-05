@@ -288,6 +288,7 @@ fn file_type_enum_covers_all_variants() {
         agnix_core::FileType::ClaudeMemoryIndex,
         agnix_core::FileType::ClaudeIgnore,
         agnix_core::FileType::ClaudeCommand,
+        agnix_core::FileType::ReviewMd,
         agnix_core::FileType::CursorRule,
         agnix_core::FileType::CursorHooks,
         agnix_core::FileType::CursorAgent,
@@ -383,6 +384,7 @@ fn file_type_enum_covers_all_variants() {
             agnix_core::FileType::ClaudeMemoryIndex => {}
             agnix_core::FileType::ClaudeIgnore => {}
             agnix_core::FileType::ClaudeCommand => {}
+            agnix_core::FileType::ReviewMd => {}
             agnix_core::FileType::CursorRule => {}
             agnix_core::FileType::CursorHooks => {}
             agnix_core::FileType::CursorAgent => {}

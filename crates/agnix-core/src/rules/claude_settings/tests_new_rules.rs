@@ -481,6 +481,68 @@ fn cc_set_040_memory_paths() {
     );
 }
 
+// ===== CC-SET-041 =====
+
+#[test]
+fn cc_set_041_admin_console_orgs_beside_force_login_in_a_managed_file() {
+    let uuid = "0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34";
+    let both = format!(
+        "{{\n  \"forceLoginOrgUUID\": \"{uuid}\",\n  \"allowedAdminConsoleOrgUUIDs\": [\"{uuid}\"]\n}}"
+    );
+    for path in [
+        ".claude/managed-settings.json",
+        "/etc/claude-code/managed-settings.json",
+        "/etc/claude-code/managed-settings.d/10-login.json",
+    ] {
+        let diagnostics = at(path, &both);
+        let found = hits(&diagnostics, "CC-SET-041");
+        assert_eq!(found.len(), 1, "{path}: {diagnostics:?}");
+        assert_eq!(found[0].level, DiagnosticLevel::Warning);
+        // Points at the ignored key.
+        assert_eq!((found[0].line, found[0].column), (3, 3), "{:?}", found[0]);
+        assert!(found[0].message.contains("forceLoginOrgUUID"));
+    }
+}
+
+#[test]
+fn cc_set_041_nearest_valid_settings_are_not_reported() {
+    let uuid = "0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34";
+    for content in [
+        // Either key alone.
+        format!(r#"{{"allowedAdminConsoleOrgUUIDs": ["{uuid}"]}}"#),
+        format!(r#"{{"forceLoginOrgUUID": "{uuid}"}}"#),
+        // forceLoginMethod is a different key.
+        format!(r#"{{"allowedAdminConsoleOrgUUIDs": "{uuid}", "forceLoginMethod": "claudeai"}}"#),
+        // null is unset.
+        format!(r#"{{"allowedAdminConsoleOrgUUIDs": ["{uuid}"], "forceLoginOrgUUID": null}}"#),
+        format!(r#"{{"allowedAdminConsoleOrgUUIDs": null, "forceLoginOrgUUID": "{uuid}"}}"#),
+    ] {
+        let diagnostics = at(".claude/managed-settings.json", &content);
+        assert!(
+            hits(&diagnostics, "CC-SET-041").is_empty(),
+            "{content}: {diagnostics:?}"
+        );
+    }
+    // Outside managed settings the key is ignored anyway: CC-SET-034 says so
+    // and this rule stays silent.
+    let both =
+        format!(r#"{{"forceLoginOrgUUID": "{uuid}", "allowedAdminConsoleOrgUUIDs": ["{uuid}"]}}"#);
+    for path in [".claude/settings.json", ".claude/settings.local.json"] {
+        let diagnostics = at(path, &both);
+        assert!(hits(&diagnostics, "CC-SET-041").is_empty(), "{path}");
+        assert_eq!(hits(&diagnostics, "CC-SET-034").len(), 1, "{path}");
+    }
+    // Disabled by ID.
+    let mut config = LintConfig::default();
+    config.rules_mut().disabled_rules = vec!["CC-SET-041".to_string()];
+    let diagnostics = ClaudeSettingsValidator.validate(
+        &PathBuf::from(".claude/managed-settings.json"),
+        &both,
+        &config,
+    );
+    assert!(hits(&diagnostics, "CC-SET-041").is_empty());
+}
+
 // ===== CC-OS-007 =====
 
 #[test]

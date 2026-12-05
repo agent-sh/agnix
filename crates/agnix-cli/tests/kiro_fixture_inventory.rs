@@ -178,6 +178,9 @@ fn required_paths() -> Vec<&'static str> {
         "tests/fixtures/kiro-reach/kr-pw-017/.kiro/powers/installed/supabase/POWER.md",
         "tests/fixtures/kiro-reach/kr-pw-018/.kiro/powers/installed/supabase/plugin.json",
         "tests/fixtures/kiro-reach/kr-pw-018/.kiro/powers/installed/supabase/steering/setup.md",
+        "tests/fixtures/kiro-reach/kr-rv-001/.agnix.toml",
+        "tests/fixtures/kiro-reach/kr-rv-001/.kiro/steering/product.md",
+        "tests/fixtures/kiro-reach/kr-rv-001/REVIEW.md",
         "tests/fixtures/kiro-reach/kr-set-012/.kiro/settings/cli.json",
         "tests/fixtures/kiro-reach/kr-set-013/.kiro/settings/cli.json",
         "tests/fixtures/kiro-reach/kr-sk-001/.kiro/skills/my-skill/SKILL.md",
@@ -432,14 +435,18 @@ fn kiro_fixture_families_are_cli_runnable() {
         // the KR-PW-016 author note on the power plugin.json;
         // settings/settings.json is not validated.
         ("tests/fixtures/kiro-detect", 14_u64, 14_u64),
-        // One run over every kiro-reach fixture (the two .agnix.toml files
+        // One run over every kiro-reach fixture (the three .agnix.toml files
         // are not linted). `--config` replaces their Kiro 2.x pins, so
         // KR-AG-028 and KR-HK-025 do not fire here; the reachability test
         // lints each fixture with its own config. The 50 KB AGENTS.md adds
         // CDX-AG-009, the skills add AS-004 and AS-020, and several fixtures
         // also trip related Kiro rules (KR-AG-001, KR-AG-015, KR-PW-015,
-        // KR-PW-016, ...).
-        ("tests/fixtures/kiro-reach", 62_u64, 70_u64),
+        // KR-PW-016, ...). kr-rv-001 adds two files and one finding: in this
+        // run the project root is the agnix repository, which uses Claude
+        // Code, so its REVIEW.md is a subdirectory file below tests/ and gets
+        // CC-RV-001. KR-RV-001 needs the fixture as its own root and fires in
+        // the reachability test.
+        ("tests/fixtures/kiro-reach", 64_u64, 71_u64),
     ];
 
     for (rel, expected_files_checked, expected_diagnostics) in fixture_roots {

@@ -1203,6 +1203,33 @@ fn is_installed_gemini_extension_root(root: &Path) -> bool {
         && parent_eq_ignore_ascii_case(name_of(parent.and_then(|p| p.parent())), ".gemini")
 }
 
+/// Whether `path` is a `REVIEW.md` that path detection left to the generic
+/// Markdown fallbacks, so the pipeline may type it as [`FileType::ReviewMd`]
+/// once the repository shows Claude Code or Kiro in use.
+///
+/// `REVIEW.md` is a common name. A file that a tool-specific directory claims
+/// (`.kiro/steering/REVIEW.md`, `.claude/rules/REVIEW.md`,
+/// `.cursor/rules/REVIEW.md`, `agents/REVIEW.md`) keeps that type and its
+/// rules. The `Unknown` results accepted here are the two Markdown fallbacks
+/// that only skip documentation (`docs/REVIEW.md`, `.github/REVIEW.md`),
+/// where Code Review still reads a subdirectory `REVIEW.md`.
+pub(crate) fn is_review_md_candidate(path: &Path, detected: FileType) -> bool {
+    if path.file_name().and_then(|name| name.to_str()) != Some("REVIEW.md")
+        || is_inside_kiro_dir(path)
+    {
+        return false;
+    }
+    let parent = path
+        .parent()
+        .and_then(|dir| dir.file_name())
+        .and_then(|name| name.to_str());
+    match detected {
+        FileType::GenericMarkdown => true,
+        FileType::Unknown => is_documentation_directory(path) || is_excluded_parent(parent),
+        _ => false,
+    }
+}
+
 /// Refine a path-detected [`FileType`] with sibling-file lookups.
 ///
 /// [`detect_file_type`] is path-only by design. Some layouts can only be

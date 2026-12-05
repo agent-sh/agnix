@@ -33,6 +33,8 @@ pub(crate) use detection::{
 };
 // Sibling-file refinement applied by the pipeline after path detection.
 pub(crate) use detection::refine_file_type;
+// REVIEW.md files the pipeline may type as review instructions.
+pub(crate) use detection::is_review_md_candidate;
 // The extension root of a Gemini CLI extension policy file.
 pub(crate) use detection::gemini_policy_extension_root;
 // Amp skill roots, for the Amp skill validator.

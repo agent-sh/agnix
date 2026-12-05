@@ -109,6 +109,7 @@ const RULE_IDS: &[&str] = &[
     "CC-SET-037",
     "CC-SET-039",
     "CC-SET-040",
+    "CC-SET-041",
 ];
 
 /// Allowed values for `worktree.baseRef` per Claude Code v2.1.133 release notes.
@@ -205,6 +206,16 @@ impl Validator for ClaudeSettingsValidator {
             &mut diagnostics,
         );
         let applies = |rule: &str, key: &str| config.is_rule_enabled(rule) && !ignored.covers(key);
+
+        // CC-SET-041: a managed source that sets both keys.
+        if file_scope == SettingsScope::Managed && config.is_rule_enabled("CC-SET-041") {
+            scope::check_admin_console_orgs_beside_force_login(
+                path,
+                content,
+                root,
+                &mut diagnostics,
+            );
+        }
 
         if config.is_rule_enabled("CC-SET-001") {
             validate_pr_url_template(path, content, &value, &mut diagnostics);

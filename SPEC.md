@@ -17,6 +17,7 @@
 | Agents | agents/*.md | 21 |
 | Plugins | plugin.json | 23 |
 | Claude Marketplaces | .claude-plugin/marketplace.json | 5 |
+| Claude Code Review | REVIEW.md (repository root and subdirectories) | 4 |
 | Claude MCP | .mcp.json (project and plugin), MCP tool listings | 5 |
 | Claude Output Styles | .claude/output-styles/*.md | 6 |
 | Claude Settings | .claude/settings.json | 35 |
@@ -50,7 +51,7 @@
 | Kiro Settings | .kiro/settings/cli.json | 13 |
 | Kiro Workflows | .kiro/workflows/*.workflow.{json,yaml,yml} | 9 |
 | Kiro Ignore | .kiroignore, ~/.kiro/settings/kiroignore | 1 |
-| Kiro Review | REVIEW_RULES.yaml (repository root) | 5 |
+| Kiro Reviewer | REVIEW.md and REVIEW_RULES.yaml (repository root) | 6 |
 | Amp Skills | SKILL.md and mcp.json under .agents/skills/, .claude/skills/, ~/.config/agents/skills/, ~/.config/amp/skills/ | 3 |
 | Amp Checks | .agents/checks/*.md, ~/.config/{agents,amp}/checks/*.md, .amp/settings.json(c), ~/.config/amp/settings.json(c), ampcode/managed-settings.json, files AGENTS.md @-mentions, skill mcp.json | 9 |
 

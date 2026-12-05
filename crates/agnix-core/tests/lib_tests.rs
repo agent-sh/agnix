@@ -5074,6 +5074,7 @@ const ALL_VALIDATED_FILE_TYPES: &[FileType] = &[
     FileType::CopilotScoped,
     FileType::ClaudeRule,
     FileType::ClaudeCommand,
+    FileType::ReviewMd,
     FileType::CursorRule,
     FileType::CursorHooks,
     FileType::CursorAgent,

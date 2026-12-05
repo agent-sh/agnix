@@ -101,6 +101,7 @@ knowledge-base/
 | Claude Output Styles | 6 | 2 | 3 | 1 | 2 |
 | Claude Plugins | 23 | 11 | 11 | 1 | 3 |
 | Claude Marketplaces | 5 | 4 | 0 | 1 | 0 |
+| Claude Code Review | 4 | 0 | 4 | 0 | 0 |
 | Claude MCP | 5 | 2 | 2 | 1 | 1 |
 | Claude Settings | 35 | 2 | 32 | 1 | 12 |
 | Claude Skills | 29 | 10 | 9 | 10 | 7 |
@@ -123,7 +124,7 @@ knowledge-base/
 | Kiro Settings | 13 | 1 | 9 | 3 | 4 |
 | Kiro Workflows | 9 | 7 | 2 | 0 | 0 |
 | Kiro Ignore | 1 | 0 | 1 | 0 | 0 |
-| Kiro Review | 5 | 0 | 4 | 1 | 0 |
+| Kiro Reviewer | 6 | 1 | 4 | 1 | 0 |
 | Kiro Skills | 2 | 0 | 1 | 1 | 1 |
 | Kiro Steering | 16 | 4 | 10 | 2 | 1 |
 | MCP | 30 | 14 | 12 | 4 | 7 |

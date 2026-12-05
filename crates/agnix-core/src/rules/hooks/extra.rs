@@ -397,6 +397,42 @@ fn own_server_finding(
     }
 }
 
+/// The path in `text` that climbs above the plugin root: the plugin root
+/// placeholder (`${CLAUDE_PLUGIN_ROOT}`, or the `$CLAUDE_PLUGIN_ROOT` variable
+/// a hook process gets) followed directly by a `..` segment. A `..` deeper in
+/// the path (`${CLAUDE_PLUGIN_ROOT}/scripts/../run.sh`) stays inside the
+/// plugin and is not matched.
+fn plugin_root_escape(text: &str) -> Option<&str> {
+    const NAME: &str = "CLAUDE_PLUGIN_ROOT";
+    let mut from = 0;
+    while let Some(found) = text[from..].find(NAME) {
+        let name_start = from + found;
+        let after_name = name_start + NAME.len();
+        let rest = &text[after_name..];
+        let rest = rest.strip_prefix('}').unwrap_or(rest);
+        let rest = rest.strip_prefix('"').unwrap_or(rest);
+        if let Some(after) = rest
+            .strip_prefix("/..")
+            .or_else(|| rest.strip_prefix("\\.."))
+            && after
+                .chars()
+                .next()
+                .is_none_or(|c| matches!(c, '/' | '\\' | '"' | '\'') || c.is_whitespace())
+        {
+            let start = text[..name_start]
+                .rfind('$')
+                .filter(|dollar| name_start - dollar <= 2)
+                .unwrap_or(name_start);
+            let end = text[name_start..]
+                .find(char::is_whitespace)
+                .map_or(text.len(), |offset| name_start + offset);
+            return Some(text[start..end].trim_matches(|c| c == '"' || c == '\''));
+        }
+        from = after_name;
+    }
+    None
+}
+
 #[allow(clippy::too_many_arguments)]
 fn check_handler(
     event: &str,
@@ -415,6 +451,50 @@ fn check_handler(
     let shell = hook.get("shell").and_then(Value::as_str);
     let is_async = hook.get("async").and_then(Value::as_bool) == Some(true)
         || hook.get("asyncRewake").and_then(Value::as_bool) == Some(true);
+
+    // CC-PL-025: "Files outside the plugin directory aren't copied, so when a
+    // script inside a copied plugin reads a path above the plugin root, such
+    // as `../shared`, it doesn't find them" (plugin loading reference), and
+    // in cloud sessions "a hook that reaches out of its plugin's folder with
+    // `../` fails there and can block shell commands" (v2.1.335 notes).
+    if origin == HookOrigin::PluginHooksFile && config.is_rule_enabled("CC-PL-025") {
+        let mut texts: Vec<(&str, Vec<PathSeg>, &str)> = Vec::new();
+        if let Some(command) = command {
+            texts.push((
+                "command",
+                hook_path(event, matcher_idx, hook_idx, "command"),
+                command,
+            ));
+        }
+        if let Some(args) = hook.get("args").and_then(Value::as_array) {
+            for (arg_idx, arg) in args.iter().enumerate() {
+                if let Some(arg) = arg.as_str() {
+                    let mut path = hook_path(event, matcher_idx, hook_idx, "args");
+                    path.push(PathSeg::Index(arg_idx));
+                    texts.push(("args", path, arg));
+                }
+            }
+        }
+        for (field, path, text) in texts {
+            if let Some(escape) = plugin_root_escape(text) {
+                findings.push(HookFinding {
+                    rule: "CC-PL-025",
+                    level: DiagnosticLevel::Warning,
+                    path,
+                    on_key: false,
+                    message: t!(
+                        "rules.cc_pl_025.message",
+                        field = field,
+                        location = loc.as_str(),
+                        path = escape
+                    )
+                    .to_string(),
+                    suggestion: t!("rules.cc_pl_025.suggestion").to_string(),
+                    replacement: None,
+                });
+            }
+        }
+    }
 
     // CC-HK-010: "`SessionEnd` hooks share a 1.5-second budget; if your
     // settings set a longer per-hook `timeout`, Claude Code raises the budget

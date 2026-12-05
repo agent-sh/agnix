@@ -398,7 +398,7 @@ impl ValidatorRegistryBuilder {
 ///
 /// Used by `BuiltinProvider` (via `debug_assert_eq!`) and tests to catch
 /// accidental additions or removals without updating all providers.
-const EXPECTED_BUILTIN_COUNT: usize = 164;
+const EXPECTED_BUILTIN_COUNT: usize = 169;
 
 /// Tool onboarding validators, kept separate from legacy-client providers.
 struct NativeToolProvider;
@@ -1254,6 +1254,25 @@ impl ValidatorProvider for MiscProvider {
                 Some("ImportsValidator"),
                 imports_validator,
             ),
+            // REVIEW.md in a repository that uses Claude Code or Kiro
+            // (CC-RV-*, KR-RV-001). Without that evidence the file is
+            // GenericMarkdown, so it keeps the three generic validators here.
+            (
+                FileType::ReviewMd,
+                Some("ReviewMdValidator"),
+                review_md_validator,
+            ),
+            (
+                FileType::ReviewMd,
+                Some("CrossPlatformValidator"),
+                cross_platform_validator,
+            ),
+            (FileType::ReviewMd, Some("XmlValidator"), xml_validator),
+            (
+                FileType::ReviewMd,
+                Some("ImportsValidator"),
+                imports_validator,
+            ),
         ]
     }
 }
@@ -1522,6 +1541,10 @@ fn kiro_ignore_validator() -> Box<dyn Validator> {
 
 fn kiro_review_rules_validator() -> Box<dyn Validator> {
     Box::new(crate::rules::kiro_review_rules::KiroReviewRulesValidator)
+}
+
+fn review_md_validator() -> Box<dyn Validator> {
+    Box::new(crate::rules::review_md::ReviewMdValidator)
 }
 
 fn kiro_not_loaded_validator() -> Box<dyn Validator> {
@@ -2001,6 +2024,7 @@ mod tests {
             FileType::ClaudeMemoryIndex,
             FileType::ClaudeIgnore,
             FileType::ClaudeCommand,
+            FileType::ReviewMd,
             FileType::CursorRule,
             FileType::CursorHooks,
             FileType::CursorAgent,
@@ -2080,6 +2104,7 @@ mod tests {
                 | FileType::ClaudeMemoryIndex
                 | FileType::ClaudeIgnore
                 | FileType::ClaudeCommand
+                | FileType::ReviewMd
                 | FileType::CursorRule
                 | FileType::CursorHooks
                 | FileType::CursorAgent
@@ -2376,10 +2401,10 @@ mod tests {
         // 12 since Kiro power steering (KiroPowerSteering) runs XmlValidator;
         // 13 since legacy Claude commands (ClaudeCommand) keep it too; 16 since
         // OpenCode agents, OpenCode commands and Codex custom prompts
-        // (Markdown prompt files) run it too.
+        // (Markdown prompt files) run it too; 17 with REVIEW.md (ReviewMd).
         assert_eq!(
-            xml_occurrences, 16,
-            "Expected XmlValidator in 16 BuiltinProvider entries"
+            xml_occurrences, 17,
+            "Expected XmlValidator in 17 BuiltinProvider entries"
         );
         let total_after = registry.total_validator_count();
         assert_eq!(
@@ -2742,8 +2767,9 @@ mod tests {
         // `mcpServers`) added 4; AmpSkillValidator on Skill and AmpSkillMcp
         // added 2; McpValidator on Gemini agents, skills and Amp skill
         // `mcp.json` (MCP-018/028 coverage) added 3; KiroReviewRulesValidator
-        // on REVIEW_RULES.yaml added 1.
-        assert_eq!(MiscProvider.named_validators().len(), 85);
+        // on REVIEW_RULES.yaml added 1; REVIEW.md (ReviewMd) runs
+        // ReviewMdValidator and the three generic Markdown validators, 4 more.
+        assert_eq!(MiscProvider.named_validators().len(), 89);
     }
 
     #[test]

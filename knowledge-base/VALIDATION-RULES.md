@@ -728,6 +728,13 @@ Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix r
 **Fix**: Manual - prefix the pattern with `**/` or write an absolute path
 **Source**: code.claude.com/docs/en/memory ("Exclude specific CLAUDE.md files", "Storage location"), code.claude.com/docs/en/settings-reference
 
+<a id="cc-set-041"></a>
+### CC-SET-041 [MEDIUM] allowedAdminConsoleOrgUUIDs Ignored Beside forceLoginOrgUUID
+**Requirement**: A managed source MUST NOT set `allowedAdminConsoleOrgUUIDs` together with `forceLoginOrgUUID`: "Claude Code ignores the key in HKCU, in server-managed settings, in `policyHelper` output, and in a source that also sets `forceLoginOrgUUID`." (settings reference, `allowedAdminConsoleOrgUUIDs`, Scope)
+**Detection**: a managed settings file (`managed-settings.json` or a `managed-settings.d` fragment) that sets both keys to a value other than `null`. One file is one source; the two keys spread over separate drop-in fragments, the registry, an MDM profile or server-managed settings are not visible to agnix and are not compared. Outside managed settings CC-SET-034 already reports `allowedAdminConsoleOrgUUIDs`, so this rule stays silent there.
+**Fix**: Manual - remove `forceLoginOrgUUID` from the source, or remove `allowedAdminConsoleOrgUUIDs`
+**Source**: code.claude.com/docs/en/settings-reference
+
 ---
 
 ## PER-CLIENT SKILL RULES
@@ -1896,6 +1903,54 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 **Detection**: unknown keys in `userConfig` options (top level and inside `channels[].userConfig`), `channels` entries, inline `lspServers` configs and `.lsp.json`/listed LSP files, and monitor entries; `options` on a non-string, `multiple` or `sensitive` field, labels that are not 1-64-character strings, and a `default` outside `options` without `required: true`
 **Fix**: Manual
 **Source**: code.claude.com/docs/en/plugins/manifest-reference
+
+<a id="cc-pl-024"></a>
+### CC-PL-024 [LOW] Plugin Ships a Top-Level bin Folder
+**Requirement**: A plugin meant for claude.ai or Cowork SHOULD NOT keep files in a top-level `bin/` folder: "claude.ai and Cowork don't install a plugin that has this directory, including one you distribute through claude.ai organization settings" (plugin manifest reference, "Standard layout", and the components page). Claude Code itself loads the plugin and puts `bin/` on the Bash tool's `PATH`, which is why this is LOW.
+**Detection**: reported on `.claude-plugin/plugin.json` when `<plugin root>/bin/` holds at least one file at any depth. An empty `bin/` folder is not reported. This follows `claude plugin validate`, which warns from v2.1.336 ("Added a `claude plugin validate` warning for a plugin with files in its `bin/` folder, which claude.ai refuses; `--strict` now fails on such a plugin"). Checked on the 2.1.337 binary on 2026-12-05: a file, a dotfile and a file in a nested folder each produce "claude.ai refuses a plugin with files in its bin/ folder, though Claude Code loads it", and an empty folder produces nothing.
+**Fix**: Manual - move the files to another folder and run them by path
+**Source**: code.claude.com/docs/en/plugins/manifest-reference, code.claude.com/docs/en/plugins/components, github.com/anthropics/claude-code/releases/tag/v2.1.336
+
+<a id="cc-pl-025"></a>
+### CC-PL-025 [MEDIUM] Plugin Hook Reaches Above the Plugin Root
+**Requirement**: A plugin hook SHOULD NOT name a path above the plugin root: "Claude Code copies the plugin into `cache/<marketplace>/<plugin>/<version>/` at install and loads that copy. Files outside the plugin directory aren't copied, so when a script inside a copied plugin reads a path above the plugin root, such as `../shared`, it doesn't find them" (plugin loading reference, "In-place and copied plugins"); "A plugin works from its source directory with `--plugin-dir` but fails after install, with errors about a path such as `../shared-utils`" (plugin troubleshooting). In cloud sessions "a hook that reaches out of its plugin's folder with `../` fails there and can block shell commands" (v2.1.335 notes). A plugin loaded in place (`--plugin-dir`, a relative-path plugin in a local marketplace) still finds the files, so this is a warning.
+**Detection**: in a Claude Code plugin's `hooks/hooks.json`, a hook `command` or `args` entry in which the plugin root (`${CLAUDE_PLUGIN_ROOT}` or `$CLAUDE_PLUGIN_ROOT`, optionally quoted) is followed directly by a `..` segment, such as `"${CLAUDE_PLUGIN_ROOT}"/../shared/run.sh`. A `..` deeper in the path (`${CLAUDE_PLUGIN_ROOT}/scripts/../run.sh`) stays inside the plugin and is not reported, and a relative `../` with no plugin root is not reported because it resolves against the session's working directory. CC-PL-007 covers `..` in manifest component paths; hook commands had no check.
+**Fix**: Manual - move the files inside the plugin directory, or reference them through a symlink inside it
+**Source**: code.claude.com/docs/en/plugins/loading, code.claude.com/docs/en/plugins/troubleshooting, github.com/anthropics/claude-code/releases/tag/v2.1.335
+
+---
+
+## CLAUDE CODE RULES (CODE REVIEW)
+
+> **Scope:** `REVIEW.md` at the repository root and in subdirectories, the review instructions of Claude Code's Code Review service. `REVIEW.md` is a common file name, so these rules run only where Claude Code is in use: it is a selected tool, or no tool is selected and a `.claude/` directory or a `CLAUDE.md` sits between the file and the repository root. The repository root is the project root of the run (the CLI takes the nearest directory with `.git` or `.agnix.toml` above the linted paths), or else the nearest directory above the file that holds `.git`. A `REVIEW.md` that a tool-specific directory claims (`.kiro/steering/`, `.claude/rules/`, `.cursor/rules/`, `agents/`) keeps that directory's rules, and without that evidence the file stays an ordinary Markdown file. Every quote below is from code.claude.com/docs/en/code-review-customize as read on 2026-12-05. Which branch a review reads `REVIEW.md` from depends on branch protection, which agnix cannot see, so no rule covers it.
+
+<a id="cc-rv-001"></a>
+### CC-RV-001 [MEDIUM] Subdirectory REVIEW.md in a Skipped Directory
+**Requirement**: A subdirectory `REVIEW.md` MUST NOT sit in or below a directory Code Review skips: "If a `REVIEW.md` is in or below a subdirectory named in this list, Code Review skips it. Each name matches a whole subdirectory name at any depth, ignoring case, so `Tests` matches and `integration-tests` doesn't". The list: `test`, `tests`, `__tests__`, `testdata`, `fixtures`, `__fixtures__`, `golden`, `corpus`, `snapshots`, `__snapshots__`; `example`, `examples`, `sample`, `samples`, `demo`, `demos`; `generated`; `vendor`, `third_party`, `third-party`, `thirdparty`, `node_modules`, `bower_components`, `external`, `extern`, `deps`, `godeps`, `pods`, `carthage`, `site-packages`, `contrib`.
+**Detection**: a `REVIEW.md` below the repository root whose path from the root has a directory with one of those names, compared whole and without case. The root `REVIEW.md` is never reported. A skipped file gets this finding only.
+**Fix**: Manual - "Put checks for those subdirectories in the root `REVIEW.md`, or in a parent subdirectory's `REVIEW.md` that Code Review reads."
+**Source**: code.claude.com/docs/en/code-review-customize ("When a subdirectory REVIEW.md doesn't apply")
+
+<a id="cc-rv-002"></a>
+### CC-RV-002 [MEDIUM] REVIEW.md Over a Byte Limit
+**Requirement**: Review instructions MUST fit the documented byte limits. Subdirectory files: "For the paths a pull request changes, keep the subdirectory `REVIEW.md` files within 150,000 bytes in total, apart from the root file." Root file and includes: "keep `REVIEW.md` and the files it includes under 150,000 bytes combined. A file that would reach the byte limit is skipped whole, not cut short." Skill includes: "keep `SKILL.md` at 30,000 bytes or less, frontmatter included".
+**Detection**: a subdirectory `REVIEW.md` larger than 150,000 bytes, which cannot fit the shared budget whatever else a pull request changes; in the root `REVIEW.md`, the include line whose file brings the running total (the root file plus the files included above it) to 150,000 bytes or more; and a skill include whose `SKILL.md` is over 30,000 bytes. A root `REVIEW.md` that is large by itself is not reported, since the page states no consequence for it. Several subdirectory files that only exceed the budget together are not reported either, because the budget applies per pull request.
+**Fix**: Manual - shorten the file
+**Source**: code.claude.com/docs/en/code-review-customize ("When a subdirectory REVIEW.md doesn't apply", "Include other files in REVIEW.md", "Include a skill file")
+
+<a id="cc-rv-003"></a>
+### CC-RV-003 [MEDIUM] REVIEW.md Include Line Not Applied
+**Requirement**: An include line MUST be one Code Review applies: "To include a file, add a line to the root `REVIEW.md` with only `@` and the file name on it." What the page says is not applied: "Except for a skill file, a path into a subdirectory such as `@docs/review-rules.md` isn't included"; "match the file name exactly, including case ... A line whose name matches no file beside `REVIEW.md` stays in `REVIEW.md` as plain text, and the check run doesn't report it as a skipped include"; "An `@` line in an included file or in a subdirectory `REVIEW.md` stays as plain text"; "include at most eight different files" and "The skill file counts toward the limits of eight files"; for a skill line, "a path of this form that matches no file is skipped and counted" and "If the file or a folder in its path is a symbolic link, replace the link with a copy."
+**Detection**: lines that start with `@` in the first column and hold one name without spaces, outside code and HTML comments. In the root `REVIEW.md`: a path into a subdirectory that names an existing file; a name that differs from a file beside `REVIEW.md` only by case; a name ending in `.md` with no file beside `REVIEW.md` (a bare handle such as `@alice` is a mention and is left alone); a `.claude/skills/<folder>/SKILL.md` line with no such file, or whose file or folder is a symbolic link; and the ninth include, counting different files and every skill line. In a subdirectory `REVIEW.md`: an `@` line that names an existing file, since includes work from the root file only. Lines whose handling the page does not state (`./`, `../` and absolute paths, names with spaces, indented lines) are not reported.
+**Fix**: Manual - move the file beside the root `REVIEW.md`, fix the name, or list it in the root file
+**Source**: code.claude.com/docs/en/code-review-customize ("Include other files in REVIEW.md", "Include a skill file")
+
+<a id="cc-rv-004"></a>
+### CC-RV-004 [MEDIUM] Too Many Repository Links in REVIEW.md
+**Requirement**: The root `REVIEW.md` and its includes MUST stay within the link limit: "keep Markdown links at 64 or fewer across `REVIEW.md` and the files it includes. Links to `http`, `https`, or `mailto` addresses and to `#` anchors don't count, and neither do links in a skill file. Past that limit, the review skips your whole root `REVIEW.md`, not only the included files."
+**Detection**: more than 64 Markdown links (inline links and link reference definitions, outside code) in the root `REVIEW.md` and the files it includes by name, leaving out `http`, `https` and `mailto` destinations, `#` anchors, images and skill files. Images are left out because the page speaks of links, so the count can only be lower than Code Review's.
+**Fix**: Manual - remove links or state the paths in words
+**Source**: code.claude.com/docs/en/code-review-customize ("Include other files in REVIEW.md")
 
 ---
 
@@ -5161,7 +5216,16 @@ Rules for `.kiroignore` (workspace root or any subdirectory; Kiro CLI V3 and IDE
 
 ## KIRO REVIEWER RULES
 
-Rules for `REVIEW_RULES.yaml`, the rule file of Kiro reviewer (Preview, Kiro CLI 3.8.1). The free-form guidance file `REVIEW.md` is not covered here.
+Rules for the root `REVIEW.md` that Kiro Reviewer reads: "To give Kiro repository-specific guidance, add a `REVIEW.md` file at the repository root." They run only where Kiro is in use: it is a selected tool, or no tool is selected and the repository has a `.kiro/` directory between the file and the repository root or a workflow under `.github/workflows/` that names `kirodotdev/kiro-reviewer-action`. `REVIEW_RULES.yaml` is a separate file with its own rules.
+
+<a id="kr-rv-001"></a>
+### KR-RV-001 [HIGH] REVIEW.md Over the Kiro Reviewer Limit
+**Requirement**: The root `REVIEW.md` MUST be 131,072 bytes or less: "It is redacted before it is sent and limited to 128 KB." (kiro-reviewer-action README on its default branch, read 2026-12-05; the README at tag v0.0.2 says of `REVIEW_RULES.yaml` "Like `REVIEW.md`, it is read from the common ancestor, redacted before it is sent, and limited to 128 KB."). The action's `src/limits.ts` at v0.0.2 sets `rulesReviewMdBytes: 131_072` and `checkLimit` throws when the size is greater. A limit error ends the run with "This pull request was NOT reviewed" and, unless the workflow sets `fail-on-skipped: false`, a failed job.
+**Detection**: a root `REVIEW.md` whose content is over 131,072 bytes. Subdirectory files are not checked, since the action reads the root file only. The action measures the text after redaction, which agnix does not reproduce.
+**Fix**: Manual - shorten the file
+**Source**: github.com/kirodotdev/kiro-reviewer-action (README "Give Kiro repository-specific guidance", `src/limits.ts` and `src/main.ts` at v0.0.2)
+
+Rules for `REVIEW_RULES.yaml`, the rule file of Kiro reviewer (Preview, Kiro CLI 3.8.1). The free-form guidance file `REVIEW.md` is covered by KR-RV-001 above.
 
 <a id="kr-rv-002"></a>
 ### KR-RV-002 [MEDIUM] Invalid Kiro Review Rules YAML
@@ -5570,6 +5634,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Claude Output Styles | 6 | 2 | 3 | 1 | 2 |
 | Claude Plugins | 23 | 11 | 11 | 1 | 3 |
 | Claude Marketplaces | 5 | 4 | 0 | 1 | 0 |
+| Claude Code Review | 4 | 0 | 4 | 0 | 0 |
 | Claude MCP | 5 | 2 | 2 | 1 | 1 |
 | Claude Settings | 35 | 2 | 32 | 1 | 12 |
 | Claude Skills | 29 | 10 | 9 | 10 | 7 |
@@ -5592,7 +5657,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Kiro Settings | 13 | 1 | 9 | 3 | 4 |
 | Kiro Workflows | 9 | 7 | 2 | 0 | 0 |
 | Kiro Ignore | 1 | 0 | 1 | 0 | 0 |
-| Kiro Review | 5 | 0 | 4 | 1 | 0 |
+| Kiro Reviewer | 6 | 1 | 4 | 1 | 0 |
 | Kiro Skills | 2 | 0 | 1 | 1 | 1 |
 | Kiro Steering | 16 | 4 | 10 | 2 | 1 |
 | MCP | 30 | 14 | 12 | 4 | 7 |

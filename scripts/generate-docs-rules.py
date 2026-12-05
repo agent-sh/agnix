@@ -24,6 +24,7 @@ CATEGORY_LABELS: Dict[str, str] = {
     "agents-md": "AGENTS.md",
     "claude-plugins": "Claude Plugins",
     "claude-marketplaces": "Claude Marketplaces",
+    "claude-review": "Claude Code Review",
     "claude-mcp": "Claude MCP",
     "copilot": "GitHub Copilot",
     "mcp": "MCP",
@@ -54,7 +55,7 @@ CATEGORY_LABELS: Dict[str, str] = {
     "kiro-settings": "Kiro Settings",
     "kiro-workflows": "Kiro Workflows",
     "kiro-ignore": "Kiro Ignore",
-    "kiro-review": "Kiro Review",
+    "kiro-review": "Kiro Reviewer",
     "amp-skills": "Amp Skills",
     "amp-checks": "Amp Checks",
 }

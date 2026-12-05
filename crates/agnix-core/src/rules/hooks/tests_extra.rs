@@ -666,6 +666,106 @@ fn cc_pl_021_plugin_settings_keys_are_dropped() {
     assert!(diagnostics.iter().all(|d| !d.rule.starts_with("CC-HK")));
 }
 
+// ===== CC-PL-025: plugin hook that reaches above the plugin root =====
+
+fn plugin_hooks(commands: &[serde_json::Value]) -> (TempDir, std::path::PathBuf) {
+    let temp = TempDir::new().unwrap();
+    write(
+        temp.path(),
+        ".claude-plugin/plugin.json",
+        r#"{"name": "p"}"#,
+    );
+    let content = serde_json::to_string_pretty(&serde_json::json!({
+        "hooks": {"PostToolUse": [{"matcher": "Edit", "hooks": commands}]}
+    }))
+    .unwrap();
+    let path = write(temp.path(), "hooks/hooks.json", &content);
+    (temp, path)
+}
+
+#[test]
+fn cc_pl_025_plugin_hook_reaches_above_the_plugin_root() {
+    for (hook, shown) in [
+        (
+            serde_json::json!({"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/../shared/format.sh"}),
+            "${CLAUDE_PLUGIN_ROOT}\"/../shared/format.sh",
+        ),
+        (
+            serde_json::json!({"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/../shared/format.sh --fix"}),
+            "${CLAUDE_PLUGIN_ROOT}/../shared/format.sh",
+        ),
+        (
+            serde_json::json!({"type": "command", "command": "bash $CLAUDE_PLUGIN_ROOT/../run.sh"}),
+            "$CLAUDE_PLUGIN_ROOT/../run.sh",
+        ),
+        (
+            serde_json::json!({"type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/../shared/check.js"]}),
+            "${CLAUDE_PLUGIN_ROOT}/../shared/check.js",
+        ),
+        (
+            serde_json::json!({"type": "command", "command": "ls ${CLAUDE_PLUGIN_ROOT}/.."}),
+            "${CLAUDE_PLUGIN_ROOT}/..",
+        ),
+    ] {
+        let (_temp, path) = plugin_hooks(std::slice::from_ref(&hook));
+        let diagnostics = validate_file(&path);
+        let hits = rule(&diagnostics, "CC-PL-025");
+        assert_eq!(hits.len(), 1, "{hook}: {diagnostics:?}");
+        assert_eq!(hits[0].level, DiagnosticLevel::Warning);
+        assert!(hits[0].message.contains(shown), "{:?}", hits[0]);
+        assert!(hits[0].line > 1, "points at the value: {:?}", hits[0]);
+    }
+}
+
+#[test]
+fn cc_pl_025_paths_inside_the_plugin_are_not_reported() {
+    let (_temp, path) = plugin_hooks(&[
+        serde_json::json!({"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/format.sh"}),
+        // A `..` deeper in the path stays inside the plugin.
+        serde_json::json!({"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/scripts/../lib/run.sh"}),
+        // A folder whose name starts with two dots.
+        serde_json::json!({"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/..cache/run.sh"}),
+        // No plugin root: the path resolves against the working directory.
+        serde_json::json!({"type": "command", "command": "../scripts/run.sh"}),
+        // Another variable.
+        serde_json::json!({"type": "command", "command": "${CLAUDE_PLUGIN_DATA}/../state.json"}),
+        serde_json::json!({"type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/dist/check.js"]}),
+    ]);
+    let diagnostics = validate_file(&path);
+    assert!(
+        rule(&diagnostics, "CC-PL-025").is_empty(),
+        "{diagnostics:?}"
+    );
+}
+
+#[test]
+fn cc_pl_025_only_claude_plugin_hook_files_are_checked() {
+    let hook = serde_json::json!({"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/../shared/format.sh"});
+    // The same command in a settings file is not a plugin hook.
+    let diagnostics = validate(&settings("PostToolUse", Some("Edit"), hook.clone()));
+    assert!(
+        rule(&diagnostics, "CC-PL-025").is_empty(),
+        "{diagnostics:?}"
+    );
+
+    // A hooks/hooks.json with no .claude-plugin/ beside hooks/.
+    let temp = TempDir::new().unwrap();
+    let content = settings("PostToolUse", Some("Edit"), hook.clone());
+    let path = write(temp.path(), "hooks/hooks.json", &content);
+    assert!(rule(&validate_file(&path), "CC-PL-025").is_empty());
+
+    // Disabled by ID.
+    let (_temp, path) = plugin_hooks(std::slice::from_ref(&hook));
+    let mut config = LintConfig::default();
+    config.rules_mut().disabled_rules = vec!["CC-PL-025".to_string()];
+    let content = fs::read_to_string(&path).unwrap();
+    let diagnostics = HooksValidator.validate(&path, &content, &config);
+    assert!(
+        rule(&diagnostics, "CC-PL-025").is_empty(),
+        "{diagnostics:?}"
+    );
+}
+
 // ===== Editor settings files =====
 
 #[test]

@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/../shared/format.sh" },
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/../shared/check.js"] },
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/inside.sh" }
+        ]
+      }
+    ]
+  }
+}
