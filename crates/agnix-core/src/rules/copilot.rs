@@ -2635,6 +2635,19 @@ applyTo: "**/*.rs"
         assert!(cop_004.is_empty());
     }
 
+    #[test]
+    fn test_cop_004_yaml_comment_is_not_a_key() {
+        let content = r#"---
+# Note: applies to every Rust file
+applyTo: "**/*.rs"
+---
+# Instructions
+"#;
+        let diagnostics = validate_scoped(content);
+        let cop_004: Vec<_> = diagnostics.iter().filter(|d| d.rule == "COP-004").collect();
+        assert!(cop_004.is_empty(), "got {cop_004:?}");
+    }
+
     // ===== Global vs Scoped Behavior =====
 
     #[test]

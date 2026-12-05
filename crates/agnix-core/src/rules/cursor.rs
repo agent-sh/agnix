@@ -2834,6 +2834,20 @@ alwaysApply: true
         assert!(cur_005.is_empty());
     }
 
+    #[test]
+    fn test_cur_005_yaml_comment_is_not_a_key() {
+        let content = r#"---
+# Note: applies to every Rust file
+description: Valid
+globs: "**/*.rs"
+---
+# Rules
+"#;
+        let diagnostics = validate_mdc(content);
+        let cur_005: Vec<_> = diagnostics.iter().filter(|d| d.rule == "CUR-005").collect();
+        assert!(cur_005.is_empty(), "got {cur_005:?}");
+    }
+
     // ===== CUR-006: Legacy .cursorrules =====
 
     #[test]

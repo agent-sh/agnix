@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keep their frontmatter. VS Code drops the BOM, but agnix did not find the
   frontmatter after it, so a valid `*.instructions.md` got a false COP-002
   "missing frontmatter" warning whose fix inserted a second frontmatter block.
+- A YAML comment in the frontmatter of a Cursor rule or a Copilot instruction
+  file is no longer read as a key. A comment with a colon, such as
+  `# Note: applies to Rust files`, got a false CUR-005 or COP-004 "unknown
+  frontmatter key '# Note'" warning.
 
 ### Changed
 - The npm package is now `@avifen/agnix`, starting with 0.63.0: `npx @avifen/agnix .` or `npm install -g @avifen/agnix`. The installed command is still `agnix`. The unscoped `agnix` package stays at 0.62.0 and gets no further releases for now.

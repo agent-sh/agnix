@@ -214,6 +214,11 @@ fn find_unknown_keys(yaml: &str, start_line: usize) -> Vec<UnknownKey> {
             continue;
         }
 
+        // Skip YAML comment lines
+        if line.starts_with('#') {
+            continue;
+        }
+
         if let Some(colon_idx) = line.find(':') {
             let key_raw = &line[..colon_idx];
             // Trim whitespace and quotes to get the actual key.
