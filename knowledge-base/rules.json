@@ -15938,17 +15938,19 @@
     {
       "id": "KR-RV-001",
       "name": "REVIEW.md Over the Kiro Reviewer Limit",
-      "severity": "HIGH",
+      "severity": "MEDIUM",
       "category": "kiro-review",
       "evidence": {
-        "source_type": "vendor_code",
+        "source_type": "vendor_docs",
         "source_urls": [
-          "https://github.com/kirodotdev/kiro-reviewer-action/blob/main/README.md",
-          "https://github.com/kirodotdev/kiro-reviewer-action/blob/v0.0.2/src/limits.ts"
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/src/limits.ts",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
         ],
         "verified_on": "2026-12-05",
         "applies_to": {
-          "tool": "kiro"
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
         },
         "normative_level": "MUST",
         "tests": {
@@ -20577,6 +20579,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/plugins/loading",
           "https://code.claude.com/docs/en/plugins/troubleshooting",
+          "https://code.claude.com/docs/en/plugins/host-marketplace",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.335"
         ],
         "verified_on": "2026-12-05",
@@ -20737,8 +20740,8 @@
     },
     {
       "id": "CC-RV-001",
-      "name": "Subdirectory REVIEW.md in a Skipped Directory",
-      "severity": "MEDIUM",
+      "name": "REVIEW.md in a Skipped Test Directory",
+      "severity": "LOW",
       "category": "claude-review",
       "evidence": {
         "source_type": "vendor_docs",
@@ -20749,7 +20752,7 @@
         "applies_to": {
           "tool": "claude-code"
         },
-        "normative_level": "MUST",
+        "normative_level": "SHOULD",
         "tests": {
           "unit": true,
           "fixtures": true,

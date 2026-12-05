@@ -61,6 +61,10 @@ export const AGNIX_FILE_PATTERNS: readonly string[] = [
   '**/.claude/{agent-memory,agent-memory-local}/*/MEMORY.md',
   '**/.claude/projects/*/memory/MEMORY.md',
   '**/.claudeignore',
+  // Review instructions (Claude Code's Code Review service, Kiro reviewer).
+  // agnix gives the file its own type only where the repository shows one of
+  // those tools; elsewhere it is generic Markdown, which the LSP skips.
+  '**/REVIEW.md',
 
   // MCP: any mcp.json (.cursor/mcp.json, .kiro/settings/mcp.json, Amp skill
   // mcp.json), *.mcp.json (.mcp.json) and mcp-*.json

@@ -114,10 +114,21 @@ fn claude_fixture_reports_each_include_and_the_skipped_directory() {
         ],
         "{diagnostics:?}"
     );
+    // The skipped test directory is a note; the include problems are warnings.
+    for diagnostic in &diagnostics {
+        let expected = if diagnostic.rule == "CC-RV-001" {
+            DiagnosticLevel::Info
+        } else {
+            DiagnosticLevel::Warning
+        };
+        assert_eq!(diagnostic.level, expected, "{diagnostic:?}");
+    }
+    // Every message names the reviewer that applies the rule.
     assert!(
         diagnostics
             .iter()
-            .all(|d| d.level == DiagnosticLevel::Warning)
+            .all(|d| d.message.contains("Code Review service")),
+        "{diagnostics:?}"
     );
     let case = diagnostics
         .iter()
@@ -173,7 +184,6 @@ fn review_md_that_another_directory_claims_keeps_its_type() {
             "agents/REVIEW.md",
             "---\nname: review\ndescription: Reviews\n---\nReview.\n",
         ),
-        ("docs/REVIEW.md", "# Docs review\n"),
         ("src/review.md", "# Lowercase is another file\n"),
         ("src/REVIEW.md", "# Source review\n"),
     ]);
@@ -183,8 +193,6 @@ fn review_md_that_another_directory_claims_keeps_its_type() {
         (".claude/rules/REVIEW.md", FileType::ClaudeRule),
         (".cursor/rules/REVIEW.md", FileType::CursorRule),
         ("agents/REVIEW.md", FileType::Agent),
-        // Code Review reads a subdirectory REVIEW.md under docs/ too.
-        ("docs/REVIEW.md", FileType::ReviewMd),
         ("src/review.md", FileType::GenericMarkdown),
         ("src/REVIEW.md", FileType::ReviewMd),
     ] {
@@ -194,6 +202,109 @@ fn review_md_that_another_directory_claims_keeps_its_type() {
             "{rel}"
         );
     }
+}
+
+#[test]
+fn review_md_that_was_never_linted_stays_unlinted() {
+    // Path detection skips Markdown in documentation folders and under
+    // .github/. A REVIEW.md there keeps that, with and without a reviewer in
+    // the repository: only a file that was generic Markdown can become
+    // review instructions.
+    let skipped = [
+        "docs/REVIEW.md",
+        "doc/REVIEW.md",
+        "documentation/REVIEW.md",
+        "wiki/REVIEW.md",
+        "examples/REVIEW.md",
+        "api-docs/REVIEW.md",
+        ".github/REVIEW.md",
+        "services/docs/REVIEW.md",
+        "docs/billing/REVIEW.md",
+    ];
+    // A broken include and an unclosed tag would be reported if the file
+    // were linted at all.
+    let content = "# Review\n\n@missing-rules.md\n\n<example>\nunclosed\n";
+    for evidence in [
+        vec![],
+        vec![CLAUDE],
+        vec![KIRO],
+        vec![CLAUDE, KIRO, KIRO_WORKFLOW],
+    ] {
+        let mut files: Vec<(&str, &str)> = evidence.clone();
+        files.extend(skipped.iter().map(|rel| (*rel, content)));
+        let temp = repo(&files);
+        let config = LintConfig::default();
+        for rel in skipped {
+            let path = temp.path().join(rel);
+            assert_eq!(
+                agnix_core::detect_file_type(&path),
+                FileType::Unknown,
+                "{rel}"
+            );
+            assert_eq!(
+                resolve_file_type(&path, &config),
+                FileType::Unknown,
+                "{rel} with {} evidence files",
+                evidence.len()
+            );
+        }
+        let result = validate_project(temp.path(), &config).unwrap();
+        let on_review: Vec<_> = result
+            .diagnostics
+            .iter()
+            .filter(|d| d.file.ends_with("REVIEW.md"))
+            .collect();
+        assert!(on_review.is_empty(), "{on_review:?}");
+    }
+}
+
+#[test]
+fn kiro_alone_types_only_the_root_review_md() {
+    // Kiro reviewer reads the root file only, so with no Claude Code in the
+    // repository a subdirectory REVIEW.md stays generic Markdown.
+    for evidence in [KIRO, KIRO_WORKFLOW] {
+        let temp = repo(&[
+            evidence,
+            ("REVIEW.md", "# Root\n"),
+            ("services/billing/REVIEW.md", "# Billing\n"),
+        ]);
+        let config = LintConfig::default();
+        assert_eq!(
+            resolve_file_type(&temp.path().join("REVIEW.md"), &config),
+            FileType::ReviewMd,
+            "{}",
+            evidence.0
+        );
+        assert_eq!(
+            resolve_file_type(&temp.path().join("services/billing/REVIEW.md"), &config),
+            FileType::GenericMarkdown,
+            "{}",
+            evidence.0
+        );
+    }
+    // With Claude Code as well, the Code Review service reads both.
+    let temp = repo(&[
+        KIRO,
+        CLAUDE,
+        ("REVIEW.md", "# Root\n"),
+        ("services/billing/REVIEW.md", "# Billing\n"),
+    ]);
+    let config = LintConfig::default();
+    for rel in ["REVIEW.md", "services/billing/REVIEW.md"] {
+        assert_eq!(
+            resolve_file_type(&temp.path().join(rel), &config),
+            FileType::ReviewMd,
+            "{rel}"
+        );
+    }
+    // A Kiro CLI pinned before the reviewer has no reviewer to read the file.
+    let temp = repo(&[KIRO, ("REVIEW.md", "# Root\n")]);
+    let mut pinned = LintConfig::default();
+    pinned.tool_versions_mut().kiro = Some("3.8.0".to_string());
+    assert_eq!(
+        resolve_file_type(&temp.path().join("REVIEW.md"), &pinned),
+        FileType::GenericMarkdown
+    );
 }
 
 #[test]
@@ -228,14 +339,28 @@ fn selected_tools_decide_without_looking_at_the_repository() {
 // ===== CC-RV-001 =====
 
 #[test]
-fn cc_rv_001_matches_whole_directory_names_without_case() {
+fn cc_rv_001_reports_test_code_directories_only() {
+    // Every skipped file carries an include that would be reported if the
+    // file were checked further.
+    let skipped = "# Skipped\n\n@root-rules.md\n";
     let temp = repo(&[
         CLAUDE,
         ("REVIEW.md", "# Root\n"),
-        ("pkg/Tests/REVIEW.md", "# Skipped\n"),
-        ("vendor/lib/deep/REVIEW.md", "# Skipped\n"),
-        ("web/third_party/REVIEW.md", "# Skipped\n"),
-        ("api/__snapshots__/REVIEW.md", "# Skipped\n"),
+        ("root-rules.md", "- A rule.\n"),
+        // Test code, whole names, any case: a team's own review rules.
+        ("pkg/Tests/REVIEW.md", skipped),
+        ("web/__tests__/REVIEW.md", skipped),
+        ("services/billing/test/unit/REVIEW.md", skipped),
+        // Skipped by the service as well, but these hold test data, generated
+        // output or other people's code, so there is no finding at all.
+        ("vendor/libfoo/REVIEW.md", skipped),
+        ("web/third_party/REVIEW.md", skipped),
+        ("api/__snapshots__/REVIEW.md", skipped),
+        ("tests/fixtures/project/REVIEW.md", skipped),
+        ("testdata/REVIEW.md", skipped),
+        ("samples/app/REVIEW.md", skipped),
+        ("src/generated/REVIEW.md", skipped),
+        ("tests/vendor/REVIEW.md", skipped),
         // "so `Tests` matches and `integration-tests` doesn't"
         ("integration-tests/REVIEW.md", "# Read\n"),
         ("testing/REVIEW.md", "# Read\n"),
@@ -245,18 +370,19 @@ fn cc_rv_001_matches_whole_directory_names_without_case() {
     assert_eq!(
         found(temp.path(), &diagnostics),
         [
-            hit("CC-RV-001", "api/__snapshots__/REVIEW.md", 1),
             hit("CC-RV-001", "pkg/Tests/REVIEW.md", 1),
-            hit("CC-RV-001", "vendor/lib/deep/REVIEW.md", 1),
-            hit("CC-RV-001", "web/third_party/REVIEW.md", 1),
+            hit("CC-RV-001", "services/billing/test/unit/REVIEW.md", 1),
+            hit("CC-RV-001", "web/__tests__/REVIEW.md", 1),
         ],
         "{diagnostics:?}"
     );
+    assert!(diagnostics.iter().all(|d| d.level == DiagnosticLevel::Info));
     let tests = diagnostics
         .iter()
         .find(|d| d.file.ends_with("pkg/Tests/REVIEW.md"))
         .unwrap();
     assert!(tests.message.contains("'Tests'"), "{tests:?}");
+    assert!(tests.message.contains("Code Review service"), "{tests:?}");
 }
 
 #[test]
@@ -395,6 +521,36 @@ fn cc_rv_003_lines_whose_handling_is_not_documented_are_left_alone() {
         ),
     ]);
     let diagnostics = lint(temp.path());
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+}
+
+#[test]
+fn cc_rv_003_include_targets_never_leave_the_repository() {
+    // A file outside the repository that each line below would reach. A
+    // finding on any of them would tell whether that file exists.
+    let outer = TempDir::new().unwrap();
+    write(outer.path(), "outside.md", "- Not ours.\n");
+    write(
+        outer.path(),
+        "secrets/SKILL.md",
+        "---\nname: x\ndescription: y\n---\n",
+    );
+    let root = outer.path().join("repo");
+    fs::create_dir_all(root.join(".git")).unwrap();
+    write(&root, "CLAUDE.md", "# Project\n");
+    write(&root, "docs/rules.md", "- A rule.\n");
+    let lines = concat!(
+        "# Review\n\n",
+        "@../outside.md\n",
+        "@docs/../../outside.md\n",
+        "@docs/../docs/rules.md\n",
+        "@..\n",
+        "@.claude/skills/../../../secrets/SKILL.md\n",
+        "@.claude/skills/../SKILL.md\n",
+    );
+    write(&root, "REVIEW.md", lines);
+    write(&root, "services/billing/REVIEW.md", lines);
+    let diagnostics = lint(&root);
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
 }
 
@@ -622,6 +778,37 @@ fn cc_rv_004_counts_included_files_and_leaves_out_what_the_page_excludes() {
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
 }
 
+#[test]
+fn cc_rv_004_counts_inline_links_only() {
+    // Link reference definitions are not counted: a definition is a link only
+    // where the text uses it. 64 inline links stay under the limit whatever
+    // else the file defines.
+    let definitions: String = (0..80)
+        .map(|n| format!("[ref{n}]: src/handlers/h{n}.ts\n"))
+        .collect();
+    let inline: String = (0..64)
+        .map(|n| format!("- [handler {n}](src/handlers/h{n}.ts)\n"))
+        .collect();
+    let body = format!("# Review\n\n{inline}\n{definitions}");
+    let temp = repo(&[CLAUDE, ("REVIEW.md", &body)]);
+    let diagnostics = lint(temp.path());
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+
+    // One more inline link crosses it, and the message gives the inline count.
+    let body = format!("{body}\nSee [the guide](docs/guide.md).\n");
+    let temp = repo(&[CLAUDE, ("REVIEW.md", &body)]);
+    let diagnostics = lint(temp.path());
+    assert_eq!(
+        found(temp.path(), &diagnostics),
+        [hit("CC-RV-004", "REVIEW.md", 1)]
+    );
+    assert!(
+        diagnostics[0].message.contains("65 inline"),
+        "{:?}",
+        diagnostics[0]
+    );
+}
+
 // ===== KR-RV-001 =====
 
 const KIRO: (&str, &str) = (".kiro/steering/product.md", "# Product\n");
@@ -648,11 +835,51 @@ fn kr_rv_001_root_review_md_over_131072_bytes() {
                 evidence.0
             );
             if reported {
-                assert_eq!(diagnostics[0].level, DiagnosticLevel::Error);
+                // A warning, like the same limit on REVIEW_RULES.yaml.
+                assert_eq!(diagnostics[0].level, DiagnosticLevel::Warning);
                 assert!(diagnostics[0].message.contains("131073"));
             }
         }
     }
+}
+
+#[test]
+fn kr_rv_001_follows_the_kiro_cli_pin() {
+    // The reviewer arrived in Kiro CLI 3.8.1, the gate KR-RV-002 to
+    // KR-RV-006 use.
+    let body = "x".repeat(131_073);
+    let temp = repo(&[KIRO, ("REVIEW.md", &body)]);
+    for (version, reported) in [("3.8.0", false), ("3.8.1", true), ("3.9.0", true)] {
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().kiro = Some(version.to_string());
+        assert_eq!(
+            !lint_with(temp.path(), &config).is_empty(),
+            reported,
+            "{version}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn kr_rv_001_does_not_follow_a_symlinked_workflows_directory() {
+    // The workflow that names the action sits outside the repository, behind
+    // a symbolic link. It is not read, so it is no evidence of Kiro.
+    let outside = TempDir::new().unwrap();
+    write(outside.path(), "workflows/kiro-review.yml", KIRO_WORKFLOW.1);
+    let body = "x".repeat(131_073);
+    let temp = repo(&[("REVIEW.md", &body)]);
+    fs::create_dir(temp.path().join(".github")).unwrap();
+    std::os::unix::fs::symlink(
+        outside.path().join("workflows"),
+        temp.path().join(".github/workflows"),
+    )
+    .unwrap();
+    assert!(lint(temp.path()).is_empty());
+    assert_eq!(
+        resolve_file_type(&temp.path().join("REVIEW.md"), &LintConfig::default()),
+        FileType::GenericMarkdown
+    );
 }
 
 #[test]

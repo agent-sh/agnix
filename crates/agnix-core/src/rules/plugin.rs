@@ -213,6 +213,13 @@ fn first_file_below(
     depth: usize,
 ) -> Option<std::path::PathBuf> {
     const MAX_DEPTH: usize = 6;
+    // A `bin`, or a folder below it, that is a symbolic link is not followed.
+    if !fs
+        .symlink_metadata(dir)
+        .is_ok_and(|metadata| metadata.is_dir && !metadata.is_symlink)
+    {
+        return None;
+    }
     let mut entries = fs.read_dir(dir).ok()?;
     entries.sort_by(|a, b| a.path.cmp(&b.path));
     if let Some(file) = entries.iter().find(|entry| entry.metadata.is_file) {
@@ -4447,6 +4454,33 @@ mod tests_claude_ext {
             hits(&diagnostics, "CC-PL-024").is_empty(),
             "{diagnostics:?}"
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cc_pl_024_does_not_follow_a_symlinked_bin() {
+        // bin/ is a link to a folder outside the plugin, and bin/ holds a
+        // linked subfolder: neither is walked.
+        let outside = TempDir::new().unwrap();
+        fs::write(outside.path().join("tool"), "#!/bin/sh\n").unwrap();
+        for nested in [false, true] {
+            let temp = TempDir::new().unwrap();
+            if nested {
+                fs::create_dir(temp.path().join("bin")).unwrap();
+                std::os::unix::fs::symlink(outside.path(), temp.path().join("bin/linked")).unwrap();
+            } else {
+                std::os::unix::fs::symlink(outside.path(), temp.path().join("bin")).unwrap();
+            }
+            let path = temp.path().join(".claude-plugin/plugin.json");
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(&path, r#"{"name": "p"}"#).unwrap();
+            let diagnostics =
+                PluginValidator.validate(&path, r#"{"name": "p"}"#, &LintConfig::default());
+            assert!(
+                hits(&diagnostics, "CC-PL-024").is_empty(),
+                "nested={nested}: {diagnostics:?}"
+            );
+        }
     }
 
     #[test]

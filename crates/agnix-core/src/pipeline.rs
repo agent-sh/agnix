@@ -521,10 +521,11 @@ fn detect_with_siblings(path: &Path, config: &LintConfig, project_root: Option<&
     let detected =
         crate::file_types::refine_file_type(path, detect_file_type(path), config.fs().as_ref());
     let detected = crate::file_types::native::refine(path, detected, config, project_root);
-    // REVIEW.md is review instructions only where Claude Code or Kiro is in
-    // use; elsewhere it stays an ordinary Markdown file.
+    // REVIEW.md is review instructions only where a reviewer reads it: any
+    // REVIEW.md where Claude Code is in use, the root one where only Kiro is.
+    // Elsewhere it stays an ordinary Markdown file.
     if crate::file_types::is_review_md_candidate(path, detected)
-        && crate::rules::review_md::review_context(path, config, project_root).is_some()
+        && crate::rules::review_md::is_review_instructions(path, config, project_root)
     {
         return FileType::ReviewMd;
     }

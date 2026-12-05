@@ -35,6 +35,56 @@ async fn test_kiro_references_without_workspace_config() {
     assert!(references[0].message.contains("missing"));
 }
 
+/// A REVIEW.md with review instructions was generic Markdown, which the
+/// editor skips. It shows the REVIEW.md rules only, not the XML, import and
+/// cross-platform findings the CLI still reports on it.
+#[tokio::test]
+async fn test_review_md_publishes_only_its_own_rules() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root_uri = Url::from_file_path(workspace.path()).unwrap();
+    let root = root_uri.to_file_path().unwrap();
+    std::fs::create_dir(root.join(".git")).unwrap();
+    std::fs::write(root.join("CLAUDE.md"), "# Project\n").unwrap();
+    let review = root.join("REVIEW.md");
+    let content = "# Review\n\n@missing-rules.md\n\n<example>\nunclosed\n";
+    std::fs::write(&review, content).unwrap();
+    let backend = Backend::new_test();
+    backend
+        .initialize(InitializeParams {
+            root_uri: Some(root_uri),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let config = backend.config.load_full();
+    assert_eq!(
+        agnix_core::resolve_file_type(&review, &config),
+        agnix_core::FileType::ReviewMd
+    );
+    // The CLI path reports the generic Markdown findings too.
+    let all = agnix_core::validate_content(&review, content, &config, &backend.registry);
+    assert!(all.iter().any(|d| d.rule == "CC-RV-003"), "{all:?}");
+    assert!(all.iter().any(|d| !d.rule.starts_with("CC-RV-")), "{all:?}");
+
+    let codes = |diagnostics: Vec<Diagnostic>| -> Vec<String> {
+        diagnostics
+            .into_iter()
+            .filter_map(|d| match d.code {
+                Some(NumberOrString::String(code)) => Some(code),
+                _ => None,
+            })
+            .collect()
+    };
+    let from_disk = codes(backend.validate_file(review.clone()).await);
+    assert_eq!(from_disk, ["CC-RV-003"]);
+    let from_buffer = codes(
+        backend
+            .validate_content_diagnostics(review, Arc::new(content.to_string()))
+            .await,
+    );
+    assert_eq!(from_buffer, ["CC-RV-003"]);
+}
+
 /// Test that Backend::new creates a valid Backend instance.
 /// We verify this by creating a service and checking initialize returns proper capabilities.
 #[tokio::test]

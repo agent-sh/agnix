@@ -1,0 +1,4 @@
+# Kiro reviewer reads REVIEW_RULES.yaml only at the repository root. This file
+# marks the fixture as a project of its own, the way it does for users.
+[rules]
+disabled_rules = ["VER-001"]

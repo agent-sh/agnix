@@ -1,28 +1,38 @@
 //! REVIEW.md: repository review instructions.
 //!
-//! Two tools read the file:
+//! Two reviewers read the file:
 //!
-//! - Claude Code's Code Review reads `REVIEW.md` at the repository root and in
-//!   most subdirectories (code.claude.com/docs/en/code-review-customize, read
-//!   2026-12-05).
-//! - Kiro Reviewer reads the root `REVIEW.md` (kirodotdev/kiro-reviewer-action:
-//!   README, and `src/limits.ts` at v0.0.2).
+//! - The Code Review service, Claude Code's managed pull request reviewer on
+//!   GitHub, reads `REVIEW.md` at the repository root and in most
+//!   subdirectories (code.claude.com/docs/en/code-review-customize, read
+//!   2026-12-05). The local `/code-review` command is a separate tool: it
+//!   "reads your `CLAUDE.md` files and not `REVIEW.md`". The CC-RV rules
+//!   therefore describe what the service does, and agnix cannot see whether a
+//!   repository has the service turned on.
+//! - Kiro reviewer (Preview, Kiro CLI 3.8.1) reads the root `REVIEW.md`: "Add
+//!   a `REVIEW.md` file at the root of your repository with guidance in your
+//!   own words" (kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli).
+//!   The size limit is in the README of its GitHub Action,
+//!   kirodotdev/kiro-reviewer-action, read at commit
+//!   38343df463d6795ee92c5dd62e5be6299b925e33, and in its `src/limits.ts`.
 //!
 //! `REVIEW.md` is a common file name, so the file gets this type, and these
 //! rules run, only in a repository that shows the tool is in use (see
-//! [`review_context`]).
+//! [`review_context`] and [`is_review_instructions`]).
 //!
-//! - CC-RV-001 (MEDIUM): subdirectory REVIEW.md in a directory Code Review skips
+//! - CC-RV-001 (LOW): REVIEW.md in a test directory, which the service skips
 //! - CC-RV-002 (MEDIUM): REVIEW.md or an included file over a byte limit
-//! - CC-RV-003 (MEDIUM): include line that Code Review leaves as plain text or skips
+//! - CC-RV-003 (MEDIUM): include line that the service leaves as plain text or skips
 //! - CC-RV-004 (MEDIUM): more than 64 repository links, which drops the root REVIEW.md
-//! - KR-RV-001 (HIGH): root REVIEW.md over Kiro Reviewer's 131,072 bytes
+//! - KR-RV-001 (MEDIUM): root REVIEW.md over Kiro reviewer's 131,072 bytes
 
 use crate::{
     config::{LintConfig, PerFileLintConfig, TargetTool},
     diagnostics::Diagnostic,
     fs::FileSystem,
-    parsers::markdown::{extract_markdown_links, mask_code_and_html_comments},
+    parsers::markdown::{
+        extract_markdown_links, mask_code_and_html_comments, sanitize_for_pulldown_cmark,
+    },
     rules::{Validator, ValidatorMetadata},
 };
 use rust_i18n::t;
@@ -53,8 +63,8 @@ const MAX_INCLUDES: usize = 8;
 /// `REVIEW.md`".
 const MAX_REPOSITORY_LINKS: usize = 64;
 /// `rulesReviewMdBytes: 131_072` in kiro-reviewer-action `src/limits.ts`
-/// ("limited to 128 KB" in its README); `checkLimit` fails when the size
-/// is greater.
+/// ("limited to 128 KB" in its README, both at commit 38343df); `checkLimit`
+/// fails when the size is greater.
 const KIRO_REVIEW_MD_MAX_BYTES: u64 = 131_072;
 /// The action the Kiro limit comes from, as a workflow names it.
 const KIRO_REVIEWER_ACTION: &str = "kirodotdev/kiro-reviewer-action";
@@ -102,15 +112,30 @@ const SKIPPED_DIRECTORIES: &[&str] = &[
     "contrib",
 ];
 
+/// The skipped directories CC-RV-001 reports: test code, where a team may
+/// well keep review rules for its tests. The other names hold test data,
+/// examples, generated output or other people's code; a `REVIEW.md` there is
+/// rarely this repository's review instructions (a vendored project's own
+/// file, a fixture), so it is skipped without a finding.
+const REPORTED_SKIPPED_DIRECTORIES: &[&str] = &["test", "tests", "__tests__"];
+
 /// What a `REVIEW.md` belongs to: the repository root it is resolved
 /// against and the tools that read it there.
 pub(crate) struct ReviewContext {
     /// The repository root.
     pub(crate) root: PathBuf,
-    /// Claude Code is in use: its Code Review reads the file.
+    /// Claude Code is in use: its Code Review service reads the file.
     pub(crate) claude: bool,
-    /// Kiro is in use: Kiro Reviewer reads the root file.
+    /// Kiro is in use, and the pinned Kiro CLI, if any, has the reviewer:
+    /// Kiro reviewer reads the root file.
     pub(crate) kiro: bool,
+}
+
+impl ReviewContext {
+    /// Whether `path` sits directly in the repository root.
+    pub(crate) fn is_root_file(&self, path: &Path) -> bool {
+        path.parent().is_some_and(|dir| dir == self.root)
+    }
 }
 
 /// The repository a `REVIEW.md` belongs to and the review tools in use
@@ -130,7 +155,40 @@ pub(crate) fn review_context(
     let fs = config.fs().as_ref();
     let root = repository_root(path, fs, project_root)?;
     let (claude, kiro) = review_tools(path, &root, config);
+    // Kiro reviewer arrived in Kiro CLI 3.8.1; an older pin has no reviewer.
+    let kiro = kiro
+        && !(config.get_kiro_version().is_some()
+            && super::kiro_engine::kiro_cli_below(config, (3, 8, 1)));
     (claude || kiro).then_some(ReviewContext { root, claude, kiro })
+}
+
+/// Whether `path` is a review instructions file some reviewer reads: any
+/// `REVIEW.md` where Claude Code is in use (the Code Review service reads the
+/// root file and most subdirectory files), and the root `REVIEW.md` where
+/// only Kiro is in use (Kiro reviewer reads no other).
+pub(crate) fn is_review_instructions(
+    path: &Path,
+    config: &LintConfig,
+    project_root: Option<&Path>,
+) -> bool {
+    review_context(path, config, project_root)
+        .is_some_and(|context| context.claude || (context.kiro && context.is_root_file(path)))
+}
+
+/// Whether Kiro reviewer reads the file at `path`: it sits in the repository
+/// root of a project that uses Kiro, and the pinned Kiro CLI, if any, has the
+/// reviewer. Shared by KR-RV-001 (`REVIEW.md`) and KR-RV-002 to KR-RV-006
+/// (`REVIEW_RULES.yaml`), so the whole family decides the same way.
+pub(crate) fn kiro_reviewer_reads(path: &Path, config: &LintConfig) -> bool {
+    let project_root = config.root_dir().map(PathBuf::as_path);
+    review_context(path, config, project_root)
+        .is_some_and(|context| context.kiro && context.is_root_file(path))
+}
+
+/// Whether `path` is a directory itself, not a symbolic link to one.
+fn is_real_dir(path: &Path, fs: &dyn FileSystem) -> bool {
+    fs.symlink_metadata(path)
+        .is_ok_and(|metadata| metadata.is_dir && !metadata.is_symlink)
 }
 
 fn repository_root(
@@ -179,11 +237,18 @@ fn review_tools(path: &Path, root: &Path, config: &LintConfig) -> (bool, bool) {
 
 /// Whether a workflow under `.github/workflows/` names kiro-reviewer-action.
 fn runs_kiro_reviewer_action(root: &Path, fs: &dyn FileSystem) -> bool {
-    let Ok(entries) = fs.read_dir(&root.join(".github").join("workflows")) else {
+    // A `.github` or `workflows` that is a symbolic link is not followed.
+    let github = root.join(".github");
+    let workflows = github.join("workflows");
+    if !is_real_dir(&github, fs) || !is_real_dir(&workflows, fs) {
+        return false;
+    }
+    let Ok(entries) = fs.read_dir(&workflows) else {
         return false;
     };
     entries.iter().any(|entry| {
         entry.metadata.is_file
+            && !fs.is_symlink(&entry.path)
             && entry.metadata.len <= WORKFLOW_READ_LIMIT_BYTES
             && entry
                 .path
@@ -240,16 +305,19 @@ enum Target {
     Subdirectory,
     /// A file name beside `REVIEW.md`.
     Name,
-    /// `./`, `../`, absolute and backslash paths: the page does not say what
-    /// happens, so they are not reported.
+    /// `./`, absolute, drive and backslash paths, and any path with a `..`
+    /// segment: the page does not say what happens, so they are not reported.
+    /// They are also never looked up, so an include line cannot make agnix
+    /// probe for files outside the repository.
     Other,
 }
 
 fn classify(target: &str) -> Target {
     if target.starts_with("./")
-        || target.starts_with("../")
         || target.starts_with('/')
         || target.contains('\\')
+        || target.contains(':')
+        || target.split('/').any(|segment| segment == "..")
     {
         return Target::Other;
     }
@@ -268,15 +336,24 @@ fn classify(target: &str) -> Target {
     }
 }
 
-/// Markdown links that count toward the limit of 64: "Links to `http`,
-/// `https`, or `mailto` addresses and to `#` anchors don't count". Images
-/// are left out, since the page speaks of links only.
+/// Inline Markdown links (`[text](target)`) that count toward the limit of
+/// 64: "Links to `http`, `https`, or `mailto` addresses and to `#` anchors
+/// don't count". Images and link reference definitions (`[label]: target`)
+/// are left out: the page speaks of links, and a definition is a link only
+/// where the text uses it.
 fn repository_link_count(content: &str) -> usize {
+    let source = sanitize_for_pulldown_cmark(content);
     extract_markdown_links(content)
         .iter()
         .filter(|link| {
             let url = link.url.to_ascii_lowercase();
-            !link.is_image
+            // An inline link is `[text](target)`; a reference definition is
+            // `[label]: target` and has no `](`.
+            let inline = source
+                .get(link.start_byte..link.end_byte)
+                .is_some_and(|text| text.contains("]("));
+            inline
+                && !link.is_image
                 && !url.is_empty()
                 && !url.starts_with('#')
                 && !url.starts_with("http:")
@@ -325,7 +402,7 @@ impl Validator for ReviewMdValidator {
         let Some(context) = review_context(path, config, project_root) else {
             return diagnostics;
         };
-        let is_root = path.parent().is_some_and(|dir| dir == context.root);
+        let is_root = context.is_root_file(path);
         let size = content.len() as u64;
 
         if context.claude {
@@ -339,14 +416,15 @@ impl Validator for ReviewMdValidator {
         // KR-RV-001: "add a `REVIEW.md` file at the repository root. ... It is
         // redacted before it is sent and limited to 128 KB." Over the limit
         // the action reports "This pull request was NOT reviewed" and, by
-        // default, fails the job.
+        // default, fails the job. A warning like the same limit on
+        // REVIEW_RULES.yaml (KR-RV-004): the reviewer is a preview.
         if context.kiro
             && is_root
             && size > KIRO_REVIEW_MD_MAX_BYTES
             && config.is_rule_enabled("KR-RV-001")
         {
             diagnostics.push(
-                Diagnostic::error(
+                Diagnostic::warning(
                     path.to_path_buf(),
                     1,
                     0,
@@ -381,20 +459,33 @@ fn check_subdirectory(
         })
         .unwrap_or_default();
 
-    // CC-RV-001: a file Code Review never reads gets this finding only.
-    if let Some(skipped) = directories.iter().find(|name| {
-        SKIPPED_DIRECTORIES
-            .iter()
-            .any(|skip| skip.eq_ignore_ascii_case(name))
-    }) {
-        if config.is_rule_enabled("CC-RV-001") {
+    // A file the service never reads gets no other finding. CC-RV-001 itself
+    // is reported only when every skipped name on the path is a test code
+    // directory: under `vendor/`, `fixtures/`, `examples/` and the like the
+    // file is rarely this repository's own instructions.
+    let skipped: Vec<&str> = directories
+        .iter()
+        .copied()
+        .filter(|name| {
+            SKIPPED_DIRECTORIES
+                .iter()
+                .any(|skip| skip.eq_ignore_ascii_case(name))
+        })
+        .collect();
+    if let Some(skipped_name) = skipped.first() {
+        let own_test_code = skipped.iter().all(|name| {
+            REPORTED_SKIPPED_DIRECTORIES
+                .iter()
+                .any(|reported| reported.eq_ignore_ascii_case(name))
+        });
+        if own_test_code && config.is_rule_enabled("CC-RV-001") {
             diagnostics.push(
-                Diagnostic::warning(
+                Diagnostic::info(
                     path.to_path_buf(),
                     1,
                     0,
                     "CC-RV-001",
-                    t!("rules.cc_rv_001.message", dir = *skipped),
+                    t!("rules.cc_rv_001.message", dir = *skipped_name),
                 )
                 .with_suggestion(t!("rules.cc_rv_001.suggestion")),
             );
@@ -505,20 +596,9 @@ fn check_root(
             }
             Target::Skill => {
                 let skill = root.join(name);
-                // "a path of this form that matches no file is skipped and
-                // counted"
-                if !fs.is_file(&skill) {
-                    warn(
-                        includes_enabled,
-                        "CC-RV-003",
-                        include.line,
-                        t!("rules.cc_rv_003.skill_missing_message", name = name).to_string(),
-                        t!("rules.cc_rv_003.skill_missing_suggestion").to_string(),
-                    );
-                    continue;
-                }
                 // "If the file or a folder in its path is a symbolic link,
-                // replace the link with a copy."
+                // replace the link with a copy." Checked first, so a link is
+                // reported without being followed.
                 if skill
                     .ancestors()
                     .take_while(|part| *part != root)
@@ -533,12 +613,26 @@ fn check_root(
                     );
                     continue;
                 }
+                // "a path of this form that matches no file is skipped and
+                // counted"
+                if !fs.is_file(&skill) {
+                    warn(
+                        includes_enabled,
+                        "CC-RV-003",
+                        include.line,
+                        t!("rules.cc_rv_003.skill_missing_message", name = name).to_string(),
+                        t!("rules.cc_rv_003.skill_missing_suggestion").to_string(),
+                    );
+                    continue;
+                }
                 skill
             }
             Target::Name => {
                 if siblings.iter().any(|sibling| sibling == name) {
                     // A file included again is the same file, not a new one.
-                    if !seen.insert(name) {
+                    // A symbolic link is not followed: the page does not say
+                    // how the service treats one beside `REVIEW.md`.
+                    if !seen.insert(name) || fs.is_symlink(&root.join(name)) {
                         continue;
                     }
                     root.join(name)

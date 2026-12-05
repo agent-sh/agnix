@@ -129,7 +129,10 @@ impl Backend {
         .await;
 
         match result {
-            Ok(Ok(outcome)) => document_diagnostics(&document, outcome.into_diagnostics()),
+            Ok(Ok(outcome)) => document_diagnostics(
+                &document,
+                self.editor_diagnostics(&document, outcome.into_diagnostics()),
+            ),
             Ok(Err(e)) => vec![create_error_diagnostic(
                 "agnix::validation-error",
                 format!("Validation error: {}", e),
@@ -139,6 +142,37 @@ impl Backend {
                 format!("Internal error: {}", e),
             )],
         }
+    }
+
+    /// The diagnostics the editor shows for `path`.
+    ///
+    /// A `REVIEW.md` typed as review instructions was generic Markdown before
+    /// it had a type, and the editor skips generic Markdown to avoid false
+    /// positives on developer docs. It still runs the three generic Markdown
+    /// validators in the CLI, so here only the findings of its own validator
+    /// are kept: opening the file shows the REVIEW.md rules and nothing the
+    /// editor suppressed before.
+    fn editor_diagnostics(
+        &self,
+        path: &std::path::Path,
+        diagnostics: Vec<agnix_core::Diagnostic>,
+    ) -> Vec<agnix_core::Diagnostic> {
+        use agnix_core::FileType;
+        let config = self.config.load();
+        if agnix_core::resolve_file_type(path, &config) != FileType::ReviewMd {
+            return diagnostics;
+        }
+        let own_rules: Vec<&str> = self
+            .registry
+            .validators_for(FileType::ReviewMd)
+            .iter()
+            .filter(|validator| validator.name() == "ReviewMdValidator")
+            .flat_map(|validator| validator.metadata().rule_ids.iter().copied())
+            .collect();
+        diagnostics
+            .into_iter()
+            .filter(|diagnostic| own_rules.contains(&diagnostic.rule.as_str()))
+            .collect()
     }
 
     /// Validate from cached content and publish diagnostics.
@@ -279,7 +313,9 @@ impl Backend {
         .await;
 
         match result {
-            Ok(Ok(diagnostics)) => document_diagnostics(&document, diagnostics),
+            Ok(Ok(diagnostics)) => {
+                document_diagnostics(&document, self.editor_diagnostics(&document, diagnostics))
+            }
             Ok(Err(e)) => vec![create_error_diagnostic(
                 "agnix::validation-error",
                 format!("Validation error: {}", e),

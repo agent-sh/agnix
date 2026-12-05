@@ -441,12 +441,12 @@ fn kiro_fixture_families_are_cli_runnable() {
         // lints each fixture with its own config. The 50 KB AGENTS.md adds
         // CDX-AG-009, the skills add AS-004 and AS-020, and several fixtures
         // also trip related Kiro rules (KR-AG-001, KR-AG-015, KR-PW-015,
-        // KR-PW-016, ...). kr-rv-001 adds two files and one finding: in this
-        // run the project root is the agnix repository, which uses Claude
-        // Code, so its REVIEW.md is a subdirectory file below tests/ and gets
-        // CC-RV-001. KR-RV-001 needs the fixture as its own root and fires in
-        // the reachability test.
-        ("tests/fixtures/kiro-reach", 64_u64, 71_u64),
+        // KR-PW-016, ...). kr-rv-001 adds two files and no finding: in this
+        // run the project root is the agnix repository, so its REVIEW.md is
+        // a subdirectory file below tests/fixtures/, which no reviewer reads
+        // and no rule reports. KR-RV-001 needs the fixture as its own root
+        // and fires in the reachability test.
+        ("tests/fixtures/kiro-reach", 64_u64, 70_u64),
     ];
 
     for (rel, expected_files_checked, expected_diagnostics) in fixture_roots {
@@ -600,25 +600,31 @@ fn kiro_fixture_representatives_map_to_expected_file_types() {
 
 #[test]
 fn kiro_review_fixtures_report_exactly_the_expected_findings() {
-    let root = workspace_root();
-    let output = run_agnix_json(&root.join("tests/fixtures/kiro-review"));
-    // Three REVIEW_RULES.yaml files and the steering file that marks each
-    // project as a Kiro project.
-    assert_eq!(output["files_checked"], 6);
-    let mut found: Vec<(String, String, u64)> = output["diagnostics"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|diagnostic| {
-            let file = diagnostic["file"].as_str().unwrap().replace('\\', "/");
-            let start = file.find("kiro-review/").unwrap_or(0) + "kiro-review/".len();
-            (
-                file[start..].to_string(),
-                diagnostic["rule"].as_str().unwrap().to_string(),
-                diagnostic["line"].as_u64().unwrap(),
-            )
-        })
-        .collect();
+    let family = workspace_root().join("tests/fixtures/kiro-review");
+    // Kiro reviewer reads REVIEW_RULES.yaml only at the repository root, so
+    // each fixture is a project of its own: its `.agnix.toml` marks the root
+    // the way it does for users, and each project is linted on its own.
+    let mut found: Vec<(String, String, u64)> = Vec::new();
+    for project in ["invalid", "invalid-yaml", "valid"] {
+        let output = run_agnix_json(&family.join(project));
+        // REVIEW_RULES.yaml and the steering file that marks a Kiro project.
+        assert_eq!(output["files_checked"], 2, "{project}");
+        found.extend(
+            output["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|diagnostic| {
+                    let file = diagnostic["file"].as_str().unwrap().replace('\\', "/");
+                    let start = file.find("kiro-review/").unwrap_or(0) + "kiro-review/".len();
+                    (
+                        file[start..].to_string(),
+                        diagnostic["rule"].as_str().unwrap().to_string(),
+                        diagnostic["line"].as_u64().unwrap(),
+                    )
+                }),
+        );
+    }
     found.sort();
     let expected: Vec<(String, String, u64)> = [
         ("invalid-yaml/REVIEW_RULES.yaml", "KR-RV-002", 6),
@@ -640,6 +646,12 @@ fn kiro_review_fixtures_report_exactly_the_expected_findings() {
     .collect();
     // valid/REVIEW_RULES.yaml and the steering files get nothing.
     assert_eq!(found, expected);
+
+    // Linted from the directory above, no file is at the root of the run, so
+    // none of them is a file Kiro reviewer reads.
+    let from_above = run_agnix_json(&family);
+    assert_eq!(from_above["files_checked"], 6);
+    assert_eq!(from_above["diagnostics"].as_array().unwrap().len(), 0);
 }
 
 #[test]

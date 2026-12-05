@@ -87,23 +87,14 @@ impl Validator for KiroReviewRulesValidator {
 /// Whether Kiro reviewer reads this file: it sits at the repository root of a
 /// project that uses Kiro, and the pinned Kiro CLI, if any, has the reviewer.
 ///
-/// The repository root is the configured project root, or a directory with a
-/// `.git` entry or a `.kiro` directory. Kiro use is decided as for AGENTS.md:
-/// Kiro is the selected tool, or nothing is selected and a `.kiro` directory
-/// sits next to the file or above it.
+/// Decided by the helper KR-RV-001 (`REVIEW.md`) uses, so the family agrees:
+/// the repository root is the project root of the run, or else the nearest
+/// directory above the file with a `.git` entry; Kiro is in use when it is
+/// the selected tool, or nothing is selected and the repository has a `.kiro`
+/// directory between the file and the root or a workflow that names
+/// `kirodotdev/kiro-reviewer-action`.
 fn kiro_reads(path: &Path, config: &PerFileLintConfig<'_>) -> bool {
-    if config.get_kiro_version().is_some() && super::kiro_engine::kiro_cli_below(config, (3, 8, 1))
-    {
-        return false;
-    }
-    let Some(dir) = path.parent() else {
-        return false;
-    };
-    let fs = config.fs();
-    let at_root = config.root_dir().is_some_and(|root| root.as_path() == dir)
-        || fs.exists(&dir.join(".git"))
-        || fs.is_dir(&dir.join(".kiro"));
-    at_root && super::kiro_steering::project_uses_kiro(path, config)
+    super::review_md::kiro_reviewer_reads(path, config)
 }
 
 /// Most nodes a document may have, with every alias counted as a copy of its
@@ -775,14 +766,33 @@ file-exclusions:
         other.set_tools(vec!["claude-code".to_string()]);
         assert!(validate_in("/project/REVIEW_RULES.yaml", BROKEN, &other).is_empty());
 
-        // A .kiro directory next to the file marks the root without a
-        // configured root or a .git entry.
+        // Without a configured root, the nearest .git entry marks it. With
+        // neither, the root is unknown and nothing is checked.
         let fs = Arc::new(MockFileSystem::new());
         fs.add_dir("/work/app/.kiro");
         let mut bare = LintConfig::default();
-        bare.set_fs(fs);
+        bare.set_fs(fs.clone());
+        assert!(validate_in("/work/app/REVIEW_RULES.yaml", BROKEN, &bare).is_empty());
+        fs.add_dir("/work/app/.git");
         assert!(!validate_in("/work/app/REVIEW_RULES.yaml", BROKEN, &bare).is_empty());
         assert!(validate_in("/work/app/src/REVIEW_RULES.yaml", BROKEN, &bare).is_empty());
+
+        // A workflow that runs the reviewer action shows Kiro use, as it does
+        // for REVIEW.md (KR-RV-001); another workflow does not.
+        let fs = Arc::new(MockFileSystem::new());
+        fs.add_dir("/ci/.git");
+        fs.add_dir("/ci/.github");
+        fs.add_dir("/ci/.github/workflows");
+        fs.add_file("/ci/.github/workflows/ci.yml", "jobs: {}\n");
+        let mut action = LintConfig::default();
+        action.set_fs(fs.clone());
+        action.set_root_dir("/ci".into());
+        assert!(validate_in("/ci/REVIEW_RULES.yaml", BROKEN, &action).is_empty());
+        fs.add_file(
+            "/ci/.github/workflows/kiro-review.yml",
+            "steps:\n  - uses: kirodotdev/kiro-reviewer-action@v0.0.2\n",
+        );
+        assert!(!validate_in("/ci/REVIEW_RULES.yaml", BROKEN, &action).is_empty());
     }
 
     #[test]

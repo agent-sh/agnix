@@ -27,6 +27,11 @@ const EXTRA_FAMILY_ROOTS: &[&str] = &[
     "tests/fixtures/valid/kiro-settings",
 ];
 
+/// Families whose subdirectories are projects of their own. Kiro reviewer
+/// reads its files only at the repository root, so each project is linted on
+/// its own; its `.agnix.toml` marks the root.
+const PROJECT_FAMILY_ROOTS: &[&str] = &["tests/fixtures/kiro-review"];
+
 /// Neutral config for roots without their own `.agnix.toml`: every rule on,
 /// without the repository's `tests/fixtures/**` exclusion and the
 /// version-pinning note.
@@ -93,7 +98,8 @@ fn reach_fixtures() -> Vec<PathBuf> {
 }
 
 /// Every root the pipeline runs on: each `tests/fixtures/kiro-*` family (one
-/// run per family), the extra families, and each kiro-reach fixture.
+/// run per family), the extra families, each project of the project families,
+/// and each kiro-reach fixture.
 fn fixture_roots() -> Vec<PathBuf> {
     let root = workspace_root();
     let mut roots: Vec<PathBuf> = sorted_dirs(&root.join("tests/fixtures"))
@@ -104,6 +110,9 @@ fn fixture_roots() -> Vec<PathBuf> {
         })
         .collect();
     roots.extend(EXTRA_FAMILY_ROOTS.iter().map(|rel| root.join(rel)));
+    for family in PROJECT_FAMILY_ROOTS {
+        roots.extend(sorted_dirs(&root.join(family)));
+    }
     roots.extend(reach_fixtures());
     for path in &roots {
         assert!(path.is_dir(), "Expected fixture root {}", path.display());

@@ -192,6 +192,7 @@ const DETECTED_PATHS: Record<string, string[]> = {
   ClaudeOutputStyle: ['.claude/output-styles/terse.md'],
   ClaudeMemoryIndex: ['.claude/agent-memory/reviewer/MEMORY.md', '.claude/agent-memory-local/reviewer/MEMORY.md', '/home/me/.claude/projects/app/memory/MEMORY.md'],
   ClaudeIgnore: ['.claudeignore'],
+  ReviewMd: ['REVIEW.md', 'services/billing/REVIEW.md'],
   ClaudeCommand: ['.claude/commands/deploy.md', '.claude/commands/frontend/component.md'],
   CursorRule: ['.cursor/rules/typescript.mdc', '.cursor/rules/web/react.md'],
   CursorHooks: ['.cursor/hooks.json'],
