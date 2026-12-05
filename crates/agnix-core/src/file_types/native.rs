@@ -63,6 +63,24 @@ pub(crate) fn selected(config: &crate::config::LintConfig) -> Option<Tool> {
         .then_some(first)
 }
 
+/// The schema ID Pi publishes for `mcp.json` from v1.8.0.
+const PI_MCP_SCHEMA: &str = "https://pi.dev/schemas/mcp.schema.json";
+
+/// An MCP file that another client reads from this location, whatever
+/// `$schema` it carries: `.mcp.json` (Claude Code, Copilot CLI, Codex
+/// plugins), `mcp-config.json` (Copilot CLI) and any MCP file under another
+/// client's directory.
+fn client_owned_mcp(path: &Path) -> bool {
+    let parts = components(path);
+    parts
+        .last()
+        .is_some_and(|name| matches!(name.as_str(), ".mcp.json" | "mcp-config.json"))
+        || foreign_plugin_namespace(path)
+        || parts
+            .iter()
+            .any(|part| matches!(part.as_str(), ".vscode" | ".kiro"))
+}
+
 fn content_value(content: &str) -> Option<serde_json::Value> {
     let (blanked, _) =
         crate::schemas::kiro_json::blank_jsonc(content.trim_start_matches('\u{feff}'));
@@ -76,6 +94,7 @@ pub(crate) fn hinted_basename(content: &str) -> Option<&'static str> {
         "https://pi.dev/schemas/models.schema.json" => Some("models.json"),
         "https://pi.dev/schemas/keybindings.schema.json" => Some("keybindings.json"),
         "https://pi.dev/schemas/theme.schema.json" => Some("theme.json"),
+        PI_MCP_SCHEMA => Some("mcp.json"),
         "https://antigravity.google/schemas/v1/settings.json" => Some("settings.json"),
         "https://antigravity.google/schemas/v1/plugin.json" => Some("plugin.json"),
         _ => None,
@@ -87,12 +106,25 @@ pub(crate) fn refine_content(path: &Path, content: &str, detected: FileType) -> 
     let ambiguous_settings = detected == FileType::Hooks
         && path.file_name().and_then(|name| name.to_str()) == Some("settings.json")
         && !components(path).iter().any(|part| part == ".claude");
-    if !matches!(detected, FileType::Unknown | FileType::Plugin) && !ambiguous_settings {
+    let generic_mcp = detected == FileType::Mcp;
+    if !matches!(detected, FileType::Unknown | FileType::Plugin)
+        && !ambiguous_settings
+        && !generic_mcp
+    {
         return detected;
     }
     let Some(value) = content_value(content) else {
         return detected;
     };
+    if generic_mcp {
+        // A generic MCP file becomes Pi's only by Pi's own MCP schema ID, and
+        // never in a location another client reads. Every other MCP file,
+        // tagged or not, keeps the generic and client-specific MCP rules.
+        let pi_mcp = value.get("$schema").and_then(serde_json::Value::as_str)
+            == Some(PI_MCP_SCHEMA)
+            && !client_owned_mcp(path);
+        return if pi_mcp { FileType::PiConfig } else { detected };
+    }
     if path.file_name().and_then(|p| p.to_str()) == Some("package.json")
         && (value.get("pi").is_some()
             || value
@@ -111,6 +143,7 @@ pub(crate) fn refine_content(path: &Path, content: &str, detected: FileType) -> 
         "https://pi.dev/schemas/models.schema.json",
         "https://pi.dev/schemas/keybindings.schema.json",
         "https://pi.dev/schemas/theme.schema.json",
+        PI_MCP_SCHEMA,
     ]
     .contains(&schema)
     {

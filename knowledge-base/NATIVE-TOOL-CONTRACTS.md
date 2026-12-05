@@ -6,7 +6,7 @@ Verified on 2026-10-29. These three tools add 55 rules: 17 Pi, 18 Antigravity CL
 
 | Tool | Qualification | Primary contracts |
 |---|---|---|
-| Pi | v1.7.0 tagged source | [Configuration](https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/configuration.md), [settings](https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/settings.md), [schemas](https://github.com/earendil-works/pi/tree/v1.7.0/packages/coding-agent/schemas), [native parsers](https://github.com/earendil-works/pi/tree/v1.7.0/packages/coding-agent/src/core) |
+| Pi | v1.8.0 tagged source | [Configuration](https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/configuration.md), [settings](https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/settings.md), [schemas](https://github.com/earendil-works/pi/tree/v1.8.0/packages/coding-agent/schemas), [native parsers](https://github.com/earendil-works/pi/tree/v1.8.0/packages/coding-agent/src/core) |
 | Antigravity CLI (`agy`) | 1.5.20 installer manifest and current documentation | [Settings](https://antigravity.google/docs/settings?tab=cli), [settings schema](https://antigravity.google/schemas/v1/settings.json), [plugin schema](https://antigravity.google/schemas/v1/plugin.json), [rules](https://antigravity.google/docs/rules), [MCP](https://antigravity.google/docs/mcp), [hooks](https://antigravity.google/docs/hooks), [subagents](https://antigravity.google/docs/subagents) |
 | Grok Code (Grok Build CLI, `grok`) | Public source snapshot `2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8`, reconciled with released CLI 1.0.92 | [Source](https://github.com/xai-org/grok-build/tree/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8), [bundled guides](https://github.com/xai-org/grok-build/tree/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide), [settings](https://docs.x.ai/build/settings/reference), [released changelog](https://x.ai/changelog/build) |
 
@@ -64,7 +64,7 @@ Authentication/session stores, including Pi's manually editable `auth.json`, rem
 
 ## Discovery and interfaces
 
-Recognized `$schema` IDs select bundled Pi or Antigravity contracts. Agnix never fetches a user-provided schema. Renamed schema-tagged JSON documents work in explicit-file validation, project scans and editor buffers. Explicit `[files]` exclusions take precedence.
+Recognized `$schema` IDs select bundled Pi or Antigravity contracts. Pi's `mcp.json` schema ID (`https://pi.dev/schemas/mcp.schema.json`, published with v1.8.0) selects the PI-MCP rules; the schema itself is not bundled. A generic MCP file moves to Pi only by that exact ID, and a file another client reads from its location (`.mcp.json`, `mcp-config.json`, or an MCP file under `.cursor/`, `.vscode/`, `.github/`, `.claude/`, `.codex/`, `.copilot/` or `.kiro/`) keeps that client's rules. Agnix never fetches a user-provided schema. Renamed schema-tagged JSON documents work in explicit-file validation, project scans and editor buffers. Explicit `[files]` exclusions take precedence.
 
 Editor buffer content replaces the saved copy during classification and validation, including package ownership. Adding, changing or removing metadata cannot leave stale disk ownership active in that document.
 
@@ -74,6 +74,6 @@ The CLI accepts `pi`, `antigravity` (`agy`) and `grok-code` (`grok`). The config
 
 Release tracking uses Pi's stable GitHub tags, the Antigravity installer's platform manifest and the official Grok Build RSS feed. Structured extractors ignore unrelated version numbers and fail when source markers are missing. HTTP failures do not produce partial baseline updates.
 
-Pi schemas join A-tier specification checks. Antigravity schemas/rules and Grok's reference join B-tier checks. A/B source checks run weekly on Wednesday; D-tier checks remain monthly. A detected change requires review before advancing the baseline.
+Pi schemas, including the `mcp.json` schema, join A-tier specification checks. Antigravity schemas/rules and Grok's reference join B-tier checks. A/B source checks run weekly on Wednesday; D-tier checks remain monthly. A detected change requires review before advancing the baseline.
 
 Source freshness is separate from coverage. A release marker or a downloaded blog does not establish a new rule. Constraints in the catalog cite the particular schema, parser or documentation page that supports them.

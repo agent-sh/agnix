@@ -231,7 +231,7 @@ rules:
     a_project_mcp_override_can_only_set: "项目 MCP 覆盖配置只能设置 enabled、exposure 和 toolExposure。"
     define_a_complete_server_or_keep_only: "请定义完整的服务器，或仅保留继承服务器的覆盖字段。"
     invalid_pi_mcp_server_option: "Pi MCP 服务器选项无效。"
-    use_the_documented_boolean_string_exposure_or: "请使用文档规定的布尔值、字符串、暴露模式或正超时值。"
+    use_the_documented_boolean_string_exposure_or: "请使用文档规定的布尔值、字符串、暴露模式或正超时值；protocol 只能是 auto 或 2026-07-28。"
     pi_mcp_transport_type_must_be_a: "如果指定了 Pi MCP 传输类型，其值必须是字符串。"
     omit_type_for_inference_or_use_a: "请省略 type 以自动推断，或使用文档规定的传输名称。"
     mcp_url_must_use_http_or_https: "MCP URL 必须使用 HTTP 或 HTTPS。"

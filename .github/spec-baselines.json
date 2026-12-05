@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Baseline hashes for canonical specification content. Human-facing URLs are kept separately from machine-readable content URLs.",
-  "last_updated": "2026-12-02",
+  "last_updated": "2026-12-05",
   "sources": {
     "s-tier": {
       "agent-skills-spec": {
@@ -308,6 +308,19 @@
           "PI-TH-002"
         ],
         "last_checked": "2026-10-29"
+      },
+      "pi-mcp": {
+        "url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/mcp.schema.json",
+        "content_url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/mcp.schema.json",
+        "hash": "b25df3fbb8106a12c926c9838cbeb6b4c6565e54334e3b31b6804fbb21a1fd04",
+        "rules": [
+          "PI-MCP-001",
+          "PI-MCP-002",
+          "PI-MCP-003",
+          "PI-MCP-004",
+          "PI-MCP-005"
+        ],
+        "last_checked": "2026-12-05"
       }
     },
     "d-tier": {

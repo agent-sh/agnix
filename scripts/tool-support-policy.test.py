@@ -65,7 +65,7 @@ class ToolSupportPolicy(unittest.TestCase):
     def test_spec_sources_follow_current_maintenance_priorities(self):
         sources = json.loads((ROOT / '.github/spec-baselines.json').read_text())['sources']
         self.assertEqual(set(sources), {'s-tier', 'a-tier', 'b-tier', 'd-tier'})
-        self.assertTrue({'opencode-rules', 'pi-settings', 'pi-models', 'pi-keybindings', 'pi-theme'}.issubset(sources['a-tier']))
+        self.assertTrue({'opencode-rules', 'pi-settings', 'pi-models', 'pi-keybindings', 'pi-theme', 'pi-mcp'}.issubset(sources['a-tier']))
         self.assertTrue({'antigravity-settings', 'antigravity-plugin', 'antigravity-rules', 'grok-build-reference'}.issubset(sources['b-tier']))
         for source in sources['s-tier']:
             self.assertFalse(source.startswith(('opencode', 'cursor', 'cline', 'github-copilot')))

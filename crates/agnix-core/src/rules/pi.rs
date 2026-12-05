@@ -1,4 +1,4 @@
-//! Pi configuration contracts, pinned to the documented v1.7.0 formats.
+//! Pi configuration contracts, pinned to the documented v1.8.0 formats.
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, DiagnosticLevel},
@@ -304,6 +304,9 @@ fn mcp(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value, project: bool) {
                     .as_object()
                     .is_some_and(|map| map.values().all(exposure)),
                 "timeout" => entry.as_f64().is_some_and(|number| number > 0.0),
+                // v1.8.0: `protocol must be "auto" or "2026-07-28"`
+                // (pi-mcp `validateBaseFields`); earlier releases ignore it.
+                "protocol" => matches!(entry.as_str(), Some("auto" | "2026-07-28")),
                 _ => true,
             };
             if !valid {

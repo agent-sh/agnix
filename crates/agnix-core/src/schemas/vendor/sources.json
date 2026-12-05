@@ -15,30 +15,30 @@
   },
   {
     "file": "pi-keybindings.json",
-    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.7.0/packages/coding-agent/schemas/keybindings.schema.json",
+    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.8.0/packages/coding-agent/schemas/keybindings.schema.json",
     "source_sha256": "46d494b2493cd9fcf957d352aac653fe6f04121254f34033a5664e7c8f9928aa",
     "constraint_sha256": "454120eeed85d2c4905878457d0e9bfbfdff58be84d3a57a657b1f23ea3bf055",
-    "verified_on": "2026-11-29"
+    "verified_on": "2026-12-05"
   },
   {
     "file": "pi-models.json",
-    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.7.0/packages/coding-agent/schemas/models.schema.json",
+    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.8.0/packages/coding-agent/schemas/models.schema.json",
     "source_sha256": "efc75d98adbcf641219b90dc63940b9e793b6432d13a043302eeb85d5a875032",
     "constraint_sha256": "b4c7531fa18f0ffaf29001358feec8409d93eb2314de5aaa599fbd8d8562d819",
-    "verified_on": "2026-11-29"
+    "verified_on": "2026-12-05"
   },
   {
     "file": "pi-settings.json",
-    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.7.0/packages/coding-agent/schemas/settings.schema.json",
+    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.8.0/packages/coding-agent/schemas/settings.schema.json",
     "source_sha256": "febfb4246c9adfb60795b32a0645c15aae1bf5a26bc5340c80c468e4a7057089",
     "constraint_sha256": "ded7d10faef4a4844c4bdb9516bab1f1e7bb4ee3439e6b332be47b3e5a03c29b",
-    "verified_on": "2026-11-29"
+    "verified_on": "2026-12-05"
   },
   {
     "file": "pi-theme.json",
-    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.7.0/packages/coding-agent/schemas/theme.schema.json",
+    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.8.0/packages/coding-agent/schemas/theme.schema.json",
     "source_sha256": "f526a690b63c6303296f683c9df6077ddc290ee9acb1bc27eedef169c0caad59",
     "constraint_sha256": "22a314dc5b46af77bb7bdd41b44e0f22aa8a8ebde8d46ebbba22f0ef275ccd20",
-    "verified_on": "2026-11-29"
+    "verified_on": "2026-12-05"
   }
 ]

@@ -1365,6 +1365,140 @@ fn pi_mcp_oauth_accepts_the_v1_5_auto_client_registration() {
 }
 
 #[test]
+fn pi_v1_8_0_mcp_protocol_is_auto_or_the_stateless_revision() {
+    // pi-mcp validateBaseFields (v1.8.0): protocol must be "auto" or
+    // "2026-07-28", on stdio and HTTP servers alike.
+    let mcp = |protocol: &str| {
+        rules(
+            ".pi/mcp.json",
+            &format!(
+                r#"{{"$schema":"https://pi.dev/schemas/mcp.schema.json","mcpServers":{{"api":{{"url":"https://example.com/mcp","protocol":{protocol}}},"files":{{"command":"node","args":["server.js"],"protocol":{protocol}}}}}}}"#
+            ),
+        )
+    };
+    for valid in [r#""auto""#, r#""2026-07-28""#] {
+        let found = mcp(valid);
+        assert!(
+            !found.iter().any(|id| id.starts_with("PI-")),
+            "{valid}: {found:?}"
+        );
+    }
+    for invalid in [r#""2025-11-25""#, r#""AUTO""#, "20260728", "null"] {
+        let found = mcp(invalid);
+        assert_eq!(
+            found.iter().filter(|id| *id == "PI-MCP-002").count(),
+            2,
+            "{invalid}: {found:?}"
+        );
+    }
+}
+
+#[test]
+fn pi_v1_8_0_mcp_schema_id_selects_the_pi_mcp_contract() {
+    let content = r#"{"$schema":"https://pi.dev/schemas/mcp.schema.json","mcpServers":{"api":{"url":"https://example.com/mcp","exposure":"bogus"},"tools":{"command":"npx","args":["-y","example-mcp"]}}}"#;
+    // A renamed document, a generic mcp.json outside .pi/ and a *.mcp.json.
+    for path in [
+        "pi-servers.json",
+        "agent-dir/mcp.json",
+        "dotfiles/pi.mcp.json",
+    ] {
+        let fs = std::sync::Arc::new(agnix_core::fs::MockFileSystem::new());
+        fs.add_file(path, content);
+        let mut config = LintConfig::default();
+        config.set_fs(fs);
+        assert_eq!(
+            agnix_core::resolve_file_type(Path::new(path), &config),
+            agnix_core::FileType::PiConfig,
+            "{path}"
+        );
+        let found = rules(path, content);
+        assert!(found.contains(&"PI-MCP-002".into()), "{path}: {found:?}");
+        // The shared supply-chain checks follow the file under its new name.
+        assert!(found.contains(&"MCP-027".into()), "{path}: {found:?}");
+    }
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::create_dir(temp.path().join("agent-dir")).unwrap();
+    std::fs::write(temp.path().join("agent-dir/mcp.json"), content).unwrap();
+    std::fs::write(temp.path().join("pi-servers.json"), content).unwrap();
+    let result = agnix_core::validate_project(temp.path(), &LintConfig::default()).unwrap();
+    for name in ["agent-dir/mcp.json", "pi-servers.json"] {
+        assert!(
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "PI-MCP-002" && d.file.ends_with(name)),
+            "{name}: {result:?}"
+        );
+    }
+}
+
+#[test]
+fn pi_mcp_schema_id_leaves_other_mcp_files_with_their_own_rules() {
+    let file_type = |path: &str, content: &str| {
+        let fs = std::sync::Arc::new(agnix_core::fs::MockFileSystem::new());
+        fs.add_file(path, content);
+        let mut config = LintConfig::default();
+        config.set_fs(fs);
+        agnix_core::resolve_file_type(Path::new(path), &config)
+    };
+    // Invalid for Pi (exposure, protocol), unremarkable for other clients.
+    let servers = r#""mcpServers":{"api":{"url":"https://example.com/mcp","envFile":".env","exposure":"bogus","protocol":"2025-11-25"}}"#;
+    let tagged = |schema: &str| format!(r#"{{"$schema":"{schema}",{servers}}}"#);
+    // Without Pi's exact MCP schema ID a generic MCP file stays generic.
+    let mut contents = vec![format!("{{{servers}}}")];
+    contents.extend(
+        [
+            "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+            "https://pi.dev/schemas/settings.schema.json",
+            "https://pi.dev/schemas/mcp.schema.json#",
+            "http://pi.dev/schemas/mcp.schema.json",
+        ]
+        .map(tagged),
+    );
+    for path in ["mcp.json", "config/server.mcp.json", "mcp-servers.json"] {
+        for content in &contents {
+            assert_eq!(
+                file_type(path, content),
+                agnix_core::FileType::Mcp,
+                "{path}: {content}"
+            );
+            let found = rules(path, content);
+            assert!(
+                !found.iter().any(|id| id.starts_with("PI-")),
+                "{path}: {content}: {found:?}"
+            );
+        }
+    }
+    // Pi's ID does not take a file from the client that reads its location.
+    let pi = tagged("https://pi.dev/schemas/mcp.schema.json");
+    for path in [
+        ".mcp.json",
+        "plugin/.mcp.json",
+        ".cursor/mcp.json",
+        ".vscode/mcp.json",
+        ".github/mcp.json",
+        ".claude/mcp.json",
+        ".copilot/mcp-config.json",
+        ".kiro/settings/mcp.json",
+        ".kiro/powers/docs/mcp.json",
+    ] {
+        assert_ne!(
+            file_type(path, &pi),
+            agnix_core::FileType::PiConfig,
+            "{path}"
+        );
+        let found = rules(path, &pi);
+        assert!(
+            !found.iter().any(|id| id.starts_with("PI-")),
+            "{path}: {found:?}"
+        );
+    }
+    // Cursor still applies its own MCP rule to the tagged file.
+    let found = rules(".cursor/mcp.json", &pi);
+    assert!(found.contains(&"CUR-024".into()), "{found:?}");
+}
+
+#[test]
 fn pi_self_update_command_is_agent_directory_only_and_typed() {
     let command = r#"{"selfUpdateCommand":["mise","use","-g","npm:{packageName}@{version}"]}"#;
     assert!(rules(".pi/settings.json", command).contains(&"PI-CFG-003".into()));

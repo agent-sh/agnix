@@ -231,7 +231,7 @@ rules:
     a_project_mcp_override_can_only_set: "Una modificación MCP del proyecto solo puede establecer enabled, exposure y toolExposure."
     define_a_complete_server_or_keep_only: "Define un servidor completo o conserva solo los campos de modificación del servidor heredado."
     invalid_pi_mcp_server_option: "Opción de servidor MCP de Pi no válida."
-    use_the_documented_boolean_string_exposure_or: "Usa el booleano, cadena, exposición o tiempo de espera positivo documentado."
+    use_the_documented_boolean_string_exposure_or: "Usa el booleano, cadena, exposición o tiempo de espera positivo documentado; protocol es auto o 2026-07-28."
     pi_mcp_transport_type_must_be_a: "El tipo de transporte MCP de Pi debe ser una cadena cuando se especifica."
     omit_type_for_inference_or_use_a: "Omite type para inferirlo o usa un nombre de transporte documentado."
     mcp_url_must_use_http_or_https: "La URL MCP debe usar HTTP o HTTPS."

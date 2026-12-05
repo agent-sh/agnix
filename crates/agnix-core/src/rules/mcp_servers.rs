@@ -999,9 +999,15 @@ fn client_servers(file_type: FileType, path: &Path, content: &str) -> Vec<(Strin
     };
     match file_type {
         FileType::PiConfig => {
-            if path.file_name().and_then(|p| p.to_str()) != Some("mcp.json")
-                || crate::file_types::native::pi_resource(path, "themes")
-            {
+            // The same basename PiValidator uses: the file's own name in a
+            // Pi location, else the one its bundled `$schema` ID names.
+            let actual = path.file_name().and_then(|p| p.to_str()).unwrap_or("");
+            let basename = if crate::file_types::native::detect(path) == Some(FileType::PiConfig) {
+                actual
+            } else {
+                crate::file_types::native::hinted_basename(content).unwrap_or(actual)
+            };
+            if basename != "mcp.json" || crate::file_types::native::pi_resource(path, "themes") {
                 return Vec::new();
             }
             let Some(root) = parse_jsonc(content.trim_start_matches('\u{feff}')) else {

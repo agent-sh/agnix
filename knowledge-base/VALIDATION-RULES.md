@@ -5638,11 +5638,11 @@ Sources: [reference 1](https://github.com/earendil-works/pi/blob/v1.5.2/packages
 
 ### PI-MCP-002 [HIGH] Invalid Pi MCP Server
 
-Detection: Use a supported transport and the native option types. Project-only overrides can contain enabled, exposure and toolExposure without repeating the global transport.
+Detection: Use a supported transport and the native option types. Project-only overrides can contain enabled, exposure and toolExposure without repeating the global transport. v1.8.0 adds the per-server `protocol` option, which must be `auto` or `2026-07-28` on stdio and HTTP servers; any other value makes Pi reject the server. Earlier releases ignore the field.
 
 Applies to: `pi`; qualified configuration reference `>=1.4.0`.
 
-Sources: [reference 1](https://github.com/earendil-works/pi/blob/v1.5.2/packages/coding-agent/docs/configuration.md), [reference 2](https://github.com/earendil-works/pi/blob/v1.5.2/packages/coding-agent/docs/settings.md), [reference 3](https://github.com/earendil-works/pi/tree/v1.5.2/packages/coding-agent/src).
+Sources: [mcp.md](https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/mcp.md), [mcp-servers.ts](https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/src/core/mcp-servers.ts), [config.ts](https://github.com/earendil-works/pi/blob/v1.8.0/packages/mcp/src/config.ts), [mcp.schema.json](https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/schemas/mcp.schema.json).
 
 ### PI-MCP-003 [HIGH] Invalid Pi Provider Authentication Scope
 
