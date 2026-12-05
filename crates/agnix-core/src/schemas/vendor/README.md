@@ -4,7 +4,9 @@ These six JSON files contain the functional constraints of the published Pi v1.8
 
 `sources.json` records each primary URL, original response SHA-256, normalized constraint SHA-256 and verification date. No user-supplied schema is fetched or compiled. The `jsonschema` dependency has network and file resolution features disabled.
 
-Pi's source is published in [earendil-works/pi at v1.8.0](https://github.com/earendil-works/pi/tree/v1.8.0); its MIT notice is included in `PI-LICENSE`. Antigravity's settings and plugin constraints are published by Google at the URLs in `sources.json`. No license for those published schemas is asserted here.
+Pi's source is published in [earendil-works/pi at v1.8.0](https://github.com/earendil-works/pi/tree/v1.8.0); its MIT license is included in `PI-LICENSE`. Antigravity's settings and plugin constraints are published by Google at the URLs in `sources.json`. No license for those published schemas is asserted here.
+
+`PI-LICENSE` is upstream's `LICENSE` at v1.8.0 with one line added. That file reads `Copyright (c) 2026 Earendil Inc.` from v1.7.0 on. Through v1.6.1 it read `Copyright (c) 2025 Mario Zechner`; upstream replaced that line on 2026-11-26 and did not add a second one. The four Pi schemas were added upstream on 2026-10-08, under the earlier notice, and were first bundled here from v1.4.0. The MIT terms require the copyright notice to stay with copies, so `PI-LICENSE` carries both notices, the current one first. The permission text is the same at every tag.
 
 The adjacent `grok_contract.json` is an agnix-authored translation of public parser field contracts and current documentation. Its provenance is [NATIVE-TOOL-CONTRACTS.md](../../../../../knowledge-base/NATIVE-TOOL-CONTRACTS.md); it is not an upstream JSON Schema.
 
