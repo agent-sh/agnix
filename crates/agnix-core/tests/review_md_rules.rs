@@ -555,6 +555,117 @@ fn cc_rv_003_include_targets_never_leave_the_repository() {
 }
 
 #[test]
+fn cc_rv_003_missing_skill_include_counts_toward_the_eight() {
+    // "a path of this form that matches no file is skipped and counted":
+    // the stale skill line takes a place, so the eighth file is the ninth
+    // include and is dropped.
+    let names: Vec<String> = (1..=8).map(|n| format!("rules-{n}.md")).collect();
+    let lines: String = names
+        .iter()
+        .map(|name| {
+            format!(
+                "@{name}
+"
+            )
+        })
+        .collect();
+    let review = format!(
+        "# Review
+
+@.claude/skills/gone/SKILL.md
+{lines}"
+    );
+    let mut owned = vec![
+        (
+            "CLAUDE.md".to_string(),
+            "# Project
+"
+            .to_string(),
+        ),
+        ("REVIEW.md".to_string(), review),
+    ];
+    owned.extend(names.iter().map(|name| {
+        (
+            name.clone(),
+            "- A rule.
+"
+            .to_string(),
+        )
+    }));
+    let borrowed: Vec<(&str, &str)> = owned
+        .iter()
+        .map(|(rel, content)| (rel.as_str(), content.as_str()))
+        .collect();
+    let temp = repo(&borrowed);
+    let diagnostics = lint(temp.path());
+    assert_eq!(
+        found(temp.path(), &diagnostics),
+        vec![
+            hit("CC-RV-003", "REVIEW.md", 3),
+            hit("CC-RV-003", "REVIEW.md", 11),
+        ]
+    );
+
+    // The stale line in ninth place: it is reported as missing, and the
+    // first file after it is the one reported as dropped, once.
+    let names: Vec<String> = (1..=10).map(|n| format!("rules-{n}.md")).collect();
+    let first: String = names[..8]
+        .iter()
+        .map(|name| {
+            format!(
+                "@{name}
+"
+            )
+        })
+        .collect();
+    let rest: String = names[8..]
+        .iter()
+        .map(|name| {
+            format!(
+                "@{name}
+"
+            )
+        })
+        .collect();
+    let review = format!(
+        "# Review
+
+{first}@.claude/skills/gone/SKILL.md
+{rest}"
+    );
+    let mut owned = vec![
+        (
+            "CLAUDE.md".to_string(),
+            "# Project
+"
+            .to_string(),
+        ),
+        ("REVIEW.md".to_string(), review),
+    ];
+    owned.extend(names.iter().map(|name| {
+        (
+            name.clone(),
+            "- A rule.
+"
+            .to_string(),
+        )
+    }));
+    let borrowed: Vec<(&str, &str)> = owned
+        .iter()
+        .map(|(rel, content)| (rel.as_str(), content.as_str()))
+        .collect();
+    let temp = repo(&borrowed);
+    let diagnostics = lint(temp.path());
+    assert_eq!(
+        found(temp.path(), &diagnostics),
+        vec![
+            hit("CC-RV-003", "REVIEW.md", 11),
+            hit("CC-RV-003", "REVIEW.md", 12),
+        ]
+    );
+}
+
+#[test]
 fn cc_rv_003_ninth_include_is_reported_once() {
     let names: Vec<String> = (1..=10).map(|n| format!("rules-{n}.md")).collect();
     let files = |count: usize| -> Vec<(String, String)> {
@@ -849,7 +960,21 @@ fn kr_rv_001_follows_the_kiro_cli_pin() {
     // KR-RV-006 use.
     let body = "x".repeat(131_073);
     let temp = repo(&[KIRO, ("REVIEW.md", &body)]);
-    for (version, reported) in [("3.8.0", false), ("3.8.1", true), ("3.9.0", true)] {
+    // A pin that can name 3.8.1 or later counts as current.
+    for (version, reported) in [
+        ("3.8.0", false),
+        ("3.7", false),
+        ("2", false),
+        ("3.8.1", true),
+        ("3.9.0", true),
+        ("3.8", true),
+        ("3", true),
+        ("latest", true),
+        ("v3.8.1", true),
+        // The form the Kiro rules ask for to name an engine line.
+        ("3.x", true),
+        ("2.x", false),
+    ] {
         let mut config = LintConfig::default();
         config.tool_versions_mut().kiro = Some(version.to_string());
         assert_eq!(

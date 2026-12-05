@@ -340,7 +340,7 @@ pub(super) fn grok_at_least(cx: &JsonCx<'_>, minimum: &str) -> bool {
         .as_deref()
         .is_some_and(|version| {
             crate::rules::version_pin::pin_before(
-                version.trim_start_matches('v'),
+                version.trim().trim_start_matches(['v', 'V']),
                 (gate.major, gate.minor, gate.patch),
             )
         })

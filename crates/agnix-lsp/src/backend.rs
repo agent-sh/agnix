@@ -158,6 +158,10 @@ impl Backend {
         diagnostics: Vec<agnix_core::Diagnostic>,
     ) -> Vec<agnix_core::Diagnostic> {
         use agnix_core::FileType;
+        // Only a REVIEW.md can have this type; other files skip the lookup.
+        if path.file_name().and_then(|name| name.to_str()) != Some("REVIEW.md") {
+            return diagnostics;
+        }
         let config = self.config.load();
         if agnix_core::resolve_file_type(path, &config) != FileType::ReviewMd {
             return diagnostics;
@@ -171,7 +175,12 @@ impl Backend {
             .collect();
         diagnostics
             .into_iter()
-            .filter(|diagnostic| own_rules.contains(&diagnostic.rule.as_str()))
+            // A read failure (`file::...`) is about the file, not a Markdown
+            // finding, and stays.
+            .filter(|diagnostic| {
+                own_rules.contains(&diagnostic.rule.as_str())
+                    || diagnostic.rule.starts_with("file::")
+            })
             .collect()
     }
 

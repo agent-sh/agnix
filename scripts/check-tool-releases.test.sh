@@ -84,12 +84,14 @@ else
   fail=$((fail + 1))
 fi
 
-# microsoft/vscode: one X.Y.0 tag per VS Code release. Recovery builds
-# (X.Y.1 and up) share that release's notes page and must not open a second
-# issue. The same repository holds the copilot/0.4x extension releases (tags
+# microsoft/vscode: the first tag of each VS Code release, X.Y.0 or the bare
+# X.Y that 1.110 used. Recovery builds (X.Y.1 and up) share that release's
+# notes page and must not open a second issue. The same repository holds the copilot/0.4x extension releases (tags
 # v0.44.1 to v0.45.1), and a suffixed tag must not be read as stable either.
 vscode_releases='[
   {"tag_name":"1.150.0-insider","draft":false,"prerelease":false},
+  {"tag_name":"1.150.1","draft":false,"prerelease":false},
+  {"tag_name":"1.150","draft":false,"prerelease":false},
   {"tag_name":"1.149.1","draft":false,"prerelease":false},
   {"tag_name":"v0.45.1","name":"copilot/0.45.1","draft":false,"prerelease":false},
   {"tag_name":"1.149.0","draft":false,"prerelease":false},
@@ -97,8 +99,8 @@ vscode_releases='[
 ]'
 copilot_regex=$(jq -r '.tools.copilot.release_tag_regex' "$script_dir/../.github/tool-release-baselines.json")
 selected=$(select_github_release_json "$vscode_releases" "$copilot_regex")
-if [[ $(jq -r '.tag_name' <<<"$selected") == "1.149.0" ]]; then
-  echo "  ok   - copilot tag filter selects the stable VS Code release"
+if [[ $(jq -r '.tag_name' <<<"$selected") == "1.150" ]]; then
+  echo "  ok   - copilot tag filter selects the first tag of the newest VS Code release"
   pass=$((pass + 1))
 else
   echo "  FAIL - copilot tag filter selected '$(jq -r '.tag_name' <<<"$selected")'"

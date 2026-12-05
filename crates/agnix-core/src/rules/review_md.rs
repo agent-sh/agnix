@@ -134,8 +134,46 @@ pub(crate) struct ReviewContext {
 impl ReviewContext {
     /// Whether `path` sits directly in the repository root.
     pub(crate) fn is_root_file(&self, path: &Path) -> bool {
-        path.parent().is_some_and(|dir| dir == self.root)
+        absolute(path).parent().is_some_and(|dir| dir == self.root)
     }
+}
+
+/// `path` as an absolute path with its `.` and `..` segments folded. The
+/// project root of a run is absolute, while a file named on the command line
+/// arrives as typed: a relative argument would never start with the root, and
+/// `../REVIEW.md` would not compare equal to the root file.
+fn absolute(path: &Path) -> std::borrow::Cow<'_, Path> {
+    use std::path::Component;
+    // On Windows `/project/REVIEW.md` has a root and no drive: it is not
+    // "absolute" there, but it is not relative to the working directory
+    // either, so it is left where it is.
+    let rooted = path.is_absolute() || path.has_root();
+    let plain = rooted
+        && path
+            .components()
+            .all(|part| !matches!(part, Component::CurDir | Component::ParentDir));
+    if plain {
+        return std::borrow::Cow::Borrowed(path);
+    }
+    let joined = if rooted {
+        path.to_path_buf()
+    } else {
+        match std::env::current_dir() {
+            Ok(cwd) => cwd.join(path),
+            Err(_) => return std::borrow::Cow::Borrowed(path),
+        }
+    };
+    let mut folded = PathBuf::new();
+    for part in joined.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                folded.pop();
+            }
+            other => folded.push(other),
+        }
+    }
+    std::borrow::Cow::Owned(folded)
 }
 
 /// The repository a `REVIEW.md` belongs to and the review tools in use
@@ -152,13 +190,20 @@ pub(crate) fn review_context(
     config: &LintConfig,
     project_root: Option<&Path>,
 ) -> Option<ReviewContext> {
+    let path = absolute(path);
+    let path = path.as_ref();
     let fs = config.fs().as_ref();
     let root = repository_root(path, fs, project_root)?;
     let (claude, kiro) = review_tools(path, &root, config);
     // Kiro reviewer arrived in Kiro CLI 3.8.1; an older pin has no reviewer.
+    // A pin is older only when every release it names is: `3.8`, `3` and
+    // `latest` can all name 3.8.1.
     let kiro = kiro
-        && !(config.get_kiro_version().is_some()
-            && super::kiro_engine::kiro_cli_below(config, (3, 8, 1)));
+        && !config.get_kiro_version().is_some_and(|pin| {
+            // `3.x` is how the Kiro rules ask users to name the V3 line.
+            let pin = pin.trim().trim_start_matches(['v', 'V']);
+            super::version_pin::pin_before(pin.trim_end_matches(".x"), (3, 8, 1))
+        });
     (claude || kiro).then_some(ReviewContext { root, claude, kiro })
 }
 
@@ -398,6 +443,11 @@ impl Validator for ReviewMdValidator {
         if path.file_name().and_then(|name| name.to_str()) != Some("REVIEW.md") {
             return diagnostics;
         }
+        // The checks compare the file with the repository root, which is
+        // absolute; findings still carry the path as it was given.
+        let given = path;
+        let located = absolute(path);
+        let path = located.as_ref();
         let project_root = config.root_dir().map(PathBuf::as_path);
         let Some(context) = review_context(path, config, project_root) else {
             return diagnostics;
@@ -435,6 +485,13 @@ impl Validator for ReviewMdValidator {
             );
         }
 
+        if given != path {
+            for diagnostic in &mut diagnostics {
+                if diagnostic.file == path {
+                    diagnostic.file = given.to_path_buf();
+                }
+            }
+        }
         diagnostics
     }
 }
@@ -567,6 +624,8 @@ fn check_root(
     let mut total = size;
     // Different files included so far; a repeated skill line counts again.
     let mut included = 0usize;
+    // The ninth include is reported once, at the first file that is dropped.
+    let mut too_many_reported = false;
     let mut seen: HashSet<&str> = HashSet::new();
     let mut links = repository_link_count(content);
 
@@ -623,6 +682,9 @@ fn check_root(
                         t!("rules.cc_rv_003.skill_missing_message", name = name).to_string(),
                         t!("rules.cc_rv_003.skill_missing_suggestion").to_string(),
                     );
+                    // "skipped and counted": the line still takes one of the
+                    // eight places, so an include after it can be the ninth.
+                    included += 1;
                     continue;
                 }
                 skill
@@ -676,7 +738,10 @@ fn check_root(
         // "include at most eight different files"
         included += 1;
         if included > MAX_INCLUDES {
-            if included == MAX_INCLUDES + 1 {
+            // Not "exactly the ninth": a missing skill line can take the
+            // ninth place itself, and the next file is still dropped.
+            if !too_many_reported {
+                too_many_reported = true;
                 warn(
                     includes_enabled,
                     "CC-RV-003",

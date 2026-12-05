@@ -397,38 +397,61 @@ fn own_server_finding(
     }
 }
 
-/// The path in `text` that climbs above the plugin root: the plugin root
-/// placeholder (`${CLAUDE_PLUGIN_ROOT}`, or the `$CLAUDE_PLUGIN_ROOT` variable
-/// a hook process gets) followed directly by a `..` segment. A `..` deeper in
-/// the path (`${CLAUDE_PLUGIN_ROOT}/scripts/../run.sh`) stays inside the
-/// plugin and is not matched.
+/// The path in `text` that climbs above the plugin root: a path that starts
+/// at the plugin root variable (`${CLAUDE_PLUGIN_ROOT}`, or the
+/// `$CLAUDE_PLUGIN_ROOT` a hook process gets) and, with its `.` and `..`
+/// segments resolved, ends up above it. `${CLAUDE_PLUGIN_ROOT}/../shared` and
+/// `${CLAUDE_PLUGIN_ROOT}/scripts/../../shared` do; a `..` that stays inside
+/// (`${CLAUDE_PLUGIN_ROOT}/scripts/../run.sh`) does not. The bare words
+/// `CLAUDE_PLUGIN_ROOT` without the `$` are an ordinary path segment.
 fn plugin_root_escape(text: &str) -> Option<&str> {
     const NAME: &str = "CLAUDE_PLUGIN_ROOT";
     let mut from = 0;
     while let Some(found) = text[from..].find(NAME) {
         let name_start = from + found;
         let after_name = name_start + NAME.len();
-        let rest = &text[after_name..];
-        let rest = rest.strip_prefix('}').unwrap_or(rest);
-        let rest = rest.strip_prefix('"').unwrap_or(rest);
-        if let Some(after) = rest
-            .strip_prefix("/..")
-            .or_else(|| rest.strip_prefix("\\.."))
-            && after
-                .chars()
-                .next()
-                .is_none_or(|c| matches!(c, '/' | '\\' | '"' | '\'') || c.is_whitespace())
-        {
-            let start = text[..name_start]
-                .rfind('$')
-                .filter(|dollar| name_start - dollar <= 2)
-                .unwrap_or(name_start);
-            let end = text[name_start..]
-                .find(char::is_whitespace)
-                .map_or(text.len(), |offset| name_start + offset);
+        from = after_name;
+        let before = &text[..name_start];
+        let after = &text[after_name..];
+        let (start, path_start) = if before.ends_with("${") {
+            if !after.starts_with('}') {
+                continue;
+            }
+            (name_start - 2, after_name + 1)
+        } else if before.ends_with('$') {
+            // `$CLAUDE_PLUGIN_ROOT_DIR` is another variable.
+            if after.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_') {
+                continue;
+            }
+            (name_start - 1, after_name)
+        } else {
+            continue;
+        };
+        // `"${CLAUDE_PLUGIN_ROOT}"/../shared`: the quote closes the variable.
+        let rest = &text[path_start..];
+        let unquoted = rest.strip_prefix('"').unwrap_or(rest);
+        let path_len = unquoted
+            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\''))
+            .unwrap_or(unquoted.len());
+        let mut depth = 0usize;
+        let mut escapes = false;
+        for segment in unquoted[..path_len].split(['/', '\\']) {
+            match segment {
+                "" | "." => {}
+                ".." => match depth.checked_sub(1) {
+                    Some(up) => depth = up,
+                    None => {
+                        escapes = true;
+                        break;
+                    }
+                },
+                _ => depth += 1,
+            }
+        }
+        if escapes {
+            let end = path_start + (rest.len() - unquoted.len()) + path_len;
             return Some(text[start..end].trim_matches(|c| c == '"' || c == '\''));
         }
-        from = after_name;
     }
     None
 }

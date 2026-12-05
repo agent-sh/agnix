@@ -485,9 +485,9 @@ fn cc_set_040_memory_paths() {
 
 #[test]
 fn cc_set_041_admin_console_orgs_beside_force_login_in_a_managed_file() {
-    let uuid = "0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34";
+    let org = "0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34";
     let both = format!(
-        "{{\n  \"forceLoginOrgUUID\": \"{uuid}\",\n  \"allowedAdminConsoleOrgUUIDs\": [\"{uuid}\"]\n}}"
+        "{{\n  \"forceLoginOrgUUID\": \"{org}\",\n  \"allowedAdminConsoleOrgUUIDs\": [\"{org}\"]\n}}"
     );
     for path in [
         ".claude/managed-settings.json",
@@ -506,16 +506,16 @@ fn cc_set_041_admin_console_orgs_beside_force_login_in_a_managed_file() {
 
 #[test]
 fn cc_set_041_nearest_valid_settings_are_not_reported() {
-    let uuid = "0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34";
+    let org = "0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34";
     for content in [
         // Either key alone.
-        format!(r#"{{"allowedAdminConsoleOrgUUIDs": ["{uuid}"]}}"#),
-        format!(r#"{{"forceLoginOrgUUID": "{uuid}"}}"#),
+        format!(r#"{{"allowedAdminConsoleOrgUUIDs": ["{org}"]}}"#),
+        format!(r#"{{"forceLoginOrgUUID": "{org}"}}"#),
         // forceLoginMethod is a different key.
-        format!(r#"{{"allowedAdminConsoleOrgUUIDs": "{uuid}", "forceLoginMethod": "claudeai"}}"#),
+        format!(r#"{{"allowedAdminConsoleOrgUUIDs": "{org}", "forceLoginMethod": "claudeai"}}"#),
         // null is unset.
-        format!(r#"{{"allowedAdminConsoleOrgUUIDs": ["{uuid}"], "forceLoginOrgUUID": null}}"#),
-        format!(r#"{{"allowedAdminConsoleOrgUUIDs": null, "forceLoginOrgUUID": "{uuid}"}}"#),
+        format!(r#"{{"allowedAdminConsoleOrgUUIDs": ["{org}"], "forceLoginOrgUUID": null}}"#),
+        format!(r#"{{"allowedAdminConsoleOrgUUIDs": null, "forceLoginOrgUUID": "{org}"}}"#),
     ] {
         let diagnostics = at(".claude/managed-settings.json", &content);
         assert!(
@@ -526,7 +526,7 @@ fn cc_set_041_nearest_valid_settings_are_not_reported() {
     // Outside managed settings the key is ignored anyway: CC-SET-034 says so
     // and this rule stays silent.
     let both =
-        format!(r#"{{"forceLoginOrgUUID": "{uuid}", "allowedAdminConsoleOrgUUIDs": ["{uuid}"]}}"#);
+        format!(r#"{{"forceLoginOrgUUID": "{org}", "allowedAdminConsoleOrgUUIDs": ["{org}"]}}"#);
     for path in [".claude/settings.json", ".claude/settings.local.json"] {
         let diagnostics = at(path, &both);
         assert!(hits(&diagnostics, "CC-SET-041").is_empty(), "{path}");

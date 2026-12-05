@@ -1356,7 +1356,7 @@ rules:
     not_object: "permissions.json must be a JSON object"
     unknown_key: "Unknown permissions.json key '%{key}'; Cursor ignores unknown keys"
     unknown_key_suggestion: "Did you mean '%{key}'?"
-    unknown_key_suggestion_none: "Use mcpAllowlist, terminalAllowlist or autoRun"
+    unknown_key_suggestion_none: "Use mcpAllowlist, terminalAllowlist, autoRun, autoReview or approvalMode"
     key_case: "permissions.json key '%{key}' is spelled '%{canonical}' in the reference; the Cursor CLI matches it without regard to letter case, the editor's settings loader needs the exact spelling"
     key_case_suggestion: "Write the key as '%{canonical}'"
     not_array: "'%{key}' must be an array of strings (found %{got}); Cursor ignores it"

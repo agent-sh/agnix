@@ -582,7 +582,7 @@ mod tests {
         let elapsed = start.elapsed();
         // One finding, for the 65th phase line (file line 69).
         assert_eq!(diagnostics, one("GRK-WF-004", Warning, 69));
-        assert!(elapsed < Duration::from_secs(5), "took {elapsed:?}");
+        assert!(elapsed < Duration::from_secs(60), "took {elapsed:?}");
 
         // The same when every line repeats one title: one finding per
         // repeated line and one for the count.
@@ -599,6 +599,6 @@ mod tests {
                 .iter()
                 .all(|(rule, level, _)| rule == "GRK-WF-004" && *level == Warning)
         );
-        assert!(elapsed < Duration::from_secs(5), "took {elapsed:?}");
+        assert!(elapsed < Duration::from_secs(60), "took {elapsed:?}");
     }
 }

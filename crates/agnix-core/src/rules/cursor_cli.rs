@@ -267,11 +267,12 @@ pub(crate) fn validate_permissions_json(
             .copied()
             .find(|field| field.eq_ignore_ascii_case(written))
         {
-            // Read by the CLI, not by the editor's settings loader: a note,
-            // and the entries are still checked.
+            // Read by the CLI in its config directory only, and not by the
+            // editor's settings loader or the per-repository reader: a
+            // warning, and the entries are still checked.
             if cx.enabled("CUR-027") {
                 cx.push(
-                    DiagnosticLevel::Info,
+                    DiagnosticLevel::Warning,
                     "CUR-027",
                     key_span(member),
                     t!(
@@ -531,14 +532,19 @@ mod tests {
         assert!(validate(".cursor/permissions.json", accepted).is_empty());
         assert!(validate("/home/u/.cursor/permissions.json", accepted).is_empty());
 
-        // The CLI ignores letter case in four keys and the editor's settings
-        // loader does not: a note, and the entries are still checked.
+        // The CLI ignores letter case in four keys; the editor's settings
+        // loader and the per-repository reader do not: a warning, and the
+        // entries are still checked.
         let cased = "{\n  \"mcpallowlist\": [\"github\"],\n  \"TerminalAllowList\": [\"git\"],\n  \"AutoReview\": {},\n  \"autorun\": {}\n}";
         let diagnostics = validate(".cursor/permissions.json", cased);
         let cur_027 = rule(&diagnostics, "CUR-027");
+        assert!(
+            cur_027.iter().all(|d| d.level == DiagnosticLevel::Warning),
+            "{cur_027:#?}"
+        );
         let notes: Vec<_> = cur_027
             .iter()
-            .filter(|d| d.level == DiagnosticLevel::Info)
+            .filter(|d| d.message.contains("letter case"))
             .collect();
         assert_eq!(notes.len(), 4, "{cur_027:#?}");
         let note = notes.iter().find(|d| d.line == 2).unwrap();
@@ -551,7 +557,7 @@ mod tests {
         );
         let warnings: Vec<_> = cur_027
             .iter()
-            .filter(|d| d.level == DiagnosticLevel::Warning)
+            .filter(|d| !d.message.contains("letter case"))
             .collect();
         assert_eq!(warnings.len(), 1, "{cur_027:#?}");
         assert_eq!(warnings[0].line, 2);

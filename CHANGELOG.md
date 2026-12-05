@@ -79,7 +79,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `"npx -y foo"`. Pi runs `command` as one executable, so the server fails to
   start (on Linux and macOS always, on Windows since Pi 1.8.0). With
   `[tool_versions] pi` pinned below 1.8.0 it is a warning. A path with spaces,
-  such as `C:\Program Files\nodejs\node.exe`, is not reported.
+  such as `C:\Program Files\nodejs\node.exe`, is not reported. A command given
+  as a path outside the project, such as `/usr/local/bin/node /srv/server.js`,
+  is not checked for arguments, because agnix does not look for files outside
+  the project.
 - PI-MCP-007 (LOW) reports a field in a Pi `mcp.json` that Pi's published
   schema does not list: at the top level, in a server entry and in `oauth` and
   `auth`. Pi keeps unknown fields at load time, so a mistyped name such as
@@ -122,8 +125,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `permissions.json` as unknown keys: the Cursor CLI and editor read
   `autoReview ?? autoRun`, and the editor reads `approvalMode`. A key that
   matches `mcpAllowlist`, `terminalAllowlist`, `autoRun` or `autoReview` only
-  when letter case is ignored is an info note (the CLI accepts it, the
-  editor's settings loader does not) instead of an "unknown key" warning.
+  when letter case is ignored still gets a warning, now one that says what is
+  wrong: the Cursor CLI accepts the key in its config directory, while the
+  editor's settings loader needs the exact spelling.
 
 ### Changed
 - CUR-025, CUR-026 and CUR-039 no longer describe the Cursor CLI as legacy, as
@@ -136,21 +140,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   block (build, artifact, sha256, quoted lines); the four Cursor CLI rules use
   it.
 - Release watcher: GitHub Copilot is tracked through stable `microsoft/vscode`
-  releases. The earlier source, `microsoft/vscode-copilot-chat`, is archived
-  and published its last release (v0.43.0) on 2026-04-07, so the entry could
-  not report again. The baseline starts at VS Code 1.149.0. Releases between
-  v0.43.0 and 1.149.0 were not reviewed one by one; the Copilot customization
-  docs stay covered by the monthly spec-drift check. A release whose body is
-  only a link, as every VS Code release is, now opens its issue with that
-  link. It used to go to the LLM triage, which finds nothing in a bare URL and
-  suppresses the issue.
+  releases, by the first tag of each release (`X.Y.0`, or the bare `X.Y` that
+  1.110 used), so recovery builds do not open a second issue. The earlier
+  source, `microsoft/vscode-copilot-chat`, is archived and published its last
+  release (v0.43.0) on 2026-04-07, so the entry could not report again. The
+  baseline starts at VS Code 1.149.0. Releases between v0.43.0 and 1.149.0
+  were not reviewed one by one; the Copilot customization docs stay covered by
+  the monthly spec-drift check. A release whose body is only a link, as every
+  VS Code release is, now opens its issue with that link. It used to go to the
+  LLM triage, which finds nothing in a bare URL and suppresses the issue.
 - The vendored Pi license file carries both upstream copyright notices:
   Earendil Inc. (upstream's notice since 2026-11-26) and Mario Zechner (the
-  notice under which the vendored schemas were published).
-- A partial version pin is read by release line for Codex and Grok, as it
-  already was for OpenCode: `codex = "0.173"` names only releases before
-  0.174.0 and skips the 0.174.0 checks, and `grok_code = "1.0"` skips the
-  2.0.5 workflow rules. Such pins used to count as unpinned.
+  notice under which four of the five vendored schemas were first published).
+- A partial version pin is read by release line for Codex, Grok, Pi and the
+  Kiro Reviewer gate, as it already was for OpenCode: `codex = "0.173"` names
+  only releases before 0.174.0 and skips the 0.174.0 checks, `grok_code =
+  "1.0"` skips the 2.0.5 workflow rules, and `kiro = "3.x"` keeps the Kiro
+  Reviewer rules on. For Codex and Grok such pins used to count as unpinned.
 
 ## [0.63.1] - 2026-12-05
 

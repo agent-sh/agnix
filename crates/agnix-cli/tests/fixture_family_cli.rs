@@ -725,3 +725,51 @@ fn test_cli_copilot_rules_on_shared_plugin_manifests() {
             .all(|d| !d["rule"].as_str().unwrap().starts_with("COP-"))
     );
 }
+
+/// The review rules compare a file with the repository root, which is an
+/// absolute path. A file named by a relative path, with or without `..`, is
+/// the same file.
+#[test]
+fn test_cli_checks_review_files_named_by_a_relative_path() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    std::fs::create_dir(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join(".kiro/steering")).unwrap();
+    std::fs::write(root.join(".kiro/steering/product.md"), "product\n").unwrap();
+    std::fs::write(
+        root.join("REVIEW_RULES.yaml"),
+        "custom-rules:\n  - id: bad id\n    rule: x\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("REVIEW.md"), "x".repeat(131_073)).unwrap();
+    std::fs::create_dir(root.join("src")).unwrap();
+
+    for (cwd, prefix) in [
+        (root.to_path_buf(), ""),
+        (root.join("src"), "../"),
+        (root.to_path_buf(), "src/../"),
+        (root.to_path_buf(), "./"),
+    ] {
+        for (file, rule) in [
+            ("REVIEW_RULES.yaml", "KR-RV-003"),
+            ("REVIEW.md", "KR-RV-001"),
+        ] {
+            let argument = format!("{prefix}{file}");
+            let output = agnix()
+                .current_dir(&cwd)
+                .arg(&argument)
+                .arg("--format")
+                .arg("json")
+                .output()
+                .unwrap();
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let json: serde_json::Value = serde_json::from_str(&stdout)
+                .unwrap_or_else(|_| panic!("{argument}: not JSON: {stdout}"));
+            assert_eq!(
+                count_rule(&json, rule),
+                1,
+                "{argument} from {cwd:?}: {json}"
+            );
+        }
+    }
+}

@@ -706,6 +706,15 @@ fn cc_pl_025_plugin_hook_reaches_above_the_plugin_root() {
             serde_json::json!({"type": "command", "command": "ls ${CLAUDE_PLUGIN_ROOT}/.."}),
             "${CLAUDE_PLUGIN_ROOT}/..",
         ),
+        // A `..` deeper in the path that still climbs above the root.
+        (
+            serde_json::json!({"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/scripts/../../shared/check.sh"}),
+            "${CLAUDE_PLUGIN_ROOT}/scripts/../../shared/check.sh",
+        ),
+        (
+            serde_json::json!({"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/./../shared/check.sh"}),
+            "${CLAUDE_PLUGIN_ROOT}/./../shared/check.sh",
+        ),
     ] {
         let (_temp, path) = plugin_hooks(std::slice::from_ref(&hook));
         let diagnostics = validate_file(&path);
@@ -729,6 +738,11 @@ fn cc_pl_025_paths_inside_the_plugin_are_not_reported() {
         serde_json::json!({"type": "command", "command": "../scripts/run.sh"}),
         // Another variable.
         serde_json::json!({"type": "command", "command": "${CLAUDE_PLUGIN_DATA}/../state.json"}),
+        serde_json::json!({"type": "command", "command": "$CLAUDE_PLUGIN_ROOT_DIR/../state.json"}),
+        // The words without the `$` are a directory name, not the variable.
+        serde_json::json!({"type": "command", "command": "CLAUDE_PLUGIN_ROOT/../scripts/run.sh"}),
+        // Up and back down without leaving the plugin.
+        serde_json::json!({"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/a/b/../../c/run.sh"}),
         serde_json::json!({"type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/dist/check.js"]}),
     ]);
     let diagnostics = validate_file(&path);

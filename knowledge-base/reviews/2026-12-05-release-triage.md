@@ -148,7 +148,7 @@ Left out: the Antigravity portable hooks validator (Agent Plugins 1.1.0 is not p
 
 ### The Copilot release source
 
-`microsoft/vscode-copilot-chat` says the project "has been moved into the main VS Code repository". The watcher now follows stable `microsoft/vscode` releases (one `X.Y.0` tag per release; a tag filter keeps recovery builds such as `1.145.1` and the `v0.4x` Copilot tags in that repository out). The baseline starts at 1.149.0, the live marker on 2026-12-05. Releases between v0.43.0 and 1.149.0 were not reviewed one by one; the Copilot customization docs stay covered by the monthly spec-drift check, whose hash still matched. VS Code release bodies are a bare link, and the watcher used to send such a body to the LLM triage, which answers "None" and suppresses the issue; a link-only body now opens the issue with the link. VS Code ships about weekly, so this entry will open about one issue a week.
+`microsoft/vscode-copilot-chat` says the project "has been moved into the main VS Code repository". The watcher now follows stable `microsoft/vscode` releases (the first tag of each release, `X.Y.0` or the bare `X.Y` that 1.110 used; a tag filter keeps recovery builds such as `1.145.1` and the `v0.4x` Copilot tags in that repository out). The baseline starts at 1.149.0, the live marker on 2026-12-05. Releases between v0.43.0 and 1.149.0 were not reviewed one by one; the Copilot customization docs stay covered by the monthly spec-drift check, whose hash still matched. VS Code release bodies are a bare link, and the watcher used to send such a body to the LLM triage, which answers "None" and suppresses the issue; a link-only body now opens the issue with the link. VS Code ships about weekly, so this entry will open about one issue a week.
 
 ### The Cursor CLI rules stay
 
@@ -160,7 +160,16 @@ Cursor reads the frontmatter after a BOM: the rule parser in the CLI and in the 
 
 ### The vendored Pi license
 
-Upstream replaced the copyright line of its LICENSE on 2026-11-26 ("Copyright (c) 2025 Mario Zechner" became "Copyright (c) 2026 Earendil Inc."). The four vendored schemas were authored before that, so `PI-LICENSE` carries both lines, upstream's current one first.
+Upstream replaced the copyright line of its LICENSE on 2026-11-26 ("Copyright (c) 2025 Mario Zechner" became "Copyright (c) 2026 Earendil Inc."). Four of the five vendored schemas were published before that (the fifth, `mcp.schema.json`, came on 2026-12-01 under the current notice), so `PI-LICENSE` carries both lines, upstream's current one first.
+
+### Known gaps left for later
+
+Two independent reviews of this work found more than was fixed. Left as they are, with the reason:
+
+- CUR-039 does not report a project `.cursor/cli.json` whose `permissions` lacks `allow` or `deny`, although the CLI's strict project schema requires both. It is a missed finding, not a false one, and needs its own test matrix.
+- In GRK-WF-001, a `#!` line below line 1 and an opening that is not exactly `/**` end the check, so an error later in the same comment is not reported until the first is fixed. Only the BOM case continues.
+- PI-MCP-006 reports `"command": "my tools/server"` (a relative path whose first directory has a space) when it cannot look the path up: when the server sets `cwd` or no project root is known.
+- A `REVIEW_RULES.yaml` at the root of a monorepo whose only `.kiro/` sits in a package directory is not checked unless `kiro` is in `tools` or a workflow runs the reviewer action.
 
 ### Not done: the Zed upstream pull request
 

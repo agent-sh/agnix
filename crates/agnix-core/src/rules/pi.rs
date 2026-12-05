@@ -346,17 +346,7 @@ fn pi_pinned_before(config: &crate::config::LintConfig, gate: (u64, u64, u64)) -
     let Some(version) = config.tool_versions().pi.as_deref() else {
         return false;
     };
-    let version = version.trim().trim_start_matches(['v', 'V']);
-    if let Ok(full) = semver::Version::parse(version) {
-        return full < semver::Version::new(gate.0, gate.1, gate.2);
-    }
-    let number = |part: &str| part.parse::<u64>().ok();
-    match version.split_once('.') {
-        None => number(version).is_some_and(|major| major < gate.0),
-        Some((major, minor)) => number(major)
-            .zip(number(minor))
-            .is_some_and(|pin| pin < (gate.0, gate.1)),
-    }
+    super::version_pin::pin_before(version.trim().trim_start_matches(['v', 'V']), gate)
 }
 
 fn mcp(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value, project: bool) {
