@@ -847,6 +847,108 @@ fn antigravity_settings_validate_native_enum_values() {
 }
 
 #[test]
+fn antigravity_settings_validate_the_title_command_object() {
+    // The published settings schema constrains `title` like `statusLine`: an
+    // object with the optional `type: "command"`, a string `command` and a
+    // boolean `enabled`, or the deprecated boolean form.
+    let path = "/fixture/.gemini/antigravity-cli/settings.json";
+    for valid in [
+        r#"{"title":{"type":"command","command":"~/.gemini/title.sh"}}"#,
+        r#"{"title":{"command":"~/.gemini/title.sh","enabled":false}}"#,
+        r#"{"title":true}"#,
+    ] {
+        let found = rules(path, valid);
+        assert!(
+            !found.iter().any(|id| id.starts_with("AGY-")),
+            "{valid}: {found:?}"
+        );
+    }
+    for invalid in [
+        r#"{"title":"agy"}"#,
+        r#"{"title":{"type":"script","command":"~/.gemini/title.sh"}}"#,
+        r#"{"title":{"command":5}}"#,
+        r#"{"title":{"command":"~/.gemini/title.sh","padding":2}}"#,
+    ] {
+        let found = rules(path, invalid);
+        assert!(
+            found.iter().any(|id| id == "AGY-CFG-002"),
+            "{invalid}: {found:?}"
+        );
+    }
+    // The diagnostic points at the `title` member.
+    let found = validate_content(
+        Path::new(path),
+        "{\n  \"colorScheme\": \"dark\",\n  \"title\": {\"type\": \"script\"}\n}\n",
+        &LintConfig::default(),
+        &ValidatorRegistry::with_defaults(),
+    );
+    assert!(
+        found.iter().any(|d| d.rule == "AGY-CFG-002" && d.line == 3),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn antigravity_1523_accepts_adaptive_color_scheme() {
+    // CLI 1.5.23: "Added an `adaptive` option to `Color Scheme` in `/config`
+    // (and `colorScheme: "adaptive"` in `settings.json`)", with the
+    // `lightColorScheme` and `darkColorScheme` settings. The published schema
+    // still lists the eight fixed schemes, and an older CLI opens its Settings
+    // Error screen for a value it does not know.
+    fn found(content: &str, pin: Option<&str>) -> Vec<String> {
+        let config = LintConfig::builder()
+            .tool_versions(agnix_core::config::ToolVersions {
+                antigravity: pin.map(str::to_string),
+                ..Default::default()
+            })
+            .build()
+            .unwrap();
+        validate_content(
+            Path::new("/fixture/.gemini/antigravity-cli/settings.json"),
+            content,
+            &config,
+            &ValidatorRegistry::with_defaults(),
+        )
+        .into_iter()
+        .map(|diagnostic| diagnostic.rule)
+        .collect()
+    }
+    let adaptive = r#"{"colorScheme":"adaptive","lightColorScheme":"solarized light","darkColorScheme":"tokyo night"}"#;
+    for pin in [None, Some("1.5.23"), Some("1.5.25"), Some("v1.6.0")] {
+        let rules = found(adaptive, pin);
+        assert!(
+            !rules.iter().any(|id| id.starts_with("AGY-")),
+            "{pin:?}: {rules:?}"
+        );
+    }
+    // A pin that does not name one release is read as the current release
+    // when its line reaches 1.5.23.
+    for pin in ["1.5", "1", "latest"] {
+        let rules = found(adaptive, Some(pin));
+        assert!(
+            !rules.iter().any(|id| id.starts_with("AGY-")),
+            "{pin}: {rules:?}"
+        );
+    }
+    // A line that ended before 1.5.23 is older, like a full older version.
+    for pin in ["1.5.22", "1.4.12", "1.5.23-rc.1", "1.4", "0"] {
+        let rules = found(adaptive, Some(pin));
+        assert!(
+            rules.iter().any(|id| id == "AGY-CFG-002"),
+            "{pin}: {rules:?}"
+        );
+    }
+    // A misspelling is an error at every version.
+    for pin in [None, Some("1.5.23"), Some("1.5.22")] {
+        let rules = found(r#"{"colorScheme":"adaptve"}"#, pin);
+        assert!(
+            rules.iter().any(|id| id == "AGY-CFG-002"),
+            "{pin:?}: {rules:?}"
+        );
+    }
+}
+
+#[test]
 fn antigravity_settings_hook_block_is_ignored_by_the_client() {
     assert!(
         rules(
@@ -880,6 +982,101 @@ fn antigravity_native_hooks_accept_optional_command_type() {
             .any(|id| id.starts_with("CC-") || id.starts_with("AGY-")),
         "{found:?}"
     );
+}
+
+#[test]
+fn antigravity_skips_native_hook_checks_for_agent_plugins_hooks() {
+    // Antigravity reads a plugin whose manifest declares an Agent Plugins
+    // `$schema` in that format (CLI changelog 1.5.14 and 1.5.23). Its
+    // `hooks.json` has `$schema` and one `hooks` object with flat handler
+    // arrays and the `UserPromptSubmit` event, not named hook definitions.
+    fn hook_rules(found: Vec<agnix_core::Diagnostic>) -> Vec<String> {
+        found
+            .into_iter()
+            .map(|diagnostic| diagnostic.rule)
+            .filter(|id| id.starts_with("AGY-HK-"))
+            .collect()
+    }
+    let portable = r#"{"$schema":"https://agent-plugins.org/schemas/1.1.0/hooks.schema.json","hooks":{"UserPromptSubmit":[{"command":"./scripts/check.sh"}],"PreToolUse":[{"command":"./scripts/gate.sh","args":["--strict"]}]}}"#;
+
+    // No manifest can be read: the plugin's hooks.json declares the format.
+    let found = rules(".agents/plugins/demo/hooks.json", portable);
+    assert!(
+        !found.iter().any(|id| id.starts_with("AGY-HK-")),
+        "{found:?}"
+    );
+
+    // The owning manifest declares the format.
+    let temp = tempfile::tempdir().unwrap();
+    let plugin = temp.path().join(".agents/plugins/demo");
+    std::fs::create_dir_all(&plugin).unwrap();
+    let hooks = plugin.join("hooks.json");
+    let undeclared = r#"{"hooks":{"UserPromptSubmit":[{"command":"./scripts/check.sh"}]}}"#;
+    std::fs::write(&hooks, undeclared).unwrap();
+    std::fs::write(
+        plugin.join("plugin.json"),
+        r#"{"$schema":"https://agent-plugins.org/schemas/1.1.0/plugin.schema.json","name":"demo"}"#,
+    )
+    .unwrap();
+    let mut config = LintConfig::default();
+    config.set_root_dir(temp.path().to_path_buf());
+    let registry = ValidatorRegistry::with_defaults();
+    let found = hook_rules(validate_content(&hooks, undeclared, &config, &registry));
+    assert!(found.is_empty(), "{found:?}");
+
+    // A native manifest keeps the native checks for the same file.
+    std::fs::write(plugin.join("plugin.json"), r#"{"name":"demo"}"#).unwrap();
+    let found = hook_rules(validate_content(&hooks, undeclared, &config, &registry));
+    assert_eq!(found, ["AGY-HK-002"]);
+
+    // The manifest decides: under a native manifest a hooks.json that declares
+    // the Agent Plugins schema is still read as named hooks.
+    std::fs::write(&hooks, portable).unwrap();
+    let found = hook_rules(validate_content(&hooks, portable, &config, &registry));
+    assert!(
+        found.iter().any(|id| id == "AGY-HK-001") && found.iter().any(|id| id == "AGY-HK-002"),
+        "{found:?}"
+    );
+
+    // Without a readable manifest the same file selects the format itself.
+    std::fs::remove_file(plugin.join("plugin.json")).unwrap();
+    let found = hook_rules(validate_content(&hooks, portable, &config, &registry));
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn antigravity_native_hooks_keep_their_checks_beside_agent_plugins() {
+    // A workspace hooks.json is always the native format, whatever `$schema`
+    // it carries: Antigravity reads `$schema` and `hooks` there as hook names.
+    let found = rules(
+        ".agents/hooks.json",
+        r#"{"$schema":"https://agent-plugins.org/schemas/1.1.0/hooks.schema.json","hooks":{"UserPromptSubmit":[{"command":"./scripts/check.sh"}]}}"#,
+    );
+    assert!(found.contains(&"AGY-HK-001".into()), "{found:?}");
+    assert!(found.contains(&"AGY-HK-002".into()), "{found:?}");
+
+    // A directory named `plugins` above the workspace does not make the
+    // workspace hooks.json a plugin file.
+    let found = rules(
+        "/work/plugins/.agents/hooks.json",
+        r#"{"$schema":"https://agent-plugins.org/schemas/1.1.0/hooks.schema.json","hooks":{"UserPromptSubmit":[{"command":"./scripts/check.sh"}]}}"#,
+    );
+    assert!(found.contains(&"AGY-HK-001".into()), "{found:?}");
+    assert!(found.contains(&"AGY-HK-002".into()), "{found:?}");
+
+    // A native plugin hooks.json still reports an event the CLI does not have.
+    let found = rules(
+        ".agents/plugins/demo/hooks.json",
+        r#"{"gate":{"UserPromptSubmit":[{"command":"./scripts/check.sh"}]}}"#,
+    );
+    assert!(found.contains(&"AGY-HK-002".into()), "{found:?}");
+
+    // Another schema ID does not select the Agent Plugins format.
+    let found = rules(
+        ".agents/plugins/demo/hooks.json",
+        r#"{"$schema":"https://example.com/hooks.schema.json","hooks":{"UserPromptSubmit":[{"command":"./scripts/check.sh"}]}}"#,
+    );
+    assert!(found.contains(&"AGY-HK-001".into()), "{found:?}");
 }
 
 #[test]
@@ -1632,6 +1829,11 @@ fn antigravity_versioned_skill_discovery_preserves_authored_skill_checks() {
         ("1.5.20", [true, true, true, true]),
         ("1.5.21", [false, true, true, false]),
         ("1.5.22", [false, true, true, false]),
+        // A pin that does not name one release is read as the current release
+        // when its line reaches 1.5.21, and as older when the line ended first.
+        ("1.5", [false, true, true, false]),
+        ("latest", [false, true, true, false]),
+        ("1.4", [true, true, true, true]),
     ] {
         let mut config = LintConfig::default();
         config.set_root_dir(project.clone());

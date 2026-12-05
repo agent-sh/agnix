@@ -21134,9 +21134,10 @@
         "source_urls": [
           "https://antigravity.google/docs/settings?tab=cli",
           "https://antigravity.google/schemas/v1/settings.json",
-          "https://antigravity.google/docs/remote-control"
+          "https://antigravity.google/docs/remote-control",
+          "https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.23"
         ],
-        "verified_on": "2026-11-04",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "antigravity",
           "version_range": ">=1.4.9"
@@ -21376,9 +21377,12 @@
       "evidence": {
         "source_type": "vendor_docs",
         "source_urls": [
-          "https://antigravity.google/docs/hooks"
+          "https://antigravity.google/docs/hooks",
+          "https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.14",
+          "https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.23",
+          "https://github.com/agentplugins/agent-plugins-spec/blob/6e3a9b96039dd75a462c78bf1958a09509e14474/schemas/1.1.0/hooks.schema.json"
         ],
-        "verified_on": "2026-10-29",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "antigravity",
           "version_range": ">=1.4.9"
@@ -21402,9 +21406,12 @@
       "evidence": {
         "source_type": "vendor_docs",
         "source_urls": [
-          "https://antigravity.google/docs/hooks"
+          "https://antigravity.google/docs/hooks",
+          "https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.14",
+          "https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.23",
+          "https://github.com/agentplugins/agent-plugins-spec/blob/6e3a9b96039dd75a462c78bf1958a09509e14474/schemas/1.1.0/hooks.schema.json"
         ],
-        "verified_on": "2026-10-29",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "antigravity",
           "version_range": ">=1.4.9"

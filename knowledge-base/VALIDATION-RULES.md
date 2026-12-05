@@ -5731,7 +5731,7 @@ Sources: [reference 1](https://antigravity.google/docs/settings?tab=cli), [refer
 
 ### AGY-CFG-002 [HIGH] Invalid Antigravity Setting
 
-Detection: Settings must satisfy the published types and choices. Unknown settings and editor schema hints remain permitted.
+Detection: Settings must satisfy the published types and choices. Unknown settings and editor schema hints remain permitted. `title` is checked like `statusLine`: a command object or the deprecated boolean. `colorScheme: "adaptive"` is accepted for CLI 1.5.23 and later, and when no Antigravity version is pinned; an older pin reports it, because that CLI opens its Settings Error screen for the value. A pin that does not name one release counts as no pin when it can name a release at or above 1.5.23 (`1.5`, `1`, `latest`); a release line that ended earlier (`1.4`) is an older pin.
 
 Applies to: `antigravity`; qualified configuration reference `>=1.4.9`.
 
@@ -5803,7 +5803,7 @@ Sources: [reference 1](https://antigravity.google/docs/settings?tab=cli), [refer
 
 ### AGY-HK-001 [HIGH] Invalid Antigravity Hook Structure
 
-Detection: Use named hook definitions, matcher groups for tool events, and direct command handlers for other events. The command type is optional.
+Detection: Use named hook definitions, matcher groups for tool events, and direct command handlers for other events. The command type is optional. A plugin `hooks.json` in the Agent Plugins format is not checked: the owning `plugin.json` declares an `https://agent-plugins.org/schemas/` `$schema`, and the file holds one `hooks` object with flat handler arrays. A manifest that does not declare the format keeps the checks, whatever `hooks.json` declares. Only when no manifest can be read does a `hooks.json` at a plugin root select the format with its own `$schema`. A workspace or global `hooks.json` is always checked.
 
 Applies to: `antigravity`; qualified configuration reference `>=1.4.9`.
 
@@ -5811,7 +5811,7 @@ Sources: [reference 1](https://antigravity.google/docs/settings?tab=cli), [refer
 
 ### AGY-HK-002 [MEDIUM] Unknown Antigravity Hook Event
 
-Detection: Use one of the lifecycle events supported by the native CLI; unrelated client events are not interchangeable.
+Detection: Use one of the lifecycle events supported by the native CLI; unrelated client events are not interchangeable. A plugin `hooks.json` in the Agent Plugins format (see AGY-HK-001) is not checked; its `UserPromptSubmit` event belongs to that format.
 
 Applies to: `antigravity`; qualified configuration reference `>=1.4.9`.
 

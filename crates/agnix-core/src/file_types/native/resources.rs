@@ -702,19 +702,35 @@ pub(crate) fn configured_skill_resource(
     configured_resource(path, config, config.root_dir().map(|p| p.as_path()))
 }
 
+/// Whether the configured Antigravity CLI is at least `floor`. A project
+/// without a pin is checked against the latest release. So is a pin that
+/// does not name one release but can name one at or above the floor: a
+/// release line that reaches it (`1.5`, `1`) or a string that is not a
+/// version (`latest`). A line that ended before the floor (`1.4`) is older.
+pub(crate) fn antigravity_at_least(config: &crate::config::LintConfig, floor: &[u64]) -> bool {
+    let Some(pin) = config.tool_versions().antigravity.as_deref() else {
+        return true;
+    };
+    let pin = pin.trim();
+    let core = pin.strip_prefix(['v', 'V']).unwrap_or(pin);
+    let core = core.split(['-', '+']).next().unwrap_or(core);
+    let parts: Option<Vec<u64>> = core.split('.').map(|part| part.parse().ok()).collect();
+    match parts {
+        None => true,
+        Some(parts) if parts.len() < 3 => {
+            parts.as_slice() >= &floor[..parts.len().min(floor.len())]
+        }
+        Some(_) => skill_version(pin)
+            .is_none_or(|version| version >= (floor.to_vec(), semver::Prerelease::EMPTY)),
+    }
+}
+
 pub(super) fn configured_resource(
     path: &Path,
     config: &crate::config::LintConfig,
     project_root: Option<&Path>,
 ) -> Option<Resource> {
-    let versioned = config
-        .tool_versions()
-        .antigravity
-        .as_deref()
-        .is_none_or(|pin| {
-            skill_version(pin.trim())
-                .is_some_and(|version| version >= (vec![1, 5, 21], semver::Prerelease::EMPTY))
-        });
+    let versioned = antigravity_at_least(config, &[1, 5, 21]);
     resource_owner_at_version(
         path,
         config.fs().as_ref(),

@@ -198,7 +198,11 @@ impl Validator for AntigravityValidator {
                 }
             }
             "mcp_config.json" => mcp(&mut cx, &root, &value),
-            "hooks.json" => hooks(&mut cx, &root, &value),
+            "hooks.json" => {
+                if !agent_plugins_hooks(path, &value, config) {
+                    hooks(&mut cx, &root, &value);
+                }
+            }
             "keybindings.json" => keybindings(&mut cx, &root, &value),
             "rules.json" => rule_registry(&mut cx, &root, &value),
             _ => {}
@@ -266,6 +270,16 @@ fn permission_resource(text: &str) -> bool {
 fn settings_schema(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value) -> HashSet<String> {
     let mut permissions = HashSet::new();
     for error in Schema::AntigravitySettings.issues(value) {
+        // CLI 1.5.23 added the `adaptive` color scheme. The published schema
+        // still lists the eight fixed schemes, and an older CLI opens its
+        // Settings Error screen for a value it does not know.
+        if error.pointer == "/colorScheme"
+            && error.keyword == "enum"
+            && value.get("colorScheme").and_then(Value::as_str) == Some("adaptive")
+            && crate::file_types::native::antigravity_at_least(cx.config, &[1, 5, 23])
+        {
+            continue;
+        }
         let permission_pattern =
             error.pointer.starts_with("/permissions/") && error.keyword == "pattern";
         let formatter_fallback =
@@ -411,6 +425,37 @@ fn mcp(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value) {
                 );
             }
         }
+    }
+}
+
+/// Agent Plugins schema IDs are `https://agent-plugins.org/schemas/<version>/<file>`.
+const AGENT_PLUGINS_SCHEMAS: &str = "https://agent-plugins.org/schemas/";
+
+/// Antigravity reads a plugin in the Agent Plugins format when its manifest
+/// declares an Agent Plugins `$schema` (CLI changelog 1.5.14 and 1.5.23). The
+/// `hooks.json` of that format has a `$schema` and one `hooks` object with
+/// flat handler arrays, not Antigravity's named hook definitions, so
+/// AGY-HK-001 and AGY-HK-002 do not describe it. The manifest decides: a
+/// manifest that was read and does not declare the format keeps the native
+/// checks, whatever `hooks.json` declares. Only when no manifest can be read
+/// does a `hooks.json` at a plugin root select the format by its own
+/// `$schema`. A workspace or global `hooks.json` is always the native format.
+fn agent_plugins_hooks(path: &Path, value: &Value, config: &PerFileLintConfig<'_>) -> bool {
+    fn declared(value: &Value) -> bool {
+        value
+            .get("$schema")
+            .and_then(Value::as_str)
+            .is_some_and(|id| id.starts_with(AGENT_PLUGINS_SCHEMAS))
+    }
+    let owner = crate::file_types::native::plugin_owner(
+        path,
+        config.fs().as_ref(),
+        crate::file_types::native::selected(config),
+    )
+    .filter(|(_, plugin, _)| path.parent() == Some(plugin.as_path()));
+    match owner {
+        Some((_, _, manifest)) => declared(&manifest),
+        None => crate::file_types::native::antigravity_plugin_root_file(path) && declared(value),
     }
 }
 

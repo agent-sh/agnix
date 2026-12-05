@@ -282,6 +282,63 @@ mod tests {
     }
 
     #[test]
+    fn bundled_constraints_keep_names_that_look_like_annotations() {
+        // The published Antigravity settings schema has a `title` setting and
+        // a `$defs/title` entry. `title` is also an annotation keyword, and
+        // the 2026-11-22 refresh dropped the setting with the annotations. A
+        // key of `properties` or `$defs` is a name, so it stays, and no
+        // bundle may point at an entry that is gone.
+        fn refs<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
+            match value {
+                Value::Object(map) => {
+                    for (key, entry) in map {
+                        match entry.as_str() {
+                            Some(target) if key == "$ref" => found.push(target),
+                            _ => refs(entry, found),
+                        }
+                    }
+                }
+                Value::Array(items) => items.iter().for_each(|item| refs(item, found)),
+                _ => {}
+            }
+        }
+        for schema in [
+            Schema::PiSettings,
+            Schema::PiModels,
+            Schema::PiKeybindings,
+            Schema::PiTheme,
+            Schema::AntigravitySettings,
+            Schema::AntigravityPlugin,
+        ] {
+            let bundle: Value = serde_json::from_str(schema.source()).unwrap();
+            let mut targets = Vec::new();
+            refs(&bundle, &mut targets);
+            for target in targets {
+                let pointer = target.strip_prefix('#');
+                assert!(
+                    pointer.is_some_and(|pointer| bundle.pointer(pointer).is_some()),
+                    "{target} does not resolve inside its bundle"
+                );
+            }
+        }
+        let settings: Value = serde_json::from_str(Schema::AntigravitySettings.source()).unwrap();
+        for pointer in ["/properties/title/anyOf", "/$defs/title/properties/command"] {
+            assert!(settings.pointer(pointer).is_some(), "{pointer}");
+        }
+        assert!(
+            Schema::AntigravitySettings
+                .issues(&serde_json::json!({"title":{"type":"command","command":"./title.sh"}}))
+                .is_empty()
+        );
+        assert!(
+            Schema::AntigravitySettings
+                .issues(&serde_json::json!({"title":{"type":"script"}}))
+                .iter()
+                .any(|issue| issue.pointer == "/title")
+        );
+    }
+
+    #[test]
     fn error_details_never_include_secret_instance_values() {
         let secret = "sk-example-credential-that-must-not-appear";
         let issues = Schema::PiSettings.issues(&serde_json::json!({"defaultThinkingLevel":secret}));

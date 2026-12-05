@@ -3,7 +3,7 @@ use super::FileType;
 use std::path::{Component, Path};
 mod resources;
 pub(crate) use resources::{
-    Resource, SkillVersionCache, configured_skill_resource, resource_owner,
+    Resource, SkillVersionCache, antigravity_at_least, configured_skill_resource, resource_owner,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -438,6 +438,39 @@ pub(crate) fn grok_relative(path: &Path) -> Vec<String> {
 /// `_agent/`. Use `.agents/` for new projects." (customization discovery).
 pub(crate) const AGY_PROJECT_FOLDERS: &[&str] = &[".agents", ".agent", "_agents", "_agent"];
 
+/// The components below the innermost Antigravity root in a path: a project
+/// customization folder, `.antigravity-plugin/`, `~/.gemini/config/` or
+/// `~/.gemini/antigravity-cli/`.
+fn antigravity_tail(parts: &[String]) -> Option<&[String]> {
+    let index = parts
+        .iter()
+        .enumerate()
+        .filter_map(|(index, part)| {
+            if AGY_PROJECT_FOLDERS.contains(&part.as_str()) || part == ".antigravity-plugin" {
+                Some(index)
+            } else if part == ".gemini"
+                && parts
+                    .get(index + 1)
+                    .is_some_and(|next| matches!(next.as_str(), "config" | "antigravity-cli"))
+            {
+                Some(index + 1)
+            } else {
+                None
+            }
+        })
+        .max()?;
+    Some(&parts[index + 1..])
+}
+
+/// Whether `path` is a file at the root of a plugin folder below an
+/// Antigravity root (`<root>/plugins/<name>/<file>`), the place where
+/// `detect` reads a plugin's `hooks.json`. A directory named `plugins`
+/// above the root does not count.
+pub(crate) fn antigravity_plugin_root_file(path: &Path) -> bool {
+    let parts = components(&native_path(path));
+    antigravity_tail(&parts).is_some_and(|tail| tail.len() == 3 && tail[0] == "plugins")
+}
+
 pub(crate) fn detect(path: &Path) -> Option<FileType> {
     let path = native_path(path);
     let parts = components(&path);
@@ -486,24 +519,7 @@ pub(crate) fn detect(path: &Path) -> Option<FileType> {
         .any(|part| AGY_PROJECT_FOLDERS.contains(&part.as_str()));
     let agy_plugin = parts.iter().any(|part| part == ".antigravity-plugin");
     if agy_cli || agy_global || agy_project || agy_plugin {
-        let index = parts
-            .iter()
-            .enumerate()
-            .filter_map(|(index, part)| {
-                if AGY_PROJECT_FOLDERS.contains(&part.as_str()) || part == ".antigravity-plugin" {
-                    Some(index)
-                } else if part == ".gemini"
-                    && parts
-                        .get(index + 1)
-                        .is_some_and(|next| matches!(next.as_str(), "config" | "antigravity-cli"))
-                {
-                    Some(index + 1)
-                } else {
-                    None
-                }
-            })
-            .max()?;
-        let tail = &parts[index + 1..];
+        let tail = antigravity_tail(&parts)?;
         let plugin = tail.first().is_some_and(|part| part == "plugins") && tail.len() >= 3;
         let relative = if plugin { &tail[2..] } else { tail };
         if filename == "skill.md"

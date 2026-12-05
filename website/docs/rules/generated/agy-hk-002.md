@@ -13,7 +13,7 @@ keywords: ["AGY-HK-002", "unknown antigravity hook event", "antigravity", "valid
 - **Category**: `antigravity`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-29`
+- **Verified On**: `2026-12-05`
 
 ## Applicability
 
@@ -24,6 +24,9 @@ keywords: ["AGY-HK-002", "unknown antigravity hook event", "antigravity", "valid
 ## Evidence Sources
 
 - https://antigravity.google/docs/hooks
+- https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.14
+- https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.23
+- https://github.com/agentplugins/agent-plugins-spec/blob/6e3a9b96039dd75a462c78bf1958a09509e14474/schemas/1.1.0/hooks.schema.json
 
 ## Test Coverage Metadata
 

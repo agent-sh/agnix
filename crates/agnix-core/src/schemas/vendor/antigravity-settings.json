@@ -148,6 +148,17 @@
         }
       ]
     },
+    "title": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/title"
+        },
+        {
+          "type": "boolean",
+          "deprecated": true
+        }
+      ]
+    },
     "toolPermission": {
       "type": "string",
       "enum": [
@@ -231,6 +242,24 @@
           "type": "boolean"
         },
         "stack_with_default": {
+          "type": "boolean"
+        }
+      }
+    },
+    "title": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "command"
+          ]
+        },
+        "command": {
+          "type": "string"
+        },
+        "enabled": {
           "type": "boolean"
         }
       }

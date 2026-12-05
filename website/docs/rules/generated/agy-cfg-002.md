@@ -13,7 +13,7 @@ keywords: ["AGY-CFG-002", "invalid antigravity setting", "antigravity", "validat
 - **Category**: `antigravity`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-04`
+- **Verified On**: `2026-12-05`
 
 ## Applicability
 
@@ -26,6 +26,7 @@ keywords: ["AGY-CFG-002", "invalid antigravity setting", "antigravity", "validat
 - https://antigravity.google/docs/settings?tab=cli
 - https://antigravity.google/schemas/v1/settings.json
 - https://antigravity.google/docs/remote-control
+- https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.23
 
 ## Test Coverage Metadata
 
