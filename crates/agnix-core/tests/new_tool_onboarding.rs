@@ -1324,6 +1324,373 @@ fn grok_review_all_declared_hook_field_types_are_checked() {
     }
 }
 
+/// The example of the workflows guide, with a shorter function body.
+const GROK_WORKFLOW: &str = "/**\n * ---\n * name: survey\n * description: Survey a topic with two agents that read and one that merges\n * phase: Explore -- Two agents read the code, one angle each\n * phase: Report -- One agent merges their notes\n * ---\n */\n\nexport default async function survey(args) {\n  return args;\n}\n";
+
+fn grok_findings(path: &str, content: &str, config: &LintConfig) -> Vec<(String, usize)> {
+    validate_content(
+        Path::new(path),
+        content,
+        config,
+        &ValidatorRegistry::with_defaults(),
+    )
+    .into_iter()
+    .map(|diagnostic| (diagnostic.rule, diagnostic.line))
+    .collect()
+}
+
+fn grok_pinned(version: &str) -> LintConfig {
+    LintConfig::builder()
+        .tool_versions(agnix_core::config::ToolVersions {
+            grok_code: Some(version.to_string()),
+            ..Default::default()
+        })
+        .build()
+        .unwrap()
+}
+
+/// A workflow file whose front matter holds the given key lines.
+fn grok_workflow_with(front: &str) -> String {
+    format!("/**\n * ---\n{front} * ---\n */\nexport default async function survey() {{}}\n")
+}
+
+#[test]
+fn grok_workflow_of_the_guide_and_its_nearest_forms_are_clean() {
+    let config = LintConfig::default();
+    for (path, content) in [
+        (".grok/workflows/survey.js", GROK_WORKFLOW.to_string()),
+        // "Only blank lines and a #! line may come before it".
+        (
+            ".grok/workflows/survey.js",
+            format!("#!/usr/bin/env node\n\n{GROK_WORKFLOW}"),
+        ),
+        // when_to_use, a phase with no detail, text after the closing ---
+        // (the built-in deep-research workflow has such a line) and CRLF.
+        (
+            ".grok/workflows/review-pr2.js",
+            "/**\r\n * ---\r\n * name: review-pr2\r\n * description: Review a pull request\r\n * when_to_use: When a pull request needs a second reader\r\n * phase: Read\r\n * phase: Report -- One agent writes the review\r\n * ---\r\n * Notes after the keys are ordinary comment text.\r\n */\r\nexport default async function run() {}\r\n"
+                .to_string(),
+        ),
+        // A user workflow.
+        ("/home/me/.grok/workflows/survey.js", GROK_WORKFLOW.to_string()),
+    ] {
+        let found = grok_findings(path, &content, &config);
+        assert!(found.is_empty(), "{path}: {found:?}");
+    }
+
+    // Not workflows: a nested file, another extension, a Rhai workflow, a
+    // folder outside .grok and a plugin's folder.
+    for path in [
+        ".grok/workflows/lib/helper.js",
+        ".grok/workflows/survey.mjs",
+        ".grok/workflows/survey.rhai",
+        "workflows/survey.js",
+        ".grok/plugins/demo/workflows/survey.js",
+    ] {
+        let found = rules(path, "import fs from 'node:fs';\n");
+        assert!(
+            found.iter().all(|rule| !rule.starts_with("GRK-WF-")),
+            "{path}: {found:?}"
+        );
+    }
+}
+
+#[test]
+fn grok_workflow_comment_that_grok_does_not_load() {
+    // GRK-WF-001: "an import or "use strict"; above it stops the file from
+    // loading", and the comment's shape in the CLI's bundled guide.
+    let path = ".grok/workflows/survey.js";
+    let config = LintConfig::default();
+    for (content, line) in [
+        (format!("import fs from 'node:fs';\n{GROK_WORKFLOW}"), 1),
+        (format!("\"use strict\";\n{GROK_WORKFLOW}"), 1),
+        (format!("\n// @ts-check\n{GROK_WORKFLOW}"), 2),
+        // A #! line counts only as the first line.
+        (format!("\n#!/usr/bin/env node\n{GROK_WORKFLOW}"), 2),
+        (format!("\u{FEFF}{GROK_WORKFLOW}"), 1),
+        ("export default async function survey() {}\n".to_string(), 1),
+        (String::new(), 1),
+        (GROK_WORKFLOW.replacen("/**", "/** survey", 1), 1),
+        (GROK_WORKFLOW.replacen("/**", " /**", 1), 1),
+        (
+            GROK_WORKFLOW.replacen(" * name: survey", "name: survey", 1),
+            3,
+        ),
+        (GROK_WORKFLOW.replacen(" */", " * closes here */", 1), 8),
+        (
+            GROK_WORKFLOW.replacen("Survey a topic", "Survey */ a topic", 1),
+            4,
+        ),
+        // No closing line: the blank line after the keys is the first that
+        // does not start with " *".
+        (GROK_WORKFLOW.replacen(" */\n", "", 1), 8),
+        // One --- line only.
+        (GROK_WORKFLOW.replacen(" * ---\n", "", 1), 1),
+        // A plain JSDoc comment with no --- lines.
+        (
+            "/**\n * Survey a topic.\n */\nexport default async function survey() {}\n".to_string(),
+            1,
+        ),
+    ] {
+        let found = grok_findings(path, &content, &config);
+        assert_eq!(found, vec![("GRK-WF-001".to_string(), line)], "{content:?}");
+    }
+}
+
+#[test]
+fn grok_workflow_keys_that_grok_refuses() {
+    // GRK-WF-002: "Any other key, or a key other than phase given twice,
+    // stops the file from loading".
+    let path = ".grok/workflows/survey.js";
+    let config = LintConfig::default();
+    for front in [
+        " * name: survey\n * description: Survey a topic\n * model: grok-build\n",
+        " * name: survey\n * description: Survey a topic\n * description: Again\n",
+        " * name: survey\n * description: Survey a topic\n * name: survey\n",
+        " * name: survey\n * description: Survey a topic\n * just words\n",
+    ] {
+        let found = grok_findings(path, &grok_workflow_with(front), &config);
+        assert_eq!(found, vec![("GRK-WF-002".to_string(), 5)], "{front:?}");
+    }
+    // when_to_use twice is refused like any other key; phase may repeat.
+    let found = grok_findings(
+        path,
+        &grok_workflow_with(
+            " * name: survey\n * description: Survey a topic\n * when_to_use: Often\n * when_to_use: Rarely\n * phase: One\n * phase: Two\n",
+        ),
+        &config,
+    );
+    assert_eq!(found, vec![("GRK-WF-002".to_string(), 6)]);
+    // A blank comment line between the keys is not a key line.
+    let found = grok_findings(
+        path,
+        &grok_workflow_with(" * name: survey\n *\n * description: Survey a topic\n"),
+        &config,
+    );
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn grok_workflow_name_and_description() {
+    // GRK-WF-003: name and description are required; the name is "Lowercase
+    // letters and digits joined by single hyphens. It must match the file
+    // name without .js."
+    let path = ".grok/workflows/survey.js";
+    let config = LintConfig::default();
+    let wf_003 = |line: usize| vec![("GRK-WF-003".to_string(), line)];
+
+    // Missing keys are reported at the opening --- line.
+    for front in [" * description: Survey a topic\n", " * name: survey\n"] {
+        let found = grok_findings(path, &grok_workflow_with(front), &config);
+        assert_eq!(found, wf_003(2), "{front:?}");
+    }
+    let found = grok_findings(path, &grok_workflow_with(""), &config);
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(found.iter().all(|finding| finding == &wf_003(2)[0]));
+
+    // The name's form: one finding each, not a second one for the file name.
+    for name in [
+        "Survey",
+        "survey_topic",
+        "survey--topic",
+        "-survey",
+        "survey-",
+        "survey topic",
+        "",
+    ] {
+        let front = format!(" * name: {name}\n * description: Survey a topic\n");
+        let found = grok_findings(path, &grok_workflow_with(&front), &config);
+        assert_eq!(found, wf_003(3), "{name:?}");
+    }
+    // A well-formed name that is not the file name.
+    let front = " * name: review\n * description: Survey a topic\n";
+    let found = grok_findings(path, &grok_workflow_with(front), &config);
+    assert_eq!(found, wf_003(3));
+    // Digits and hyphens are fine when the file name matches.
+    let found = grok_findings(
+        ".grok/workflows/review-pr-2.js",
+        &grok_workflow_with(" * name: review-pr-2\n * description: Review\n"),
+        &config,
+    );
+    assert!(found.is_empty(), "{found:?}");
+
+    // Size limits of the CLI's bundled guide: name 64 bytes, description
+    // 1024, when_to_use 2048. The limit itself is accepted.
+    for (length, expected) in [(64, vec![]), (65, wf_003(3))] {
+        let name = "a".repeat(length);
+        let front = format!(" * name: {name}\n * description: Survey a topic\n");
+        let found = grok_findings(
+            &format!(".grok/workflows/{name}.js"),
+            &grok_workflow_with(&front),
+            &config,
+        );
+        assert_eq!(found, expected, "name of {length} bytes");
+    }
+    for (length, expected) in [(1024, vec![]), (1025, wf_003(4))] {
+        let front = format!(" * name: survey\n * description: {}\n", "d".repeat(length));
+        let found = grok_findings(path, &grok_workflow_with(&front), &config);
+        assert_eq!(found, expected, "description of {length} bytes");
+    }
+    // Bytes, not characters: 513 two-byte letters are 1026 bytes.
+    let front = format!(" * name: survey\n * description: {}\n", "é".repeat(513));
+    let found = grok_findings(path, &grok_workflow_with(&front), &config);
+    assert_eq!(found, wf_003(4));
+    for (length, expected) in [(2048, vec![]), (2049, wf_003(5))] {
+        let front = format!(
+            " * name: survey\n * description: Survey a topic\n * when_to_use: {}\n",
+            "w".repeat(length)
+        );
+        let found = grok_findings(path, &grok_workflow_with(&front), &config);
+        assert_eq!(found, expected, "when_to_use of {length} bytes");
+    }
+}
+
+#[test]
+fn grok_workflow_phase_titles() {
+    // GRK-WF-004: "Repeat the key once per phase, in order, with a different
+    // title each time", at most 64 phases.
+    let path = ".grok/workflows/survey.js";
+    let config = LintConfig::default();
+    let head = " * name: survey\n * description: Survey a topic\n";
+    let wf_004 = |line: usize| vec![("GRK-WF-004".to_string(), line)];
+
+    for phases in [
+        " * phase: Explore -- Read the code\n * phase: Explore -- Read the tests\n",
+        " * phase: Explore\n * phase: Explore -- Read the tests\n",
+        " * phase: Explore -- Read the code\n * phase: Explore\n",
+    ] {
+        let found = grok_findings(
+            path,
+            &grok_workflow_with(&format!("{head}{phases}")),
+            &config,
+        );
+        assert_eq!(found, wf_004(6), "{phases:?}");
+    }
+    // Different titles with the same detail are fine.
+    let phases = " * phase: Explore -- Read\n * phase: Verify -- Read\n";
+    let found = grok_findings(
+        path,
+        &grok_workflow_with(&format!("{head}{phases}")),
+        &config,
+    );
+    assert!(found.is_empty(), "{found:?}");
+
+    let numbered = |count: usize| {
+        (1..=count)
+            .map(|index| format!(" * phase: Step {index}\n"))
+            .collect::<String>()
+    };
+    let found = grok_findings(
+        path,
+        &grok_workflow_with(&format!("{head}{}", numbered(64))),
+        &config,
+    );
+    assert!(found.is_empty(), "{found:?}");
+    // The 65th phase line is line 2 (---) + 2 keys + 65.
+    let found = grok_findings(
+        path,
+        &grok_workflow_with(&format!("{head}{}", numbered(65))),
+        &config,
+    );
+    assert_eq!(found, wf_004(69));
+}
+
+#[test]
+fn grok_workflow_rules_follow_the_pinned_cli() {
+    // The public changelog introduces JavaScript workflows with 2.0.5.
+    let path = ".grok/workflows/survey.js";
+    let broken = grok_workflow_with(" * name: review\n * model: grok-build\n");
+    for version in ["1.0.92", "2.0.4"] {
+        let found = grok_findings(path, &broken, &grok_pinned(version));
+        assert!(found.is_empty(), "{version}: {found:?}");
+    }
+    for config in [
+        grok_pinned("2.0.5"),
+        grok_pinned("2.0.13"),
+        LintConfig::default(),
+    ] {
+        let found: Vec<String> = grok_findings(path, &broken, &config)
+            .into_iter()
+            .map(|(rule, _)| rule)
+            .collect();
+        assert!(found.contains(&"GRK-WF-002".to_string()), "{found:?}");
+        assert!(found.contains(&"GRK-WF-003".to_string()), "{found:?}");
+    }
+}
+
+#[test]
+fn grok_fail_closed_outside_the_two_gating_events() {
+    // GRK-HK-004, the hooks guide on failClosed: "It applies to the two
+    // events that gate what happens next, PreToolUse and UserPromptSubmit;
+    // on any other event it is ignored and logged."
+    let hook = |event: &str, extra: &str| {
+        format!(
+            r#"{{"hooks":{{"{event}":[{{"hooks":[{{"type":"command","command":"check.sh"{extra}}}]}}]}}}}"#
+        )
+    };
+    let path = ".grok/hooks/guard.json";
+    // The two events, under every spelling the CLI maps to them.
+    for event in [
+        "PreToolUse",
+        "pre_tool_use",
+        "preToolUse",
+        "beforeShellExecution",
+        "beforeMCPExecution",
+        "beforeReadFile",
+        "UserPromptSubmit",
+        "user_prompt_submit",
+        "beforeSubmitPrompt",
+    ] {
+        let found = rules(path, &hook(event, r#","failClosed":true"#));
+        assert!(found.is_empty(), "{event}: {found:?}");
+    }
+    for event in [
+        "PostToolUse",
+        "post_tool_use",
+        "afterFileEdit",
+        "PostToolUseFailure",
+        "PermissionDenied",
+        "Stop",
+        "StopFailure",
+        "SubagentStart",
+        "SubagentStop",
+        "SessionStart",
+        "SessionEnd",
+        "Notification",
+        "PreCompact",
+        "PostCompact",
+    ] {
+        let found = rules(path, &hook(event, r#","failClosed":true"#));
+        assert_eq!(found, vec!["GRK-HK-004".to_string()], "{event}");
+    }
+    // Only a literal true asks for the behaviour.
+    for extra in ["", r#","failClosed":false"#, r#","failClosed":"true""#] {
+        let found = rules(path, &hook("Stop", extra));
+        assert!(
+            !found.contains(&"GRK-HK-004".to_string()),
+            "{extra}: {found:?}"
+        );
+    }
+    // failClosed arrived in CLI 1.0.71; an older pinned CLI does not read it.
+    let stop = hook("Stop", r#","failClosed":true"#);
+    let found = grok_findings(path, &stop, &grok_pinned("1.0.70"));
+    assert!(found.is_empty(), "{found:?}");
+    let found = grok_findings(path, &stop, &grok_pinned("1.0.71"));
+    assert_eq!(found, vec![("GRK-HK-004".to_string(), 1)]);
+    // Hooks declared in config.toml and in an agent's frontmatter are read
+    // the same way.
+    let found = rules(
+        ".grok/config.toml",
+        "[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ntype = \"command\"\ncommand = \"check.sh\"\nfailClosed = true\n",
+    );
+    assert!(found.contains(&"GRK-HK-004".to_string()), "{found:?}");
+    let found = rules(
+        ".grok/agents/review.md",
+        "---\nname: review\ndescription: Review changes\nhooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: check.sh\n          failClosed: true\n---\nReview changes.\n",
+    );
+    assert!(found.contains(&"GRK-HK-004".to_string()), "{found:?}");
+}
+
 #[test]
 fn pi_package_metadata_is_discovered_without_a_client_directory() {
     let found = rules(

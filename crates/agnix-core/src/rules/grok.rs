@@ -29,6 +29,7 @@ const RULES: &[&str] = &[
     "GRK-HK-001",
     "GRK-HK-002",
     "GRK-HK-003",
+    "GRK-HK-004",
     "GRK-PL-001",
     "GRK-PL-002",
     "GRK-AG-001",
@@ -37,6 +38,10 @@ const RULES: &[&str] = &[
     "GRK-AG-004",
     "GRK-SK-001",
     "GRK-SK-002",
+    "GRK-WF-001",
+    "GRK-WF-002",
+    "GRK-WF-003",
+    "GRK-WF-004",
 ];
 
 pub struct GrokValidator;
@@ -56,6 +61,7 @@ impl Validator for GrokValidator {
         match crate::pipeline::resolve_file_type(path, config) {
             FileType::GrokAgent => return agent(path, content, config),
             FileType::GrokRule => return Vec::new(),
+            FileType::GrokWorkflow => return super::grok_workflow::validate(path, content, config),
             FileType::Skill => return skill(path, content, config),
             _ => {}
         }
@@ -322,7 +328,7 @@ fn string_map(v: &Value) -> bool {
         .is_some_and(|map| map.values().all(Value::is_string))
 }
 
-fn grok_at_least(cx: &JsonCx<'_>, minimum: &str) -> bool {
+pub(super) fn grok_at_least(cx: &JsonCx<'_>, minimum: &str) -> bool {
     cx.config
         .tool_versions()
         .grok_code
@@ -783,6 +789,22 @@ const EVENTS: &[&str] = &[
     "post_compact",
     "postCompact",
 ];
+/// The spellings of the two events whose hooks decide what happens next
+/// (`PreToolUse` and `UserPromptSubmit` with their snake_case, camelCase and
+/// per-operation aliases, as the hook event table of the CLI source maps
+/// them). `failClosed` has an effect on these only.
+const GATING_EVENTS: &[&str] = &[
+    "PreToolUse",
+    "pre_tool_use",
+    "preToolUse",
+    "beforeShellExecution",
+    "beforeMCPExecution",
+    "beforeReadFile",
+    "UserPromptSubmit",
+    "user_prompt_submit",
+    "beforeSubmitPrompt",
+];
+
 fn hooks(cx: &mut JsonCx<'_>, source: &Source<'_>, value: &Value) {
     let Some(hooks) = value.get("hooks") else {
         push(
@@ -890,6 +912,28 @@ fn hooks_map(cx: &mut JsonCx<'_>, source: &Source<'_>, value: &Value, base: &str
             };
             for (j, handler) in handlers.iter().enumerate() {
                 let path = format!("{path}/hooks/{j}");
+                // The hooks guide on `failClosed`: "It applies to the two
+                // events that gate what happens next, `PreToolUse` and
+                // `UserPromptSubmit`; on any other event it is ignored and
+                // logged." The field arrived in CLI 1.0.71.
+                if handler.get("failClosed") == Some(&Value::Bool(true))
+                    && !GATING_EVENTS.contains(&event.as_str())
+                    && grok_at_least(cx, "1.0.71")
+                {
+                    push(
+                        cx,
+                        source,
+                        "GRK-HK-004",
+                        &format!("{path}/failClosed"),
+                        DiagnosticLevel::Warning,
+                        t!(
+                            "rules.grk_hk_004.fail_closed_ignored",
+                            event = event.as_str()
+                        )
+                        .as_ref(),
+                        t!("rules.grk_hk_004.fail_closed_ignored_suggestion").as_ref(),
+                    );
+                }
                 let kind = handler.get("type").and_then(Value::as_str);
                 let valid = match kind {
                     Some("command") => handler

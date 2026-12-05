@@ -162,6 +162,9 @@ rules:
   grk_hk_003:
     invalid_grok_hook_matcher_regular_expression: "Expresión regular de matcher de hook de Grok no válida."
     use_a_valid_expression_in_grok_s: "Usa una expresión válida en el dialecto regex de Grok, o * para coincidir con todas las herramientas."
+  grk_hk_004:
+    fail_closed_ignored: "Grok ignora failClosed en un hook %{event}: solo se aplica a PreToolUse y UserPromptSubmit."
+    fail_closed_ignored_suggestion: "Quita failClosed de este hook, o pon la comprobación en un hook PreToolUse o UserPromptSubmit si un fallo debe bloquear."
   grk_mcp_001:
     grok_mcp_server_declarations_must_be_a: "Las declaraciones de servidores MCP de Grok deben ser un mapa."
     map_server_names_to_stdio_command_or: "Asigna nombres de servidores a configuraciones de comandos stdio o URL remotas."
@@ -196,6 +199,40 @@ rules:
   grk_sk_002:
     grok_treats_only_literal_true_as_enabled: "Grok solo considera habilitado este campo de skill si su valor es el literal true."
     use_true_or_false_not_yes_no: "Usa true o false, no yes/no ni cadenas booleanas entre comillas."
+  grk_wf_001:
+    bom: "Grok no carga este workflow: el archivo empieza con una marca de orden de bytes (BOM)."
+    bom_suggestion: "Guarda el archivo como UTF-8 sin BOM."
+    no_front_matter: "Grok no carga este workflow: debe empezar con su comentario de front matter, y antes de /** solo puede haber líneas en blanco y un #! en la primera línea."
+    no_front_matter_suggestion: "Pon el comentario de front matter /** al principio del archivo, encima de cualquier import o línea 'use strict'."
+    first_line: "Grok no carga este workflow: la primera línea del comentario de front matter debe ser exactamente /**."
+    first_line_suggestion: "Pon /** solo en su línea, sin espacios alrededor, y empieza las claves en las líneas siguientes."
+    line_prefix: "Grok no carga este workflow: cada línea del comentario de front matter debe empezar con un espacio y un asterisco."
+    line_prefix_suggestion: "Empieza esta línea con ' *', como las demás líneas del comentario."
+    close: "Grok no carga este workflow: el comentario de front matter debe cerrarse con una línea que contenga solo ' */', y ningún valor puede contener */."
+    close_suggestion: "Termina el comentario con una línea ' */' sola y no pongas */ en los valores."
+    delimiters: "Grok no carga este workflow: las claves del front matter deben estar entre dos líneas ---."
+    delimiters_suggestion: "Pon ' * ---' antes de la primera clave y después de la última."
+  grk_wf_002:
+    unknown_key: "Grok no carga este workflow: clave de front matter desconocida '%{key}'."
+    unknown_key_suggestion: "Usa solo name, description, when_to_use y phase."
+    duplicate_key: "Grok no carga este workflow: la clave de front matter '%{key}' aparece dos veces."
+    duplicate_key_suggestion: "Deja una sola línea '%{key}'. Solo phase puede repetirse."
+    not_key_value: "Grok no carga este workflow: una línea de front matter debe tener la forma 'clave: valor'."
+    not_key_value_suggestion: "Escribe una clave, dos puntos y un valor, o elimina la línea."
+  grk_wf_003:
+    missing: "Al front matter del workflow de Grok le falta '%{key}', que es obligatorio."
+    missing_suggestion: "Añade una línea '%{key}' entre las líneas ---."
+    name_format: "El nombre de workflow de Grok '%{name}' debe constar de letras minúsculas y dígitos unidos por guiones simples."
+    name_format_suggestion: "Usa un nombre como review-pr y nombra el archivo igual."
+    name_file: "El nombre de workflow de Grok '%{name}' no coincide con el nombre de su archivo '%{file}'."
+    name_file_suggestion: "Haz que name sea el nombre del archivo sin .js."
+    too_long: "El valor de '%{key}' del workflow de Grok ocupa %{len} bytes; el límite es %{max}."
+    too_long_suggestion: "Acorta el valor."
+  grk_wf_004:
+    duplicate_title: "El título de fase '%{title}' del workflow de Grok se usa más de una vez."
+    duplicate_title_suggestion: "Da un título distinto a cada línea phase."
+    too_many: "El workflow de Grok tiene %{count} líneas phase; el límite es 64."
+    too_many_suggestion: "Deja como máximo 64 líneas phase."
   native_contract:
     invalid_configuration_json: "JSON de configuración no válido."
     correct_the_json_syntax_this_configuration_cannot: "Corrige la sintaxis JSON; esta configuración no se puede cargar."

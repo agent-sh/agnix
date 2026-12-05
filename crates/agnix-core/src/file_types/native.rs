@@ -601,6 +601,18 @@ pub(crate) fn detect(path: &Path) -> Option<FileType> {
         if is_md && resource.first().is_some_and(|part| part == "rules") {
             return Some(FileType::GrokRule);
         }
+        // "A workflow is one `.js` file named after the workflow:
+        // `.grok/workflows/<name>.js` at the root of a repository you trust,
+        // or `~/.grok/workflows/<name>.js` for every project" (workflows
+        // guide). `$GROK_HOME/workflows` reaches here through `native_path`.
+        // Only the files directly in the folder, with the exact `.js`
+        // extension, are workflows.
+        if tail.len() == 2
+            && tail[0] == "workflows"
+            && path.extension().and_then(|extension| extension.to_str()) == Some("js")
+        {
+            return Some(FileType::GrokWorkflow);
+        }
     }
     None
 }
@@ -608,6 +620,39 @@ pub(crate) fn detect(path: &Path) -> Option<FileType> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn grok_workflows_are_the_js_files_directly_in_a_workflows_folder() {
+        for path in [
+            ".grok/workflows/survey.js",
+            "packages/api/.grok/workflows/review-pr.js",
+            "/home/me/.grok/workflows/survey.js",
+        ] {
+            assert_eq!(
+                detect(Path::new(path)),
+                Some(FileType::GrokWorkflow),
+                "{path}"
+            );
+        }
+        for path in [
+            // Only the files directly in the folder, with the exact extension.
+            ".grok/workflows/lib/helper.js",
+            ".grok/workflows/survey.mjs",
+            ".grok/workflows/survey.JS",
+            ".grok/workflows/survey.rhai",
+            ".grok/workflows/survey.json",
+            // Not a Grok folder, and not a plugin's folder.
+            "workflows/survey.js",
+            ".grok/plugins/demo/workflows/survey.js",
+            ".grok/survey.js",
+        ] {
+            assert_ne!(
+                detect(Path::new(path)),
+                Some(FileType::GrokWorkflow),
+                "{path}"
+            );
+        }
+    }
 
     #[test]
     fn plugin_owner_recognizes_every_antigravity_project_folder() {
@@ -653,6 +698,15 @@ mod tests {
                 Path::new(".pi/agent")
             ),
             None
+        );
+        // $GROK_HOME/workflows/<name>.js is a workflow like ~/.grok/workflows.
+        assert_eq!(
+            remap_home(
+                &root.join("grok-home/workflows/survey.js"),
+                &root.join("grok-home"),
+                Path::new(".grok")
+            ),
+            Some(Path::new(".grok/workflows/survey.js").to_path_buf())
         );
         assert_eq!(detect(Path::new("/work/etc/grok/requirements.toml")), None);
         assert_eq!(

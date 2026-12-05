@@ -273,5 +273,30 @@
     "rule": "GRK-SK-002",
     "path": ".grok/skills/review/SKILL.md",
     "content": "---\nname: review\ndescription: Use when reviewing changes\nuser-invocable: yes\n---\nReview changes.\n"
+  },
+  {
+    "rule": "GRK-HK-004",
+    "path": ".grok/hooks/review.json",
+    "content": "{\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"echo done\",\"failClosed\":true}]}]}}"
+  },
+  {
+    "rule": "GRK-WF-001",
+    "path": ".grok/workflows/survey.js",
+    "content": "import fs from 'node:fs';\n/**\n * ---\n * name: survey\n * description: Survey a topic\n * ---\n */\nexport default async function survey() {}\n"
+  },
+  {
+    "rule": "GRK-WF-002",
+    "path": ".grok/workflows/survey.js",
+    "content": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * model: grok-build\n * ---\n */\nexport default async function survey() {}\n"
+  },
+  {
+    "rule": "GRK-WF-003",
+    "path": ".grok/workflows/survey.js",
+    "content": "/**\n * ---\n * name: review\n * description: Survey a topic\n * ---\n */\nexport default async function survey() {}\n"
+  },
+  {
+    "rule": "GRK-WF-004",
+    "path": ".grok/workflows/survey.js",
+    "content": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * phase: Explore -- Read the code\n * phase: Explore -- Read the tests\n * ---\n */\nexport default async function survey() {}\n"
   }
 ]

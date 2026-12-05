@@ -154,6 +154,9 @@ rules:
   grk_hk_003:
     invalid_grok_hook_matcher_regular_expression: "Invalid Grok hook matcher regular expression."
     use_a_valid_expression_in_grok_s: "Use a valid expression in Grok's regex dialect, or * to match all tools."
+  grk_hk_004:
+    fail_closed_ignored: "Grok ignores failClosed on a %{event} hook: it applies only to PreToolUse and UserPromptSubmit."
+    fail_closed_ignored_suggestion: "Remove failClosed from this hook, or put the check on a PreToolUse or UserPromptSubmit hook if a failure must block."
   grk_mcp_001:
     grok_mcp_server_declarations_must_be_a: "Grok MCP server declarations must be a map."
     map_server_names_to_stdio_command_or: "Map server names to stdio command or remote URL configurations."
@@ -188,6 +191,40 @@ rules:
   grk_sk_002:
     grok_treats_only_literal_true_as_enabled: "Grok treats only literal true as enabled for this skill field."
     use_true_or_false_not_yes_no: "Use true or false, not yes/no or quoted boolean strings."
+  grk_wf_001:
+    bom: "Grok does not load this workflow: the file starts with a byte-order mark (BOM)."
+    bom_suggestion: "Save the file as UTF-8 without a BOM."
+    no_front_matter: "Grok does not load this workflow: it must open with its front-matter comment, and only blank lines and a first-line #! may come before /**."
+    no_front_matter_suggestion: "Put the /** front-matter comment at the top of the file, above any import or 'use strict' line."
+    first_line: "Grok does not load this workflow: the first line of the front-matter comment must be exactly /**."
+    first_line_suggestion: "Put /** alone on its line, with no spaces around it, and start the keys on the lines below."
+    line_prefix: "Grok does not load this workflow: every line of the front-matter comment must start with a space and an asterisk."
+    line_prefix_suggestion: "Start this line with ' *', like the other lines of the comment."
+    close: "Grok does not load this workflow: the front-matter comment must close with a line that holds only ' */', and no value may contain */."
+    close_suggestion: "End the comment with a bare ' */' line and keep */ out of the values."
+    delimiters: "Grok does not load this workflow: the front-matter keys must sit between two --- lines."
+    delimiters_suggestion: "Put ' * ---' before the first key and after the last one."
+  grk_wf_002:
+    unknown_key: "Grok does not load this workflow: unknown front-matter key '%{key}'."
+    unknown_key_suggestion: "Use only name, description, when_to_use and phase."
+    duplicate_key: "Grok does not load this workflow: front-matter key '%{key}' is given twice."
+    duplicate_key_suggestion: "Keep one '%{key}' line. Only phase may repeat."
+    not_key_value: "Grok does not load this workflow: a front-matter line must be 'key: value'."
+    not_key_value_suggestion: "Write a key, a colon and a value, or remove the line."
+  grk_wf_003:
+    missing: "Grok workflow front matter has no '%{key}', which is required."
+    missing_suggestion: "Add a '%{key}' line between the --- lines."
+    name_format: "Grok workflow name '%{name}' must be lowercase letters and digits joined by single hyphens."
+    name_format_suggestion: "Use a name such as review-pr, and name the file to match."
+    name_file: "Grok workflow name '%{name}' does not match its file name '%{file}'."
+    name_file_suggestion: "Make name the file name without .js."
+    too_long: "Grok workflow '%{key}' is %{len} bytes long; the limit is %{max}."
+    too_long_suggestion: "Shorten the value."
+  grk_wf_004:
+    duplicate_title: "Grok workflow phase title '%{title}' is used more than once."
+    duplicate_title_suggestion: "Give each phase line a different title."
+    too_many: "Grok workflow has %{count} phase lines; the limit is 64."
+    too_many_suggestion: "Keep at most 64 phase lines."
   native_contract:
     invalid_configuration_json: "Invalid configuration JSON."
     correct_the_json_syntax_this_configuration_cannot: "Correct the JSON syntax; this configuration cannot be loaded."

@@ -268,6 +268,7 @@ fn file_type_enum_covers_all_variants() {
         agnix_core::FileType::GrokConfig,
         agnix_core::FileType::GrokRule,
         agnix_core::FileType::GrokAgent,
+        agnix_core::FileType::GrokWorkflow,
         agnix_core::FileType::Skill,
         agnix_core::FileType::ClaudeMd,
         agnix_core::FileType::Agent,
@@ -347,7 +348,7 @@ fn file_type_enum_covers_all_variants() {
 
     assert_eq!(
         variants.len(),
-        83,
+        84,
         "A new FileType variant may have been added or removed. Please update this test's variant list and the match statement below."
     );
 
@@ -361,6 +362,7 @@ fn file_type_enum_covers_all_variants() {
             agnix_core::FileType::GrokConfig => {}
             agnix_core::FileType::GrokRule => {}
             agnix_core::FileType::GrokAgent => {}
+            agnix_core::FileType::GrokWorkflow => {}
             agnix_core::FileType::Skill => {}
             agnix_core::FileType::ClaudeMd => {}
             agnix_core::FileType::Agent => {}

@@ -171,6 +171,7 @@ pub fn get_supported_file_types() -> JsValue {
         (".gemini/antigravity-cli/settings.json", "AntigravityConfig"),
         (".grok/config.toml", "GrokConfig"),
         (".grok/agents/review.md", "GrokAgent"),
+        (".grok/workflows/survey.js", "GrokWorkflow"),
     ];
 
     serde_wasm_bindgen::to_value(&types).unwrap_or(JsValue::NULL)

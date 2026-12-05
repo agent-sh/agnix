@@ -29,6 +29,8 @@ pub enum FileType {
     GrokRule,
     /// Grok custom Markdown agent definitions.
     GrokAgent,
+    /// Grok JavaScript workflow modules (`.grok/workflows/<name>.js`).
+    GrokWorkflow,
     /// SKILL.md files
     Skill,
     /// CLAUDE.md, AGENTS.md files
@@ -245,6 +247,7 @@ impl fmt::Display for FileType {
             FileType::GrokConfig => "GrokConfig",
             FileType::GrokRule => "GrokRule",
             FileType::GrokAgent => "GrokAgent",
+            FileType::GrokWorkflow => "GrokWorkflow",
             FileType::Skill => "Skill",
             FileType::ClaudeMd => "ClaudeMd",
             FileType::Agent => "Agent",

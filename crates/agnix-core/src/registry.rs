@@ -398,7 +398,7 @@ impl ValidatorRegistryBuilder {
 ///
 /// Used by `BuiltinProvider` (via `debug_assert_eq!`) and tests to catch
 /// accidental additions or removals without updating all providers.
-const EXPECTED_BUILTIN_COUNT: usize = 163;
+const EXPECTED_BUILTIN_COUNT: usize = 164;
 
 /// Tool onboarding validators, kept separate from legacy-client providers.
 struct NativeToolProvider;
@@ -427,6 +427,11 @@ impl ValidatorProvider for NativeToolProvider {
             (FileType::GrokConfig, Some("GrokValidator"), grok_validator),
             (FileType::GrokAgent, Some("GrokValidator"), grok_validator),
             (FileType::GrokRule, Some("GrokValidator"), grok_validator),
+            (
+                FileType::GrokWorkflow,
+                Some("GrokValidator"),
+                grok_validator,
+            ),
             (FileType::Skill, Some("GrokValidator"), grok_validator),
             (FileType::PiPrompt, Some("PiValidator"), pi_validator),
             (
@@ -1967,6 +1972,7 @@ mod tests {
             FileType::GrokConfig,
             FileType::GrokRule,
             FileType::GrokAgent,
+            FileType::GrokWorkflow,
             FileType::Skill,
             FileType::ClaudeMd,
             FileType::Agent,
@@ -2126,7 +2132,8 @@ mod tests {
                 | FileType::AntigravityAgent
                 | FileType::GrokConfig
                 | FileType::GrokRule
-                | FileType::GrokAgent => (),
+                | FileType::GrokAgent
+                | FileType::GrokWorkflow => (),
                 FileType::Unknown => {
                     panic!("Unknown must not appear in validatable_types")
                 }

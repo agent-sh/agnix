@@ -166,7 +166,8 @@
     "workspaceContains:**/.grok/{personas,roles}/**/*.toml",
     "workspaceContains:**/.grok/hooks/**/*.json",
     "workspaceContains:**/.grok/rules/**/*.md",
-    "workspaceContains:**/.grok/plugins/**/*.json"
+    "workspaceContains:**/.grok/plugins/**/*.json",
+    "workspaceContains:**/.grok/workflows/*.js"
   ],
   "main": "./out/extension.js",
   "contributes": {

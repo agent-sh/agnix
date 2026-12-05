@@ -22012,6 +22012,36 @@
       }
     },
     {
+      "id": "GRK-HK-004",
+      "name": "Ignored Grok Hook failClosed",
+      "severity": "MEDIUM",
+      "category": "grok",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://docs.grok.com/build/features/hooks",
+          "https://grok.com/product/build/changelog",
+          "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-hooks/src/event.rs"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "grok-code",
+          "version_range": ">=1.0.71"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"bin/safety-check.sh\",\"failClosed\":true}]}]}}",
+      "bad_example": "{\"hooks\":{\"PostToolUse\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"bin/lint.sh\",\"failClosed\":true}]}]}}"
+    },
+    {
       "id": "GRK-PL-001",
       "name": "Invalid Grok Plugin Manifest",
       "severity": "HIGH",
@@ -22226,6 +22256,122 @@
       "fix": {
         "autofix": false
       }
+    },
+    {
+      "id": "GRK-WF-001",
+      "name": "Grok Workflow Front-Matter Comment Does Not Load",
+      "severity": "HIGH",
+      "category": "grok",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://docs.grok.com/build/features/workflows",
+          "https://grok.com/product/build/changelog"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "grok-code",
+          "version_range": ">=2.0.5"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * ---\n */\nexport default async function survey() {}\n",
+      "bad_example": "import fs from 'node:fs';\n/**\n * ---\n * name: survey\n * description: Survey a topic\n * ---\n */\nexport default async function survey() {}\n(.grok/workflows/survey.js)"
+    },
+    {
+      "id": "GRK-WF-002",
+      "name": "Grok Workflow Front-Matter Key Refused",
+      "severity": "HIGH",
+      "category": "grok",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://docs.grok.com/build/features/workflows",
+          "https://grok.com/product/build/changelog"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "grok-code",
+          "version_range": ">=2.0.5"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * when_to_use: When a topic needs two readers\n * phase: Explore -- Read the code\n * phase: Report -- Merge the notes\n * ---\n */\nexport default async function survey() {}\n",
+      "bad_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * model: grok-build\n * ---\n */\nexport default async function survey() {}\n"
+    },
+    {
+      "id": "GRK-WF-003",
+      "name": "Invalid Grok Workflow Name or Description",
+      "severity": "HIGH",
+      "category": "grok",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://docs.grok.com/build/features/workflows",
+          "https://grok.com/product/build/changelog"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "grok-code",
+          "version_range": ">=2.0.5"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * ---\n */\nexport default async function survey() {}\n(.grok/workflows/survey.js)",
+      "bad_example": "/**\n * ---\n * name: Survey_Topic\n * ---\n */\nexport default async function survey() {}\n(.grok/workflows/survey.js)"
+    },
+    {
+      "id": "GRK-WF-004",
+      "name": "Repeated Grok Workflow Phase Title",
+      "severity": "HIGH",
+      "category": "grok",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://docs.grok.com/build/features/workflows",
+          "https://grok.com/product/build/changelog"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "grok-code",
+          "version_range": ">=2.0.5"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * phase: Explore -- Read the code\n * phase: Report -- Merge the notes\n * ---\n */\nexport default async function survey() {}\n",
+      "bad_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * phase: Explore -- Read the code\n * phase: Explore -- Read the tests\n * ---\n */\nexport default async function survey() {}\n"
     }
   ],
   "categories": {

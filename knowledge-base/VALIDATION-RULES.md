@@ -5978,6 +5978,14 @@ Applies to: `grok-code`; qualified configuration reference `>=1.0.70`.
 
 Sources: [reference 1](https://docs.x.ai/build/settings/reference), [reference 2](https://docs.x.ai/build/features/hooks), [reference 3](https://docs.x.ai/build/features/skills-plugins-marketplaces), [reference 4](https://x.ai/changelog/build), [reference 5](https://github.com/xai-org/grok-build/tree/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8).
 
+### GRK-HK-004 [MEDIUM] Ignored Grok Hook failClosed
+
+Detection: A hook handler with `"failClosed": true` under an event other than `PreToolUse` or `UserPromptSubmit`. The hooks guide: "It applies to the two events that gate what happens next, `PreToolUse` and `UserPromptSubmit`; on any other event it is ignored and logged." The other spellings the CLI maps to those two events count as them (`pre_tool_use`, `preToolUse`, `beforeShellExecution`, `beforeMCPExecution`, `beforeReadFile`, `user_prompt_submit`, `beforeSubmitPrompt`). Only a literal `true` is reported. The check covers hook files, `[hooks]` in `config.toml`, plugin hooks and hooks in agent frontmatter. `failClosed` arrived in CLI 1.0.71 ("Hooks accept `"failClosed": true`"), so a `grok_code` pin below 1.0.71 is not checked.
+
+Applies to: `grok-code`; `>=1.0.71`.
+
+Sources: [hooks guide](https://docs.grok.com/build/features/hooks), [changelog](https://grok.com/product/build/changelog), [hook event aliases](https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-hooks/src/event.rs).
+
 ### GRK-PL-001 [HIGH] Invalid Grok Plugin Manifest
 
 Detection: A supplied manifest needs a valid native name and typed component metadata; versions remain opaque strings.
@@ -6041,3 +6049,37 @@ Detection: Only literal true enables user-invocable and disable-model-invocation
 Applies to: `grok-code`; qualified configuration reference `>=1.0.70`.
 
 Sources: [reference 1](https://docs.x.ai/build/settings/reference), [reference 2](https://docs.x.ai/build/features/hooks), [reference 3](https://docs.x.ai/build/features/skills-plugins-marketplaces), [reference 4](https://x.ai/changelog/build), [reference 5](https://github.com/xai-org/grok-build/tree/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8).
+
+### GRK-WF-001 [HIGH] Grok Workflow Front-Matter Comment Does Not Load
+
+Detection: A workflow module that does not open with a usable front-matter comment. A workflow is a `.js` file directly in `.grok/workflows/`, `~/.grok/workflows/` or `$GROK_HOME/workflows/`. Reported: anything other than blank lines and a first-line `#!` before `/**` (the workflows guide: "Only blank lines and a `#!` line may come before it; an `import` or `"use strict";` above it stops the file from loading"), a file with no such comment, a first comment line that is not exactly `/**`, a comment line that does not start with ` *`, a comment that does not close with a bare ` */` line (a value that contains `*/` ends it early), fewer than two `---` lines, and a UTF-8 BOM. One finding per file, since Grok stops at the first.
+
+The shape of the comment and the BOM come from a binary probe, not from the public page: `strings -a` on `agent-host-2.0.13-macos-aarch64` from `storage.googleapis.com/grok-build-public-artifacts/cli/unified/` (sha256 `f32e573dfcc432013d72bfba2f185999040760ca2a1609bbae72a63f599921aa`, equal to the published `.sha256`), read on 2026-12-05. The guide bundled in that binary says "The first line is exactly `/**`, with no spaces around it and no byte-order mark before it (only blank lines and a `#!` first line may come before it), every line up to the closing ` */` starts with ` *`, and the keys sit between two `---` lines" and "Each value is one line and can't contain `*/`", and that `/workflow list` "lists each file it left out and why, such as a broken front matter or code above it". The loader's own messages in the binary name each refusal, among them "the workflow must start with a front-matter comment", "front matter is missing its opening ---" and "the file starts with a byte-order mark (BOM): save it as UTF-8 without one". GRK-WF-002 to GRK-WF-004 use the same probe where they say so.
+
+Applies to: `grok-code`; `>=2.0.5`, the release whose changelog introduces JavaScript workflows. A `grok_code` pin below 2.0.5 is not checked.
+
+Sources: [workflows guide](https://docs.grok.com/build/features/workflows), [changelog](https://grok.com/product/build/changelog).
+
+### GRK-WF-002 [HIGH] Grok Workflow Front-Matter Key Refused
+
+Detection: Between the two `---` lines of a workflow's front matter: a key other than `name`, `description`, `when_to_use` and `phase`, a second `name`, `description` or `when_to_use` line, and a line with no colon. The workflows guide: "Any other key, or a key other than `phase` given twice, stops the file from loading, and `/<name>` answers with the reason, such as `unknown front-matter key: model`." The line with no colon rests on the loader message "front-matter lines must be `key: value`" (binary probe, see GRK-WF-001); an empty comment line is not reported.
+
+Applies to: `grok-code`; `>=2.0.5`, the release whose changelog introduces JavaScript workflows. A `grok_code` pin below 2.0.5 is not checked.
+
+Sources: [workflows guide](https://docs.grok.com/build/features/workflows), [changelog](https://grok.com/product/build/changelog).
+
+### GRK-WF-003 [HIGH] Invalid Grok Workflow Name or Description
+
+Detection: A workflow front matter with no `name` or no `description` (both "Required: Yes" in the workflows guide), a `name` that is not "Lowercase letters and digits joined by single hyphens", or a `name` that differs from the file name ("It must match the file name without `.js`"). Also a value over the size limits of the guide bundled in the CLI: `name` "at most 64 bytes", `description` "at most 1024 bytes", `when_to_use` "at most 2048 bytes" (binary probe, see GRK-WF-001, whose loader messages include "the file stem is not the front-matter name" and "must be at most ... UTF-8 bytes"). An empty `description` value is not reported: no source says what Grok does with it.
+
+Applies to: `grok-code`; `>=2.0.5`, the release whose changelog introduces JavaScript workflows. A `grok_code` pin below 2.0.5 is not checked.
+
+Sources: [workflows guide](https://docs.grok.com/build/features/workflows), [changelog](https://grok.com/product/build/changelog).
+
+### GRK-WF-004 [HIGH] Repeated Grok Workflow Phase Title
+
+Detection: Two `phase` lines with the same title, the text before ` -- `. The workflows guide: "Repeat the key once per phase, in order, with a different title each time." Also more than 64 `phase` lines: "At most 64 phases, with unique titles" in the guide bundled in the CLI, whose loader has the message "duplicate phase title" (binary probe, see GRK-WF-001). Titles are compared exactly.
+
+Applies to: `grok-code`; `>=2.0.5`, the release whose changelog introduces JavaScript workflows. A `grok_code` pin below 2.0.5 is not checked.
+
+Sources: [workflows guide](https://docs.grok.com/build/features/workflows), [changelog](https://grok.com/product/build/changelog).

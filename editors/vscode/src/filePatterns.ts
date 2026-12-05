@@ -178,6 +178,7 @@ export const AGNIX_FILE_PATTERNS: readonly string[] = [
   '**/.grok/hooks/**/*.json',
   '**/.grok/rules/**/*.md',
   '**/.grok/plugins/**/*.json',
+  '**/.grok/workflows/*.js',
 ];
 
 /**

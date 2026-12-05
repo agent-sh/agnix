@@ -162,6 +162,9 @@ rules:
   grk_hk_003:
     invalid_grok_hook_matcher_regular_expression: "Grok hook 匹配器的正则表达式无效。"
     use_a_valid_expression_in_grok_s: "请使用 Grok 正则表达式语法支持的有效表达式，或使用 * 匹配所有工具。"
+  grk_hk_004:
+    fail_closed_ignored: "Grok 会忽略 %{event} hook 上的 failClosed：它只对 PreToolUse 和 UserPromptSubmit 生效。"
+    fail_closed_ignored_suggestion: "请从此 hook 中删除 failClosed；如果失败时必须阻止操作，请把检查放到 PreToolUse 或 UserPromptSubmit hook 上。"
   grk_mcp_001:
     grok_mcp_server_declarations_must_be_a: "Grok MCP 服务器声明必须是映射。"
     map_server_names_to_stdio_command_or: "请将服务器名称映射到 stdio 命令或远程 URL 配置。"
@@ -196,6 +199,40 @@ rules:
   grk_sk_002:
     grok_treats_only_literal_true_as_enabled: "Grok 仅在此 skill 字段的值为字面量 true 时才视其为启用。"
     use_true_or_false_not_yes_no: "请使用 true 或 false，不要使用 yes/no 或带引号的布尔字符串。"
+  grk_wf_001:
+    bom: "Grok 不会加载此工作流：文件以字节顺序标记 (BOM) 开头。"
+    bom_suggestion: "请将文件保存为不带 BOM 的 UTF-8。"
+    no_front_matter: "Grok 不会加载此工作流：文件必须以 front matter 注释开头，/** 之前只能有空行和位于首行的 #!。"
+    no_front_matter_suggestion: "请把 /** front matter 注释放在文件顶部，位于任何 import 或 'use strict' 行之上。"
+    first_line: "Grok 不会加载此工作流：front matter 注释的第一行必须恰好是 /**。"
+    first_line_suggestion: "请让 /** 独占一行且前后没有空格，并从下一行开始写键。"
+    line_prefix: "Grok 不会加载此工作流：front matter 注释的每一行都必须以一个空格和一个星号开头。"
+    line_prefix_suggestion: "请像注释中的其他行一样，让此行以 ' *' 开头。"
+    close: "Grok 不会加载此工作流：front matter 注释必须以只包含 ' */' 的一行结束，且任何值都不能包含 */。"
+    close_suggestion: "请用单独的 ' */' 行结束注释，并且不要在值中使用 */。"
+    delimiters: "Grok 不会加载此工作流：front matter 的键必须位于两行 --- 之间。"
+    delimiters_suggestion: "请在第一个键之前和最后一个键之后各加一行 ' * ---'。"
+  grk_wf_002:
+    unknown_key: "Grok 不会加载此工作流：未知的 front matter 键 '%{key}'。"
+    unknown_key_suggestion: "只能使用 name、description、when_to_use 和 phase。"
+    duplicate_key: "Grok 不会加载此工作流：front matter 键 '%{key}' 出现了两次。"
+    duplicate_key_suggestion: "请只保留一行 '%{key}'。只有 phase 可以重复。"
+    not_key_value: "Grok 不会加载此工作流：front matter 行必须是 'key: value' 的形式。"
+    not_key_value_suggestion: "请写成键、冒号和值，或删除此行。"
+  grk_wf_003:
+    missing: "Grok 工作流的 front matter 缺少必需的 '%{key}'。"
+    missing_suggestion: "请在两行 --- 之间添加一行 '%{key}'。"
+    name_format: "Grok 工作流名称 '%{name}' 必须由小写字母和数字组成，并以单个连字符连接。"
+    name_format_suggestion: "请使用类似 review-pr 的名称，并让文件名与之一致。"
+    name_file: "Grok 工作流名称 '%{name}' 与其文件名 '%{file}' 不一致。"
+    name_file_suggestion: "请让 name 等于去掉 .js 的文件名。"
+    too_long: "Grok 工作流的 '%{key}' 长度为 %{len} 字节；上限是 %{max}。"
+    too_long_suggestion: "请缩短该值。"
+  grk_wf_004:
+    duplicate_title: "Grok 工作流的阶段标题 '%{title}' 被使用了不止一次。"
+    duplicate_title_suggestion: "请为每一行 phase 使用不同的标题。"
+    too_many: "Grok 工作流有 %{count} 行 phase；上限是 64。"
+    too_many_suggestion: "请最多保留 64 行 phase。"
   native_contract:
     invalid_configuration_json: "配置 JSON 无效。"
     correct_the_json_syntax_this_configuration_cannot: "请修正 JSON 语法；此配置无法加载。"

@@ -41,6 +41,7 @@ pub mod gemini_md;
 pub mod gemini_policy;
 pub mod gemini_settings;
 pub mod grok;
+mod grok_workflow;
 pub mod hooks;
 pub mod imports;
 pub mod kiro_agent;

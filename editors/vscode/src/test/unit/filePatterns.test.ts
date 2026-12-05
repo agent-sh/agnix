@@ -283,6 +283,7 @@ const DETECTED_PATHS: Record<string, string[]> = {
   GrokConfig: ['.grok/config.toml', '/etc/grok/requirements.toml', '.grok/sandbox.toml', '.grok/roles/review.toml', '.grok/hooks/start.json', '.grok/lsp.json', '.grok-plugin/marketplace.json'],
   GrokRule: ['.grok/rules/review.md'],
   GrokAgent: ['.grok/agents/review.md'],
+  GrokWorkflow: ['.grok/workflows/survey.js', '/home/me/.grok/workflows/review-pr.js'],
   KiroNotLoaded: [
     '.kiro/agents/reviewer.jsonc',
     '.kiro/hooks/lint.yaml',
