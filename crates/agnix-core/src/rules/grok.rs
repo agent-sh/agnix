@@ -444,6 +444,7 @@ fn configuration(cx: &mut JsonCx<'_>, source: &Source<'_>, value: &Value, path: 
         "GRK-CFG-003",
         DiagnosticLevel::Warning,
     );
+    update_channel(cx, source, value);
     let filename = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
     let default_home = native::home_dir().map(|home| home.join(".grok"));
     let override_home = std::env::var_os("GROK_HOME").map(std::path::PathBuf::from);
@@ -539,6 +540,57 @@ fn configuration(cx: &mut JsonCx<'_>, source: &Source<'_>, value: &Value, path: 
     if let Some(hook_config) = value.get("hooks") {
         hooks_map(cx, source, hook_config, "/hooks");
     }
+}
+
+/// Public release channels of `[cli] channel`. The settings reference lists
+/// `stable`, `alpha` and `enterprise` and says "Blank means `stable`".
+const PUBLIC_CHANNELS: &[&str] = &["", "stable", "alpha", "enterprise"];
+
+/// `[cli] channel` also takes the name of a custom channel that the
+/// configuration defines under `[cli.channels.<name>]`. The unified installer
+/// (x.ai/cli/unified/install.sh) writes `channel = "unified"` or
+/// `"unified-alpha"` beside that table, so a closed enum reported the file
+/// the vendor's own installer produces.
+///
+/// The CLI's bundled configuration reference: "Release channel, trimmed and
+/// lowercased; blank means stable. [...] Set it to a public channel or a
+/// custom channel `cli.channels.<name>` defines; Grok ignores any other
+/// value, and `grok inspect` shows a warning." Only the tables of this file
+/// are visible here, so a name with no table in the same file is reported
+/// and the suggestion says where else the table may live.
+fn update_channel(cx: &mut JsonCx<'_>, source: &Source<'_>, value: &Value) {
+    let Some(channel) = value.pointer("/cli/channel").and_then(Value::as_str) else {
+        return;
+    };
+    let name = channel.trim().to_lowercase();
+    if PUBLIC_CHANNELS.contains(&name.as_str()) {
+        return;
+    }
+    let defined = value
+        .pointer("/cli/channels")
+        .and_then(Value::as_object)
+        .is_some_and(|channels| {
+            // A channel is defined by its table; `nightly = false` defines nothing.
+            channels
+                .iter()
+                .any(|(key, table)| table.is_object() && key.trim().to_lowercase() == name)
+        });
+    if defined {
+        return;
+    }
+    push(
+        cx,
+        source,
+        "GRK-CFG-003",
+        "/cli/channel",
+        DiagnosticLevel::Warning,
+        t!(
+            "rules.grk_cfg_003.unknown_update_channel",
+            channel = name.as_str()
+        )
+        .as_ref(),
+        t!("rules.grk_cfg_003.unknown_update_channel_suggestion").as_ref(),
+    );
 }
 
 fn version_overrides(cx: &mut JsonCx<'_>, source: &Source<'_>, value: &Value) {

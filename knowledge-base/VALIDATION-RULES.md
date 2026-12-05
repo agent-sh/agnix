@@ -2614,14 +2614,14 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 **Requirement**: Allowlists SHOULD name specific domains and tools. The CLI permissions reference marks "`WebFetch(*)` | Allow fetches from any domain (use with caution)" and "`Mcp(*:*)` | Allow all MCP tools (use with caution)"; for `permissions.json`, `*:*` matches "All tools from all servers" and "Allowlists and `autoRun` instructions are best-effort convenience. They are not a security guarantee."
 **Detection**: Warning for `WebFetch(*)` and `Mcp(*:*)` in `permissions.allow` of `.cursor/cli.json` or `~/.cursor/cli-config.json`; info for `*:*` in a `permissions.json` `mcpAllowlist`
 **Fix**: Manual
-**Source**: cursor.com/docs/cli/reference/permissions, cursor.com/docs/reference/permissions
+**Source**: web.archive.org/web/20261020102504/https://cursor.com/docs/cli/reference/permissions (the legacy Cursor CLI reference, archived; on 2026-12-05 the live URL redirects to a Grok Build page that does not describe `cli.json` or `cli-config.json`), cursor.com/docs/reference/permissions
 
 <a id="cur-026"></a>
 ### CUR-026 [MEDIUM] CLI Setting Ignored in a Project cli.json
 **Requirement**: A project `.cursor/cli.json` SHOULD hold only permissions: "Only permissions can be configured at the project level. All other CLI settings must be set globally."
 **Detection**: Top-level CLI settings in `.cursor/cli.json` other than `permissions` and `version` that the configuration reference lists (`editor`, `channel`, `model`, `maxMode`, `hasChangedDefaultModel`, `notifications`, `hints`, `rewind`, `suggestNextPrompt`, `display`, `approvalMode`, `sandbox`, `network`, `attribution`)
 **Fix**: Manual - move the setting to `~/.cursor/cli-config.json`
-**Source**: cursor.com/docs/cli/reference/configuration ("File location")
+**Source**: web.archive.org/web/20261008031741/https://cursor.com/docs/cli/reference/configuration ("File location"; the legacy Cursor CLI reference, archived; on 2026-12-05 the live URL redirects to a Grok Build page that does not describe `cli.json` or `cli-config.json`)
 
 <a id="cur-027"></a>
 ### CUR-027 [MEDIUM] Ignored permissions.json Entry
@@ -2705,7 +2705,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 **Requirement**: Cursor CLI config files MUST be valid: "Pure JSON format (no comments)" and "Corrupted files are backed up as `.bad` and recreated"; `permissions.allow` and `permissions.deny` are string arrays of `Shell(commandBase)`, `Read(pathOrGlob)`, `Write(pathOrGlob)`, `WebFetch(domainOrPattern)` and `Mcp(server:tool)` tokens.
 **Detection**: In `.cursor/cli.json` and `~/.cursor/cli-config.json`: invalid JSON, comments or trailing commas, a non-object root, a non-object `permissions`, non-array lists and non-string entries (errors); an entry that is not one of the five token forms (warning, with a near-miss suggestion)
 **Fix**: Manual
-**Source**: cursor.com/docs/cli/reference/configuration ("Notes"), cursor.com/docs/cli/reference/permissions
+**Source**: web.archive.org/web/20261008031741/https://cursor.com/docs/cli/reference/configuration ("Notes"), web.archive.org/web/20261020102504/https://cursor.com/docs/cli/reference/permissions (the legacy Cursor CLI references, archived; on 2026-12-05 the live URLs redirect to Grok Build pages that do not describe `cli.json` or `cli-config.json`)
 
 <a id="cur-040"></a>
 ### CUR-040 [MEDIUM] Cursor Plugin Submission Checklist
@@ -5886,11 +5886,11 @@ Sources: [reference 1](https://docs.x.ai/build/settings/reference), [reference 2
 
 ### GRK-CFG-003 [MEDIUM] Invalid Grok Setting Value
 
-Detection: Documented static settings must use their native field types and choices; extension and future settings remain open. The qualified contract now accepts `keys.vim = "all"` ("`/vim-mode all` enables full Vim editing inside the agent prompt", CLI 1.0.79) alongside `off` and `nav`.
+Detection: Documented static settings must use their native field types and choices; extension and future settings remain open. The qualified contract now accepts `keys.vim = "all"` ("`/vim-mode all` enables full Vim editing inside the agent prompt", CLI 1.0.79) alongside `off` and `nav`. `[cli] channel` is a string, not a closed choice: blank, `stable`, `alpha` and `enterprise` are the public channels (compared trimmed and lowercased), and any other name is accepted when the same file defines a `[cli.channels.<name>]` table. The Grok Build 2.0 installer writes `channel = "unified"` (or `"unified-alpha"`) with that table. A name that is neither public nor defined in the file is reported, because "Grok ignores any other value, and `grok inspect` shows a warning" (the CLI's bundled configuration reference); a table kept in another configuration file is not visible to this check.
 
 Applies to: `grok-code`; qualified configuration reference `>=1.0.70`.
 
-Sources: [reference 1](https://docs.x.ai/build/settings/reference), [reference 2](https://docs.x.ai/build/features/hooks), [reference 3](https://docs.x.ai/build/features/skills-plugins-marketplaces), [reference 4](https://x.ai/changelog/build), [reference 5](https://github.com/xai-org/grok-build/tree/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8).
+Sources: [reference 1](https://docs.x.ai/build/settings/reference), [reference 2](https://docs.x.ai/build/features/hooks), [reference 3](https://docs.x.ai/build/features/skills-plugins-marketplaces), [reference 4](https://grok.com/product/build/changelog), [reference 5](https://github.com/xai-org/grok-build/tree/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8), [reference 6](https://x.ai/cli/unified/install.sh).
 
 ### GRK-CFG-004 [MEDIUM] Retired or Legacy Grok Setting
 

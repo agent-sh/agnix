@@ -581,8 +581,8 @@
       "last_known_version": "1.0.92",
       "tracked": true,
       "notes": "Native static configuration validation. Research and qualified versions: knowledge-base/NATIVE-TOOL-CONTRACTS.md. No extension or command execution.",
-      "html_url": "https://x.ai/changelog/build",
-      "content_url": "https://x.ai/changelog/build/rss.xml",
+      "html_url": "https://grok.com/product/build/changelog",
+      "content_url": "https://grok.com/product/build/changelog/rss.xml",
       "version_extractor": "grok-build-rss",
       "notes_extractor": "stub",
       "changes_of_interest": {

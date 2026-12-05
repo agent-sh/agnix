@@ -44,6 +44,37 @@ class NativeReleaseSources(unittest.TestCase):
         with self.assertRaises(ValueError):
             EXTRACT('grok-build-rss', content.replace('Grok Build Changelog', 'Grok API Changelog'))
 
+    def test_grok_rss_reads_the_grok_com_feed_with_bare_version_anchors(self):
+        # Since Grok Build 2.0 the feed is https://grok.com/product/build/changelog/rss.xml
+        # and an item links https://grok.com/product/build/changelog#v2.0.9.
+        def item(title, link):
+            return f'<item><title>{title}</title><link>{link}</link></item>'
+
+        def feed(*items):
+            return '<rss><channel><title>Grok Build Changelog</title>' + ''.join(items) + '</channel></rss>'
+        current = [
+            item('Grok Build 2.0.9', 'https://grok.com/product/build/changelog#v2.0.9'),
+            item('Grok Build 2.0.7', 'https://grok.com/product/build/changelog#v2.0.7'),
+            item('Grok Build 1.0.96', 'https://grok.com/product/build/changelog#v1.0.96'),
+        ]
+        self.assertEqual(EXTRACT('grok-build-rss', feed(*current)), '2.0.9')
+        # The dated x.ai form still counts, alone or beside the new form.
+        self.assertEqual(EXTRACT('grok-build-rss', feed(
+            item('Grok Build 1.0.92', 'https://x.ai/changelog/build#v1.0.92-2026-11-19'), *current[1:])), '2.0.7')
+        rejected = [
+            # another host, another page, an anchor for another version, a prerelease
+            item('Grok Build 99.0.0', 'https://example.com/product/build/changelog#v99.0.0'),
+            item('Grok Build 98.0.0', 'https://grok.com/product/api/changelog#v98.0.0'),
+            item('Grok Build 97.0.0', 'https://grok.com/changelog/build#v97.0.0'),
+            item('Grok Build 96.0.0', 'https://x.ai/product/build/changelog#v96.0.0'),
+            item('Grok Build 95.0.9', 'https://grok.com/product/build/changelog#v95.0.90'),
+            item('Grok Build 94.0.0', 'https://grok.com/product/build/changelog'),
+            item('Grok Build 93.0.0-preview', 'https://grok.com/product/build/changelog#v93.0.0-preview'),
+        ]
+        self.assertEqual(EXTRACT('grok-build-rss', feed(*rejected, *current)), '2.0.9')
+        with self.assertRaises(ValueError):
+            EXTRACT('grok-build-rss', feed(*rejected))
+
 
 
 class ReleaseSources(unittest.TestCase):

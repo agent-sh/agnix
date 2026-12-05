@@ -13,7 +13,7 @@ keywords: ["GRK-CFG-003", "invalid grok setting value", "grok", "validation", "a
 - **Category**: `grok`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-20`
+- **Verified On**: `2026-12-05`
 
 ## Applicability
 
@@ -25,7 +25,8 @@ keywords: ["GRK-CFG-003", "invalid grok setting value", "grok", "validation", "a
 
 - https://docs.x.ai/build/settings/reference
 - https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-agent/src/config.rs
-- https://x.ai/changelog/build
+- https://grok.com/product/build/changelog
+- https://x.ai/cli/unified/install.sh
 - https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-tools/src/implementations/lsp/config.rs
 - https://docs.x.ai/build/settings/zdr-video-storage
 - https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-tools/src/implementations/grok_build/video_gen/mod.rs

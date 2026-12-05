@@ -10282,7 +10282,7 @@
       "evidence": {
         "source_type": "vendor_docs",
         "source_urls": [
-          "https://cursor.com/docs/cli/reference/permissions",
+          "https://web.archive.org/web/20261020102504/https://cursor.com/docs/cli/reference/permissions",
           "https://cursor.com/docs/reference/permissions"
         ],
         "verified_on": "2026-10-17",
@@ -10310,7 +10310,7 @@
       "evidence": {
         "source_type": "vendor_docs",
         "source_urls": [
-          "https://cursor.com/docs/cli/reference/configuration"
+          "https://web.archive.org/web/20261008031741/https://cursor.com/docs/cli/reference/configuration"
         ],
         "verified_on": "2026-10-17",
         "applies_to": {
@@ -10634,8 +10634,8 @@
       "evidence": {
         "source_type": "vendor_docs",
         "source_urls": [
-          "https://cursor.com/docs/cli/reference/configuration",
-          "https://cursor.com/docs/cli/reference/permissions"
+          "https://web.archive.org/web/20261008031741/https://cursor.com/docs/cli/reference/configuration",
+          "https://web.archive.org/web/20261020102504/https://cursor.com/docs/cli/reference/permissions"
         ],
         "verified_on": "2026-10-17",
         "applies_to": {
@@ -21668,12 +21668,13 @@
         "source_urls": [
           "https://docs.x.ai/build/settings/reference",
           "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-agent/src/config.rs",
-          "https://x.ai/changelog/build",
+          "https://grok.com/product/build/changelog",
+          "https://x.ai/cli/unified/install.sh",
           "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-tools/src/implementations/lsp/config.rs",
           "https://docs.x.ai/build/settings/zdr-video-storage",
           "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-tools/src/implementations/grok_build/video_gen/mod.rs"
         ],
-        "verified_on": "2026-11-20",
+        "verified_on": "2026-12-05",
         "applies_to": {
           "tool": "grok-code",
           "version_range": ">=1.0.70"

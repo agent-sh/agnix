@@ -2719,6 +2719,76 @@ fn grok_1_0_82_types_workspace_write_and_accepts_extends_minimal() {
 }
 
 #[test]
+fn grok_2_0_accepts_installer_written_unified_channel() {
+    // Grok Build 2.0 (changelog 2.0.5): "Switch from the legacy Grok CLI with
+    // `grok update --channel unified`". The unified installer
+    // (x.ai/cli/unified/install.sh, `record_channel`) selects the feed's
+    // channel in config.toml and defines it: `[cli] channel = "unified"` (or
+    // "unified-alpha"), `installer = "internal"` and a
+    // `[cli.channels.<feed>]` table. The CLI's bundled reference types
+    // `cli.channel` as "`stable` / `alpha` / `enterprise` / other": "Set it
+    // to a public channel or a custom channel `cli.channels.<name>` defines;
+    // Grok ignores any other value". A closed enum reported the installer's
+    // own file (GRK-CFG-003).
+    let registry = ValidatorRegistry::with_defaults();
+    let config = LintConfig::default();
+    let channel_findings = |content: &str| {
+        validate_content(Path::new(".grok/config.toml"), content, &config, &registry)
+            .into_iter()
+            .filter(|d| d.rule == "GRK-CFG-003")
+            .collect::<Vec<_>>()
+    };
+    for feed in ["unified", "unified-alpha"] {
+        let installed = format!(
+            "[cli]\nchannel = \"{feed}\"\ninstaller = \"internal\"\n\n[cli.channels.{feed}]\nbinary = \"agent-host\"\nsources = [\n    {{ url = \"https://x.ai/cli/{feed}\", auth = \"anonymous\" }},\n    {{ url = \"https://storage.googleapis.com/grok-build-public-artifacts/cli/{feed}\", auth = \"anonymous\" }},\n]\n"
+        );
+        // The file is linted at a project path here, so the only finding is
+        // the project-scope notice for the [cli] section (GRK-CFG-002).
+        let diagnostics = validate_content(
+            Path::new(".grok/config.toml"),
+            &installed,
+            &config,
+            &registry,
+        );
+        assert!(
+            diagnostics.iter().all(|d| d.rule == "GRK-CFG-002"),
+            "{feed}: {diagnostics:?}"
+        );
+    }
+
+    // The public channels stay valid, and the value is "trimmed and
+    // lowercased; blank means stable".
+    for channel in ["", "stable", "alpha", "enterprise", " Alpha "] {
+        let found = channel_findings(&format!("[cli]\nchannel = \"{channel}\"\n"));
+        assert!(found.is_empty(), "{channel:?}: {found:?}");
+    }
+
+    // A name that is neither public nor defined in this file is still
+    // reported: Grok ignores it.
+    let found = channel_findings("[cli]\nchannel = \"nightly\"\n");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].line, 2, "{found:?}");
+    assert!(found[0].message.contains("nightly"), "{found:?}");
+    // A table for another channel does not define this one.
+    let found = channel_findings(
+        "[cli]\nchannel = \"nightly\"\n\n[cli.channels.unified]\nbinary = \"agent-host\"\n",
+    );
+    assert_eq!(found.len(), 1, "{found:?}");
+    // The table that defines it clears the finding.
+    let found = channel_findings(
+        "[cli]\nchannel = \"nightly\"\n\n[cli.channels.nightly]\nbinary = \"grok\"\n",
+    );
+    assert!(found.is_empty(), "{found:?}");
+    // A key under `[cli.channels]` that is not a table defines no channel.
+    let found =
+        channel_findings("[cli]\nchannel = \"nightly\"\n\n[cli.channels]\nnightly = false\n");
+    assert_eq!(found.len(), 1, "{found:?}");
+    // The field is still a string.
+    let found = channel_findings("[cli]\nchannel = 7\n");
+    assert_eq!(found.len(), 1, "{found:?}");
+}
+
+#[test]
 fn kiro_360_accepts_subagent_stop_hook() {
     let registry = ValidatorRegistry::with_defaults();
     let hooks = serde_json::json!([{"name":"subagent-stop","trigger":"SubagentStop","action":{"type":"command","command":"echo done"}}]);

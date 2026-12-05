@@ -125,6 +125,8 @@ rules:
     use_the_native_grok_configuration_field_types: "请使用 Grok 原生配置字段的类型和值。"
     schema_message: "Grok 字段不符合文档规定的 %{keyword} 约束。"
     schema_suggestion: "请使用 Grok 原生配置字段的类型和值。"
+    unknown_update_channel: "Grok 会忽略更新通道 '%{channel}'：它不是 stable、alpha 或 enterprise，并且此文件未定义 [cli.channels.%{channel}] 表。"
+    unknown_update_channel_suggestion: "请使用 stable、alpha 或 enterprise，或在此文件的 [cli.channels.<名称>] 下定义该通道。在其他配置文件中定义的通道在此处不可见。"
   grk_cfg_004:
     grok_1_0_69_retired_ui_simple: "Grok 1.0.69 已移除 ui.simple_mode；它不再影响编辑器。"
     grok_1_0_68_replaced_ui_vim: "Grok 1.0.68 已将 ui.vim_mode 替换为 keys.vim；旧键仅作为兼容别名。"

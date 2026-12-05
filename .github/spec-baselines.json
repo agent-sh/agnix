@@ -516,7 +516,7 @@
       "grok-build-reference": {
         "url": "https://docs.x.ai/build/cli/reference",
         "content_url": "https://docs.x.ai/build/cli/reference",
-        "hash": "27aaf9fb9a61f8e8f97d16b34e9b3aaec155aac4a05a2402223a15ef05fcf03e",
+        "hash": "f8fc767ef68a644494c3899f278d2cf67487ea864cbfa76f4b6e0642354c2e93",
         "rules": [
           "GRK-CFG-001",
           "GRK-CFG-002",
@@ -539,7 +539,7 @@
           "GRK-SK-001",
           "GRK-SK-002"
         ],
-        "last_checked": "2026-12-02"
+        "last_checked": "2026-12-05"
       }
     }
   }

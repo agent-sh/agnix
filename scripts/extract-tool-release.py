@@ -62,6 +62,16 @@ class KiroReleases(HTMLParser):
         self.span = None
 
 
+# The Grok Build changelog feed moved from x.ai to grok.com, and its items
+# link https://grok.com/product/build/changelog#v<version>. The old
+# x.ai/changelog/build/rss.xml URL either redirects to the grok.com feed or
+# refuses the request (403), depending on where it is fetched from.
+GROK_BUILD_CHANGELOGS = {
+    ('x.ai', '/changelog/build'),
+    ('grok.com', '/product/build/changelog'),
+}
+
+
 def extract(kind, content):
     if kind == 'antigravity-manifest':
         manifest = json.loads(content)
@@ -77,9 +87,12 @@ def extract(kind, content):
         for item in channel.findall('item'):
             match = re.fullmatch(r'Grok Build (\d+)\.(\d+)\.(\d+)', item.findtext('title', ''))
             link = urlsplit(item.findtext('link', ''))
-            if match and link.hostname == 'x.ai' and link.path == '/changelog/build':
+            if match and (link.hostname, link.path) in GROK_BUILD_CHANGELOGS:
                 version = tuple(map(int, match.groups()))
-                if link.fragment.startswith('v' + '.'.join(map(str, version)) + '-'):
+                anchor = 'v' + '.'.join(map(str, version))
+                # x.ai anchors carried a date (#v1.0.70-2026-10-23). The
+                # grok.com feed links the bare version (#v2.0.9).
+                if link.fragment == anchor or link.fragment.startswith(anchor + '-'):
                     versions.add(version)
         prefix = ''
     elif kind == 'kiro-cli':

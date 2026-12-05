@@ -125,6 +125,8 @@ rules:
     use_the_native_grok_configuration_field_types: "Usa los tipos y valores de campos de configuración nativos de Grok."
     schema_message: "El campo de Grok incumple la restricción %{keyword} documentada."
     schema_suggestion: "Usa los tipos y valores de campos de configuración nativos de Grok."
+    unknown_update_channel: "Grok ignora el canal de actualización '%{channel}': no es stable, alpha ni enterprise, y este archivo no define ninguna tabla [cli.channels.%{channel}]."
+    unknown_update_channel_suggestion: "Usa stable, alpha o enterprise, o define el canal en [cli.channels.<nombre>] en este archivo. Un canal definido en otro archivo de configuración no es visible aquí."
   grk_cfg_004:
     grok_1_0_69_retired_ui_simple: "Grok 1.0.69 retiró ui.simple_mode; ya no modifica el editor."
     grok_1_0_68_replaced_ui_vim: "Grok 1.0.68 sustituyó ui.vim_mode por keys.vim; la clave antigua es un alias heredado."
