@@ -1210,6 +1210,11 @@ impl ValidatorProvider for MiscProvider {
                 kiro_ignore_validator,
             ),
             (
+                FileType::KiroReviewRules,
+                Some("KiroReviewRulesValidator"),
+                kiro_review_rules_validator,
+            ),
+            (
                 FileType::KiroNotLoaded,
                 Some("KiroNotLoadedValidator"),
                 kiro_not_loaded_validator,
@@ -1513,6 +1518,10 @@ fn kiro_workflow_validator() -> Box<dyn Validator> {
 
 fn kiro_ignore_validator() -> Box<dyn Validator> {
     Box::new(crate::rules::kiro_ignore::KiroIgnoreValidator)
+}
+
+fn kiro_review_rules_validator() -> Box<dyn Validator> {
+    Box::new(crate::rules::kiro_review_rules::KiroReviewRulesValidator)
 }
 
 fn kiro_not_loaded_validator() -> Box<dyn Validator> {
@@ -2043,6 +2052,7 @@ mod tests {
             FileType::KiroSettings,
             FileType::KiroWorkflow,
             FileType::KiroIgnore,
+            FileType::KiroReviewRules,
             FileType::KiroNotLoaded,
             FileType::GenericMarkdown,
         ];
@@ -2122,6 +2132,7 @@ mod tests {
                 | FileType::KiroPermissions
                 | FileType::KiroWorkflow
                 | FileType::KiroIgnore
+                | FileType::KiroReviewRules
                 | FileType::KiroNotLoaded
                 | FileType::GeminiAgent
                 | FileType::GenericMarkdown
@@ -2208,6 +2219,10 @@ mod tests {
             vec!["KiroWorkflowValidator"]
         );
         assert_eq!(names_for(FileType::KiroIgnore), vec!["KiroIgnoreValidator"]);
+        assert_eq!(
+            names_for(FileType::KiroReviewRules),
+            vec!["KiroReviewRulesValidator"]
+        );
         for file_type in [
             FileType::KiroSteering,
             FileType::KiroPower,
@@ -2221,6 +2236,7 @@ mod tests {
             FileType::KiroPermissions,
             FileType::KiroWorkflow,
             FileType::KiroIgnore,
+            FileType::KiroReviewRules,
             FileType::KiroNotLoaded,
         ] {
             let names = names_for(file_type);
@@ -2725,8 +2741,9 @@ mod tests {
         // types and ClaudeMcpValidator on Claude plugin manifests (inline
         // `mcpServers`) added 4; AmpSkillValidator on Skill and AmpSkillMcp
         // added 2; McpValidator on Gemini agents, skills and Amp skill
-        // `mcp.json` (MCP-018/028 coverage) added 3.
-        assert_eq!(MiscProvider.named_validators().len(), 84);
+        // `mcp.json` (MCP-018/028 coverage) added 3; KiroReviewRulesValidator
+        // on REVIEW_RULES.yaml added 1.
+        assert_eq!(MiscProvider.named_validators().len(), 85);
     }
 
     #[test]

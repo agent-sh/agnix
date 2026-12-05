@@ -1363,6 +1363,9 @@ pub fn detect_file_type(path: &Path) -> FileType {
             FileType::AmpCheck
         }
         "SKILL.md" => FileType::Skill,
+        // Kiro reviewer rules. Kiro reads the file at the repository root of
+        // a Kiro project only; KiroReviewRulesValidator checks both.
+        "REVIEW_RULES.yaml" => FileType::KiroReviewRules,
         "CLAUDE.md" | "CLAUDE.local.md" | "AGENTS.md" | "AGENTS.local.md"
         | "AGENTS.override.md" => FileType::ClaudeMd,
         // Amp settings: workspace `.amp/settings.json(c)`, user
@@ -3677,6 +3680,21 @@ mod tests {
             // Cursor's ignore file has its own type (CUR-034).
             (".cursorignore", CursorIgnore),
             ("kiroignore", Unknown),
+        ]);
+    }
+
+    #[test]
+    fn kiro_review_rules_files() {
+        use FileType::*;
+        assert_types(&[
+            ("REVIEW_RULES.yaml", KiroReviewRules),
+            ("/home/u/project/REVIEW_RULES.yaml", KiroReviewRules),
+            // The validator ignores copies outside the repository root.
+            ("packages/api/REVIEW_RULES.yaml", KiroReviewRules),
+            // Kiro reads this exact name.
+            ("REVIEW_RULES.yml", Unknown),
+            ("review_rules.yaml", Unknown),
+            ("REVIEW_RULES.json", Unknown),
         ]);
     }
 

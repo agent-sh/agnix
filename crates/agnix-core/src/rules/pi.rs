@@ -26,6 +26,8 @@ const RULES: &[&str] = &[
     "PI-MCP-003",
     "PI-MCP-004",
     "PI-MCP-005",
+    "PI-MCP-006",
+    "PI-MCP-007",
     "PI-PKG-001",
     "PI-PKG-002",
     "PI-TH-001",
@@ -205,7 +207,134 @@ fn loopback(url: &url::Url) -> bool {
     )
 }
 
+/// Field names of Pi's published `mcp.json` schema (v1.8.0), read from the
+/// bundled copy. The schema is closed, while Pi "keeps unknown fields at load
+/// time, so a mistyped field name changes behavior silently" (docs/mcp.md).
+struct McpFields {
+    root: Vec<String>,
+    stdio: Vec<String>,
+    http: Vec<String>,
+    oauth: Vec<String>,
+    auth: Vec<String>,
+}
+
+static MCP_FIELDS: LazyLock<McpFields> = LazyLock::new(|| {
+    let schema: Value = serde_json::from_str(include_str!("../schemas/vendor/pi-mcp.json"))
+        .expect("bundled Pi MCP schema must be valid JSON");
+    let names = |node: Option<&Value>| -> Vec<String> {
+        node.and_then(|node| node.get("properties"))
+            .and_then(Value::as_object)
+            .map(|properties| properties.keys().cloned().collect())
+            .unwrap_or_default()
+    };
+    // The server entry is `anyOf` a stdio entry (requires `command`), an HTTP
+    // entry (requires `url`) and a project override.
+    let entries = schema
+        .pointer("/properties/mcpServers/patternProperties")
+        .and_then(Value::as_object)
+        .and_then(|patterns| patterns.values().next())
+        .and_then(|entry| entry.get("anyOf"))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let entry = |required: &str| {
+        entries.iter().find(|entry| {
+            entry
+                .get("required")
+                .and_then(Value::as_array)
+                .is_some_and(|fields| fields.iter().any(|field| field.as_str() == Some(required)))
+        })
+    };
+    let http = entry("url");
+    McpFields {
+        root: names(Some(&schema)),
+        stdio: names(entry("command")),
+        http: names(http),
+        oauth: names(schema.pointer("/$defs/McpOAuth")),
+        auth: names(http.and_then(|http| http.pointer("/properties/auth"))),
+    }
+});
+
+/// PI-MCP-007: fields of `object` that the published schema does not list.
+/// An empty `known` list means the bundled schema changed shape; nothing is
+/// reported then.
+fn unknown_fields(
+    cx: &mut JsonCx<'_>,
+    root: &JsonNode,
+    base: &str,
+    object: &serde_json::Map<String, Value>,
+    known: &[String],
+) {
+    if known.is_empty() {
+        return;
+    }
+    for key in object.keys() {
+        if !known.iter().any(|field| field == key) {
+            issue(
+                cx,
+                root,
+                "PI-MCP-007",
+                &format!("{base}/{}", escaped(key)),
+                DiagnosticLevel::Info,
+                t!("rules.pi_mcp_007.message", field = key.as_str()).as_ref(),
+                t!("rules.pi_mcp_007.suggestion").as_ref(),
+            );
+        }
+    }
+}
+
+/// PI-MCP-006: whether a stdio `command` holds an executable followed by
+/// arguments. Pi passes `command` to the process spawner as one executable,
+/// without a shell ("`command` is one executable and `args` contains its
+/// arguments. It is not a shell command string.", docs/mcp.md), so
+/// `"npx -y foo"` names a program that does not exist.
+///
+/// A space can also belong to a path (`C:\Program Files\nodejs\node.exe`),
+/// so only two shapes are reported: a first word without a path separator,
+/// which is a program name looked up on PATH, and a path whose leading part,
+/// up to some space, is an existing file while the whole string is not.
+fn embedded_arguments(cx: &JsonCx<'_>, command: &str) -> bool {
+    let command = command.trim();
+    let Some((program, _)) = command.split_once(char::is_whitespace) else {
+        return false;
+    };
+    let fs = cx.config.fs();
+    if !program.contains(['/', '\\']) {
+        // A relative path whose first folder has a space (`my tools/server`)
+        // starts the same way; Pi resolves it against the session directory.
+        let config_dir = cx.path.parent();
+        let project_dir = config_dir.and_then(Path::parent);
+        let root_dir = cx.config.root_dir().map(|root| root.as_path());
+        return ![root_dir, project_dir, config_dir]
+            .into_iter()
+            .flatten()
+            .any(|dir| fs.exists(&dir.join(command)));
+    }
+    // Pi expands a leading `~/` to the home directory.
+    let expand = |value: &str| match value.strip_prefix("~/") {
+        Some(rest) => native::home_dir().map(|home| home.join(rest)),
+        None => Some(std::path::PathBuf::from(value)),
+    };
+    let existing = |value: &str, file: bool| {
+        expand(value).is_some_and(|path| {
+            path.is_absolute()
+                && if file {
+                    fs.is_file(&path)
+                } else {
+                    fs.exists(&path)
+                }
+        })
+    };
+    !existing(command, false)
+        && command
+            .match_indices(char::is_whitespace)
+            .any(|(index, _)| existing(&command[..index], true))
+}
+
 fn mcp(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value, project: bool) {
+    if let Some(document) = value.as_object() {
+        unknown_fields(cx, root, "", document, &MCP_FIELDS.root);
+    }
     if value
         .get("autoEnableCodemode")
         .is_some_and(|v| !v.is_boolean())
@@ -346,6 +475,12 @@ fn mcp(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value, project: bool) {
             .and_then(Value::as_str)
             .filter(|_| kind.is_none() || kind == Some("stdio"));
         if let Some(endpoint) = remote {
+            unknown_fields(cx, root, &base, object, &MCP_FIELDS.http);
+            for (field, known) in [("oauth", &MCP_FIELDS.oauth), ("auth", &MCP_FIELDS.auth)] {
+                if let Some(nested) = object.get(field).and_then(Value::as_object) {
+                    unknown_fields(cx, root, &format!("{base}/{field}"), nested, known);
+                }
+            }
             if !url::Url::parse(endpoint).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
             {
                 issue(
@@ -408,7 +543,19 @@ fn mcp(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value, project: bool) {
             if let Some(oauth) = object.get("oauth") {
                 oauth_config(cx, root, &format!("{base}/oauth"), oauth);
             }
-        } else if local.is_some() {
+        } else if let Some(command) = local {
+            unknown_fields(cx, root, &base, object, &MCP_FIELDS.stdio);
+            if embedded_arguments(cx, command) {
+                issue(
+                    cx,
+                    root,
+                    "PI-MCP-006",
+                    &format!("{base}/command"),
+                    DiagnosticLevel::Error,
+                    t!("rules.pi_mcp_006.message").as_ref(),
+                    t!("rules.pi_mcp_006.suggestion").as_ref(),
+                );
+            }
             for key in ["args", "env", "cwd"] {
                 if let Some(entry) = object.get(key) {
                     let valid = match key {

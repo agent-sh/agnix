@@ -202,6 +202,9 @@ pub enum FileType {
     /// Kiro ignore files (.kiroignore in the workspace root or a subdirectory,
     /// ~/.kiro/settings/kiroignore)
     KiroIgnore,
+    /// Kiro reviewer rules (REVIEW_RULES.yaml; Kiro reads it at the
+    /// repository root)
+    KiroReviewRules,
     /// File in a Kiro configuration location that no Kiro engine loads, such
     /// as .kiro/agents/reviewer.JSON or .kiro/settings/permissions.yml
     KiroNotLoaded,
@@ -319,6 +322,7 @@ impl fmt::Display for FileType {
             FileType::KiroPermissions => "KiroPermissions",
             FileType::KiroWorkflow => "KiroWorkflow",
             FileType::KiroIgnore => "KiroIgnore",
+            FileType::KiroReviewRules => "KiroReviewRules",
             FileType::KiroNotLoaded => "KiroNotLoaded",
             FileType::GeminiAgent => "GeminiAgent",
             FileType::GenericMarkdown => "GenericMarkdown",
@@ -406,6 +410,7 @@ mod tests {
             (FileType::KiroPermissions, "KiroPermissions"),
             (FileType::KiroWorkflow, "KiroWorkflow"),
             (FileType::KiroIgnore, "KiroIgnore"),
+            (FileType::KiroReviewRules, "KiroReviewRules"),
             (FileType::KiroNotLoaded, "KiroNotLoaded"),
             (FileType::GeminiAgent, "GeminiAgent"),
             (FileType::GenericMarkdown, "GenericMarkdown"),
@@ -490,6 +495,7 @@ mod tests {
             FileType::KiroPermissions,
             FileType::KiroWorkflow,
             FileType::KiroIgnore,
+            FileType::KiroReviewRules,
             FileType::KiroNotLoaded,
             FileType::GeminiAgent,
             FileType::GenericMarkdown,
@@ -588,6 +594,7 @@ mod tests {
             FileType::KiroPermissions,
             FileType::KiroWorkflow,
             FileType::KiroIgnore,
+            FileType::KiroReviewRules,
             FileType::KiroNotLoaded,
             FileType::GeminiAgent,
             FileType::Unknown,

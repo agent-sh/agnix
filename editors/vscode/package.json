@@ -143,6 +143,7 @@
     "workspaceContains:**/{Library/Application Support/Kiro,etc/kiro,ProgramData/Kiro}/managed-settings.json",
     "workspaceContains:**/.kiro/workflows/**/*.{json,yaml,yml}",
     "workspaceContains:**/.kiroignore",
+    "workspaceContains:**/REVIEW_RULES.yaml",
     "workspaceContains:**/POWER.md",
     "workspaceContains:**/{power,powers/*,powers/installed/*}/steering/*.md",
     "workspaceContains:**/dev.kiro/steering/*.md",

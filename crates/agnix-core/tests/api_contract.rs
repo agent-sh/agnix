@@ -340,6 +340,7 @@ fn file_type_enum_covers_all_variants() {
         agnix_core::FileType::KiroPermissions,
         agnix_core::FileType::KiroWorkflow,
         agnix_core::FileType::KiroIgnore,
+        agnix_core::FileType::KiroReviewRules,
         agnix_core::FileType::KiroNotLoaded,
         agnix_core::FileType::GeminiAgent,
         agnix_core::FileType::GenericMarkdown,
@@ -434,6 +435,7 @@ fn file_type_enum_covers_all_variants() {
             agnix_core::FileType::KiroPermissions => {}
             agnix_core::FileType::KiroWorkflow => {}
             agnix_core::FileType::KiroIgnore => {}
+            agnix_core::FileType::KiroReviewRules => {}
             agnix_core::FileType::KiroNotLoaded => {}
             agnix_core::FileType::GeminiAgent => {}
             agnix_core::FileType::GenericMarkdown => {}

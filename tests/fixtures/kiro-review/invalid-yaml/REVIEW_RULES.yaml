@@ -1,0 +1,5 @@
+# KR-RV-002: the flow sequence is never closed.
+custom-rules:
+  - id: no-sql-concat
+    rule: Build SQL with parameters.
+    file-patterns: ['src/**/*.ts'

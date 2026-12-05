@@ -5159,6 +5159,47 @@ Rules for `.kiroignore` (workspace root or any subdirectory; Kiro CLI V3 and IDE
 
 ---
 
+## KIRO REVIEWER RULES
+
+Rules for `REVIEW_RULES.yaml`, the rule file of Kiro reviewer (Preview, Kiro CLI 3.8.1). The free-form guidance file `REVIEW.md` is not covered here.
+
+<a id="kr-rv-002"></a>
+### KR-RV-002 [MEDIUM] Invalid Kiro Review Rules YAML
+**Requirement**: `REVIEW_RULES.yaml` MUST be valid YAML: "An unknown field or invalid YAML fails the review with `UNSUPPORTED_RULE_FIELD` or `INVALID_RULES`." Kiro reviewer (Preview, Kiro CLI 3.8.1) reads the file at the repository root ("Add a `REVIEW.md` file at the root of your repository with guidance in your own words, and a `REVIEW_RULES.yaml` file for specific checks."). The reviewer has no docs page yet; the file format is described in the README of its GitHub Action, read at commit 38343df.
+**Detection**: A YAML syntax error in a `REVIEW_RULES.yaml` that Kiro reads: the file sits in the configured project root, or in a directory with a `.git` entry or a `.kiro` directory, and the project uses Kiro (Kiro is the selected tool, or nothing is selected and a `.kiro` directory sits next to the file or above it). A Kiro CLI pinned below 3.8.1 has no reviewer and is not checked. A document that only some YAML parsers reject (repeated keys, several documents) is neither reported nor checked by the other KR-RV rules. All KR-RV rules use this gate.
+**Fix**: No auto-fix (correct the YAML syntax)
+**Source**: github.com/kirodotdev/kiro-reviewer-action README at 38343df ("Give Kiro repository-specific guidance"), kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli
+
+<a id="kr-rv-003"></a>
+### KR-RV-003 [MEDIUM] Kiro Review Rule Without A Valid ID Or Rule Text
+**Requirement**: Each entry of `custom-rules` MUST have a valid, unique `id` and a `rule`: "Each rule needs an `id` (letters, digits, `-` and `_`, at most 64 characters, unique) and a `rule` (at most 4,000 characters)."
+**Detection**: A custom rule without an `id` or without a `rule` (absent, null or blank, or an entry that is not a mapping), an `id` with a character other than ASCII letters, digits, `-` and `_`, an `id` longer than 64 characters, and an `id` that an earlier rule already uses (ids are compared exactly, so `A` and `a` differ). An `id` that YAML reads as a number or a boolean is not judged: the README does not say how Kiro reads it.
+**Fix**: No auto-fix (give the rule a unique id and a rule text)
+**Source**: github.com/kirodotdev/kiro-reviewer-action README at 38343df ("Give Kiro repository-specific guidance")
+
+<a id="kr-rv-004"></a>
+### KR-RV-004 [MEDIUM] Kiro Review Rules Limit Exceeded
+**Requirement**: `REVIEW_RULES.yaml` MUST stay within the documented limits: "a `rule` (at most 4,000 characters)", "each with up to 20 patterns", and "it is read from the common ancestor, redacted before it is sent, and limited to 128 KB". The action enforces the file size as `rulesAutosdeYamlBytes: 131_072` and counts characters as Unicode code points ("matches the service").
+**Detection**: A `rule` text longer than 4,000 code points, a `file-patterns` list with more than 20 entries, and a file larger than 131,072 bytes. The number of rules is not checked: "a file can have up to 20 rules" can mean the rules file or a changed file.
+**Fix**: No auto-fix (shorten the rule text, merge patterns or split the rule)
+**Source**: github.com/kirodotdev/kiro-reviewer-action README and src/limits.ts at 38343df
+
+<a id="kr-rv-005"></a>
+### KR-RV-005 [LOW] Unknown Kiro Review Rule Field
+**Requirement**: A custom rule SHOULD use only the documented fields `id`, `rule`, `blocking` and `file-patterns`: "An unknown field or invalid YAML fails the review with `UNSUPPORTED_RULE_FIELD` or `INVALID_RULES`."
+**Detection**: Info for any other key of a `custom-rules` entry, such as `file_patterns` or `severity`. The README names these four fields for a rule and does not state that the list is complete, which is why this is an info. Keys of `default-rule`, `file-exclusions` and the top level are not judged: the README shows them only in an example.
+**Fix**: No auto-fix (rename or remove the field)
+**Source**: github.com/kirodotdev/kiro-reviewer-action README at 38343df ("Give Kiro repository-specific guidance")
+
+<a id="kr-rv-006"></a>
+### KR-RV-006 [MEDIUM] Kiro Review Confidence Threshold Out Of Range
+**Requirement**: `default-rule.confidence-threshold` SHOULD be on the confidence scale of the findings: "Findings below this confidence (1-10) are dropped. Default: 8."
+**Detection**: A numeric `confidence-threshold` below 1 or above 10, such as `0.8` (a 0-1 probability) or `80`. A threshold above the scale drops every finding and one below it drops none, if Kiro accepts the value at all. A value that is not a number is not judged.
+**Fix**: No auto-fix (use a number from 1 to 10)
+**Source**: github.com/kirodotdev/kiro-reviewer-action README at 38343df ("Give Kiro repository-specific guidance")
+
+---
+
 ## UNIVERSAL RULES (XML)
 
 <a id="xml-001"></a>
@@ -5551,6 +5592,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Kiro Settings | 13 | 1 | 9 | 3 | 4 |
 | Kiro Workflows | 9 | 7 | 2 | 0 | 0 |
 | Kiro Ignore | 1 | 0 | 1 | 0 | 0 |
+| Kiro Review | 5 | 0 | 4 | 1 | 0 |
 | Kiro Skills | 2 | 0 | 1 | 1 | 1 |
 | Kiro Steering | 16 | 4 | 10 | 2 | 1 |
 | MCP | 30 | 14 | 12 | 4 | 7 |
@@ -5685,6 +5727,22 @@ Detection: Use supported registration modes (`auto`, the v1.5.0 default, `dcr` o
 Applies to: `pi`; qualified configuration reference `>=1.4.0`.
 
 Sources: [reference 1](https://github.com/earendil-works/pi/blob/v1.5.2/packages/coding-agent/docs/configuration.md), [reference 2](https://github.com/earendil-works/pi/blob/v1.5.2/packages/coding-agent/docs/settings.md), [reference 3](https://github.com/earendil-works/pi/tree/v1.5.2/packages/coding-agent/src).
+
+### PI-MCP-006 [HIGH] Pi MCP Command With Embedded Arguments
+
+Detection: A stdio server's `command` must be one executable. Pi passes it to the process spawner without a shell ("`command` is one executable and `args` contains its arguments. It is not a shell command string."), so `"npx -y foo"` names a program that does not exist and the server fails to start. The v1.8.0 notes say such a command "is now quoted as one command and fails, as it already did on Linux; put the arguments in `args`"; before v1.8.0 it still worked on Windows. Reported: a command whose first word has no path separator and is followed by whitespace (a program name looked up on PATH), and a path whose leading part, up to some space, is an existing file while the whole string is not (`/usr/bin/node /srv/server.js`). Not reported: a path with spaces that cannot be told apart from a path plus arguments (`C:\Program Files\nodejs\node.exe`, `/opt/my tools/server`), and a relative path that exists under the project root or next to the file (`my tools/server`). The diagnostic does not quote the command, which can carry credentials.
+
+Applies to: `pi`; qualified configuration reference `>=1.4.0`.
+
+Sources: [mcp.md](https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/mcp.md), [stdio.ts](https://github.com/earendil-works/pi/blob/v1.8.0/packages/mcp/src/transports/stdio.ts), [v1.8.0 release notes](https://github.com/earendil-works/pi/releases/tag/v1.8.0).
+
+### PI-MCP-007 [LOW] Unknown Pi MCP Field
+
+Detection: Info for a field that Pi's published `mcp.json` schema does not list: at the top level, in a stdio or HTTP server entry, and in an HTTP server's `oauth` and `auth` objects. The schema is closed (`additionalProperties: false`) while the runtime is not: "Pi keeps unknown fields at load time, so a mistyped field name changes behavior silently; the schema flags it in the editor." The field names are read from the bundled copy of the v1.8.0 schema, so they follow the schema when it is refreshed. A server with both `url` and `command` is an HTTP server to Pi, which keeps `command` as an unknown field, so the stdio fields are reported there. Project override entries and entries without a transport are left to PI-MCP-002.
+
+Applies to: `pi`; qualified configuration reference `>=1.4.0`.
+
+Sources: [mcp.schema.json](https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/schemas/mcp.schema.json), [mcp.md](https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/mcp.md), [mcp-config-schema.ts](https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/src/core/mcp-config-schema.ts).
 
 ### PI-PKG-001 [HIGH] Invalid Pi Package Resources
 

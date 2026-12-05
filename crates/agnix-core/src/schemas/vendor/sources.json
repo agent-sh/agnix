@@ -21,6 +21,13 @@
     "verified_on": "2026-12-05"
   },
   {
+    "file": "pi-mcp.json",
+    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.8.0/packages/coding-agent/schemas/mcp.schema.json",
+    "source_sha256": "c6f662f5d81c251fcd6d34ded709f6ee723325c5f06df27eb0d41c814966f2e2",
+    "constraint_sha256": "a853e76b1e8aa03d5665e8538c8a7adf22a55bb844d0d9ea521d917dd4eab8d3",
+    "verified_on": "2026-12-05"
+  },
+  {
     "file": "pi-models.json",
     "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.8.0/packages/coding-agent/schemas/models.schema.json",
     "source_sha256": "efc75d98adbcf641219b90dc63940b9e793b6432d13a043302eeb85d5a875032",

@@ -289,6 +289,12 @@ rules:
     use_the_documented_oauth_client_fields: "Use the documented OAuth client fields."
     invalid_pi_mcp_oauth_callback_or_client: "Invalid Pi MCP OAuth callback or client registration settings."
     use_http_loopback_callbacks_matching_callback_ports: "Use HTTP loopback callbacks, matching callback ports, and the documented auto/dcr/cimd client options."
+  pi_mcp_006:
+    message: "Pi MCP command contains arguments. Pi runs command as one executable, so the server fails to start."
+    suggestion: "Keep only the executable in command and move the arguments to the args array."
+  pi_mcp_007:
+    message: "Pi ignores the unknown MCP field '%{field}'."
+    suggestion: "Use a field from Pi's published mcp.json schema. A mistyped field name changes behavior silently."
   pi_mdl_001:
     schema_message: "Configuration field %{field} violates the documented %{keyword} constraint."
     schema_suggestion: "Use the value types and choices in the tool's configuration reference."
@@ -3285,6 +3291,27 @@ rules:
   kr_ign_001:
     message: Negation '%{pattern}' has no effect because its parent directory '%{dir}' is excluded by '%{excluded_by}' (line %{line}); Kiro cannot re-include a file below an excluded directory
     suggestion: Exclude the directory's contents instead of the directory (for example '%{dir}/*' instead of '%{excluded_by}'), then keep the negation
+  kr_rv_002:
+    message: "REVIEW_RULES.yaml is not valid YAML (%{error}); Kiro reviewer fails the review with INVALID_RULES"
+    suggestion: "Fix the YAML syntax so that Kiro reviewer can read the rules"
+  kr_rv_003:
+    missing_id: "Custom rule %{number} has no id; each Kiro reviewer rule needs an id"
+    missing_rule: "Custom rule %{rule} has no rule text; each Kiro reviewer rule needs a rule"
+    id_characters: "Custom rule id '%{id}' may contain only letters, digits, '-' and '_'"
+    id_length: "Custom rule id '%{id}' has %{length} characters; Kiro reviewer accepts at most 64"
+    duplicate_id: "Custom rule id '%{id}' is already used by custom rule %{first}; ids must be unique"
+    suggestion: "Give each custom rule a unique id of letters, digits, '-' and '_' (at most 64 characters) and a rule text"
+  kr_rv_004:
+    rule_length: "Custom rule %{rule} has a rule text of %{length} characters; Kiro reviewer accepts at most 4,000"
+    patterns: "Custom rule %{rule} has %{count} file-patterns; a rule can have up to 20"
+    file_size: "REVIEW_RULES.yaml is %{size} bytes; Kiro reviewer limits the file to 128 KB (131,072 bytes)"
+    suggestion: "Shorten the rule text, merge patterns or split the rule so the file stays within the Kiro reviewer limits"
+  kr_rv_005:
+    message: "Custom rule %{rule} has the field '%{field}', which Kiro reviewer does not document; an unknown field fails the review with UNSUPPORTED_RULE_FIELD"
+    suggestion: "Use the documented custom rule fields: id, rule, blocking and file-patterns"
+  kr_rv_006:
+    message: "confidence-threshold %{value} is outside the 1-10 confidence scale of Kiro reviewer findings"
+    suggestion: "Use a number from 1 to 10; findings below the threshold are dropped, and the default is 8"
   cc_set_001:
     type_error: prUrlTemplate must be a string
     empty: prUrlTemplate is set but empty - Claude Code will render no PR badge

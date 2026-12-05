@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pi.dev/schemas/mcp.schema.json",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "mcpServers": {
+      "type": "object",
+      "patternProperties": {
+        "^[A-Za-z0-9_-]+$": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "stdio"
+                },
+                "command": {
+                  "type": "string"
+                },
+                "args": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "env": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "cwd": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "timeout": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "protocol": {
+                  "anyOf": [
+                    {
+                      "const": "auto"
+                    },
+                    {
+                      "const": "2026-07-28"
+                    }
+                  ]
+                },
+                "exposure": {
+                  "$ref": "#/$defs/McpExposure"
+                },
+                "toolExposure": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/$defs/McpExposure"
+                  }
+                }
+              },
+              "required": [
+                "command"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "anyOf": [
+                    {
+                      "const": "http"
+                    },
+                    {
+                      "const": "streamable-http"
+                    }
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "pattern": "^https?://\\S"
+                },
+                "headers": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "oauth": {
+                  "$ref": "#/$defs/McpOAuth"
+                },
+                "auth": {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "provider"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "timeout": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "protocol": {
+                  "anyOf": [
+                    {
+                      "const": "auto"
+                    },
+                    {
+                      "const": "2026-07-28"
+                    }
+                  ]
+                },
+                "exposure": {
+                  "$ref": "#/$defs/McpExposure"
+                },
+                "toolExposure": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/$defs/McpExposure"
+                  }
+                }
+              },
+              "required": [
+                "url"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "exposure": {
+                  "$ref": "#/$defs/McpExposure"
+                },
+                "toolExposure": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/$defs/McpExposure"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "autoEnableCodemode": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "McpExposure": {
+      "anyOf": [
+        {
+          "const": "codemode"
+        },
+        {
+          "const": "deferred"
+        },
+        {
+          "const": "direct"
+        },
+        {
+          "const": "hidden"
+        },
+        {
+          "const": "codemode-deferred",
+          "deprecated": true
+        }
+      ]
+    },
+    "McpOAuth": {
+      "type": "object",
+      "properties": {
+        "clientId": {
+          "type": "string"
+        },
+        "clientSecret": {
+          "type": "string"
+        },
+        "callbackPort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "callbackUrl": {
+          "type": "string",
+          "pattern": "^http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]+)?(/[^?#]*)?$"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "clientName": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "clientRegistration": {
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "const": "dcr"
+            },
+            {
+              "const": "cimd"
+            }
+          ]
+        },
+        "authServerMetadataUrl": {
+          "type": "string",
+          "pattern": "^(https://\\S|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])([:/]|$))"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

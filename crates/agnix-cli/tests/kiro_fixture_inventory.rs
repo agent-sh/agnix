@@ -592,6 +592,50 @@ fn kiro_fixture_representatives_map_to_expected_file_types() {
 }
 
 #[test]
+fn kiro_review_fixtures_report_exactly_the_expected_findings() {
+    let root = workspace_root();
+    let output = run_agnix_json(&root.join("tests/fixtures/kiro-review"));
+    // Three REVIEW_RULES.yaml files and the steering file that marks each
+    // project as a Kiro project.
+    assert_eq!(output["files_checked"], 6);
+    let mut found: Vec<(String, String, u64)> = output["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|diagnostic| {
+            let file = diagnostic["file"].as_str().unwrap().replace('\\', "/");
+            let start = file.find("kiro-review/").unwrap_or(0) + "kiro-review/".len();
+            (
+                file[start..].to_string(),
+                diagnostic["rule"].as_str().unwrap().to_string(),
+                diagnostic["line"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    found.sort();
+    let expected: Vec<(String, String, u64)> = [
+        ("invalid-yaml/REVIEW_RULES.yaml", "KR-RV-002", 6),
+        // No id, a space in an id, no rule text and a repeated id.
+        ("invalid/REVIEW_RULES.yaml", "KR-RV-003", 7),
+        ("invalid/REVIEW_RULES.yaml", "KR-RV-003", 10),
+        ("invalid/REVIEW_RULES.yaml", "KR-RV-003", 14),
+        ("invalid/REVIEW_RULES.yaml", "KR-RV-003", 18),
+        // 21 file-patterns.
+        ("invalid/REVIEW_RULES.yaml", "KR-RV-004", 30),
+        // file_patterns and severity.
+        ("invalid/REVIEW_RULES.yaml", "KR-RV-005", 24),
+        ("invalid/REVIEW_RULES.yaml", "KR-RV-005", 25),
+        // confidence-threshold: 0.8.
+        ("invalid/REVIEW_RULES.yaml", "KR-RV-006", 3),
+    ]
+    .into_iter()
+    .map(|(file, rule, line)| (file.to_string(), rule.to_string(), line))
+    .collect();
+    // valid/REVIEW_RULES.yaml and the steering files get nothing.
+    assert_eq!(found, expected);
+}
+
+#[test]
 fn kiro_detect_fixtures_report_exactly_the_expected_findings() {
     let root = workspace_root();
     let fixture = root.join("tests/fixtures/kiro-detect");

@@ -1305,7 +1305,7 @@ fn is_in_kiro_steering_dir(path: &Path) -> bool {
 /// the project root). AGENTS.md is shared by many tools, so an unscoped run
 /// does not apply Kiro limits to projects that do not use Kiro.
 // Used once the integrator registers KiroAgentsMdValidator for AGENTS.md files.
-fn project_uses_kiro(path: &Path, config: &LintConfig) -> bool {
+pub(crate) fn project_uses_kiro(path: &Path, config: &LintConfig) -> bool {
     let tools = config.tools();
     if !tools.is_empty() {
         return tools.iter().any(|tool| tool.eq_ignore_ascii_case("kiro"));

@@ -53,6 +53,7 @@ pub mod kiro_mcp;
 pub mod kiro_not_loaded;
 pub mod kiro_permissions;
 pub mod kiro_power;
+pub mod kiro_review_rules;
 pub mod kiro_settings;
 pub mod kiro_steering;
 pub mod kiro_workflow;

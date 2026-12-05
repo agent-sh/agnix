@@ -297,6 +297,12 @@ rules:
     use_the_documented_oauth_client_fields: "请使用文档规定的 OAuth 客户端字段。"
     invalid_pi_mcp_oauth_callback_or_client: "Pi MCP OAuth 回调或客户端注册设置无效。"
     use_http_loopback_callbacks_matching_callback_ports: "请使用 HTTP 回环回调、匹配的回调端口，以及文档规定的 auto/dcr/cimd 客户端选项。"
+  pi_mcp_006:
+    message: "Pi MCP 的 command 中包含参数。Pi 将 command 作为单个可执行文件运行，因此服务器无法启动。"
+    suggestion: "请在 command 中只保留可执行文件，并将参数移到 args 数组中。"
+  pi_mcp_007:
+    message: "Pi 会忽略未知的 MCP 字段 '%{field}'。"
+    suggestion: "请使用 Pi 已发布的 mcp.json 架构中的字段。字段名拼写错误会在没有提示的情况下改变行为。"
   pi_mdl_001:
     schema_message: "配置字段 %{field} 不符合文档规定的 %{keyword} 约束。"
     schema_suggestion: "请使用工具配置参考中规定的值类型和选项。"
@@ -1042,6 +1048,27 @@ rules:
   cc_pl_017:
     message: "插件清单中的未知字段 '%{field}' 会在 Claude Code 加载时被忽略"
     suggestion: "根据插件清单参考检查字段名称"
+  kr_rv_002:
+    message: "REVIEW_RULES.yaml 不是有效的 YAML（%{error}）；Kiro reviewer 会以 INVALID_RULES 使评审失败"
+    suggestion: "请修正 YAML 语法，让 Kiro reviewer 能读取这些规则"
+  kr_rv_003:
+    missing_id: "自定义规则 %{number} 没有 id；每条 Kiro reviewer 规则都需要 id"
+    missing_rule: "自定义规则 %{rule} 没有 rule 文本；每条 Kiro reviewer 规则都需要 rule"
+    id_characters: "自定义规则 id '%{id}' 只能包含字母、数字、'-' 和 '_'"
+    id_length: "自定义规则 id '%{id}' 有 %{length} 个字符；Kiro reviewer 最多接受 64 个"
+    duplicate_id: "自定义规则 id '%{id}' 已被自定义规则 %{first} 使用；id 必须唯一"
+    suggestion: "请为每条自定义规则提供唯一的 id（字母、数字、'-' 和 '_'，最多 64 个字符）和 rule 文本"
+  kr_rv_004:
+    rule_length: "自定义规则 %{rule} 的 rule 文本有 %{length} 个字符；Kiro reviewer 最多接受 4,000 个"
+    patterns: "自定义规则 %{rule} 有 %{count} 个 file-patterns；一条规则最多 20 个"
+    file_size: "REVIEW_RULES.yaml 大小为 %{size} 字节；Kiro reviewer 将该文件限制为 128 KB（131,072 字节）"
+    suggestion: "请缩短规则文本、合并模式或拆分规则，使文件保持在 Kiro reviewer 的限制之内"
+  kr_rv_005:
+    message: "自定义规则 %{rule} 包含 Kiro reviewer 未记载的字段 '%{field}'；未知字段会以 UNSUPPORTED_RULE_FIELD 使评审失败"
+    suggestion: "请使用已记载的自定义规则字段：id、rule、blocking 和 file-patterns"
+  kr_rv_006:
+    message: "confidence-threshold %{value} 超出了 Kiro reviewer 评审结果的 1-10 置信度范围"
+    suggestion: "请使用 1 到 10 之间的数字；低于阈值的结果会被丢弃，默认值为 8"
 
 core:
   error:

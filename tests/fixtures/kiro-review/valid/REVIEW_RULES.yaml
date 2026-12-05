@@ -1,0 +1,18 @@
+# Findings below this confidence (1-10) are dropped.
+default-rule:
+  confidence-threshold: 7
+
+custom-rules:
+  - id: no-sql-concat
+    rule: Build SQL with parameters, never by string concatenation.
+    blocking: true
+    file-patterns: ['src/**/*.ts']
+
+  - id: changelog_entry
+    rule: >-
+      User-visible behavior changes need an entry in CHANGELOG.md, in the
+      same pull request.
+
+file-exclusions:
+  use-defaults: true
+  exclude: ['docs/gen/**']

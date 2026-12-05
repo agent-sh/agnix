@@ -148,6 +148,7 @@ export const AGNIX_FILE_PATTERNS: readonly string[] = [
   '**/{Library/Application Support/Kiro,etc/kiro,ProgramData/Kiro}/managed-settings.json',
   '**/.kiro/workflows/**/*.{json,yaml,yml}',
   '**/.kiroignore',
+  '**/REVIEW_RULES.yaml',
   '**/POWER.md',
   '**/{power,powers/*,powers/installed/*}/steering/*.md',
   '**/dev.kiro/steering/*.md',

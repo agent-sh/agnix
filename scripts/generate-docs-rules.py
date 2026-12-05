@@ -54,6 +54,7 @@ CATEGORY_LABELS: Dict[str, str] = {
     "kiro-settings": "Kiro Settings",
     "kiro-workflows": "Kiro Workflows",
     "kiro-ignore": "Kiro Ignore",
+    "kiro-review": "Kiro Review",
     "amp-skills": "Amp Skills",
     "amp-checks": "Amp Checks",
 }

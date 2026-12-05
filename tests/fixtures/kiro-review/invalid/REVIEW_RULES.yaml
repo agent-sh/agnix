@@ -1,0 +1,51 @@
+# KR-RV-006: the confidence scale is 1-10.
+default-rule:
+  confidence-threshold: 0.8
+
+custom-rules:
+  # KR-RV-003: no id.
+  - rule: Build SQL with parameters, never by string concatenation.
+
+  # KR-RV-003: a space is not allowed in an id.
+  - id: no console log
+    rule: Use the logger in src/log.ts instead of console.log.
+
+  # KR-RV-003: no rule text.
+  - id: changelog-entry
+    blocking: true
+
+  # KR-RV-003: the id is already taken.
+  - id: changelog-entry
+    rule: User-visible behavior changes need an entry in CHANGELOG.md.
+
+  # KR-RV-005: file_patterns and severity are not rule fields.
+  - id: handler-input-validation
+    rule: Every API handler validates its request body.
+    file_patterns: ['src/handlers/**/*.ts']
+    severity: blocking
+
+  # KR-RV-004: more than 20 patterns.
+  - id: service-owners
+    rule: Changes to a service need a matching CODEOWNERS entry.
+    file-patterns:
+      - 'services/svc-01/**'
+      - 'services/svc-02/**'
+      - 'services/svc-03/**'
+      - 'services/svc-04/**'
+      - 'services/svc-05/**'
+      - 'services/svc-06/**'
+      - 'services/svc-07/**'
+      - 'services/svc-08/**'
+      - 'services/svc-09/**'
+      - 'services/svc-10/**'
+      - 'services/svc-11/**'
+      - 'services/svc-12/**'
+      - 'services/svc-13/**'
+      - 'services/svc-14/**'
+      - 'services/svc-15/**'
+      - 'services/svc-16/**'
+      - 'services/svc-17/**'
+      - 'services/svc-18/**'
+      - 'services/svc-19/**'
+      - 'services/svc-20/**'
+      - 'services/svc-21/**'

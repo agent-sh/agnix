@@ -297,6 +297,12 @@ rules:
     use_the_documented_oauth_client_fields: "Usa los campos de cliente OAuth documentados."
     invalid_pi_mcp_oauth_callback_or_client: "Opciones de callback OAuth o registro de cliente MCP de Pi no válidas."
     use_http_loopback_callbacks_matching_callback_ports: "Usa callbacks HTTP de loopback, puertos de callback coincidentes y las opciones de cliente auto/dcr/cimd documentadas."
+  pi_mcp_006:
+    message: "El comando MCP de Pi contiene argumentos. Pi ejecuta command como un único ejecutable, así que el servidor no arranca."
+    suggestion: "Deja solo el ejecutable en command y pasa los argumentos a la lista args."
+  pi_mcp_007:
+    message: "Pi ignora el campo MCP desconocido '%{field}'."
+    suggestion: "Usa un campo del esquema mcp.json publicado por Pi. Un nombre de campo mal escrito cambia el comportamiento sin avisar."
   pi_mdl_001:
     schema_message: "El campo de configuración %{field} incumple la restricción %{keyword} documentada."
     schema_suggestion: "Usa los tipos de valores y las opciones de la referencia de configuración de la herramienta."
@@ -1078,6 +1084,27 @@ rules:
   cc_pl_017:
     message: "Campo desconocido '%{field}' en el manifiesto; Claude Code lo ignora al cargar"
     suggestion: "Comprueba el nombre del campo en la referencia del manifiesto de plugins"
+  kr_rv_002:
+    message: "REVIEW_RULES.yaml no es YAML válido (%{error}); Kiro reviewer hace fallar la revisión con INVALID_RULES"
+    suggestion: "Corrige la sintaxis YAML para que Kiro reviewer pueda leer las reglas"
+  kr_rv_003:
+    missing_id: "La regla personalizada %{number} no tiene id; cada regla de Kiro reviewer necesita un id"
+    missing_rule: "La regla personalizada %{rule} no tiene texto en rule; cada regla de Kiro reviewer necesita un campo rule"
+    id_characters: "El id de regla personalizada '%{id}' solo puede contener letras, dígitos, '-' y '_'"
+    id_length: "El id de regla personalizada '%{id}' tiene %{length} caracteres; Kiro reviewer acepta 64 como máximo"
+    duplicate_id: "El id de regla personalizada '%{id}' ya lo usa la regla personalizada %{first}; los id deben ser únicos"
+    suggestion: "Da a cada regla personalizada un id único de letras, dígitos, '-' y '_' (64 caracteres como máximo) y un texto en rule"
+  kr_rv_004:
+    rule_length: "La regla personalizada %{rule} tiene un texto de %{length} caracteres; Kiro reviewer acepta 4.000 como máximo"
+    patterns: "La regla personalizada %{rule} tiene %{count} entradas en file-patterns; una regla admite hasta 20"
+    file_size: "REVIEW_RULES.yaml ocupa %{size} bytes; Kiro reviewer limita el archivo a 128 KB (131.072 bytes)"
+    suggestion: "Acorta el texto de la regla, combina patrones o divide la regla para que el archivo respete los límites de Kiro reviewer"
+  kr_rv_005:
+    message: "La regla personalizada %{rule} tiene el campo '%{field}', que Kiro reviewer no documenta; un campo desconocido hace fallar la revisión con UNSUPPORTED_RULE_FIELD"
+    suggestion: "Usa los campos documentados de una regla personalizada: id, rule, blocking y file-patterns"
+  kr_rv_006:
+    message: "confidence-threshold %{value} queda fuera de la escala de confianza de 1 a 10 de los hallazgos de Kiro reviewer"
+    suggestion: "Usa un número del 1 al 10; los hallazgos por debajo del umbral se descartan y el valor predeterminado es 8"
 
 core:
   error:

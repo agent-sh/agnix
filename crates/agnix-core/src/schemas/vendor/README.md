@@ -1,6 +1,6 @@
 # Bundled vendor constraints
 
-These six JSON files contain the functional constraints of the published Pi v1.8.0 and Antigravity CLI schemas. Prose annotations were removed. Property names and validation keywords are preserved.
+These seven JSON files contain the functional constraints of the published Pi v1.8.0 and Antigravity CLI schemas. `pi-mcp.json` is not compiled as a validator: PI-MCP-007 reads its property names, because Pi keeps unknown `mcp.json` fields at load time and the published schema is closed only so that editors flag them. Prose annotations were removed. Property names and validation keywords are preserved.
 
 `sources.json` records each primary URL, original response SHA-256, normalized constraint SHA-256 and verification date. No user-supplied schema is fetched or compiled. The `jsonschema` dependency has network and file resolution features disabled.
 

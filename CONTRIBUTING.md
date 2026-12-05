@@ -129,6 +129,7 @@ Rule IDs follow the format `[PREFIX]-[NUMBER]` where the prefix indicates the ru
 | `KR-MCP-` | 15 | KR-MCP-001 through KR-MCP-015 |
 | `KR-PM-` | 12 | KR-PM-001 through KR-PM-012 |
 | `KR-PW-` | 18 | KR-PW-001 through KR-PW-004, KR-PW-006 through KR-PW-019 |
+| `KR-RV-` | 5 | KR-RV-002 through KR-RV-006 |
 | `KR-SET-` | 11 | KR-SET-001 through KR-SET-011 |
 | `KR-SK-` | 2 | KR-SK-001 through KR-SK-002 |
 | `KR-WF-` | 9 | KR-WF-001 through KR-WF-009 |

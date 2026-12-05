@@ -1434,6 +1434,7 @@ mod tests {
             FileType::KiroPowerSteering,
             FileType::KiroNotLoaded,
             FileType::KiroIgnore,
+            FileType::KiroReviewRules,
         ] {
             assert!(
                 completion_candidates(file_type, content, byte).is_empty(),

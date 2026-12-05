@@ -2062,6 +2062,295 @@ fn pi_mcp_schema_id_leaves_other_mcp_files_with_their_own_rules() {
     assert!(found.contains(&"CUR-024".into()), "{found:?}");
 }
 
+/// Rule IDs for a Pi project mcp.json whose "tools" server has this command,
+/// with the given files present.
+fn pi_command_rules(command: &str, files: &[&str]) -> Vec<String> {
+    let fs = std::sync::Arc::new(agnix_core::fs::MockFileSystem::new());
+    for file in files {
+        fs.add_file(file, "");
+    }
+    let mut config = LintConfig::default();
+    config.set_fs(fs);
+    let content = serde_json::json!({"mcpServers": {"tools": {"command": command}}}).to_string();
+    validate_content(
+        Path::new(".pi/mcp.json"),
+        &content,
+        &config,
+        &ValidatorRegistry::with_defaults(),
+    )
+    .into_iter()
+    .map(|diagnostic| diagnostic.rule)
+    .collect()
+}
+
+#[test]
+fn pi_mcp_command_with_embedded_arguments_is_reported() {
+    // docs/mcp.md (v1.8.0): "command is one executable and args contains its
+    // arguments. It is not a shell command string."
+    for command in [
+        "npx -y example-mcp",
+        "node server.js",
+        "uvx  mcp-server-time",
+        "python3\t-m example_mcp",
+        "my-server --stdio",
+        "node.exe C:\\srv\\server.js",
+    ] {
+        let found = pi_command_rules(command, &[]);
+        assert!(found.contains(&"PI-MCP-006".into()), "{command}: {found:?}");
+    }
+    // A path followed by arguments, when the path is an existing file.
+    let found = pi_command_rules(
+        "/usr/local/bin/node /srv/mcp/server.js",
+        &["/usr/local/bin/node", "/srv/mcp/server.js"],
+    );
+    assert!(found.contains(&"PI-MCP-006".into()), "{found:?}");
+}
+
+#[test]
+fn pi_mcp_command_that_pi_can_run_is_not_reported() {
+    for (command, files) in [
+        // One executable, with or without a directory.
+        ("npx", &[][..]),
+        ("./bin/server", &[]),
+        // Outer whitespace is not an argument list.
+        (" npx ", &[]),
+        // A space inside a path: a folder or file name, on this machine or
+        // another one.
+        ("C:\\Program Files\\nodejs\\node.exe", &[]),
+        ("/opt/my tools/bin/server", &[]),
+        ("~/Library/Application Support/example/server", &[]),
+        (
+            "/Applications/My App.app/Contents/MacOS/server",
+            &["/Applications/My App.app/Contents/MacOS/server"],
+        ),
+        // Neither part exists here, so a path with spaces cannot be ruled out.
+        ("/usr/local/bin/node /srv/mcp/server.js", &[]),
+        // A relative path whose first folder has a space, present in the project.
+        ("my tools/server", &["my tools/server"]),
+    ] {
+        let found = pi_command_rules(command, files);
+        assert!(
+            !found.contains(&"PI-MCP-006".into()),
+            "{command}: {found:?}"
+        );
+    }
+    // Arguments in args, and a command on an HTTP entry, which Pi does not run.
+    for content in [
+        r#"{"mcpServers":{"tools":{"type":"stdio","command":"npx","args":["-y","example-mcp@1.0.0"]}}}"#,
+        r#"{"mcpServers":{"tools":{"url":"https://example.com/mcp","command":"npx -y example-mcp"}}}"#,
+    ] {
+        let found = rules(".pi/mcp.json", content);
+        assert!(
+            !found.contains(&"PI-MCP-006".into()),
+            "{content}: {found:?}"
+        );
+    }
+}
+
+/// The field names of each closed object in the bundled Pi mcp.json schema.
+fn pi_mcp_schema_fields() -> std::collections::BTreeMap<&'static str, Vec<String>> {
+    let schema: serde_json::Value =
+        serde_json::from_str(include_str!("../src/schemas/vendor/pi-mcp.json")).unwrap();
+    let names = |node: &serde_json::Value| -> Vec<String> {
+        assert_eq!(node["additionalProperties"], false, "{node}");
+        node["properties"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect()
+    };
+    let entries = schema["properties"]["mcpServers"]["patternProperties"]
+        .as_object()
+        .unwrap()
+        .values()
+        .next()
+        .unwrap()["anyOf"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let entry = |required: &str| {
+        entries
+            .iter()
+            .find(|entry| {
+                entry["required"]
+                    .as_array()
+                    .is_some_and(|fields| fields.iter().any(|field| field == required))
+            })
+            .unwrap()
+    };
+    std::collections::BTreeMap::from([
+        ("root", names(&schema)),
+        ("stdio", names(entry("command"))),
+        ("http", names(entry("url"))),
+        ("oauth", names(&schema["$defs"]["McpOAuth"])),
+        ("auth", names(&entry("url")["properties"]["auth"])),
+    ])
+}
+
+#[test]
+fn pi_mcp_accepts_every_field_of_the_published_schema() {
+    let fields = pi_mcp_schema_fields();
+    // The v1.8.0 schema, so a field dropped from the bundle fails here.
+    let sorted = |names: &[&str]| {
+        let mut names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
+        names.sort();
+        names
+    };
+    let listed = |object: &str| {
+        let mut names = fields[object].clone();
+        names.sort();
+        names
+    };
+    let shared = [
+        "description",
+        "enabled",
+        "exposure",
+        "protocol",
+        "timeout",
+        "toolExposure",
+        "type",
+    ];
+    assert_eq!(
+        listed("root"),
+        sorted(&["$schema", "autoEnableCodemode", "mcpServers"])
+    );
+    assert_eq!(
+        listed("stdio"),
+        sorted(&[&shared[..], &["args", "command", "cwd", "env"][..]].concat())
+    );
+    assert_eq!(
+        listed("http"),
+        sorted(&[&shared[..], &["auth", "headers", "oauth", "url"][..]].concat())
+    );
+    assert_eq!(
+        listed("oauth"),
+        sorted(&[
+            "authServerMetadataUrl",
+            "callbackPort",
+            "callbackUrl",
+            "clientId",
+            "clientName",
+            "clientRegistration",
+            "clientSecret",
+            "scope",
+        ])
+    );
+    assert_eq!(listed("auth"), sorted(&["provider"]));
+
+    // Every listed field at once in each object; the values are placeholders,
+    // so other PI rules may fire, but no field is unknown.
+    let object = |names: &[String], fixed: &[(&str, serde_json::Value)]| {
+        let mut map = serde_json::Map::new();
+        for name in names {
+            map.insert(name.clone(), serde_json::json!("x"));
+        }
+        for (name, value) in fixed {
+            map.insert(name.to_string(), value.clone());
+        }
+        serde_json::Value::Object(map)
+    };
+    let stdio = object(&fields["stdio"], &[("type", serde_json::json!("stdio"))]);
+    let http = object(
+        &fields["http"],
+        &[
+            ("type", serde_json::json!("http")),
+            ("url", serde_json::json!("https://example.com/mcp")),
+            ("oauth", object(&fields["oauth"], &[])),
+            ("auth", object(&fields["auth"], &[])),
+        ],
+    );
+    let document = object(
+        &fields["root"],
+        &[(
+            "mcpServers",
+            serde_json::json!({"files": stdio, "api": http}),
+        )],
+    );
+    let found = rules(".pi/agent/mcp.json", &document.to_string());
+    assert!(
+        !found.contains(&"PI-MCP-007".into()),
+        "{document}: {found:?}"
+    );
+}
+
+#[test]
+fn pi_mcp_unknown_fields_are_reported_as_info() {
+    let unknown = |content: &str| -> Vec<(agnix_core::DiagnosticLevel, usize)> {
+        let mut found: Vec<_> = validate_content(
+            Path::new(".pi/agent/mcp.json"),
+            content,
+            &LintConfig::default(),
+            &ValidatorRegistry::with_defaults(),
+        )
+        .into_iter()
+        .filter(|diagnostic| diagnostic.rule == "PI-MCP-007")
+        .map(|diagnostic| (diagnostic.level, diagnostic.line))
+        .collect();
+        found.sort_by_key(|(_, line)| *line);
+        found
+    };
+    for (content, lines) in [
+        // A mistyped top-level field: Pi loads no server from it.
+        ("{\n\"mcpservers\": {}\n}", vec![2]),
+        // Fields of other clients' formats in a stdio and an HTTP entry.
+        (
+            "{\"mcpServers\": {\"files\": {\"command\": \"server\",\n\"timeoutMs\": 5000,\n\"disabled\": true}}}",
+            vec![2, 3],
+        ),
+        (
+            "{\"mcpServers\": {\"api\": {\"url\": \"https://example.com/mcp\",\n\"header\": {}}}}",
+            vec![2],
+        ),
+        // Pi connects an entry with url and command over HTTP and keeps the
+        // stdio fields as unknown ones.
+        (
+            "{\"mcpServers\": {\"api\": {\"url\": \"https://example.com/mcp\",\n\"command\": \"server\",\n\"args\": []}}}",
+            vec![2, 3],
+        ),
+        // The oauth and auth objects are closed too.
+        (
+            "{\"mcpServers\": {\"api\": {\"url\": \"https://example.com/mcp\", \"oauth\": {\"clientId\": \"id\",\n\"clientID\": \"id\"}}}}",
+            vec![2],
+        ),
+        (
+            "{\"mcpServers\": {\"api\": {\"url\": \"https://example.com/mcp\", \"auth\": {\"provider\": \"anthropic\",\n\"scope\": \"x\"}}}}",
+            vec![2],
+        ),
+    ] {
+        let found = unknown(content);
+        assert_eq!(
+            found,
+            lines
+                .into_iter()
+                .map(|line| (agnix_core::DiagnosticLevel::Info, line))
+                .collect::<Vec<_>>(),
+            "{content}"
+        );
+    }
+    // Known fields only, and entries PI-MCP-002 already reports as a whole.
+    for (path, content) in [
+        (
+            ".pi/agent/mcp.json",
+            r#"{"$schema":"https://pi.dev/schemas/mcp.schema.json","autoEnableCodemode":false,"mcpServers":{"files":{"type":"stdio","command":"server","args":["--stdio"],"env":{"A":"b"},"cwd":"~/work","description":"Files","enabled":true,"timeout":30,"protocol":"auto","exposure":"direct","toolExposure":{"read_*":"hidden"}},"api":{"type":"streamable-http","url":"https://example.com/mcp","headers":{"X-Team":"core"},"oauth":{"clientId":"id","scope":"read"},"enabled":false}}}"#,
+        ),
+        (
+            ".pi/mcp.json",
+            r#"{"mcpServers":{"inherited":{"enabled":false,"retries":3}}}"#,
+        ),
+        (
+            ".pi/agent/mcp.json",
+            r#"{"mcpServers":{"broken":{"type":"sse","endpoint":"https://example.com/sse"}}}"#,
+        ),
+    ] {
+        let found = rules(path, content);
+        assert!(
+            !found.contains(&"PI-MCP-007".into()),
+            "{content}: {found:?}"
+        );
+    }
+}
+
 #[test]
 fn pi_self_update_command_is_agent_directory_only_and_typed() {
     let command = r#"{"selfUpdateCommand":["mise","use","-g","npm:{packageName}@{version}"]}"#;

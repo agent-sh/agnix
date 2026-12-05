@@ -46,6 +46,7 @@ pub(in crate::config) const KNOWN_RULE_PREFIXES: &[&str] = &[
     "KR-SET-",
     "KR-WF-",
     "KR-IGN-",
+    "KR-RV-",
     "KR-SK-",
     "CL-SK-",
     "CP-SK-",

@@ -15739,6 +15739,152 @@
       "bad_example": "secrets/\n!secrets/public.txt"
     },
     {
+      "id": "KR-RV-002",
+      "name": "Invalid Kiro Review Rules YAML",
+      "severity": "MEDIUM",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "custom-rules:\n  - id: no-sql-concat\n    rule: Build SQL with parameters.\n    file-patterns: ['src/**/*.ts']",
+      "bad_example": "custom-rules:\n  - id: no-sql-concat\n    rule: Build SQL with parameters.\n    file-patterns: ['src/**/*.ts'"
+    },
+    {
+      "id": "KR-RV-003",
+      "name": "Kiro Review Rule Without A Valid ID Or Rule Text",
+      "severity": "MEDIUM",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "custom-rules:\n  - id: no-sql-concat\n    rule: Build SQL with parameters.\n    file-patterns: ['src/**/*.ts']",
+      "bad_example": "custom-rules:\n  - id: no sql concat\n    rule: Build SQL with parameters.\n  - id: changelog-entry"
+    },
+    {
+      "id": "KR-RV-004",
+      "name": "Kiro Review Rules Limit Exceeded",
+      "severity": "MEDIUM",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/src/limits.ts",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "custom-rules:\n  - id: no-sql-concat\n    rule: Build SQL with parameters.\n    file-patterns: ['src/**/*.ts']",
+      "bad_example": "custom-rules:\n  - id: service-owners\n    rule: Changes to a service need a CODEOWNERS entry.\n    file-patterns: ['a/**', 'b/**', 'c/**', 'd/**', 'e/**', 'f/**', 'g/**', 'h/**', 'i/**', 'j/**', 'k/**', 'l/**', 'm/**', 'n/**', 'o/**', 'p/**', 'q/**', 'r/**', 's/**', 't/**', 'u/**']"
+    },
+    {
+      "id": "KR-RV-005",
+      "name": "Unknown Kiro Review Rule Field",
+      "severity": "LOW",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "custom-rules:\n  - id: no-sql-concat\n    rule: Build SQL with parameters.\n    file-patterns: ['src/**/*.ts']",
+      "bad_example": "custom-rules:\n  - id: no-sql-concat\n    rule: Build SQL with parameters.\n    file_patterns: ['src/**/*.ts']"
+    },
+    {
+      "id": "KR-RV-006",
+      "name": "Kiro Review Confidence Threshold Out Of Range",
+      "severity": "MEDIUM",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "default-rule:\n  confidence-threshold: 7",
+      "bad_example": "default-rule:\n  confidence-threshold: 0.8"
+    },
+    {
       "id": "MCP-001",
       "name": "Invalid JSON-RPC Version",
       "severity": "HIGH",
@@ -20997,6 +21143,66 @@
       }
     },
     {
+      "id": "PI-MCP-006",
+      "name": "Pi MCP Command With Embedded Arguments",
+      "severity": "HIGH",
+      "category": "pi",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/mcp.md",
+          "https://github.com/earendil-works/pi/blob/v1.8.0/packages/mcp/src/transports/stdio.ts",
+          "https://github.com/earendil-works/pi/releases/tag/v1.8.0"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "pi",
+          "version_range": ">=1.4.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "{\"mcpServers\": {\"tools\": {\"command\": \"npx\", \"args\": [\"-y\", \"example-mcp\"]}}}",
+      "bad_example": "{\"mcpServers\": {\"tools\": {\"command\": \"npx -y example-mcp\"}}}"
+    },
+    {
+      "id": "PI-MCP-007",
+      "name": "Unknown Pi MCP Field",
+      "severity": "LOW",
+      "category": "pi",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/schemas/mcp.schema.json",
+          "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/mcp.md",
+          "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/src/core/mcp-config-schema.ts"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "pi",
+          "version_range": ">=1.4.0"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "{\"mcpServers\": {\"tools\": {\"command\": \"server\", \"timeout\": 30}}}",
+      "bad_example": "{\"mcpServers\": {\"tools\": {\"command\": \"server\", \"timeoutMs\": 30000}}}"
+    },
+    {
       "id": "PI-PKG-001",
       "name": "Invalid Pi Package Resources",
       "severity": "HIGH",
@@ -22579,6 +22785,11 @@
       "prefix": "KR-IGN",
       "count": 1,
       "description": "Kiro ignore file (.kiroignore) rules"
+    },
+    "kiro-review": {
+      "prefix": "KR-RV",
+      "count": 5,
+      "description": "Kiro reviewer rule file (REVIEW_RULES.yaml) rules"
     },
     "claude-settings": {
       "prefix": "CC-SET",

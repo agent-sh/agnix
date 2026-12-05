@@ -848,7 +848,7 @@ pub struct RuleConfig {
     /// Enable Kiro rules other than agent-profile and skill rules
     #[serde(default = "default_true")]
     #[schemars(
-        description = "Enable Kiro rules other than agent-profile and skill rules: steering (KIRO-*), hook files (KR-HK-* except KR-HK-005/006), MCP (KR-MCP-*), powers (KR-PW-*), CLI settings (KR-SET-*), permissions (KR-PM-*), workflows (KR-WF-*) and ignore files (KR-IGN-*)"
+        description = "Enable Kiro rules other than agent-profile and skill rules: steering (KIRO-*), hook files (KR-HK-* except KR-HK-005/006), MCP (KR-MCP-*), powers (KR-PW-*), CLI settings (KR-SET-*), permissions (KR-PM-*), workflows (KR-WF-*), ignore files (KR-IGN-*) and reviewer rule files (KR-RV-*)"
     )]
     pub kiro_steering: bool,
 

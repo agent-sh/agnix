@@ -55,6 +55,16 @@
     "content": "{\"mcpServers\": {\"tools\": {\"url\": \"https://example.com/mcp\", \"oauth\": {\"callbackPort\": 0}}}}"
   },
   {
+    "rule": "PI-MCP-006",
+    "path": ".pi/mcp.json",
+    "content": "{\"mcpServers\": {\"tools\": {\"command\": \"npx -y example-mcp\"}}}"
+  },
+  {
+    "rule": "PI-MCP-007",
+    "path": ".pi/mcp.json",
+    "content": "{\"mcpServers\": {\"tools\": {\"command\": \"server\", \"timeoutMs\": 5000}}}"
+  },
+  {
     "rule": "PI-PKG-001",
     "path": "package.json",
     "content": "{\"pi\": {\"skills\": false}}"

@@ -243,7 +243,7 @@ fn extract_implemented_rule_ids() -> BTreeSet<String> {
         "CC-MP-", "CC-MCP-", "CC-SET-", "AGM-", "MCP-", "COP-", "CUR-", "CLN-", "CDX-", "OC-",
         "GM-", "GM-AG-", "XML-", "REF-", "PE-", "XP-", "VER-", "WS-", "CR-SK-", "CL-SK-", "CP-SK-",
         "CX-SK-", "OC-SK-", "WS-SK-", "KR-SK-", "KR-AG-", "KR-PM-", "KR-HK-", "KR-PW-", "KR-MCP-",
-        "KR-SET-", "KR-WF-", "KR-IGN-", "KIRO-", "AMP-SK-", "AMP-", "RC-SK-",
+        "KR-SET-", "KR-WF-", "KR-IGN-", "KR-RV-", "KIRO-", "AMP-SK-", "AMP-", "RC-SK-",
     ];
 
     fn extract_from_file(
@@ -412,6 +412,7 @@ fn infer_fixture_coverage(rules: &[RuleEntry]) -> HashMap<String, Vec<String>> {
         ),
         ("kiro-workflows", vec!["kiro-detect"]),
         ("kiro-ignore", vec!["kiro-detect"]),
+        ("kiro-review", vec!["kiro-review"]),
         ("amp-skills", vec!["per_client_skills", "amp-skills"]),
         ("amp-checks", vec!["amp-checks", "amp-skills"]),
         ("roo-code-skills", vec!["per_client_skills"]),
@@ -660,6 +661,7 @@ fn test_rules_json_integrity() {
         "kiro-settings",
         "kiro-workflows",
         "kiro-ignore",
+        "kiro-review",
         "kiro-steering",
         "amp-skills",
         "amp-checks",

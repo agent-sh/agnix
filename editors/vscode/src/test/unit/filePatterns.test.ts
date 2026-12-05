@@ -275,6 +275,7 @@ const DETECTED_PATHS: Record<string, string[]> = {
   ],
   KiroWorkflow: ['.kiro/workflows/plan.workflow.json', '.kiro/workflows/plan.workflow.yaml', '/home/me/.kiro/workflows/ship.workflow.yml'],
   KiroIgnore: ['.kiroignore', 'packages/api/.kiroignore', '/home/me/.kiro/settings/kiroignore'],
+  KiroReviewRules: ['REVIEW_RULES.yaml', '/home/me/project/REVIEW_RULES.yaml'],
   PiConfig: ['.pi/settings.json', '/home/me/.pi/agent/models.json', '.pi/agent/keybindings.json', '.pi/agent/themes/dark.json'],
   PiPrompt: ['.pi/prompts/review.md', '.pi/agent/SYSTEM.md', '.pi/APPEND_SYSTEM.md'],
   AntigravityConfig: ['.agents/mcp_config.json', '.agent/rules.json', '/home/me/.gemini/antigravity-cli/settings.json', '/home/me/.gemini/config/hooks.json'],

@@ -50,6 +50,7 @@
 | Kiro Settings | .kiro/settings/cli.json | 13 |
 | Kiro Workflows | .kiro/workflows/*.workflow.{json,yaml,yml} | 9 |
 | Kiro Ignore | .kiroignore, ~/.kiro/settings/kiroignore | 1 |
+| Kiro Review | REVIEW_RULES.yaml (repository root) | 5 |
 | Amp Skills | SKILL.md and mcp.json under .agents/skills/, .claude/skills/, ~/.config/agents/skills/, ~/.config/amp/skills/ | 3 |
 | Amp Checks | .agents/checks/*.md, ~/.config/{agents,amp}/checks/*.md, .amp/settings.json(c), ~/.config/amp/settings.json(c), ampcode/managed-settings.json, files AGENTS.md @-mentions, skill mcp.json | 9 |
 
