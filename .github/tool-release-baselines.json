@@ -282,10 +282,11 @@
         "copilot_hooks",
         "mcp"
       ],
-      "github_repo": "microsoft/vscode-copilot-chat",
-      "last_known_version": "v0.43.0",
+      "github_repo": "microsoft/vscode",
+      "release_tag_regex": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "last_known_version": "1.149.0",
       "tracked": true,
-      "notes": "Tracks the canonical VS Code Copilot Chat extension - the surface where new instruction-file features and schema changes typically land first. Note: the spec docs at https://docs.github.com/en/copilot/customizing-copilot can change independently of extension releases; spec-drift.yml covers that path. The intermediate v0.43.{timestamp} CI tags are not flagged because the GitHub releases API returns the marked-latest stable tag. As of 2026-12-05 the repository is archived (last push 2026-05-20), so this source will not report another release; the entry needs a new source or tracked=false, which is an owner decision.",
+      "notes": "Tracks stable VS Code releases in microsoft/vscode. The Copilot Chat extension, the surface where new instruction-file features and schema changes land first, now lives in that repository (extensions/copilot, version 0.77.0 at tag 1.149.0). The earlier source, microsoft/vscode-copilot-chat, is archived: its README says the project 'has been moved into the main VS Code repository', and its last release is v0.43.0 from 2026-04-07. Because that source stopped in April 2026, the baseline starts at VS Code 1.149.0 (2026-12-02), the latest stable release on 2026-12-05; the releases between v0.43.0 and 1.149.0 were not reviewed one by one. The Copilot customization docs at https://docs.github.com/en/copilot/customizing-copilot are covered separately by the monthly spec-drift check (the github-copilot sentinel hash still matched on 2026-12-05). release_tag_regex keeps the entry on X.Y.Z tags; it skips the copilot/0.4x extension releases (tags v0.44.1, v0.44.2, v0.45.1) that the same repository published in April 2026. The body of a VS Code release is only the URL of its release-notes page (https://code.visualstudio.com/updates/v1_149 for 1.149.0), so the watcher opens the issue with that link and runs no LLM triage on it.",
       "changes_of_interest": {
         "config_surfaces": [
           ".github/copilot-instructions.md",

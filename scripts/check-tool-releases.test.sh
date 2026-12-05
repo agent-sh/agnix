@@ -84,6 +84,53 @@ else
   fail=$((fail + 1))
 fi
 
+# microsoft/vscode: stable VS Code tags are X.Y.Z. The same repository holds
+# the copilot/0.4x extension releases (tags v0.44.1 to v0.45.1), and a
+# suffixed tag must not be read as stable either.
+vscode_releases='[
+  {"tag_name":"1.150.0-insider","draft":false,"prerelease":false},
+  {"tag_name":"v0.45.1","name":"copilot/0.45.1","draft":false,"prerelease":false},
+  {"tag_name":"1.149.0","draft":false,"prerelease":false},
+  {"tag_name":"1.148.0","draft":false,"prerelease":false}
+]'
+copilot_regex=$(jq -r '.tools.copilot.release_tag_regex' "$script_dir/../.github/tool-release-baselines.json")
+selected=$(select_github_release_json "$vscode_releases" "$copilot_regex")
+if [[ $(jq -r '.tag_name' <<<"$selected") == "1.149.0" ]]; then
+  echo "  ok   - copilot tag filter selects the stable VS Code release"
+  pass=$((pass + 1))
+else
+  echo "  FAIL - copilot tag filter selected '$(jq -r '.tag_name' <<<"$selected")'"
+  fail=$((fail + 1))
+fi
+
+# assert_stub <expected: stub|notes> <name> <release body>
+assert_stub() {
+  local expected="$1" name="$2" body="$3" actual
+  if release_body_is_stub "$body"; then
+    actual="stub"
+  else
+    actual="notes"
+  fi
+  if [[ "$actual" == "$expected" ]]; then
+    echo "  ok   - $name (expected $expected)"
+    pass=$((pass + 1))
+  else
+    echo "  FAIL - $name (expected $expected, got $actual)"
+    fail=$((fail + 1))
+  fi
+}
+
+assert_stub stub  "html_url marker body" \
+  "_This source provides a version marker only. See [x](https://example.com) for the full release notes._"
+assert_stub stub  "tags-fallback body" \
+  "_No release notes available - this version was detected via the tags API only._"
+assert_stub stub  "link-only body (VS Code release)" "https://code.visualstudio.com/updates/v1_149"
+assert_stub stub  "link-only body with surrounding whitespace" $'\n  https://code.visualstudio.com/updates/v1_149\r\n'
+assert_stub notes "link followed by notes" $'https://example.com/notes\n- hook event renamed'
+assert_stub notes "two links" $'https://example.com/a\nhttps://example.com/b'
+assert_stub notes "plain release notes" "- new MCP server field transport"
+assert_stub notes "empty body" ""
+
 echo ""
 echo "Summary: pass=$pass fail=$fail"
 [[ "$fail" -eq 0 ]]

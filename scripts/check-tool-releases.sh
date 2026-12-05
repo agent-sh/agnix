@@ -73,6 +73,22 @@ select_github_release_json() {
   ' <<<"$releases_json"
 }
 
+# release_body_is_stub "<release body>"
+# Exit 0 -> nothing to classify: one of the marker-only fallback bodies (the
+#           html_url branch and the tags-fallback branch), or a body that is
+#           only a link. microsoft/vscode releases carry just the URL of the
+#           release-notes page; a triage of that finds nothing relevant and
+#           would suppress the issue. Caller skips LLM triage and opens the
+#           issue with the body as it is.
+# Exit 1 -> the body has release notes to triage.
+release_body_is_stub() {
+  local body="$1"
+  local link_only='^[[:space:]]*https?://[^[:space:]]+[[:space:]]*$'
+  [[ "$body" == *"This source provides a version marker only"* ]] && return 0
+  [[ "$body" == *"No release notes available"* ]] && return 0
+  [[ "$body" =~ $link_only ]]
+}
+
 # When sourced with CHECK_TOOL_RELEASES_LIB_ONLY set (the test harness), expose
 # the helper functions above without running the live poll below.
 if [[ -n "${CHECK_TOOL_RELEASES_LIB_ONLY:-}" ]]; then
@@ -338,12 +354,10 @@ sys.stdout.write(m.group(1).strip() if m else "")
   agnix_triage=""
   interests_json=$(jq -c --arg id "$tool_id" '.tools[$id].changes_of_interest // empty' "$BASELINES_FILE")
   if [[ -n "$interests_json" ]]; then
-    # Skip triage on stub-shaped bodies (the fallback shapes in the
-    # html_url branch and the tags-fallback branch both produce
-    # marker-only text that LLM has nothing to filter).
+    # Skip triage on stub-shaped bodies: the marker-only fallbacks and a
+    # link-only body give the LLM nothing to filter (see release_body_is_stub).
     is_stub_body=false
-    if [[ "$release_body" == *"This source provides a version marker only"* ]] \
-       || [[ "$release_body" == *"No release notes available"* ]]; then
+    if release_body_is_stub "$release_body"; then
       is_stub_body=true
     fi
 

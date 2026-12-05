@@ -199,6 +199,54 @@ class ToolSupportPolicy(unittest.TestCase):
             self.assertEqual(versions['cursor'], '3.29.9')
             self.assertEqual(versions['kimi-code'], '@moonshot-ai/kimi-code@2.5.2')
 
+    def test_release_poll_reads_copilot_from_stable_vscode_releases(self):
+        # microsoft/vscode-copilot-chat is archived, so Copilot is polled
+        # through microsoft/vscode. The tag regex must skip the copilot/0.4x
+        # extension releases of April 2026 and suffixed tags. A VS Code release
+        # body is only the URL of the release-notes page: LLM triage must not
+        # run on it, because a triage with nothing relevant suppresses the issue.
+        copilot = dict(self.baselines['tools']['copilot'], last_known_version='1.148.0')
+        self.assertEqual(copilot['github_repo'], 'microsoft/vscode')
+        self.assertIn('changes_of_interest', copilot)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = dict(self.baselines, tools={'copilot': copilot})
+            (root / 'baseline.json').write_text(json.dumps(baseline))
+            (root / 'bin').mkdir()
+            (root / 'bin/gh').write_text(
+                '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALL_LOG"\n'
+                'case "$*" in\n'
+                '"api repos/microsoft/vscode/releases?per_page=100") '
+                'printf \'[{"tag_name":"1.150.0-insider","prerelease":false,"body":"insiders"},'
+                '{"tag_name":"v0.45.1","name":"copilot/0.45.1","prerelease":false,"body":"extension"},'
+                '{"tag_name":"1.149.0","prerelease":false,'
+                '"body":"https://code.visualstudio.com/updates/v1_149"},'
+                '{"tag_name":"1.148.0","prerelease":false,'
+                '"body":"https://code.visualstudio.com/updates/v1_148"}]\' ;;\n'
+                '*) exit 99 ;;\nesac\n')
+            (root / 'bin/node').write_text('#!/bin/sh\nprintf "node %s\\n" "$*" >> "$CALL_LOG"\n')
+            (root / 'bin/curl').write_text('#!/bin/sh\nexit 99\n')
+            for program in (root / 'bin').iterdir():
+                program.chmod(0o755)
+            env = dict(os.environ)
+            env.update(BASH_ENV='', PATH=str(root / 'bin') + os.pathsep + env['PATH'],
+                       BASELINES_FILE=str(root / 'baseline.json'), UPDATE_BASELINES='true',
+                       TOOL_FILTER='copilot', CALL_LOG=str(root / 'calls'),
+                       GLM_API_KEY='unused-by-this-test',
+                       GITHUB_STEP_SUMMARY=str(root / 'summary'))
+            result = subprocess.run(['bash', str(ROOT / 'scripts/check-tool-releases.sh')],
+                                    cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('[NEW] 1.149.0 (was 1.148.0)', result.stdout)
+            self.assertIn('ok=0 new=1 skipped=0 errors=0', result.stdout)
+            self.assertEqual((root / 'calls').read_text().splitlines(),
+                             ['api repos/microsoft/vscode/releases?per_page=100'],
+                             'no LLM triage on a link-only release body')
+            summary = (root / 'summary').read_text()
+            versions = {entry['id']: entry['version']
+                        for entry in json.loads(summary.split('```json\n')[1].split('```')[0])}
+            self.assertEqual(versions, {'copilot': '1.149.0'})
+
 
 if __name__ == '__main__':
     unittest.main()
