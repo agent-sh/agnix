@@ -1,6 +1,6 @@
 # agnix Knowledge Base - Master Index
 
-> 764 validation rules across 46 categories, sourced from 75+ references
+> 786 validation rules across 48 categories, sourced from 75+ references
 
 
 ---
@@ -9,7 +9,7 @@
 
 | What You Need | Start Here |
 |---------------|------------|
-| **Implement validator** | [VALIDATION-RULES.md](./VALIDATION-RULES.md) - 764 rules with detection logic |
+| **Implement validator** | [VALIDATION-RULES.md](./VALIDATION-RULES.md) - 786 rules with detection logic |
 
 | **Understand a standard** | [standards/](#standards) - HARD-RULES files |
 | **Learn best practices** | [standards/](#standards) - OPINIONS files |
@@ -28,7 +28,7 @@
 knowledge-base/
 ├── INDEX.md                        # This file
 ├── README.md                       # Detailed navigation guide
-├── VALIDATION-RULES.md             # Master validation reference (764 rules)
+├── VALIDATION-RULES.md             # Master validation reference (786 rules)
 
 ├── PATTERNS-CATALOG.md             # 70 production-tested patterns
 ├── RESEARCH-TRACKING.md            # Tool inventory and monitoring process
@@ -81,16 +81,16 @@ knowledge-base/
 | **AGENTS.md** | 5 | - | - | 6 rules |
 | **Cursor** | 2 | - | - | 9 rules |
 | **agentsys** | 12 | - | - | 70 patterns |
-| **Total** | **75+** | **117KB** | **160KB** | **764 rules** |
+| **Total** | **75+** | **117KB** | **160KB** | **786 rules** |
 
 
 ### Validation Rules by Category
 
 | Category | Rules | HIGH | MEDIUM | LOW | Auto-Fix |
 |----------|-------|------|--------|-----|----------|
-| Pi | 17 | 14 | 3 | 0 | 0 |
+| Pi | 19 | 15 | 3 | 1 | 0 |
 | Antigravity CLI | 18 | 12 | 6 | 0 | 0 |
-| Grok Code | 20 | 10 | 9 | 1 | 0 |
+| Grok Code | 25 | 14 | 10 | 1 | 0 |
 | Agent Skills | 22 | 11 | 6 | 5 | 7 |
 | AGENTS.md | 6 | 0 | 1 | 5 | 1 |
 | Amp Checks | 9 | 4 | 4 | 1 | 3 |
@@ -99,15 +99,15 @@ knowledge-base/
 | Claude Hooks | 32 | 19 | 10 | 3 | 11 |
 | Claude Memory | 15 | 4 | 6 | 5 | 1 |
 | Claude Output Styles | 6 | 2 | 3 | 1 | 2 |
-| Claude Plugins | 23 | 11 | 11 | 1 | 3 |
+| Claude Plugins | 25 | 11 | 12 | 2 | 3 |
 | Claude Marketplaces | 5 | 4 | 0 | 1 | 0 |
 | Claude Code Review | 4 | 0 | 4 | 0 | 0 |
 | Claude MCP | 5 | 2 | 2 | 1 | 1 |
-| Claude Settings | 35 | 2 | 32 | 1 | 12 |
+| Claude Settings | 36 | 2 | 33 | 1 | 12 |
 | Claude Skills | 29 | 10 | 9 | 10 | 7 |
 | Cline | 14 | 6 | 7 | 1 | 2 |
 | Cline Skills | 2 | 0 | 2 | 0 | 1 |
-| Codex CLI | 85 | 31 | 38 | 16 | 8 |
+| Codex CLI | 86 | 32 | 38 | 16 | 8 |
 | Codex Skills | 4 | 0 | 2 | 2 | 1 |
 | GitHub Copilot | 33 | 13 | 13 | 7 | 7 |
 | Copilot Skills | 2 | 0 | 2 | 0 | 1 |
@@ -128,7 +128,7 @@ knowledge-base/
 | Kiro Skills | 2 | 0 | 1 | 1 | 1 |
 | Kiro Steering | 16 | 4 | 10 | 2 | 1 |
 | MCP | 30 | 14 | 12 | 4 | 7 |
-| OpenCode | 67 | 25 | 30 | 12 | 10 |
+| OpenCode | 68 | 25 | 31 | 12 | 10 |
 | OpenCode Skills | 1 | 0 | 1 | 0 | 1 |
 | Prompt Eng | 4 | 0 | 3 | 1 | 1 |
 | References | 3 | 2 | 0 | 1 | 1 |
@@ -136,7 +136,7 @@ knowledge-base/
 | Windsurf | 16 | 4 | 7 | 5 | 0 |
 | Windsurf Skills | 1 | 0 | 1 | 0 | 1 |
 | XML | 3 | 0 | 3 | 0 | 3 |
-| **TOTAL** | **764** | **291** | **334** | **139** | **125** |
+| **TOTAL** | **786** | **298** | **346** | **142** | **125** |
 
 
 ---
@@ -174,7 +174,7 @@ knowledge-base/
 
 ### For Implementation
 
-**Start here**: [VALIDATION-RULES.md](./VALIDATION-RULES.md) - 764 rules with rule IDs (AS-001, CC-HK-001, etc.)
+**Start here**: [VALIDATION-RULES.md](./VALIDATION-RULES.md) - 786 rules with rule IDs (AS-001, CC-HK-001, etc.)
 
 - Detection pseudocode
 - Auto-fix implementations
@@ -300,7 +300,7 @@ Total Size:           650KB
 Standards Covered:     5 (Agent Skills, MCP, Claude Code, Multi-Platform, Prompt Eng)
 Sources Consulted:    75+ (specs, docs, research papers, repos)
 Research Agents:       5 (10+ sources each)
-Validation Rules:     764 rules
+Validation Rules:     786 rules
 Auto-Fixable Rules:   124 rules
 
 Test Fixtures:        116 files

@@ -1,8 +1,8 @@
 {
   "description": "Machine-readable source of truth for all validation rules. When adding a new rule, add it here AND in VALIDATION-RULES.md. CI parity tests enforce sync.",
   "version": "1.1.0",
-  "total_rules": 764,
-  "last_updated": "2026-12-04",
+  "total_rules": 786,
+  "last_updated": "2026-12-05",
   "schema": {
     "evidence": {
       "source_type": "spec|vendor_docs|vendor_code|paper|community",
@@ -22839,7 +22839,7 @@
     },
     "claude-plugins": {
       "prefix": "CC-PL",
-      "count": 23,
+      "count": 25,
       "description": "Claude Code Plugins rules"
     },
     "claude-marketplaces": {
@@ -22879,7 +22879,7 @@
     },
     "opencode": {
       "prefix": "OC",
-      "count": 67,
+      "count": 68,
       "description": "OpenCode configuration rules"
     },
     "gemini-cli": {
@@ -22889,7 +22889,7 @@
     },
     "codex": {
       "prefix": "CDX",
-      "count": 85,
+      "count": 86,
       "description": "Codex CLI configuration validation"
     },
     "xml": {
@@ -23019,7 +23019,7 @@
     },
     "claude-settings": {
       "prefix": "CC-SET",
-      "count": 35,
+      "count": 36,
       "description": "Claude Code settings (.claude/settings.json) rules"
     },
     "gemini-agents": {
@@ -23029,7 +23029,7 @@
     },
     "pi": {
       "prefix": "PI",
-      "count": 17,
+      "count": 19,
       "description": "Pi native configuration validation"
     },
     "antigravity": {
@@ -23039,7 +23039,7 @@
     },
     "grok": {
       "prefix": "GRK",
-      "count": 20,
+      "count": 25,
       "description": "Grok Build native configuration validation"
     }
   },

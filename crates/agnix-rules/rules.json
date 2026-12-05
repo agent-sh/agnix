@@ -1,8 +1,8 @@
 {
   "description": "Machine-readable source of truth for all validation rules. When adding a new rule, add it here AND in VALIDATION-RULES.md. CI parity tests enforce sync.",
   "version": "1.1.0",
-  "total_rules": 764,
-  "last_updated": "2026-12-04",
+  "total_rules": 786,
+  "last_updated": "2026-12-05",
   "schema": {
     "evidence": {
       "source_type": "spec|vendor_docs|vendor_code|paper|community",
@@ -5641,6 +5641,33 @@
       "bad_example": "{\"claudeMdExcludes\": [\"packages/web/CLAUDE.md\"], \"autoMemoryDirectory\": \"memory\"}"
     },
     {
+      "id": "CC-SET-041",
+      "name": "allowedAdminConsoleOrgUUIDs Ignored Beside forceLoginOrgUUID",
+      "severity": "MEDIUM",
+      "category": "claude-settings",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/settings-reference"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "managed-settings.json:\n{\"allowedAdminConsoleOrgUUIDs\": [\"0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34\"]}",
+      "bad_example": "managed-settings.json:\n{\"forceLoginOrgUUID\": \"0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34\", \"allowedAdminConsoleOrgUUIDs\": [\"0189c4f2-7d3a-7b1e-9c5d-2f6a8b0e1d34\"]}"
+    },
+    {
       "id": "CDX-000",
       "name": "TOML Parse Error",
       "severity": "HIGH",
@@ -7665,6 +7692,37 @@
       },
       "good_example": "[permissions.project-edit]\nextends = \":workspace\"",
       "bad_example": "[permissions.project-edit]\nextends = \":danger-full-access\""
+    },
+    {
+      "id": "CDX-CFG-036",
+      "name": "Invalid MCP Header Helper Environment Grant",
+      "severity": "HIGH",
+      "category": "codex",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/config/src/mcp_header_helper.rs",
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/config/src/mcp_header_helper_tests.rs",
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/config/src/state.rs",
+          "https://learn.chatgpt.com/docs/config-schema.json"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "codex",
+          "version_range": ">=0.174.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "# ~/.codex/config.toml\n[mcp_servers.gateway]\nurl = \"https://example.com/mcp\"\nhttp_headers_helper = \"/usr/local/bin/mcp-headers\"\nhttp_headers_helper_env_vars = [\"CORP_TOKEN_HOME\"]",
+      "bad_example": "# ~/.codex/config.toml\n[mcp_servers.gateway]\nurl = \"https://example.com/mcp\"\nhttp_headers_helper = \"./mcp-headers\"\nhttp_headers_helper_env_vars = [\"CORP_TOKEN_HOME\"]"
     },
     {
       "id": "CDX-REQ-000",
@@ -15708,6 +15766,180 @@
       "bad_example": "secrets/\n!secrets/public.txt"
     },
     {
+      "id": "KR-RV-001",
+      "name": "REVIEW.md Over the Kiro Reviewer Limit",
+      "severity": "HIGH",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/main/README.md",
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/v0.0.2/src/limits.ts"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "kiro"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "REVIEW.md (2,000 bytes):\n# Review guidance\n\n- All database access goes through `src/db/`.",
+      "bad_example": "REVIEW.md (140,000 bytes)"
+    },
+    {
+      "id": "KR-RV-002",
+      "name": "Invalid Kiro Review Rules YAML",
+      "severity": "MEDIUM",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "custom-rules:\n  - id: no-sql-concat\n    rule: Build SQL with parameters.\n    file-patterns: ['src/**/*.ts']",
+      "bad_example": "custom-rules:\n  - id: no-sql-concat\n    rule: Build SQL with parameters.\n    file-patterns: ['src/**/*.ts'"
+    },
+    {
+      "id": "KR-RV-003",
+      "name": "Kiro Review Rule Without A Valid ID Or Rule Text",
+      "severity": "MEDIUM",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "custom-rules:\n  - id: no-sql-concat\n    rule: Build SQL with parameters.\n    file-patterns: ['src/**/*.ts']",
+      "bad_example": "custom-rules:\n  - id: no sql concat\n    rule: Build SQL with parameters.\n  - id: changelog-entry"
+    },
+    {
+      "id": "KR-RV-004",
+      "name": "Kiro Review Rules Limit Exceeded",
+      "severity": "MEDIUM",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/src/limits.ts",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "custom-rules:\n  - id: no-sql-concat\n    rule: Build SQL with parameters.\n    file-patterns: ['src/**/*.ts']",
+      "bad_example": "custom-rules:\n  - id: service-owners\n    rule: Changes to a service need a CODEOWNERS entry.\n    file-patterns: ['a/**', 'b/**', 'c/**', 'd/**', 'e/**', 'f/**', 'g/**', 'h/**', 'i/**', 'j/**', 'k/**', 'l/**', 'm/**', 'n/**', 'o/**', 'p/**', 'q/**', 'r/**', 's/**', 't/**', 'u/**']"
+    },
+    {
+      "id": "KR-RV-005",
+      "name": "Unknown Kiro Review Rule Field",
+      "severity": "LOW",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "custom-rules:\n  - id: no-sql-concat\n    rule: Build SQL with parameters.\n    file-patterns: ['src/**/*.ts']",
+      "bad_example": "custom-rules:\n  - id: no-sql-concat\n    rule: Build SQL with parameters.\n    file_patterns: ['src/**/*.ts']"
+    },
+    {
+      "id": "KR-RV-006",
+      "name": "Kiro Review Confidence Threshold Out Of Range",
+      "severity": "MEDIUM",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "default-rule:\n  confidence-threshold: 7",
+      "bad_example": "default-rule:\n  confidence-threshold: 0.8"
+    },
+    {
       "id": "MCP-001",
       "name": "Invalid JSON-RPC Version",
       "severity": "HIGH",
@@ -19854,6 +20086,36 @@
       "bad_example": "CLAUDE.md only, in a project with .opencode/ and [tool_versions] opencode = \"2.3.0\""
     },
     {
+      "id": "OC-AGM-004",
+      "name": "Instruction File Over 512 KiB Skipped by OpenCode",
+      "severity": "MEDIUM",
+      "category": "opencode",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/anomalyco/opencode/blob/v2.4.4/packages/core/src/session/instructions.ts",
+          "https://github.com/anomalyco/opencode/blob/v2.4.4/packages/core/src/config/plugin/instruction.ts",
+          "https://github.com/anomalyco/opencode/blob/v2.4.3/packages/core/src/config/plugin/instruction.ts"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "opencode",
+          "version_range": ">=2.4.4"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": false,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "AGENTS.md of 40 KiB, with long reference material in nested AGENTS.md files or separate instructions entries",
+      "bad_example": "AGENTS.md of 600 KiB in a project with .opencode/"
+    },
+    {
       "id": "OC-SK-002",
       "name": "Duplicate OpenCode Skill ID",
       "severity": "LOW",
@@ -20107,6 +20369,64 @@
       "bad_example": "{\n  \"userConfig\": {\n    \"api_token\": { \"type\": \"string\", \"title\": \"API token\", \"description\": \"Token\", \"secret\": true }\n  }\n}"
     },
     {
+      "id": "CC-PL-024",
+      "name": "Plugin Ships a Top-Level bin Folder",
+      "severity": "LOW",
+      "category": "claude-plugins",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/plugins/manifest-reference",
+          "https://code.claude.com/docs/en/plugins/components",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.336"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "my-plugin/\n  .claude-plugin/plugin.json\n  scripts/lint.sh",
+      "bad_example": "my-plugin/\n  .claude-plugin/plugin.json\n  bin/lint"
+    },
+    {
+      "id": "CC-PL-025",
+      "name": "Plugin Hook Reaches Above the Plugin Root",
+      "severity": "MEDIUM",
+      "category": "claude-plugins",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/plugins/loading",
+          "https://code.claude.com/docs/en/plugins/troubleshooting",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.335"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "{\n  \"hooks\": {\n    \"PostToolUse\": [\n      { \"matcher\": \"Edit\", \"hooks\": [{ \"type\": \"command\", \"command\": \"\\\"${CLAUDE_PLUGIN_ROOT}\\\"/scripts/format.sh\" }] }\n    ]\n  }\n}",
+      "bad_example": "{\n  \"hooks\": {\n    \"PostToolUse\": [\n      { \"matcher\": \"Edit\", \"hooks\": [{ \"type\": \"command\", \"command\": \"\\\"${CLAUDE_PLUGIN_ROOT}\\\"/../shared/format.sh\" }] }\n    ]\n  }\n}"
+    },
+    {
       "id": "CC-MP-001",
       "name": "Marketplace Parse Error or Missing Required Field",
       "severity": "HIGH",
@@ -20244,6 +20564,114 @@
       },
       "good_example": "{\n  \"name\": \"acme-tools\",\n  \"description\": \"Acme plugins\",\n  \"owner\": { \"name\": \"Acme\" },\n  \"plugins\": [{ \"name\": \"formatter\", \"source\": \"./plugins/formatter\" }]\n}",
       "bad_example": "{\n  \"name\": \"acme-tools\",\n  \"owner\": { \"name\": \"Acme\" },\n  \"plugin\": [],\n  \"plugins\": [{ \"name\": \"formatter\", \"source\": \"./plugins/formatter\" }]\n}"
+    },
+    {
+      "id": "CC-RV-001",
+      "name": "Subdirectory REVIEW.md in a Skipped Directory",
+      "severity": "MEDIUM",
+      "category": "claude-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/code-review-customize"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "services/billing/REVIEW.md",
+      "bad_example": "services/billing/tests/REVIEW.md"
+    },
+    {
+      "id": "CC-RV-002",
+      "name": "REVIEW.md Over a Byte Limit",
+      "severity": "MEDIUM",
+      "category": "claude-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/code-review-customize"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "REVIEW.md (4,000 bytes):\n@review-security.md\n\nreview-security.md (20,000 bytes)",
+      "bad_example": "REVIEW.md (4,000 bytes):\n@review-security.md\n\nreview-security.md (160,000 bytes)"
+    },
+    {
+      "id": "CC-RV-003",
+      "name": "REVIEW.md Include Line Not Applied",
+      "severity": "MEDIUM",
+      "category": "claude-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/code-review-customize"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "# Review instructions\n\n@review-security.md\n@.claude/skills/api-review/SKILL.md",
+      "bad_example": "# Review instructions\n\n@docs/review-rules.md\n@Review-Security.md"
+    },
+    {
+      "id": "CC-RV-004",
+      "name": "Too Many Repository Links in REVIEW.md",
+      "severity": "MEDIUM",
+      "category": "claude-review",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/code-review-customize"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "See the [API guide](docs/api.md) and https://example.com/style for conventions.",
+      "bad_example": "A REVIEW.md with 65 or more links such as [handler](src/handlers/a.ts)"
     },
     {
       "id": "KR-PM-001",
@@ -20934,6 +21362,66 @@
       "fix": {
         "autofix": false
       }
+    },
+    {
+      "id": "PI-MCP-006",
+      "name": "Pi MCP Command With Embedded Arguments",
+      "severity": "HIGH",
+      "category": "pi",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/mcp.md",
+          "https://github.com/earendil-works/pi/blob/v1.8.0/packages/mcp/src/transports/stdio.ts",
+          "https://github.com/earendil-works/pi/releases/tag/v1.8.0"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "pi",
+          "version_range": ">=1.4.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "{\"mcpServers\": {\"tools\": {\"command\": \"npx\", \"args\": [\"-y\", \"example-mcp\"]}}}",
+      "bad_example": "{\"mcpServers\": {\"tools\": {\"command\": \"npx -y example-mcp\"}}}"
+    },
+    {
+      "id": "PI-MCP-007",
+      "name": "Unknown Pi MCP Field",
+      "severity": "LOW",
+      "category": "pi",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/schemas/mcp.schema.json",
+          "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/mcp.md",
+          "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/src/core/mcp-config-schema.ts"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "pi",
+          "version_range": ">=1.4.0"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "{\"mcpServers\": {\"tools\": {\"command\": \"server\", \"timeout\": 30}}}",
+      "bad_example": "{\"mcpServers\": {\"tools\": {\"command\": \"server\", \"timeoutMs\": 30000}}}"
     },
     {
       "id": "PI-PKG-001",
@@ -21951,6 +22439,36 @@
       }
     },
     {
+      "id": "GRK-HK-004",
+      "name": "Ignored Grok Hook failClosed",
+      "severity": "MEDIUM",
+      "category": "grok",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://docs.grok.com/build/features/hooks",
+          "https://grok.com/product/build/changelog",
+          "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-hooks/src/event.rs"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "grok-code",
+          "version_range": ">=1.0.71"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"bin/safety-check.sh\",\"failClosed\":true}]}]}}",
+      "bad_example": "{\"hooks\":{\"PostToolUse\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"bin/lint.sh\",\"failClosed\":true}]}]}}"
+    },
+    {
       "id": "GRK-PL-001",
       "name": "Invalid Grok Plugin Manifest",
       "severity": "HIGH",
@@ -22165,6 +22683,122 @@
       "fix": {
         "autofix": false
       }
+    },
+    {
+      "id": "GRK-WF-001",
+      "name": "Grok Workflow Front-Matter Comment Does Not Load",
+      "severity": "HIGH",
+      "category": "grok",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://docs.grok.com/build/features/workflows",
+          "https://grok.com/product/build/changelog"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "grok-code",
+          "version_range": ">=2.0.5"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * ---\n */\nexport default async function survey() {}\n",
+      "bad_example": "import fs from 'node:fs';\n/**\n * ---\n * name: survey\n * description: Survey a topic\n * ---\n */\nexport default async function survey() {}\n(.grok/workflows/survey.js)"
+    },
+    {
+      "id": "GRK-WF-002",
+      "name": "Grok Workflow Front-Matter Key Refused",
+      "severity": "HIGH",
+      "category": "grok",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://docs.grok.com/build/features/workflows",
+          "https://grok.com/product/build/changelog"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "grok-code",
+          "version_range": ">=2.0.5"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * when_to_use: When a topic needs two readers\n * phase: Explore -- Read the code\n * phase: Report -- Merge the notes\n * ---\n */\nexport default async function survey() {}\n",
+      "bad_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * model: grok-build\n * ---\n */\nexport default async function survey() {}\n"
+    },
+    {
+      "id": "GRK-WF-003",
+      "name": "Invalid Grok Workflow Name or Description",
+      "severity": "HIGH",
+      "category": "grok",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://docs.grok.com/build/features/workflows",
+          "https://grok.com/product/build/changelog"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "grok-code",
+          "version_range": ">=2.0.5"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * ---\n */\nexport default async function survey() {}\n(.grok/workflows/survey.js)",
+      "bad_example": "/**\n * ---\n * name: Survey_Topic\n * ---\n */\nexport default async function survey() {}\n(.grok/workflows/survey.js)"
+    },
+    {
+      "id": "GRK-WF-004",
+      "name": "Repeated Grok Workflow Phase Title",
+      "severity": "HIGH",
+      "category": "grok",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://docs.grok.com/build/features/workflows",
+          "https://grok.com/product/build/changelog"
+        ],
+        "verified_on": "2026-12-05",
+        "applies_to": {
+          "tool": "grok-code",
+          "version_range": ">=2.0.5"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * phase: Explore -- Read the code\n * phase: Report -- Merge the notes\n * ---\n */\nexport default async function survey() {}\n",
+      "bad_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * phase: Explore -- Read the code\n * phase: Explore -- Read the tests\n * ---\n */\nexport default async function survey() {}\n"
     }
   ],
   "categories": {
@@ -22205,13 +22839,18 @@
     },
     "claude-plugins": {
       "prefix": "CC-PL",
-      "count": 23,
+      "count": 25,
       "description": "Claude Code Plugins rules"
     },
     "claude-marketplaces": {
       "prefix": "CC-MP",
       "count": 5,
       "description": "Claude Code plugin marketplace rules"
+    },
+    "claude-review": {
+      "prefix": "CC-RV",
+      "count": 4,
+      "description": "Claude Code Review instructions (REVIEW.md) rules"
     },
     "mcp": {
       "prefix": "MCP",
@@ -22240,7 +22879,7 @@
     },
     "opencode": {
       "prefix": "OC",
-      "count": 67,
+      "count": 68,
       "description": "OpenCode configuration rules"
     },
     "gemini-cli": {
@@ -22250,7 +22889,7 @@
     },
     "codex": {
       "prefix": "CDX",
-      "count": 85,
+      "count": 86,
       "description": "Codex CLI configuration validation"
     },
     "xml": {
@@ -22373,9 +23012,14 @@
       "count": 1,
       "description": "Kiro ignore file (.kiroignore) rules"
     },
+    "kiro-review": {
+      "prefix": "KR-RV",
+      "count": 6,
+      "description": "Kiro Reviewer files (REVIEW.md and REVIEW_RULES.yaml) rules"
+    },
     "claude-settings": {
       "prefix": "CC-SET",
-      "count": 35,
+      "count": 36,
       "description": "Claude Code settings (.claude/settings.json) rules"
     },
     "gemini-agents": {
@@ -22385,7 +23029,7 @@
     },
     "pi": {
       "prefix": "PI",
-      "count": 17,
+      "count": 19,
       "description": "Pi native configuration validation"
     },
     "antigravity": {
@@ -22395,7 +23039,7 @@
     },
     "grok": {
       "prefix": "GRK",
-      "count": 20,
+      "count": 25,
       "description": "Grok Build native configuration validation"
     }
   },

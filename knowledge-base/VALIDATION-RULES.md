@@ -5621,9 +5621,9 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 
 | Category | Total Rules | HIGH | MEDIUM | LOW | Auto-Fixable |
 |----------|-------------|------|--------|-----|--------------|
-| Pi | 17 | 14 | 3 | 0 | 0 |
+| Pi | 19 | 15 | 3 | 1 | 0 |
 | Antigravity CLI | 18 | 12 | 6 | 0 | 0 |
-| Grok Code | 20 | 10 | 9 | 1 | 0 |
+| Grok Code | 25 | 14 | 10 | 1 | 0 |
 | Agent Skills | 22 | 11 | 6 | 5 | 7 |
 | AGENTS.md | 6 | 0 | 1 | 5 | 1 |
 | Amp Checks | 9 | 4 | 4 | 1 | 3 |
@@ -5632,15 +5632,15 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Claude Hooks | 32 | 19 | 10 | 3 | 11 |
 | Claude Memory | 15 | 4 | 6 | 5 | 1 |
 | Claude Output Styles | 6 | 2 | 3 | 1 | 2 |
-| Claude Plugins | 23 | 11 | 11 | 1 | 3 |
+| Claude Plugins | 25 | 11 | 12 | 2 | 3 |
 | Claude Marketplaces | 5 | 4 | 0 | 1 | 0 |
 | Claude Code Review | 4 | 0 | 4 | 0 | 0 |
 | Claude MCP | 5 | 2 | 2 | 1 | 1 |
-| Claude Settings | 35 | 2 | 32 | 1 | 12 |
+| Claude Settings | 36 | 2 | 33 | 1 | 12 |
 | Claude Skills | 29 | 10 | 9 | 10 | 7 |
 | Cline | 14 | 6 | 7 | 1 | 2 |
 | Cline Skills | 2 | 0 | 2 | 0 | 1 |
-| Codex CLI | 85 | 31 | 38 | 16 | 8 |
+| Codex CLI | 86 | 32 | 38 | 16 | 8 |
 | Codex Skills | 4 | 0 | 2 | 2 | 1 |
 | GitHub Copilot | 33 | 13 | 13 | 7 | 7 |
 | Copilot Skills | 2 | 0 | 2 | 0 | 1 |
@@ -5661,7 +5661,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Kiro Skills | 2 | 0 | 1 | 1 | 1 |
 | Kiro Steering | 16 | 4 | 10 | 2 | 1 |
 | MCP | 30 | 14 | 12 | 4 | 7 |
-| OpenCode | 67 | 25 | 30 | 12 | 10 |
+| OpenCode | 68 | 25 | 31 | 12 | 10 |
 | OpenCode Skills | 1 | 0 | 1 | 0 | 1 |
 | Prompt Eng | 4 | 0 | 3 | 1 | 1 |
 | References | 3 | 2 | 0 | 1 | 1 |
@@ -5669,7 +5669,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Windsurf | 16 | 4 | 7 | 5 | 0 |
 | Windsurf Skills | 1 | 0 | 1 | 0 | 1 |
 | XML | 3 | 0 | 3 | 0 | 3 |
-| **TOTAL** | **764** | **291** | **334** | **139** | **125** |
+| **TOTAL** | **786** | **298** | **346** | **142** | **125** |
 
 
 ---
@@ -5697,10 +5697,10 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 
 ---
 
-**Total Coverage**: 764 validation rules across 46 categories
+**Total Coverage**: 786 validation rules across 48 categories
 
 **Knowledge Base**: 11,036 lines, 320KB, 75+ sources
-**Certainty**: 291 HIGH, 334 MEDIUM, 139 LOW
+**Certainty**: 298 HIGH, 346 MEDIUM, 142 LOW
 **Auto-Fixable**: 125 rules (16%)
 
 ## Pi Native Configuration

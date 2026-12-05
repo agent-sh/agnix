@@ -1,26 +1,26 @@
 # agnix Technical Reference
 
-> Linter for agent configs. 757 rules across 46 categories.
+> Linter for agent configs. 786 rules across 48 categories.
 
 
 ## What agnix Validates
 
 | Type | Files | Rules |
 |------|-------|-------|
-| Pi | .pi/settings.json, models.json, mcp.json, keybindings.json, themes, prompts and Pi package resources | 17 |
+| Pi | .pi/settings.json, models.json, mcp.json, keybindings.json, themes, prompts and Pi package resources | 19 |
 | Antigravity CLI | Native settings, .agents/rules, agents, hooks.json, mcp_config.json and plugin manifests | 18 |
-| Grok Code | .grok/config.toml, sandbox profiles, agents, personas, roles, hooks and plugins | 20 |
+| Grok Code | .grok/config.toml, sandbox profiles, agents, personas, roles, hooks, plugins and workflows | 25 |
 | Skills | SKILL.md | 51 |
 | Hooks | settings.json | 32 |
 | Memory (Claude Code) | CLAUDE.md, CLAUDE.local.md, .claude/rules/*.md | 15 |
 | Instructions (Cross-Tool) | AGENTS.md, AGENTS.local.md, AGENTS.override.md | 6 |
 | Agents | agents/*.md | 21 |
-| Plugins | plugin.json | 23 |
+| Plugins | plugin.json | 25 |
 | Claude Marketplaces | .claude-plugin/marketplace.json | 5 |
 | Claude Code Review | REVIEW.md (repository root and subdirectories) | 4 |
 | Claude MCP | .mcp.json (project and plugin), MCP tool listings | 5 |
 | Claude Output Styles | .claude/output-styles/*.md | 6 |
-| Claude Settings | .claude/settings.json | 35 |
+| Claude Settings | .claude/settings.json | 36 |
 | Prompt Engineering | CLAUDE.md, AGENTS.md | 4 |
 | Cross-Platform | AGENTS.md | 11 |
 | MCP | tool definitions | 30 |
@@ -29,10 +29,10 @@
 | GitHub Copilot | .github/copilot-instructions.md, .github/instructions/*.instructions.md, .github/agents/*.agent.md, .github/prompts/*.prompt.md, .github/hooks/hooks.json, .github/workflows/copilot-setup-steps.yml | 33 |
 | Cursor Project Rules | .cursor/rules/*.mdc, .cursorrules, .cursor/hooks.json, .cursor/agents/**/*.md, .cursor/environment.json | 39 |
 | Cline | .clinerules, .clinerules/*.md, .clinerules/*.txt | 14 |
-| OpenCode | opencode.json, opencode.jsonc | 67 |
+| OpenCode | opencode.json, opencode.jsonc | 68 |
 | Gemini Agents | .gemini/agents/*.md, extension agents/*.md | 6 |
 | Gemini CLI | GEMINI.md, GEMINI.local.md, .gemini/settings.json (hooks), gemini-extension.json and extension hooks/hooks.json (extensions), .geminiignore | 29 |
-| Codex CLI | .codex/config.toml/.json/.yaml | 85 |
+| Codex CLI | .codex/config.toml/.json/.yaml | 86 |
 | Version Awareness | .agnix.toml | 1 |
 | Cursor Skills | .cursor/skills/*/SKILL.md | 1 |
 | Cline Skills | .cline/skills/*/SKILL.md | 2 |

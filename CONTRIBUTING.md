@@ -99,13 +99,14 @@ Rule IDs follow the format `[PREFIX]-[NUMBER]` where the prefix indicates the ru
 | `CC-MEM-` | 15 | CC-MEM-001 through CC-MEM-004, CC-MEM-010 through CC-MEM-012, CC-MEM-014 through CC-MEM-021 |
 | `CC-MP-` | 5 | CC-MP-001 through CC-MP-005 |
 | `CC-OS-` | 6 | CC-OS-001 through CC-OS-004, CC-OS-006 through CC-OS-007 |
-| `CC-PL-` | 23 | CC-PL-001 through CC-PL-023 |
-| `CC-SET-` | 35 | CC-SET-001 through CC-SET-013, CC-SET-016 through CC-SET-020, CC-SET-022 through CC-SET-023, CC-SET-025 through CC-SET-031, CC-SET-033 through CC-SET-040 |
+| `CC-PL-` | 25 | CC-PL-001 through CC-PL-025 |
+| `CC-RV-` | 4 | CC-RV-001 through CC-RV-004 |
+| `CC-SET-` | 36 | CC-SET-001 through CC-SET-013, CC-SET-016 through CC-SET-020, CC-SET-022 through CC-SET-023, CC-SET-025 through CC-SET-031, CC-SET-033 through CC-SET-041 |
 | `CC-SK-` | 29 | CC-SK-001 through CC-SK-002, CC-SK-004 through CC-SK-008, CC-SK-010, CC-SK-013 through CC-SK-025, CC-SK-027 through CC-SK-028, CC-SK-030 through CC-SK-035 |
 | `CDX-` | 4 | CDX-000, CDX-004 through CDX-006 |
 | `CDX-AG-` | 8 | CDX-AG-001 through CDX-AG-003, CDX-AG-005 through CDX-AG-006, CDX-AG-008 through CDX-AG-010 |
 | `CDX-APP-` | 3 | CDX-APP-001 through CDX-APP-003 |
-| `CDX-CFG-` | 34 | CDX-CFG-001 through CDX-CFG-012, CDX-CFG-014 through CDX-CFG-035 |
+| `CDX-CFG-` | 35 | CDX-CFG-001 through CDX-CFG-012, CDX-CFG-014 through CDX-CFG-036 |
 | `CDX-DEP-` | 1 | CDX-DEP-001 |
 | `CDX-HK-` | 6 | CDX-HK-000 through CDX-HK-005 |
 | `CDX-PL-` | 19 | CDX-PL-001 through CDX-PL-019 |
@@ -129,14 +130,14 @@ Rule IDs follow the format `[PREFIX]-[NUMBER]` where the prefix indicates the ru
 | `KR-MCP-` | 15 | KR-MCP-001 through KR-MCP-015 |
 | `KR-PM-` | 12 | KR-PM-001 through KR-PM-012 |
 | `KR-PW-` | 18 | KR-PW-001 through KR-PW-004, KR-PW-006 through KR-PW-019 |
-| `KR-RV-` | 5 | KR-RV-002 through KR-RV-006 |
+| `KR-RV-` | 6 | KR-RV-001 through KR-RV-006 |
 | `KR-SET-` | 11 | KR-SET-001 through KR-SET-011 |
 | `KR-SK-` | 2 | KR-SK-001 through KR-SK-002 |
 | `KR-WF-` | 9 | KR-WF-001 through KR-WF-009 |
 | `MCP-` | 30 | MCP-001 through MCP-004, MCP-006 through MCP-024, MCP-027 through MCP-033 |
 | `OC-` | 8 | OC-001 through OC-004, OC-006 through OC-009 |
 | `OC-AG-` | 11 | OC-AG-001 through OC-AG-011 |
-| `OC-AGM-` | 2 | OC-AGM-002 through OC-AGM-003 |
+| `OC-AGM-` | 3 | OC-AGM-002 through OC-AGM-004 |
 | `OC-CFG-` | 20 | OC-CFG-001 through OC-CFG-002, OC-CFG-004 through OC-CFG-015, OC-CFG-017 through OC-CFG-022 |
 | `OC-CMD-` | 3 | OC-CMD-001 through OC-CMD-003 |
 | `OC-DEP-` | 8 | OC-DEP-001 through OC-DEP-003, OC-DEP-005 through OC-DEP-009 |

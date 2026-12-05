@@ -1,6 +1,6 @@
 # Rules Reference
 
-This section contains all `764` validation rules generated from `knowledge-base/rules.json`.
+This section contains all `786` validation rules generated from `knowledge-base/rules.json`.
 `125` rules have automatic fixes.
 
 | Rule | Name | Severity | Category | Auto-Fix |
@@ -199,6 +199,7 @@ This section contains all `764` validation rules generated from `knowledge-base/
 | [CC-SET-038](./generated/cc-set-038.md) | .claudeignore Has No Effect | MEDIUM | Claude Settings | No |
 | [CC-SET-039](./generated/cc-set-039.md) | Secret Files Not Denied | LOW | Claude Settings | No |
 | [CC-SET-040](./generated/cc-set-040.md) | Memory Path Setting Cannot Match | MEDIUM | Claude Settings | No |
+| [CC-SET-041](./generated/cc-set-041.md) | allowedAdminConsoleOrgUUIDs Ignored Beside forceLoginOrgUUID | MEDIUM | Claude Settings | No |
 | [CDX-000](./generated/cdx-000.md) | TOML Parse Error | HIGH | Codex CLI | No |
 | [CDX-004](./generated/cdx-004.md) | Unknown Config Key | MEDIUM | Codex CLI | Yes (safe) |
 | [CDX-005](./generated/cdx-005.md) | Invalid project_doc_max_bytes | HIGH | Codex CLI | No |
@@ -267,6 +268,7 @@ This section contains all `764` validation rules generated from `knowledge-base/
 | [CDX-CFG-033](./generated/cdx-cfg-033.md) | Permission Profile Shadowed by Legacy Sandbox Settings | MEDIUM | Codex CLI | No |
 | [CDX-CFG-034](./generated/cdx-cfg-034.md) | Profile Domain Rules Without Network Proxy | MEDIUM | Codex CLI | No |
 | [CDX-CFG-035](./generated/cdx-cfg-035.md) | Invalid Permission Profile Inheritance | HIGH | Codex CLI | Yes (unsafe) |
+| [CDX-CFG-036](./generated/cdx-cfg-036.md) | Invalid MCP Header Helper Environment Grant | HIGH | Codex CLI | No |
 | [CDX-REQ-000](./generated/cdx-req-000.md) | Codex requirements.toml TOML Parse Error | HIGH | Codex CLI | No |
 | [CDX-REQ-001](./generated/cdx-req-001.md) | Unknown Codex requirements.toml Key | MEDIUM | Codex CLI | No |
 | [CDX-REQ-002](./generated/cdx-req-002.md) | Requirements Rule Without Prompt or Forbidden Decision | HIGH | Codex CLI | No |
@@ -547,6 +549,12 @@ This section contains all `764` validation rules generated from `knowledge-base/
 | [KR-WF-008](./generated/kr-wf-008.md) | Invalid Workflow Watch Configuration | HIGH | Kiro Workflows | No |
 | [KR-WF-009](./generated/kr-wf-009.md) | Workflow Loop Stop File Never Written | MEDIUM | Kiro Workflows | No |
 | [KR-IGN-001](./generated/kr-ign-001.md) | Ineffective Kiro Ignore Negation | MEDIUM | Kiro Ignore | No |
+| [KR-RV-001](./generated/kr-rv-001.md) | REVIEW.md Over the Kiro Reviewer Limit | HIGH | Kiro Reviewer | No |
+| [KR-RV-002](./generated/kr-rv-002.md) | Invalid Kiro Review Rules YAML | MEDIUM | Kiro Reviewer | No |
+| [KR-RV-003](./generated/kr-rv-003.md) | Kiro Review Rule Without A Valid ID Or Rule Text | MEDIUM | Kiro Reviewer | No |
+| [KR-RV-004](./generated/kr-rv-004.md) | Kiro Review Rules Limit Exceeded | MEDIUM | Kiro Reviewer | No |
+| [KR-RV-005](./generated/kr-rv-005.md) | Unknown Kiro Review Rule Field | LOW | Kiro Reviewer | No |
+| [KR-RV-006](./generated/kr-rv-006.md) | Kiro Review Confidence Threshold Out Of Range | MEDIUM | Kiro Reviewer | No |
 | [MCP-001](./generated/mcp-001.md) | Invalid JSON-RPC Version | HIGH | MCP | Yes (safe) |
 | [MCP-002](./generated/mcp-002.md) | Missing Required Tool Field | HIGH | MCP | No |
 | [MCP-003](./generated/mcp-003.md) | Invalid JSON Schema | HIGH | MCP | No |
@@ -687,6 +695,7 @@ This section contains all `764` validation rules generated from `knowledge-base/
 | [OC-DEP-008](./generated/oc-dep-008.md) | Legacy Singular .opencode Subdirectory | LOW | OpenCode | No |
 | [OC-DEP-009](./generated/oc-dep-009.md) | Field Ignored by OpenCode 2 | MEDIUM | OpenCode | No |
 | [OC-AGM-003](./generated/oc-agm-003.md) | CLAUDE.md Ignored by OpenCode 2 Before 2.3.1 | MEDIUM | OpenCode | No |
+| [OC-AGM-004](./generated/oc-agm-004.md) | Instruction File Over 512 KiB Skipped by OpenCode | MEDIUM | OpenCode | No |
 | [OC-SK-002](./generated/oc-sk-002.md) | Duplicate OpenCode Skill ID | LOW | OpenCode | No |
 | [OC-TOOL-001](./generated/oc-tool-001.md) | Custom Tool Shadows Built-in Tool | LOW | OpenCode | No |
 | [CC-PL-017](./generated/cc-pl-017.md) | Unknown Plugin Manifest Field | MEDIUM | Claude Plugins | No |
@@ -696,11 +705,17 @@ This section contains all `764` validation rules generated from `knowledge-base/
 | [CC-PL-021](./generated/cc-pl-021.md) | Plugin Settings Key Dropped | MEDIUM | Claude Plugins | No |
 | [CC-PL-022](./generated/cc-pl-022.md) | Monitor Command References user_config | HIGH | Claude Plugins | No |
 | [CC-PL-023](./generated/cc-pl-023.md) | Invalid Key or Value in Strict Manifest Object | HIGH | Claude Plugins | No |
+| [CC-PL-024](./generated/cc-pl-024.md) | Plugin Ships a Top-Level bin Folder | LOW | Claude Plugins | No |
+| [CC-PL-025](./generated/cc-pl-025.md) | Plugin Hook Reaches Above the Plugin Root | MEDIUM | Claude Plugins | No |
 | [CC-MP-001](./generated/cc-mp-001.md) | Marketplace Parse Error or Missing Required Field | HIGH | Claude Marketplaces | No |
 | [CC-MP-002](./generated/cc-mp-002.md) | Invalid or Reserved Marketplace or Plugin Name | HIGH | Claude Marketplaces | No |
 | [CC-MP-003](./generated/cc-mp-003.md) | Invalid Plugin Source, Duplicate Entry or Unresolved Rename | HIGH | Claude Marketplaces | No |
 | [CC-MP-004](./generated/cc-mp-004.md) | Marketplace Entry Fails to Load | HIGH | Claude Marketplaces | No |
 | [CC-MP-005](./generated/cc-mp-005.md) | Marketplace Field Ignored or Missing Metadata | LOW | Claude Marketplaces | No |
+| [CC-RV-001](./generated/cc-rv-001.md) | Subdirectory REVIEW.md in a Skipped Directory | MEDIUM | Claude Code Review | No |
+| [CC-RV-002](./generated/cc-rv-002.md) | REVIEW.md Over a Byte Limit | MEDIUM | Claude Code Review | No |
+| [CC-RV-003](./generated/cc-rv-003.md) | REVIEW.md Include Line Not Applied | MEDIUM | Claude Code Review | No |
+| [CC-RV-004](./generated/cc-rv-004.md) | Too Many Repository Links in REVIEW.md | MEDIUM | Claude Code Review | No |
 | [KR-PM-001](./generated/kr-pm-001.md) | Invalid Kiro Permissions Document | HIGH | Kiro Permissions | No |
 | [KR-PM-002](./generated/kr-pm-002.md) | Invalid Kiro Permission Capability | HIGH | Kiro Permissions | No |
 | [KR-PM-003](./generated/kr-pm-003.md) | Invalid Kiro Permission Effect | HIGH | Kiro Permissions | No |
@@ -725,6 +740,8 @@ This section contains all `764` validation rules generated from `knowledge-base/
 | [PI-MCP-003](./generated/pi-mcp-003.md) | Invalid Pi Provider Authentication Scope | HIGH | pi | No |
 | [PI-MCP-004](./generated/pi-mcp-004.md) | Colliding Pi MCP Namespaces | HIGH | pi | No |
 | [PI-MCP-005](./generated/pi-mcp-005.md) | Invalid Pi MCP OAuth Configuration | HIGH | pi | No |
+| [PI-MCP-006](./generated/pi-mcp-006.md) | Pi MCP Command With Embedded Arguments | HIGH | pi | No |
+| [PI-MCP-007](./generated/pi-mcp-007.md) | Unknown Pi MCP Field | LOW | pi | No |
 | [PI-PKG-001](./generated/pi-pkg-001.md) | Invalid Pi Package Resources | HIGH | pi | No |
 | [PI-PKG-002](./generated/pi-pkg-002.md) | Bundled Pi Host Dependency | MEDIUM | pi | No |
 | [PI-TH-001](./generated/pi-th-001.md) | Invalid Pi Theme Structure | HIGH | pi | No |
@@ -761,6 +778,7 @@ This section contains all `764` validation rules generated from `knowledge-base/
 | [GRK-HK-001](./generated/grk-hk-001.md) | Invalid Grok Hook Handler | HIGH | grok | No |
 | [GRK-HK-002](./generated/grk-hk-002.md) | Unknown Grok Hook Event | MEDIUM | grok | No |
 | [GRK-HK-003](./generated/grk-hk-003.md) | Invalid Grok Hook Matcher | MEDIUM | grok | No |
+| [GRK-HK-004](./generated/grk-hk-004.md) | Ignored Grok Hook failClosed | MEDIUM | grok | No |
 | [GRK-PL-001](./generated/grk-pl-001.md) | Invalid Grok Plugin Manifest | HIGH | grok | No |
 | [GRK-PL-002](./generated/grk-pl-002.md) | Escaping Grok Plugin Component | MEDIUM | grok | No |
 | [GRK-AG-001](./generated/grk-ag-001.md) | Invalid Grok Agent YAML | HIGH | grok | No |
@@ -769,3 +787,7 @@ This section contains all `764` validation rules generated from `knowledge-base/
 | [GRK-AG-004](./generated/grk-ag-004.md) | Restricted Grok Plugin Agent Field | MEDIUM | grok | No |
 | [GRK-SK-001](./generated/grk-sk-001.md) | Grok Skill Tool Policy Advisory | LOW | grok | No |
 | [GRK-SK-002](./generated/grk-sk-002.md) | Ignored Grok Skill Boolean | MEDIUM | grok | No |
+| [GRK-WF-001](./generated/grk-wf-001.md) | Grok Workflow Front-Matter Comment Does Not Load | HIGH | grok | No |
+| [GRK-WF-002](./generated/grk-wf-002.md) | Grok Workflow Front-Matter Key Refused | HIGH | grok | No |
+| [GRK-WF-003](./generated/grk-wf-003.md) | Invalid Grok Workflow Name or Description | HIGH | grok | No |
+| [GRK-WF-004](./generated/grk-wf-004.md) | Repeated Grok Workflow Phase Title | HIGH | grok | No |
