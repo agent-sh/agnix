@@ -2764,6 +2764,77 @@ fn test_cc_hk_002_agent_on_permission_request_is_invalid() {
     );
 }
 
+#[test]
+fn test_cc_hk_002_mcp_tool_on_setup_is_invalid() {
+    // "Only `type: "command"` hooks run on `Setup`. A `type: "mcp_tool"`
+    // hook on `Setup` is always skipped" (hooks reference, "Setup").
+    let content = r#"{
+        "hooks": {
+            "Setup": [{
+                "matcher": "init",
+                "hooks": [{ "type": "mcp_tool", "server": "db", "tool": "migrate" }]
+            }]
+        }
+    }"#;
+
+    let diagnostics = validate(content);
+    let found: Vec<_> = diagnostics
+        .iter()
+        .filter(|d| d.rule == "CC-HK-002")
+        .collect();
+    assert_eq!(found.len(), 1, "{diagnostics:?}");
+    assert!(found[0].message.contains("mcp_tool"));
+    assert!(found[0].message.contains("Setup"));
+}
+
+#[test]
+fn test_cc_hk_002_mcp_tool_on_other_events_ok() {
+    // SessionStart skips its mcp_tool hooks at launch but runs them "after
+    // `/clear` or a compaction", and the other events support the type.
+    for event in [
+        "SessionStart",
+        "PostToolBatch",
+        "Notification",
+        "SessionEnd",
+    ] {
+        let content = format!(
+            r#"{{
+        "hooks": {{
+            "{event}": [{{
+                "hooks": [{{ "type": "mcp_tool", "server": "db", "tool": "audit" }}]
+            }}]
+        }}
+    }}"#
+        );
+
+        let diagnostics = validate(&content);
+        assert!(
+            diagnostics.iter().all(|d| d.rule != "CC-HK-002"),
+            "mcp_tool on '{event}' should not get CC-HK-002: {diagnostics:?}"
+        );
+    }
+}
+
+#[test]
+fn test_cc_hk_025_notification_auth_storage_failure_ok() {
+    // "`auth_storage_failure` ... Fires in place of `auth_success`" and "The
+    // `auth_storage_failure` type requires v2.1.288 or later."
+    let content = r#"{
+        "hooks": {
+            "Notification": [{
+                "matcher": "auth_success|auth_storage_failure",
+                "hooks": [{ "type": "command", "command": "echo signed-in" }]
+            }]
+        }
+    }"#;
+
+    let diagnostics = validate(content);
+    assert!(
+        diagnostics.iter().all(|d| d.rule != "CC-HK-025"),
+        "{diagnostics:?}"
+    );
+}
+
 // ===== CC-HK-013 Tests: Async on Non-Command Hook =====
 
 #[test]

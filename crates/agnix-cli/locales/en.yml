@@ -882,7 +882,7 @@ rules:
     message: This subagent sets neither tools nor disallowedTools, so it inherits every tool available to subagents
     suggestion: List only the tools it needs in 'tools', or remove the risky ones with 'disallowedTools'
   cc_ag_023:
-    message: 'Subagent name ''%{name}'' is also declared in %{others}; Claude Code loads only one of them, chosen by filesystem read order'
+    message: 'Subagent name ''%{name}'' is also declared in %{others}; Claude Code loads only one of them'
     suggestion: Give each subagent in the .claude/agents tree a unique name
   cc_ag_024:
     disallowed_specifier: disallowedTools entry '%{entry}' removes the whole %{tool} tool from this subagent, not only the matching calls
@@ -953,7 +953,7 @@ rules:
     suggestion: "Add %{file} to .gitignore."
   cc_mem_021:
     tree_message: "CLAUDE.md has a %{lines}-line directory tree; Claude can derive directory layouts from the code, and /doctor proposes cutting them"
-    listing_message: "CLAUDE.md has a %{items}-item file-by-file listing; Claude Code's best practices list file-by-file descriptions of the codebase as content to leave out"
+    listing_message: "CLAUDE.md has a %{items}-item file-by-file listing; Claude Code's best practices say Claude reads the repo itself, so write down only what isn't in it"
     suggestion: "Keep the parts of the layout Claude would get wrong (pitfalls, rationale, conventions that differ from tool defaults) and cut the rest."
   cc_os_003:
     message: "Output style frontmatter has unknown key '%{key}'; Claude Code ignores misspelled fields without an error"

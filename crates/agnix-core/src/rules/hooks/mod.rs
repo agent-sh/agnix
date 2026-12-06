@@ -735,9 +735,9 @@ impl Validator for HooksValidator {
                         Hook::Http { .. } => {
                             // Other HTTP checks run on the raw JSON (CC-HK-005,
                             // CC-HK-011, CC-HK-016, CC-HK-020, CC-HK-024).
-                            // CC-HK-002: "`SessionStart` and `Setup` support
-                            // `command` and `mcp_tool` hooks ... They don't
-                            // support `http`, `prompt`, or `agent` hooks."
+                            // CC-HK-002: "`Setup` supports only `command`
+                            // hooks. `SessionStart` supports only `command`
+                            // and `mcp_tool` hooks".
                             if config.is_rule_enabled("CC-HK-002") {
                                 validate_cc_hk_002_hook_event_type(
                                     event,
@@ -750,12 +750,24 @@ impl Validator for HooksValidator {
                             }
                         }
                         Hook::McpTool { .. } => {
-                            // MCP tool hooks (added Claude Code v2.1.118) are
-                            // validated at the raw JSON level via CC-HK-016
-                            // (string allow-list). Schema details for required
-                            // fields are not yet documented at
-                            // code.claude.com/docs/en/hooks (as of 2026-04-23);
-                            // re-tighten when upstream docs land.
+                            // The type and the required `server` and `tool`
+                            // fields are checked on the raw JSON (CC-HK-016,
+                            // CC-HK-026, CC-HK-027).
+                            // CC-HK-002: "Only `type: "command"` hooks run on
+                            // `Setup`. A `type: "mcp_tool"` hook on `Setup` is
+                            // always skipped". On `SessionStart` the hook is
+                            // skipped at launch but runs after `/clear` or a
+                            // compaction, so it is not reported there.
+                            if config.is_rule_enabled("CC-HK-002") {
+                                validate_cc_hk_002_hook_event_type(
+                                    event,
+                                    "mcp_tool",
+                                    event.as_str() != "Setup",
+                                    &hook_location,
+                                    path,
+                                    &mut diagnostics,
+                                );
+                            }
                         }
                     }
                 }

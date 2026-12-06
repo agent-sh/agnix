@@ -315,10 +315,11 @@ impl Validator for PluginValidator {
         if config.is_rule_enabled("CC-PL-002") && is_in_claude_plugin {
             if let Some(plugin_dir) = plugin_dir {
                 let fs = config.fs();
-                // The full documented set: "All other directories (commands/,
-                // agents/, skills/, workflows/, output-styles/, themes/,
-                // monitors/, hooks/) must be at the plugin root, not inside
-                // `.claude-plugin/`." Four were missing.
+                // "Put every other plugin file at the plugin root, not
+                // inside `.claude-plugin/`. That includes `skills/`,
+                // `commands/`, and `hooks/`." The eight directories are the
+                // default locations in the manifest reference's "Standard
+                // layout" table.
                 let disallowed = [
                     "commands",
                     "agents",
@@ -599,14 +600,15 @@ impl Validator for PluginValidator {
             }
         }
 
-        // CC-PL-010: homepage "Must parse as a URL, or the plugin fails to
-        // load" (manifest reference). Claude Code v2.1.326 changed the
-        // failure: "Changed enabled plugins that were refused for a
-        // malformed plugin.json display field: they now load, with their
-        // hooks and MCP servers", with a note naming the ignored field, so
-        // the practical effect is a broken documentation link. Warning, like
-        // the other display-field rule (CC-PL-009). A URL that parses but
-        // isn't http(s) only gets a note.
+        // CC-PL-010: homepage "Documentation URL. Must parse as a URL"
+        // (manifest reference; the row ended "or the plugin fails to load"
+        // in the 2026-11-19 capture). Claude Code v2.1.326 changed the failure:
+        // "Changed enabled plugins that were refused for a malformed
+        // plugin.json display field: they now load, with their hooks and MCP
+        // servers", with a note naming the ignored field, so the practical
+        // effect is a broken documentation link. Warning, like the other
+        // display-field rule (CC-PL-009). A URL that parses but isn't
+        // http(s) only gets a note.
         if config.is_rule_enabled("CC-PL-010") {
             if let Some(homepage_val) = raw_value.get("homepage") {
                 let (line, col) = locator.value_pos(&[Seg::Key("homepage")]);

@@ -216,6 +216,9 @@ const NOTIFICATION_MATCHERS: &[&str] = &[
     "permission_prompt",
     "idle_prompt",
     "auth_success",
+    // "Fires in place of `auth_success`" when the new credentials can't be
+    // saved; "The `auth_storage_failure` type requires v2.1.288 or later."
+    "auth_storage_failure",
     "elicitation_dialog",
     "elicitation_url_dialog",
     "elicitation_complete",
@@ -225,7 +228,7 @@ const NOTIFICATION_MATCHERS: &[&str] = &[
     "quota_auto_resume_fired",
     "quota_auto_resume_stale",
     "quota_auto_resume_disabled",
-    // Current hooks reference, Notification matcher values (reviewed 2026-10-22).
+    // Hooks reference, Notification matcher values (reviewed 2026-12-06).
     "plugin_notification",
 ];
 const COMPACT_MATCHERS: &[&str] = &["manual", "auto"];
@@ -237,6 +240,10 @@ const CONFIG_CHANGE_MATCHERS: &[&str] = &[
     "skills",
 ];
 const DIRECTORY_ADDED_MATCHERS: &[&str] = &["slash_command", "register_repo_root"];
+// The hooks reference listed `overloaded` until November 2026. It now lists
+// the other eleven values and says "For an HTTP `529` overloaded response,
+// the value is `server_error`", without a version. The old value stays
+// accepted, so a hook written against the earlier page is not reported.
 const STOP_FAILURE_MATCHERS: &[&str] = &[
     "rate_limit",
     "overloaded",
@@ -1565,10 +1572,13 @@ pub(super) fn validate_all_raw_hooks(
                             }
                         }
 
-                        // CC-HK-021: `if` is "Only evaluated on tool events ...
-                        // On other events, a hook with `if` set never runs", and
-                        // it "holds exactly one permission rule. There is no
-                        // `&&`, `||`, or list syntax".
+                        // CC-HK-021: `if` is "Only evaluated on `PreToolUse`,
+                        // `PostToolUse`, `PostToolUseFailure`,
+                        // `PermissionRequest`, `PermissionDenied`, and
+                        // `PreSkillShellCommand`. On other events, a hook with
+                        // `if` set doesn't run", and it "holds exactly one
+                        // permission rule. There is no `&&`, `||`, or list
+                        // syntax".
                         if check_021 {
                             if let Some(if_val) = hook.get("if") {
                                 let if_path = [
@@ -2148,12 +2158,17 @@ mod tests {
             "permission_prompt",
             "idle_prompt",
             "auth_success",
+            "auth_storage_failure",
             "elicitation_dialog",
             "elicitation_url_dialog",
             "elicitation_complete",
             "elicitation_response",
             "agent_needs_input",
             "agent_completed",
+            "quota_auto_resume_fired",
+            "quota_auto_resume_stale",
+            "quota_auto_resume_disabled",
+            "plugin_notification",
         ];
         for matcher in valid_matchers {
             let content = format!(

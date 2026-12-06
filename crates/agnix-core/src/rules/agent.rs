@@ -69,9 +69,9 @@ fn is_valid_model(model: &str) -> bool {
 /// Valid permission modes per CC-AG-004.
 ///
 /// The six documented modes (permission-modes reference, "Available modes")
-/// plus `manual`, which the CLI accepts as an alias for `default` wherever the
-/// value is typed - "The Manual label and the `manual` alias require Claude
-/// Code v2.1.200 or later."
+/// plus `manual`: "The CLI accepts `manual` as an alias for `default` wherever
+/// you type the value", and the sub-agents `permissionMode` row lists "`manual`
+/// as an alias for `default`". Neither page gives a minimum version any more.
 ///
 /// `delegate` was previously listed here but appears in no current reference
 /// (neither sub-agents nor permission-modes) and was added without a cited
@@ -1617,9 +1617,9 @@ fn check_agents_tree(
             .replace('\\', "/")
     };
 
-    // CC-AG-023: "if two files under the same `.claude/agents/` directory,
-    // including its subfolders, declare the same name, Claude Code loads
-    // only one of them, chosen by filesystem read order".
+    // CC-AG-023: "Keep `name` values unique across subfolders. If two files
+    // under the same `.claude/agents/` directory declare the same name,
+    // Claude Code loads only one of them."
     if config.is_rule_enabled("CC-AG-023")
         && let Some(name) = schema
             .name
@@ -2506,8 +2506,8 @@ Agent instructions"#;
         );
     }
 
-    /// The six documented modes plus the `manual` alias for `default`
-    /// (v2.1.200+). `auto` and `manual` were previously rejected.
+    /// The six documented modes plus the `manual` alias for `default`.
+    /// `auto` and `manual` were previously rejected.
     #[test]
     fn test_cc_ag_004_documented_modes_accepted() {
         for mode in [

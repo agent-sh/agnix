@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Baseline hashes for canonical specification content. Human-facing URLs are kept separately from machine-readable content URLs.",
-  "last_updated": "2026-12-05",
+  "last_updated": "2026-12-06",
   "sources": {
     "s-tier": {
       "agent-skills-spec": {
@@ -121,7 +121,7 @@
       "claude-code-memory": {
         "url": "https://code.claude.com/docs/en/memory",
         "content_url": "https://code.claude.com/docs/en/memory.md",
-        "hash": "9fc4baa5ee2057e939cb17b47b7a447ac50052bc038e7de5d26bf607232c1f1e",
+        "hash": "f3990b7507ccc2634d79d9ee2758fd22bc7bbeeeb7c0a1417e01208e616c8d18",
         "rules": [
           "CC-MEM-001",
           "CC-MEM-002",
@@ -135,12 +135,12 @@
           "CC-MEM-021",
           "CC-SET-040"
         ],
-        "last_checked": "2026-11-29"
+        "last_checked": "2026-12-06"
       },
       "claude-code-hooks": {
         "url": "https://code.claude.com/docs/en/hooks",
         "content_url": "https://code.claude.com/docs/en/hooks.md",
-        "hash": "e5351911d424219103511fc1d9e3d655f05a93f280b89ec04cb2241cdc125cd3",
+        "hash": "4fa165622ff7746d05060948583c161fdbf3b9efa4222f39d0d08dbd287fc17c",
         "rules": [
           "CC-HK-001",
           "CC-HK-002",
@@ -162,12 +162,12 @@
           "CC-HK-034",
           "CC-HK-035"
         ],
-        "last_checked": "2026-11-29"
+        "last_checked": "2026-12-06"
       },
       "claude-code-skills": {
         "url": "https://code.claude.com/docs/en/skills",
         "content_url": "https://code.claude.com/docs/en/skills.md",
-        "hash": "3a1af9b700365441b20cb35241682c7ba5d7a0f533344e3a15dbc0d9e5e70f70",
+        "hash": "86935973c25cf6ef3836b1c4a4bb47f17e20f9a76707fa40a05f34829ed55177",
         "rules": [
           "AS-021",
           "CC-SK-001",
@@ -182,12 +182,12 @@
           "CC-SK-027",
           "CC-SK-028"
         ],
-        "last_checked": "2026-11-29"
+        "last_checked": "2026-12-06"
       },
       "claude-code-plugins": {
         "url": "https://code.claude.com/docs/en/plugins-reference",
         "content_url": "https://code.claude.com/docs/en/plugins-reference.md",
-        "hash": "b979dd50907aae38df92284186e98278abb734ec02e56ee8324511974adcb7ff",
+        "hash": "914ddbd3b6a19267591abce2e0c80d633d9b0008e97bb48cf1aa16d7804191ba",
         "rules": [
           "CC-PL-002",
           "CC-PL-003",
@@ -200,12 +200,12 @@
           "CC-PL-022",
           "CC-PL-023"
         ],
-        "last_checked": "2026-11-29"
+        "last_checked": "2026-12-06"
       },
       "claude-code-subagents": {
         "url": "https://code.claude.com/docs/en/sub-agents",
         "content_url": "https://code.claude.com/docs/en/sub-agents.md",
-        "hash": "90d9474f12c197f22fd6cb04fccbf202801b52c85812fb7c0a3bde7dd45bedd3",
+        "hash": "0b531f21b4362f6cde9809ea809bae82d78f2903ff924bdb4f5bc2c8fd59b4f1",
         "rules": [
           "CC-AG-001",
           "CC-AG-002",
@@ -231,7 +231,7 @@
           "CC-MEM-016",
           "CC-MEM-020"
         ],
-        "last_checked": "2026-11-29"
+        "last_checked": "2026-12-06"
       },
       "codex-cli-agents-md": {
         "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",

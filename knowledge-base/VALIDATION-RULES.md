@@ -319,7 +319,7 @@ Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix r
 <a id="cc-sk-008"></a>
 ### CC-SK-008 [HIGH] Unknown Tool Name
 **Requirement**: Tool names MUST match Claude Code tools. **Claude Code skills only** - other clients (Codex/OpenCode/…) have their own tool vocabularies, so this is scoped to the owning client.
-**Known Tools**: the current built-in set (code.claude.com/docs/en/tools-reference, all 54 names in its table as of 2026-12-05) incl. `PowerShell`, `Agent`, `Workflow`, `Artifact`, `ReportFindings`, `SendUserFile`, `SendFeedback`, `EndConversation`, `Cron*`, `Team*`, `EnterWorktree`/`ExitWorktree`, `ScheduleWakeup`, `ListMcpResourcesTool`/`ReadMcpResourceTool`, `WaitForMcpServers`, the Code Mode `REPL` tool, the claude.ai catalog tools (`ListPlugins`, `ListSkills`, `SearchPlugins`, `SearchSkills`, `SuggestPluginInstall`, `SuggestSkills`) and the lowercase `propose_skills`, plus legacy names kept for tolerance
+**Known Tools**: the current built-in set (code.claude.com/docs/en/tools-reference, all 54 names in its table as of 2026-12-06) incl. `PowerShell`, `Agent`, `Workflow`, `Artifact`, `ReportFindings`, `SendUserFile`, `SendFeedback`, `EndConversation`, `Cron*`, `Team*`, `EnterWorktree`/`ExitWorktree`, `ScheduleWakeup`, `ListMcpResourcesTool`/`ReadMcpResourceTool`, `WaitForMcpServers`, the Code Mode `REPL` tool, the claude.ai catalog tools (`ListPlugins`, `ListSkills`, `SearchPlugins`, `SearchSkills`, `SuggestPluginInstall`, `SuggestSkills`) and the lowercase `propose_skills`, plus legacy names kept for tolerance
 **Detection**: skill client is Claude Code AND a tool in `allowed-tools` or `disallowed-tools` is not in the set; MCP tools are accepted in both documented forms - server-only `mcp__<server>` and fully qualified `mcp__<server>__<tool>` (case-sensitive lowercase prefix). The tool segment may glob (`mcp__github__get_*`); the server segment may not, since a rule must name one configured server
 **Fix**: Suggest closest match
 **Source**: code.claude.com/docs/en/tools-reference
@@ -1142,11 +1142,11 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 
 <a id="cc-hk-002"></a>
 ### CC-HK-002 [HIGH] Prompt or Agent Hook on Wrong Event
-**Requirement**: `type: "prompt"` and `type: "agent"` MUST only appear on events supported by that hook type, and `type: "http"` MUST NOT appear on SessionStart or Setup. `PermissionRequest` permits prompt hooks but skips agent hooks.
+**Requirement**: `type: "prompt"` and `type: "agent"` MUST only appear on events supported by that hook type, `type: "http"` MUST NOT appear on SessionStart or Setup, and `type: "mcp_tool"` MUST NOT appear on Setup. `PermissionRequest` permits prompt hooks but skips agent hooks.
 **Prompt-supported**: PreToolUse, PostToolUse, PostToolUseFailure, PostToolBatch, PermissionRequest, PermissionDenied, UserPromptSubmit, UserPromptExpansion, Stop, SubagentStop, TaskCreated, TaskCompleted, TeammateIdle
 **Agent-supported**: PreToolUse, PostToolUse, PostToolUseFailure, PostToolBatch, PermissionDenied, UserPromptSubmit, UserPromptExpansion, Stop, SubagentStop, TaskCreated, TaskCompleted, TeammateIdle
-**Vendor text**: "`SessionStart` and `Setup` support `command` and `mcp_tool` hooks ... They don't support `http`, `prompt`, or `agent` hooks." (hooks, "Prompt-based hooks")
-**Detection**: `hook.type == "prompt" && !PROMPT_EVENTS.contains(event)` OR `hook.type == "agent" && !AGENT_EVENTS.contains(event)` OR `hook.type == "http" && event in [SessionStart, Setup]`
+**Vendor text**: "`Setup` supports only `command` hooks. `SessionStart` supports only `command` and `mcp_tool` hooks" (hooks, "Prompt-based hooks") and "Only `type: "command"` hooks run on `Setup`. A `type: "mcp_tool"` hook on `Setup` is always skipped" (hooks, "Setup")
+**Detection**: `hook.type == "prompt" && !PROMPT_EVENTS.contains(event)` OR `hook.type == "agent" && !AGENT_EVENTS.contains(event)` OR `hook.type == "http" && event in [SessionStart, Setup]` OR `hook.type == "mcp_tool" && event == Setup`. An `mcp_tool` hook on SessionStart is not reported: Claude Code skips it at launch, but "When `SessionStart` fires again later in the session, after `/clear` or a compaction, its `mcp_tool` hooks run."
 **Fix**: Change to `type: "command"` for unsupported events
 **Source**: code.claude.com/docs/en/hooks
 
@@ -1296,9 +1296,9 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 ### CC-HK-025 [MEDIUM] Invalid Matcher Value
 **Requirement**: Matcher values SHOULD name a value the event can match. Lifecycle events have documented value sets, and tool-event matchers are case-sensitive: "Check that the matcher pattern matches the tool name exactly. Matchers are case-sensitive" (hooks-guide, "Hook not firing")
 **Detection**: Check exact matcher tokens against event-specific allowlists. Preserve match-all and JavaScript-regex paths; exact alternatives use the documented separators. StopFailure uses its narrower exact alphabet and pipe separator. Explicit older versions (before v2.1.234, 2026-08-17) retain the removed SessionEnd value `bypass_permissions_disabled`. On tool events, an exact alternative that equals a built-in tool name only when case is ignored (`bash`, `edit`) is reported.
-**Notification values**: permission_prompt, idle_prompt, auth_success, elicitation_dialog, elicitation_url_dialog, elicitation_complete, elicitation_response, agent_needs_input, agent_completed, quota_auto_resume_fired, quota_auto_resume_stale, quota_auto_resume_disabled, plugin_notification
+**Notification values**: permission_prompt, idle_prompt, auth_success, auth_storage_failure ("requires v2.1.288 or later"), elicitation_dialog, elicitation_url_dialog, elicitation_complete, elicitation_response, agent_needs_input, agent_completed, quota_auto_resume_fired, quota_auto_resume_stale, quota_auto_resume_disabled, plugin_notification
 **DirectoryAdded values**: slash_command, register_repo_root; this event supports matcher filtering
-**StopFailure values**: rate_limit, overloaded, authentication_failed, oauth_org_not_allowed, account_on_hold, billing_error, invalid_request, model_not_found, server_error, max_output_tokens, cloud_credential_error, unknown
+**StopFailure values**: rate_limit, authentication_failed, oauth_org_not_allowed, account_on_hold, billing_error, invalid_request, model_not_found, server_error, max_output_tokens, cloud_credential_error, unknown. `overloaded` is accepted as well: the hooks reference listed it until November 2026 and now says "For an HTTP `529` overloaded response, the value is `server_error`", without a version, so a matcher written against the earlier page is not reported
 **Interrupt values**: user, session, system. Neither part comes from the hooks reference, which has no `Interrupt` section yet: the matcher field, `source`, is read from the v2.1.336 and v2.1.337 binaries (`case"SessionStart":case"Interrupt":return e.source`), and the value set is the type of `source` in the type declarations (`'user' | 'session' | 'system'`, `InterruptHookInput` in `mods/types/claude-code.d.ts`)
 **Fix**: Manual
 **Source**: code.claude.com/docs/en/hooks, code.claude.com/docs/en/hooks-guide, github.com/anthropics/claude-code/blob/v2.1.337/mods/types/claude-code.d.ts
@@ -1326,7 +1326,7 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 
 <a id="cc-hk-029"></a>
 ### CC-HK-029 [MEDIUM] Invalid or Ineffective onFailure
-**v2.1.328 refresh**: `onFailure` now also takes effect on `mcp_tool` hooks: "Added `"onFailure": "block"` for `mcp_tool` hooks, as for command and HTTP hooks: a hook whose call fails blocks the action" (v2.1.328 release notes, published 2026-11-19; the hooks reference "MCP tool hook fields" table has not caught up yet). A pinned version below 2.1.328 keeps the no-effect note, now naming the mcp_tool minimum.
+**v2.1.328 refresh**: `onFailure` now also takes effect on `mcp_tool` hooks: "Added `"onFailure": "block"` for `mcp_tool` hooks, as for command and HTTP hooks: a hook whose call fails blocks the action" (v2.1.328 release notes, published 2026-11-19; the hooks reference "MCP tool hook fields" table now has an `onFailure` row). A pinned version below 2.1.328 keeps the no-effect note, now naming the mcp_tool minimum.
 **Requirement**: `onFailure` MUST be `"continue"` or `"block"`, and SHOULD only be set where it has an effect. Vendor text: "`onFailure` | no | Whether the action that triggered the hook goes ahead when the hook fails: `"continue"` or `"block"`" and "The field has no effect on these hooks: ... `Stop`, `SubagentStop`, `TaskCompleted`, and `TeammateIdle` hooks ... Background command hooks: command hooks that set `async` or `asyncRewake`" (hooks, "Command hook fields", "Block the action when a hook fails"). "Requires Claude Code v2.1.295 or later."
 **Detection**:
   - value other than `continue` or `block`: warning at the value
@@ -1407,7 +1407,7 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 
 <a id="cc-ag-004"></a>
 ### CC-AG-004 [HIGH] Invalid Permission Mode
-**Requirement**: permissionMode MUST be one of the six documented modes - `default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions` - or `manual`, which the CLI accepts as an alias for `default` (requires Claude Code v2.1.200 or later). `delegate` is not a documented mode and is rejected.
+**Requirement**: permissionMode MUST be one of the six documented modes - `default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions` - or `manual`: the `permissionMode` row lists "`manual` as an alias for `default`", and the permission-modes page says "The CLI accepts `manual` as an alias for `default` wherever you type the value" (neither page gives a minimum version for the alias any more). `delegate` is not a documented mode and is rejected.
 **Detection**: `!VALID_PERMISSION_MODES.contains(permission_mode)`
 **Fix**: Replace with valid value
 **Source**: code.claude.com/docs/en/sub-agents, code.claude.com/docs/en/permission-modes
@@ -1491,7 +1491,7 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 
 <a id="cc-ag-019"></a>
 ### CC-AG-019 [MEDIUM] Unknown or Ignored Agent Frontmatter Field
-**Requirement**: Agent frontmatter fields SHOULD be fields Claude Code reads, with values it accepts. Vendor text: "Multi-word field names use camelCase, such as `maxTurns` and `disallowedTools`, and must match the table exactly: Claude Code ignores a field it doesn't recognize without reporting an error." and, for `autoCompactWindow`, "set `autoCompactWindow` in its frontmatter to a token count of `100000` or more" and "Write the value as a plain integer such as `200000`, because in frontmatter Claude Code reads `200k` as 200, which is below the minimum. The subagent still loads and compacts as if the field were absent." (sub-agents, "Supported frontmatter fields", "Set the auto-compact window for one subagent")
+**Requirement**: Agent frontmatter fields SHOULD be fields Claude Code reads, with values it accepts. Vendor text: "Multi-word field names use camelCase, such as `maxTurns` and `disallowedTools`, and must match the table exactly: Claude Code ignores a field it doesn't recognize without reporting an error." and, for `autoCompactWindow`, "set `autoCompactWindow` in its frontmatter to a token count of `100000` or more" and "Write the value as a plain integer such as `200000`, because in frontmatter Claude Code reads `200k` as 200, which is below the minimum. The subagent still loads and compacts as if the field were absent." (sub-agents, "Frontmatter reference", "Set the auto-compact window for one subagent")
 **Detection**: keys not in the known agent fields (with a specific hint for a top-level `cacheTtl`, which belongs inside `experimental`), and an `autoCompactWindow` that is not an integer of at least 100000 (no upper bound is documented; a string such as `200k` is reported as ignored, not as a parse error). `experimental.cacheTtl` recognizes `5m` and `1h`; Claude Code ignores other values, so those are accepted; a non-map `experimental` value is a CC-AG-007 parse error.
 **Fix**: Manual - remove or fix typo; write `autoCompactWindow` as a plain integer
 **Source**: code.claude.com/docs/en/sub-agents
@@ -1519,7 +1519,7 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 
 <a id="cc-ag-023"></a>
 ### CC-AG-023 [MEDIUM] Duplicate Subagent Name
-**Requirement**: Subagent names SHOULD be unique in a `.claude/agents/` tree. Vendor text: "Keep `name` values unique across the whole tree: if two files under the same `.claude/agents/` directory, including its subfolders, declare the same name, Claude Code loads only one of them, chosen by filesystem read order rather than a documented precedence." (sub-agents, "Choose the subagent scope")
+**Requirement**: Subagent names SHOULD be unique in a `.claude/agents/` tree. Vendor text: "Keep `name` values unique across subfolders. If two files under the same `.claude/agents/` directory declare the same name, Claude Code loads only one of them." (sub-agents, "Choose the subagent scope")
 **Detection**: another `.md` file in the same tree (with frontmatter on its first line) declares the same top-level `name`; each duplicate is reported and names the others
 **Fix**: Manual - rename all but one
 **Source**: code.claude.com/docs/en/sub-agents
@@ -1642,13 +1642,13 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 <a id="cc-mem-015"></a>
 ### CC-MEM-015 [LOW] Always-Loaded Instructions Exceed Combined Size
 **Requirement**: Instruction files loaded at launch SHOULD stay within a combined size: "You also see a warning when files that are each within that length add up past a combined limit at session start." Claude Code does not document the combined limit (its changelog says the warning threshold scales with the context window); the 400-line threshold is an agnix heuristic.
-**Detection**: For each project directory, sum the lines of CLAUDE.md, `.claude/CLAUDE.md`, CLAUDE.local.md, every `.claude/rules/**/*.md` without `paths` ("Rules without a `paths` field are loaded unconditionally"), and the files they import (four hops, each file once). Report on the directory's first memory file when at least two files total more than 400 lines.
+**Detection**: For each project directory, sum the lines of CLAUDE.md, `.claude/CLAUDE.md`, CLAUDE.local.md, every `.claude/rules/**/*.md` without `paths` ("Rules without `paths` frontmatter are loaded at launch with the same priority as `.claude/CLAUDE.md`."), and the files they import (four hops, each file once). Report on the directory's first memory file when at least two files total more than 400 lines.
 **Fix**: Manual - give part-of-codebase rules a `paths` field, move procedures into skills, trim content Claude can derive from the code
 **Source**: code.claude.com/docs/en/memory ("My CLAUDE.md is too large")
 
 <a id="cc-mem-016"></a>
 ### CC-MEM-016 [MEDIUM] MEMORY.md Exceeds Load Limit
-**Requirement**: A MEMORY.md index MUST fit the load limit: "The first 200 lines of `MEMORY.md`, or the first 25KB, whichever comes first, are loaded at the start of every conversation. Content beyond that threshold is not loaded at session start." Subagent memory loads the same way: "The subagent's system prompt also includes the first 200 lines or 25KB of `MEMORY.md`". The docs do not say whether 25KB is 25,000 or 25,600 bytes; agnix uses 25,600.
+**Requirement**: A MEMORY.md index MUST fit the load limit: "While auto memory is on, the first 200 lines or 25KB of `MEMORY.md`, whichever comes first, load at session start." and "everything past the limit is dropped on the next load". Subagent memory loads the same way: "The subagent's system prompt also includes the first 200 lines or 25KB of `MEMORY.md`". The docs do not say whether 25KB is 25,000 or 25,600 bytes; agnix uses 25,600.
 **Detection**: `MEMORY.md` under `.claude/agent-memory/<agent>/`, `.claude/agent-memory-local/<agent>/` or `.claude/projects/<project>/memory/` with more than 200 lines or 25,600 bytes. Reported at the first line that is not loaded.
 **Fix**: Manual - keep one line per entry, move detail into topic files, merge or drop stale entries
 **Source**: code.claude.com/docs/en/memory, code.claude.com/docs/en/sub-agents
@@ -1683,7 +1683,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cc-mem-021"></a>
 ### CC-MEM-021 [LOW] Directory Tree or File Listing in CLAUDE.md
-**Requirement**: Best practice: leave out content Claude can derive from the code. The best-practices Exclude column lists "File-by-file descriptions of the codebase", and `/doctor` "cuts content Claude can derive from the codebase, such as directory layouts, dependency lists, and architecture overviews". A short layout note is fine ("project layout" is among the facts to keep), so the thresholds (a 20-line tree, a 15-item file listing) are agnix heuristics.
+**Requirement**: Best practice: leave out content Claude can derive from the code. The best-practices page lists "Describe your architecture and file layout in `CLAUDE.md`" among advice that no longer holds ("Claude reads the repo itself. Only write down what isn't in there."), and `/doctor` "cuts content Claude can derive from the codebase, such as directory layouts, dependency lists, and architecture overviews". A short layout note is fine ("project layout" is among the facts to keep), so the thresholds (a 20-line tree, a 15-item file listing) are agnix heuristics.
 **Detection**: In CLAUDE.md, the longest run of directory-tree lines (`├──`, `└──`, `│`, `|-- `) of at least 20 lines, or at least 15 consecutive list items of the form `` - `path/file.ext` - description ``
 **Fix**: Manual - keep pitfalls, rationale and conventions; cut the listing
 **Source**: code.claude.com/docs/en/best-practices, code.claude.com/docs/en/memory
@@ -1745,7 +1745,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cc-pl-002"></a>
 ### CC-PL-002 [HIGH] Components in .claude-plugin/
-**Requirement**: No component directory may be inside `.claude-plugin/`. The documented set is `commands/`, `agents/`, `skills/`, `workflows/`, `output-styles/`, `themes/`, `monitors/`, and `hooks/` - "All other directories ... must be at the plugin root, not inside `.claude-plugin/`".
+**Requirement**: No component directory may be inside `.claude-plugin/`: "Put every other plugin file at the plugin root, not inside `.claude-plugin/`. That includes `skills/`, `commands/`, and `hooks/`." The checked set is the default component directories of the "Standard layout" table: `commands/`, `agents/`, `skills/`, `workflows/`, `output-styles/`, `themes/`, `monitors/`, and `hooks/`.
 **Detection**: Check for each of those eight directories under `.claude-plugin/`
 **Fix**: Move to plugin root
 **Source**: code.claude.com/docs/en/plugins/manifest-reference
@@ -1759,7 +1759,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cc-pl-004"></a>
 ### CC-PL-004 [HIGH] Missing Required/Recommended Plugin Field
-**Requirement**: plugin.json REQUIRES name ("name is the only required key"); flagging a missing description or version is an agnix heuristic Warning (the manifest reference no longer marks description/version as recommended)
+**Requirement**: plugin.json REQUIRES name ("`name` is the only required key."); flagging a missing description or version is an agnix heuristic Warning (the manifest reference no longer marks description/version as recommended)
 **Detection**: Parse JSON, check required fields (error for name, warning for description/version)
 **Fix**: Add missing fields
 **Source**: code.claude.com/docs/en/plugins/manifest-reference
@@ -1801,7 +1801,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cc-pl-010"></a>
 ### CC-PL-010 [MEDIUM] Invalid Homepage URL
-**Requirement**: If `homepage` is present, it MUST parse as a URL. Vendor text: "Documentation URL. Must parse as a URL, or the plugin fails to load" (plugins manifest reference, "Fields"). Claude Code v2.1.326 changed the failure: "Changed enabled plugins that were refused for a malformed `plugin.json` display field: they now load, with their hooks and MCP servers", with a note naming the ignored field; the manifest reference table still carries the older sentence. The practical effect on current CLI is a broken documentation link, so the rule is a warning (matching CC-PL-009's display-field class), not a load failure.
+**Requirement**: If `homepage` is present, it MUST parse as a URL. Vendor text: "Documentation URL. Must parse as a URL" (plugins manifest reference, "Fields"; the row ended "or the plugin fails to load" in the 2026-11-19 capture and no longer does). Claude Code v2.1.326 changed the failure: "Changed enabled plugins that were refused for a malformed `plugin.json` display field: they now load, with their hooks and MCP servers", with a note naming the ignored field. The practical effect on current CLI is a broken documentation link, so the rule is a warning (matching CC-PL-009's display-field class), not a load failure.
 **Detection**: `url::Url::parse(homepage)` fails, or `homepage` is not a string (warning). A URL that parses but isn't `http` or `https` gets an info note, since the doc only says "parse as a URL". An empty string is not reported.
 **Fix**: Manual fix required
 **Source**: code.claude.com/docs/en/plugins/manifest-reference, github.com/anthropics/claude-code/releases/tag/v2.1.326
@@ -1870,7 +1870,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cc-pl-019"></a>
 ### CC-PL-019 [MEDIUM] Invalid Dependency Version Range
-**Requirement**: A dependency `version` MUST be a semantic-version range. Vendor text: "`version` | A semantic-version range such as `~2.1.0`, `^2.0`, `>=1.4`, or `=2.1.0`. The dependency installs at the highest git tag that satisfies this range, so the dependency's maintainer must tag releases." (plugin dependencies, "Declare a dependency with a version constraint")
+**Requirement**: A dependency `version` MUST be a semantic-version range. Vendor text: "`version` | A semantic-version range such as `~2.1.0`, `^2.0`, `>=1.4`, or `=2.1.0`. For a git-backed dependency, check that its maintainer tags releases, and see how a constraint resolves against tags." (plugin dependencies, "Declare a dependency with a version constraint")
 **Detection**: `dependencies[i].version` or `optionalDependencies[i].version` (v2.1.331) that is not a node-semver range: `||` alternatives of comparators (`<`, `<=`, `>`, `>=`, `=`, `~`, `~>`, `^`, X-ranges) or a hyphen range
 **Fix**: Manual
 **Source**: code.claude.com/docs/en/plugins/dependencies, code.claude.com/docs/en/plugins/manifest-reference, github.com/anthropics/claude-code/releases/tag/v2.1.331
