@@ -77,8 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `overloaded` into the StopFailure `error`. The message names
   `server_error`, and another unknown value in the same matcher gets a
   finding of its own. The value `verification_required`, which Claude Code
-  2.1.270 and later produce and the hooks reference does not list, is
-  accepted.
+  2.1.337 produces and the hooks reference does not list, is accepted.
 - The CC-HK rules now run on inline hooks in a Claude Code plugin manifest
   (`hooks` written as an object, or objects inside a `hooks` array, in
   `.claude-plugin/plugin.json`), as they do on the plugin's
@@ -93,8 +92,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   agent name only by letter case or separator, such as `EXPLORE` or
   `general_purpose`. Claude Code matches the name exactly and otherwise runs
   the skill on `general-purpose`. A project or plugin subagent with exactly
-  that name turns the warning off; the lookup stops at the repository root
-  or at the lint root, whichever comes first.
+  that name turns the warning off. The lookup stops at the repository root
+  and never reads above the lint root; when that leaves part of what
+  Claude Code scans unread (a workspace opened below the repository root,
+  no `.git` entry, a symlinked path), the warning is not given.
 - CC-AG-019 now reports `mode` in subagent frontmatter. Claude Code does not
   read the key; agnix had accepted it.
 - The JetBrains plugin and the Neovim plugin now open the files agnix-lsp

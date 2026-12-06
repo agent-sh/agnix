@@ -1339,17 +1339,19 @@ impl<'a> ValidationContext<'a> {
 
                     self.diagnostics.push(diagnostic);
                 } else if let Some(builtin) = builtin_agent_variant(agent)
-                    && !claude_ext::custom_agent_named(
+                    && claude_ext::custom_agent_lookup(
                         self.path,
                         agent,
                         self.config.fs().as_ref(),
                         self.config.root_dir().map(PathBuf::as_path),
-                    )
+                        crate::file_types::native::home_dir().as_deref(),
+                    ) == claude_ext::AgentLookup::Absent
                 {
                     // A custom subagent with exactly this name would be
                     // selected, so the finding is skipped when the project
-                    // or the plugin has one. User-level agents can't be
-                    // seen, which is why this is a warning.
+                    // or the plugin has one, and when agnix could not read
+                    // every directory Claude Code scans. User-level agents
+                    // can't be seen, which is why this is a warning.
                     let (agent_line, agent_col) = self.frontmatter_key_line_col("agent");
                     let mut diagnostic = Diagnostic::warning(
                         self.path.to_path_buf(),

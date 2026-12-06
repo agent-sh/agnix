@@ -279,16 +279,17 @@ const DIRECTORY_ADDED_MATCHERS: &[&str] = &["slash_command", "register_repo_root
 // The reference now says "For an HTTP `529` overloaded response, the value
 // is `server_error`". The shipped program was traced in three builds on
 // 2026-12-06 (2.1.78, where the event arrived, 2.1.250 and 2.1.337): the
-// field is copied from the failed assistant message, every such message
-// comes from one creator function, and every call of it passes a string
-// literal other than `overloaded`, or nothing. The classifier that returns
-// `overloaded` for a 529 feeds retry events only. Eleven builds in between
-// were searched only for the assignment `error:"overloaded"`, without a
-// match. So the matcher is reported; the record is in
+// field is copied from the failed assistant message. In 2.1.250 and 2.1.337
+// every such message comes from one creator function, and every call of it
+// passes a string literal other than `overloaded`, or nothing; the
+// classifier that returns `overloaded` for a 529 feeds retry events only.
+// In 2.1.78 the quoted string occurs only for fast mode. Eleven builds in
+// between were searched only for the assignment `error:"overloaded"`,
+// without a match. So the matcher is reported; the record is in
 // `knowledge-base/rules.json` (`binary_probes` of CC-HK-025).
 //
-// `verification_required` is not on the hooks reference. The 2.1.270 and
-// 2.1.337 builds assign it and list it in the `/hooks` menu, and the type of
+// `verification_required` is not on the hooks reference. The 2.1.337
+// build assigns it and lists it in the `/hooks` menu, and the type of
 // `StopFailureHookInput.error` in `mods/types/claude-code.d.ts` at v2.1.337
 // has it, so it is accepted.
 const STOP_FAILURE_MATCHERS: &[&str] = &[
@@ -408,7 +409,9 @@ fn unknown_matcher_value_diagnostics(
         let others: Vec<&str> = matcher_val
             .split('|')
             .map(str::trim)
-            .filter(|value| *value != "overloaded" && !valid_values.contains(value))
+            .filter(|value| {
+                !value.is_empty() && *value != "overloaded" && !valid_values.contains(value)
+            })
             .collect();
         if !others.is_empty() {
             found.push(unknown_matcher_value_diagnostic(
@@ -995,14 +998,7 @@ pub(super) fn find_event_key_position(content: &str, event: &str) -> Option<(usi
 /// written with escapes.
 fn event_key_span(content: &str, locator: &JsonLocator<'_>, event: &str) -> Option<(usize, usize)> {
     let (start, end) = locator.key_span(&[Seg::Key("hooks"), Seg::Key(event)])?;
-    let quoted = format!("\"{event}\"");
-    if content.get(start..end) == Some(quoted.as_str()) {
-        return Some((start, end));
-    }
-    // A locator that reports the key without its quotes.
-    let (outer_start, outer_end) = (start.checked_sub(1)?, end + 1);
-    (content.get(outer_start..outer_end) == Some(quoted.as_str()))
-        .then_some((outer_start, outer_end))
+    (content.get(start..end) == Some(format!("\"{event}\"").as_str())).then_some((start, end))
 }
 
 /// Find a unique JSON key/value span for a specific key and serialized value.
@@ -2353,6 +2349,26 @@ mod tests {
         assert!(diagnostics[0].message.contains("server_error"));
         assert!(diagnostics[1].message.contains("'unknown_error'"));
         assert!(!diagnostics[1].message.contains("'overloaded"));
+    }
+
+    #[test]
+    fn test_cc_hk_025_skips_an_empty_alternative_beside_overloaded() {
+        // A trailing pipe leaves an empty alternative; it is not a value.
+        for matcher in ["overloaded|", "|overloaded", "overloaded||rate_limit"] {
+            let content = format!(
+                r#"{{"hooks": {{"StopFailure": [{{"matcher": "{matcher}", "hooks": [{{"type": "command", "command": "echo err"}}]}}]}}}}"#
+            );
+            let raw_value: serde_json::Value = serde_json::from_str(&content).unwrap();
+            let mut diagnostics = Vec::new();
+            validate_cc_hk_025_invalid_matcher_value(
+                &raw_value,
+                Path::new(".claude/settings.json"),
+                &mut diagnostics,
+            );
+            assert_eq!(diagnostics.len(), 1, "{matcher}: {diagnostics:?}");
+            assert!(diagnostics[0].message.contains("server_error"), "{matcher}");
+            assert!(!diagnostics[0].message.contains("''"), "{matcher}");
+        }
     }
 
     #[test]

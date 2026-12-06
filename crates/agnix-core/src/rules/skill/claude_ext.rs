@@ -33,55 +33,87 @@ const SKILL_LISTING_ENTRY_CAP: usize = 1_536;
 /// the check quiet.
 const REFERENCE_TOC_LINES: usize = 300;
 const MAX_LISTED_SKILLS: usize = 1000;
-/// Bounds for the search of agent files in `custom_agent_named`.
+/// Bounds for the search of agent files in `custom_agent_lookup`.
 const MAX_AGENT_FILES: usize = 500;
 const MAX_AGENT_DEPTH: usize = 4;
 const MAX_AGENT_FILE_BYTES: u64 = 262_144;
 
-/// Whether a custom subagent the skill can reach declares exactly `name`:
-/// one in a `.claude/agents/` directory between the skill and the repository
-/// root, or in the `agents/` directory of the plugin that ships the skill.
+/// What the search for a custom subagent with a given name found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum AgentLookup {
+    /// A subagent the skill can reach declares exactly the name.
+    Found,
+    /// Every place Claude Code scans for this skill was read; none has it.
+    Absent,
+    /// Part of what Claude Code scans is outside what agnix may read, so
+    /// nothing can be said.
+    Unknown,
+}
+
+/// Looks for a custom subagent that declares exactly `name`: one in a
+/// `.claude/agents/` directory between the skill and the repository root,
+/// or in the `agents/` directory of the plugin or the user-level `.claude`
+/// directory that holds the skill.
 ///
 /// The walk follows what Claude Code scans: "Project subagents are discovered
 /// by walking up from the current working directory, so every
 /// `.claude/agents/` between there and the repository root is scanned." It
-/// stops at the first directory with a `.git` entry or at the lint root,
-/// whichever comes first, and never reads above the lint root, so the answer
-/// does not depend on what sits above the project (a home directory's
-/// `~/.claude/agents/`, for example). When neither bound is known (a file
-/// linted on its own outside a repository), only the `.claude` directory or
-/// the plugin that holds the skill is read.
-pub(super) fn custom_agent_named(
+/// stops at the first directory with a `.git` entry and never reads above
+/// the lint root, so the answer does not depend on what sits above the
+/// project (a home directory's `~/.claude/agents/`, for example).
+///
+/// The answer is `Absent` only when the walk reached the repository root, or
+/// the skill sits in a plugin or in the user-level `.claude` directory,
+/// whose own `agents/` directory is what it ships with. When the lint root
+/// comes first (an editor workspace opened below the repository root), or no
+/// repository root is found, Claude Code may scan directories agnix did not
+/// read: that is `Unknown`. So is a path that is not under the lint root as
+/// written (a symlinked workspace): where the root lies on that path is not
+/// known, and nothing is read.
+pub(super) fn custom_agent_lookup(
     skill_path: &Path,
     name: &str,
     fs: &dyn crate::fs::FileSystem,
     lint_root: Option<&Path>,
-) -> bool {
-    // A lint root that is not a prefix of the path (a relative path against
-    // an absolute root) cannot bound the walk.
-    let lint_root = lint_root.filter(|root| skill_path.starts_with(root));
+    home: Option<&Path>,
+) -> AgentLookup {
+    if lint_root.is_some_and(|root| !skill_path.starts_with(root)) {
+        return AgentLookup::Unknown;
+    }
     let mut roots: Vec<PathBuf> = Vec::new();
-    let mut nearest: Option<usize> = None;
-    let mut bounded = false;
+    // How many of `roots` belong to the plugin that holds the skill.
+    let mut plugin_roots: Option<usize> = None;
+    let mut reached_end = false;
     for dir in skill_path.ancestors().skip(1).take(32) {
-        if lint_root.is_some_and(|root| !dir.starts_with(root)) {
-            bounded = true;
+        roots.push(dir.join(".claude").join("agents"));
+        let claude_dir = dir.file_name().is_some_and(|n| n == ".claude");
+        let plugin = fs.exists(&dir.join(".claude-plugin"));
+        if claude_dir || plugin {
+            roots.push(dir.join("agents"));
+        }
+        if plugin {
+            plugin_roots.get_or_insert(roots.len());
+        }
+        // The user-level `.claude` directory, or the repository root.
+        if (claude_dir && home.is_some_and(|home| dir.parent() == Some(home)))
+            || fs.exists(&dir.join(".git"))
+        {
+            reached_end = true;
             break;
         }
-        roots.push(dir.join(".claude").join("agents"));
-        let holds_skill = dir.file_name().is_some_and(|n| n == ".claude")
-            || fs.exists(&dir.join(".claude-plugin"));
-        if holds_skill {
-            roots.push(dir.join("agents"));
-            nearest.get_or_insert(roots.len());
-        }
-        if lint_root.is_some_and(|root| root == dir) || fs.exists(&dir.join(".git")) {
-            bounded = true;
+        if lint_root.is_some_and(|root| root == dir) {
             break;
         }
     }
-    if !bounded {
-        roots.truncate(nearest.unwrap_or(0));
+    if !reached_end {
+        // Only a plugin is complete by itself. Without a lint root the walk
+        // went up unbounded, so nothing above the plugin is kept.
+        let Some(plugin_roots) = plugin_roots else {
+            return AgentLookup::Unknown;
+        };
+        if lint_root.is_none() {
+            roots.truncate(plugin_roots);
+        }
     }
     let mut seen = 0usize;
     let mut stack: Vec<(PathBuf, usize)> = roots.into_iter().map(|root| (root, 0)).collect();
@@ -107,7 +139,7 @@ pub(super) fn custom_agent_named(
             }
             seen += 1;
             if seen > MAX_AGENT_FILES {
-                return false;
+                return AgentLookup::Unknown;
             }
             let Ok(text) = fs.read_to_string(&entry.path) else {
                 continue;
@@ -121,11 +153,11 @@ pub(super) fn custom_agent_named(
                         .map(str::to_string)
                 });
             if declared.as_deref() == Some(name) {
-                return true;
+                return AgentLookup::Found;
             }
         }
     }
-    false
+    AgentLookup::Absent
 }
 
 /// Vague names from the platform best practices "Naming conventions".

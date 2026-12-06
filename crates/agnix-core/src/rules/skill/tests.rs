@@ -1553,9 +1553,13 @@ fn test_cc_sk_005_builtin_name_variants_do_not_resolve() {
         let content = format!(
             "---\nname: test-skill\ndescription: Use when testing\ncontext: fork\nagent: {agent}\n---\nBody"
         );
+        // A repository root, so that every directory Claude Code scans for
+        // project subagents can be read.
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(temp.path().join(".git")).unwrap();
+        let skill = temp.path().join(".claude/skills/test-skill/SKILL.md");
         let validator = SkillValidator;
-        let diagnostics =
-            validator.validate(Path::new("test.md"), &content, &LintConfig::default());
+        let diagnostics = validator.validate(&skill, &content, &LintConfig::default());
         let cc_sk_005: Vec<_> = diagnostics
             .iter()
             .filter(|d| d.rule == "CC-SK-005")
@@ -1619,40 +1623,137 @@ fn test_cc_sk_005_agent_lookup_stops_at_the_repository_root() {
 }
 
 #[test]
-fn test_cc_sk_005_agent_lookup_stops_at_the_lint_root() {
-    // Without a `.git` entry the lint root bounds the walk.
+fn test_cc_sk_005_lint_root_below_the_repository_root_is_not_reported() {
+    // An editor workspace opened at repo/packages/app: Claude Code scans up
+    // to the repository root and finds repo/.claude/agents/plan.md; agnix
+    // may not read above the lint root, so it cannot tell and stays quiet.
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("home");
-    let project = home.join("project");
-    write_plan_agent(&home);
-    let (skill, content) = write_plan_skill(&project.join("packages").join("app"));
+    let repo = temp.path().join("repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    write_plan_agent(&repo);
+    let app = repo.join("packages").join("app");
+    let (skill, content) = write_plan_skill(&app);
     let mut config = LintConfig::default();
-    config.set_root_dir(project.clone());
-    assert_eq!(cc_sk_005_count(&skill, content, &config), 1);
+    config.set_root_dir(app.clone());
+    assert_eq!(cc_sk_005_count(&skill, content, &config), 0);
+    assert_eq!(
+        claude_ext::custom_agent_lookup(&skill, "plan", config.fs().as_ref(), Some(&app), None),
+        claude_ext::AgentLookup::Unknown
+    );
 
-    write_plan_agent(&project);
+    // Not reported without that agent either: the lookup is incomplete.
+    std::fs::remove_dir_all(repo.join(".claude")).unwrap();
     assert_eq!(cc_sk_005_count(&skill, content, &config), 0);
 }
 
 #[test]
-fn test_cc_sk_005_agent_lookup_without_a_root_reads_the_skills_own_claude_dir() {
-    // No `.git` and no lint root: only the `.claude` directory that holds
-    // the skill is read, never a directory above it.
+fn test_cc_sk_005_repository_root_inside_the_lint_root_is_reported() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path().join("home");
-    let project = home.join("project");
+    let repo = home.join("repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    // Above the repository root: not scanned by Claude Code, not read.
     write_plan_agent(&home);
-    let (skill, content) = write_plan_skill(&project);
-    assert_eq!(cc_sk_005_count(&skill, content, &LintConfig::default()), 1);
+    let (skill, content) = write_plan_skill(&repo.join("packages").join("app"));
+    for root in [repo.clone(), home.clone()] {
+        let mut config = LintConfig::default();
+        config.set_root_dir(root);
+        assert_eq!(cc_sk_005_count(&skill, content, &config), 1);
+    }
 
-    write_plan_agent(&project);
-    assert_eq!(cc_sk_005_count(&skill, content, &LintConfig::default()), 0);
+    write_plan_agent(&repo);
+    let mut config = LintConfig::default();
+    config.set_root_dir(repo.clone());
+    assert_eq!(cc_sk_005_count(&skill, content, &config), 0);
+}
+
+#[test]
+fn test_cc_sk_005_without_a_repository_root_is_not_reported() {
+    // No `.git` entry up to the lint root: the place where Claude Code
+    // stops scanning is not known.
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("home").join("project");
+    let (skill, content) = write_plan_skill(&project);
+    let mut config = LintConfig::default();
+    config.set_root_dir(project.clone());
+    assert_eq!(cc_sk_005_count(&skill, content, &config), 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn test_cc_sk_005_path_outside_the_lint_root_as_written_is_not_reported() {
+    // A symlinked workspace: the lint root is the canonical directory and
+    // the file path goes through the link, so the root cannot be placed on
+    // the path. Nothing is read and nothing is reported.
+    let temp = tempfile::tempdir().unwrap();
+    let real = temp.path().join("real");
+    let repo = real.join("repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    let (skill, content) = write_plan_skill(&repo);
+    let link = temp.path().join("link");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let through_link = link.join("repo/.claude/skills/x/SKILL.md");
+    let mut config = LintConfig::default();
+    config.set_root_dir(repo.clone());
+    assert_eq!(cc_sk_005_count(&through_link, content, &config), 0);
+    assert_eq!(
+        claude_ext::custom_agent_lookup(
+            &through_link,
+            "plan",
+            config.fs().as_ref(),
+            Some(&repo),
+            None
+        ),
+        claude_ext::AgentLookup::Unknown
+    );
+    // The same file by its path under the root is reported.
+    assert_eq!(cc_sk_005_count(&skill, content, &config), 1);
+}
+
+#[test]
+fn test_cc_sk_005_plugin_and_user_level_skills_are_complete_by_themselves() {
+    let temp = tempfile::tempdir().unwrap();
+
+    // A plugin outside any repository: its own agents/ directory decides.
+    let plugin = temp.path().join("plugin");
+    std::fs::create_dir_all(plugin.join(".claude-plugin")).unwrap();
+    let skill_dir = plugin.join("skills").join("x");
+    std::fs::create_dir_all(&skill_dir).unwrap();
+    let skill = skill_dir.join("SKILL.md");
+    let content =
+        "---\nname: x\ndescription: Use when testing\ncontext: fork\nagent: plan\n---\nBody";
+    let mut config = LintConfig::default();
+    config.set_root_dir(plugin.clone());
+    assert_eq!(cc_sk_005_count(&skill, content, &config), 1);
+    std::fs::create_dir_all(plugin.join("agents")).unwrap();
+    std::fs::write(
+        plugin.join("agents").join("plan.md"),
+        "---\nname: plan\ndescription: Plans the work\n---\nPlan.\n",
+    )
+    .unwrap();
+    assert_eq!(cc_sk_005_count(&skill, content, &config), 0);
+
+    // A skill in the user-level `.claude` directory.
+    let home = temp.path().join("home");
+    let (user_skill, _) = write_plan_skill(&home);
+    let files = config.fs();
+    let lookup = |root: Option<&Path>| {
+        claude_ext::custom_agent_lookup(&user_skill, "plan", files.as_ref(), root, Some(&home))
+    };
+    assert_eq!(lookup(None), claude_ext::AgentLookup::Absent);
+    // A lint root below `~/.claude` leaves `~/.claude/agents` unread.
+    let skills_dir = home.join(".claude").join("skills");
+    assert_eq!(lookup(Some(&skills_dir)), claude_ext::AgentLookup::Unknown);
+    write_plan_agent(&home);
+    assert_eq!(lookup(None), claude_ext::AgentLookup::Found);
+    assert_eq!(lookup(Some(&skills_dir)), claude_ext::AgentLookup::Unknown);
 }
 
 #[test]
 fn test_cc_sk_005_custom_agent_with_the_variant_name_resolves() {
     // A project subagent named exactly `plan` is what `agent: plan` selects.
     let temp = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(temp.path().join(".git")).unwrap();
     let agents = temp.path().join(".claude").join("agents").join("planning");
     std::fs::create_dir_all(&agents).unwrap();
     std::fs::write(
