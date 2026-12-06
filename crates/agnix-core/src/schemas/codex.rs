@@ -406,13 +406,14 @@ fn detect_unknown_keys(
     // Use .contains() on the slices directly - they are small (~90 entries)
     // and this avoids HashSet allocation on every call.
     let mut unknown = Vec::new();
+    let mut spanned: Option<Option<toml::Spanned<toml::de::DeTable<'_>>>> = None;
     for key in table.keys() {
         if !is_known_top_level_key(key.as_str()) {
-            let (line, line_removes_key) = match find_toml_key_line(content, key) {
-                Some(TomlKeyLine::Assignment(line)) => (line, true),
-                Some(TomlKeyLine::TableOrDotted(line)) => (line, false),
-                None => (1, false),
-            };
+            let spanned = spanned.get_or_insert_with(|| toml::de::DeTable::parse(content).ok());
+            let (line, line_removes_key) = spanned
+                .as_ref()
+                .and_then(|doc| locate_toml_key(content, doc.get_ref(), key))
+                .unwrap_or((1, false));
             unknown.push(UnknownKey {
                 key: key.clone(),
                 line,
@@ -424,51 +425,28 @@ fn detect_unknown_keys(
     unknown
 }
 
-/// Where a top-level TOML key is defined.
-#[derive(Debug, PartialEq, Eq)]
-enum TomlKeyLine {
-    /// A `key = value` line.
-    Assignment(usize),
-    /// A `[key]` / `[key.sub]` / `[[key]]` table header or a dotted
-    /// `key.sub = value` line.
-    TableOrDotted(usize),
-}
-
-/// Find the 1-indexed line number of a TOML key in the content.
+/// Find the 1-indexed line where a top-level TOML key is first defined, from the
+/// parser's spans, and whether deleting that line removes the key.
 ///
-/// Matches a bare or quoted key followed by `=` (an assignment), by `.` (a
-/// dotted key), or a table header that starts with the key. Requiring one of
-/// these after the key prevents partial matches and value-position false
-/// positives.
-fn find_toml_key_line(content: &str, key: &str) -> Option<TomlKeyLine> {
-    let quoted = format!("\"{}\"", key);
-    let strip_key = |s| strip_toml_key(s, key, &quoted);
-    for (i, line) in content.lines().enumerate() {
-        let trimmed = line.trim_start();
-        if let Some(header) = trimmed.strip_prefix('[') {
-            let header = header.strip_prefix('[').unwrap_or(header).trim_start();
-            if strip_key(header).is_some_and(|after| after.starts_with(['.', ']'])) {
-                return Some(TomlKeyLine::TableOrDotted(i + 1));
-            }
-            continue;
-        }
-        if let Some(after) = strip_key(trimmed) {
-            if after.starts_with('=') {
-                return Some(TomlKeyLine::Assignment(i + 1));
-            }
-            if after.starts_with('.') && after.contains('=') {
-                return Some(TomlKeyLine::TableOrDotted(i + 1));
-            }
-        }
-    }
-    None
-}
-
-/// Strip a bare or quoted `key` from the start of `s` and the whitespace after it.
-fn strip_toml_key<'a>(s: &'a str, key: &str, quoted: &str) -> Option<&'a str> {
-    s.strip_prefix(key)
-        .or_else(|| s.strip_prefix(quoted))
-        .map(str::trim_start)
+/// Only a `key = value` that fits on one line can be removed by deleting its
+/// line. A `[key]` or `[[key]]` header heads keys of its own, and a dotted
+/// `key.sub = value` is one of possibly several lines that build the key.
+fn locate_toml_key(content: &str, doc: &toml::de::DeTable<'_>, key: &str) -> Option<(usize, bool)> {
+    let (key_span, value) = doc.get_key_value(key)?;
+    let start = key_span.span().start;
+    let end = key_span.span().end;
+    let before = content.get(..start)?;
+    let line_start = before.rfind('\n').map_or(0, |i| i + 1);
+    let line = before.matches('\n').count() + 1;
+    let in_header = before[line_start..].trim_start().starts_with('[');
+    let dotted = content
+        .get(end..)?
+        .trim_start_matches([' ', '\t'])
+        .starts_with('.');
+    let one_line = content
+        .get(start..value.span().end)
+        .is_some_and(|definition| !definition.contains('\n'));
+    Some((line, !in_header && !dotted && one_line))
 }
 
 #[cfg(test)]
@@ -893,38 +871,49 @@ experimental_realtime_webrtc_call_base_url = "https://realtime.example.com/call"
         );
     }
 
-    // ===== find_toml_key_line =====
+    // ===== locate_toml_key =====
+
+    fn locate(content: &str, key: &str) -> Option<(usize, bool)> {
+        let doc = toml::de::DeTable::parse(content).expect("valid TOML");
+        locate_toml_key(content, doc.get_ref(), key)
+    }
 
     #[test]
-    fn test_find_toml_key_line_basic() {
+    fn test_locate_toml_key_assignment() {
         let content = "model = \"o4-mini\"\nunknown_key = true";
-        assert_eq!(
-            find_toml_key_line(content, "model"),
-            Some(TomlKeyLine::Assignment(1))
-        );
-        assert_eq!(
-            find_toml_key_line(content, "unknown_key"),
-            Some(TomlKeyLine::Assignment(2))
-        );
-        assert_eq!(find_toml_key_line(content, "nonexistent"), None);
+        assert_eq!(locate(content, "model"), Some((1, true)));
+        assert_eq!(locate(content, "unknown_key"), Some((2, true)));
+        assert_eq!(locate(content, "nonexistent"), None);
     }
 
     #[test]
-    fn test_find_toml_key_line_skips_table_headers() {
+    fn test_locate_toml_key_ignores_nested_keys() {
         let content = "[mcp_servers]\nname = \"test\"";
-        // Should not match "mcp_servers" in a table header
-        assert_eq!(
-            find_toml_key_line(content, "name"),
-            Some(TomlKeyLine::Assignment(2))
-        );
+        assert_eq!(locate(content, "name"), None);
+
+        let content =
+            "[mcp_servers.docs]\nmcp_server = \"nested\"\n\n[mcp_server.docs]\ncommand = \"x\"\n";
+        assert_eq!(locate(content, "mcp_server"), Some((4, false)));
     }
 
     #[test]
-    fn test_find_toml_key_line_table_header_needs_whole_key() {
-        let content = "[mcp_servers]\nname = \"test\"\n[mcp.sub]\n";
+    fn test_locate_toml_key_ignores_text_in_multiline_strings() {
+        let content = "developer_instructions = \"\"\"\n[mystery]\nExample section above.\n\"\"\"\nmystery = true\n";
+        assert_eq!(locate(content, "mystery"), Some((5, true)));
+    }
+
+    #[test]
+    fn test_locate_toml_key_quoted_keys() {
         assert_eq!(
-            find_toml_key_line(content, "mcp"),
-            Some(TomlKeyLine::TableOrDotted(3))
+            locate("model = 1\n['mcp_server'.docs]\nx = 1\n", "mcp_server"),
+            Some((2, false))
         );
+        assert_eq!(locate("model = 1\n\"\" = 1\n", ""), Some((2, true)));
+    }
+
+    #[test]
+    fn test_locate_toml_key_multiline_value_is_not_removable() {
+        let content = "mystery = [\n  1,\n]\n";
+        assert_eq!(locate(content, "mystery"), Some((1, false)));
     }
 }
