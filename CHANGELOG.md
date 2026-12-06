@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- CC-HK-025 no longer reports the Notification matcher `auth_storage_failure`,
+  which the hooks reference documents for Claude Code v2.1.288 and later.
+- CC-HK-002 now reports a `type: "mcp_tool"` hook on `Setup`. Claude Code runs
+  only command hooks on that event and always skips an MCP tool hook there.
+  SessionStart is not reported: its MCP tool hooks run after `/clear` or a
+  compaction.
+
+### Changed
+- The CC-AG-023 and CC-MEM-021 messages no longer repeat sentences the Claude
+  Code pages dropped (the "filesystem read order" clause and the
+  best-practices list of content to leave out).
+- Rule texts for CC-HK-002, CC-HK-025, CC-HK-029, CC-MEM-015, CC-MEM-016,
+  CC-MEM-021, CC-PL-002, CC-PL-004, CC-PL-010, CC-PL-019, CC-AG-004, CC-AG-019
+  and CC-AG-023 quote the current Claude Code pages. 74 Claude Code rules were
+  re-verified against the live hooks, memory, plugins reference, skills and
+  sub-agents pages (spec drift #1963).
+
 ## [0.64.0] - 2026-12-06
 
 22 new rules bring the catalog to 786. They come from the December 5 release review: Claude Code Review instructions (`REVIEW.md`), the Kiro Reviewer preview (`REVIEW.md` and `REVIEW_RULES.yaml`), Grok Build workflows and a Grok hook rule, plugin and settings checks for Claude Code, single rules for Codex and OpenCode, and two for Pi. The Cursor CLI rules follow the CLI that cursor.com/install distributed on 2026-12-05.
