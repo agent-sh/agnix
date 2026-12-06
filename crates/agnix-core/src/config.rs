@@ -289,6 +289,9 @@ struct RuntimeContext {
     /// When set, validators can use this cache to share parsed import data
     /// across files, avoiding redundant parsing during import chain traversal.
     import_cache: Option<crate::parsers::ImportCache>,
+    /// Subagent names per search root, fresh for one filesystem validation
+    /// run (CC-SK-005).
+    agent_names_cache: Option<Arc<crate::rules::skill::AgentNamesCache>>,
     /// A fresh package selection cache for one filesystem validation run.
     skill_version_cache: Option<Arc<crate::file_types::native::SkillVersionCache>>,
     /// Whether a repository root has a Kiro project below it, found out once
@@ -349,6 +352,7 @@ impl Default for RuntimeContext {
             root_dir: None,
             config_path: None,
             import_cache: None,
+            agent_names_cache: None,
             skill_version_cache: None,
             kiro_project_cache: None,
             fs: Arc::new(RealFileSystem),
@@ -1116,6 +1120,7 @@ impl LintConfig {
     #[must_use]
     pub fn for_validation_run(&self) -> Self {
         let mut config = self.clone();
+        config.runtime.agent_names_cache = Some(Arc::default());
         config.runtime.skill_version_cache = Some(Arc::default());
         config.runtime.kiro_project_cache = Some(Arc::default());
         config
@@ -1129,6 +1134,10 @@ impl LintConfig {
         &self,
     ) -> Option<&crate::file_types::native::SkillVersionCache> {
         self.runtime.skill_version_cache.as_deref()
+    }
+
+    pub(crate) fn agent_names_cache(&self) -> Option<&crate::rules::skill::AgentNamesCache> {
+        self.runtime.agent_names_cache.as_deref()
     }
 
     /// Get the file system abstraction.
@@ -1151,6 +1160,7 @@ impl LintConfig {
     /// results if validators have already cached file state.
     pub fn set_fs(&mut self, fs: Arc<dyn FileSystem>) {
         self.runtime.fs = fs;
+        self.runtime.agent_names_cache = None;
         self.runtime.skill_version_cache = None;
         self.runtime.kiro_project_cache = None;
     }

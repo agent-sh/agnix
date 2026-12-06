@@ -19,6 +19,8 @@
 
 use super::*;
 use crate::rules::hooks::{HookOrigin, check_hooks};
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
 
 /// "Skill descriptions are cut short": the listing budget "scales at 1% of the
 /// model's context window". The unit conversion is undocumented; agnix
@@ -33,8 +35,11 @@ const SKILL_LISTING_ENTRY_CAP: usize = 1_536;
 /// the check quiet.
 const REFERENCE_TOC_LINES: usize = 300;
 const MAX_LISTED_SKILLS: usize = 1000;
-/// Bounds for the search of agent files in `custom_agent_lookup`.
+/// Bounds for the scan of one search root in `custom_agent_lookup`. A scan
+/// that hits one of them is incomplete.
 const MAX_AGENT_FILES: usize = 500;
+const MAX_AGENT_DIRS: usize = 100;
+const MAX_AGENT_ENTRIES: usize = 2_000;
 const MAX_AGENT_DEPTH: usize = 4;
 const MAX_AGENT_FILE_BYTES: u64 = 262_144;
 
@@ -43,11 +48,218 @@ const MAX_AGENT_FILE_BYTES: u64 = 262_144;
 pub(super) enum AgentLookup {
     /// A subagent the skill can reach declares exactly the name.
     Found,
-    /// Every place Claude Code scans for this skill was read; none has it.
+    /// Absence was established: every directory Claude Code scans for
+    /// project subagents was read in full, and none declares the name.
     Absent,
-    /// Part of what Claude Code scans is outside what agnix may read, so
-    /// nothing can be said.
+    /// Anything short of that: a directory agnix may not read, a file it
+    /// could not read, a bound that was hit, or a skill (plugin, user level)
+    /// that also resolves subagents from places agnix does not know.
     Unknown,
+}
+
+/// The subagent names declared under one search root.
+#[derive(Debug)]
+pub(crate) struct RootAgents {
+    names: HashSet<String>,
+    /// Whether every entry under the root was read, so that a name missing
+    /// from `names` is not declared there.
+    complete: bool,
+}
+
+/// Scans of search roots, shared within one validation run: skills of one
+/// project share the project's `.claude/agents` directories. Keyed by the
+/// canonical root; each root has its own cell so parallel validators scan it
+/// once.
+#[derive(Default)]
+pub(crate) struct AgentNamesCache(Mutex<HashMap<PathBuf, Arc<OnceLock<Arc<RootAgents>>>>>);
+
+fn root_agents(
+    root: &Path,
+    fs: &dyn crate::fs::FileSystem,
+    cache: Option<&AgentNamesCache>,
+) -> Arc<RootAgents> {
+    let Some(cache) = cache else {
+        return Arc::new(scan_agent_root(root, fs));
+    };
+    let cell = cache
+        .0
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .entry(root.to_path_buf())
+        .or_default()
+        .clone();
+    cell.get_or_init(|| Arc::new(scan_agent_root(root, fs)))
+        .clone()
+}
+
+/// Reads the subagent files under `root`, a canonical directory. Anything
+/// that is skipped makes the scan incomplete: a symlink (it may lead out of
+/// the root), an unreadable directory or file, an oversized file, a subtree
+/// below the depth limit, a name the scanner cannot read, a bound.
+fn scan_agent_root(root: &Path, fs: &dyn crate::fs::FileSystem) -> RootAgents {
+    let mut found = RootAgents {
+        names: HashSet::new(),
+        complete: true,
+    };
+    let (mut dirs, mut listed, mut files) = (0usize, 0usize, 0usize);
+    let mut stack: Vec<(PathBuf, usize)> = vec![(root.to_path_buf(), 0)];
+    while let Some((dir, depth)) = stack.pop() {
+        dirs += 1;
+        if dirs > MAX_AGENT_DIRS {
+            found.complete = false;
+            break;
+        }
+        let Ok(entries) = fs.read_dir(&dir) else {
+            found.complete = false;
+            continue;
+        };
+        for entry in entries {
+            listed += 1;
+            if listed > MAX_AGENT_ENTRIES {
+                found.complete = false;
+                return found;
+            }
+            if entry.metadata.is_symlink {
+                found.complete = false;
+                continue;
+            }
+            if entry.metadata.is_dir {
+                if depth < MAX_AGENT_DEPTH {
+                    stack.push((entry.path, depth + 1));
+                } else {
+                    found.complete = false;
+                }
+                continue;
+            }
+            if !entry.metadata.is_file || entry.path.extension().is_none_or(|ext| ext != "md") {
+                continue;
+            }
+            files += 1;
+            if files > MAX_AGENT_FILES {
+                found.complete = false;
+                return found;
+            }
+            // The file is read only when it resolves inside the root.
+            let inside = fs
+                .canonicalize(&entry.path)
+                .is_ok_and(|real| real.starts_with(root));
+            if entry.metadata.len > MAX_AGENT_FILE_BYTES || !inside {
+                found.complete = false;
+                continue;
+            }
+            let Ok(text) = fs.read_to_string(&entry.path) else {
+                found.complete = false;
+                continue;
+            };
+            match declared_agent_name(&text) {
+                DeclaredName::Is(name) => {
+                    found.names.insert(name);
+                }
+                DeclaredName::Missing => {}
+                DeclaredName::Unreadable => found.complete = false,
+            }
+        }
+    }
+    found
+}
+
+/// What the frontmatter of a subagent file says about its `name`.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum DeclaredName {
+    Is(String),
+    Missing,
+    /// The name is written in a way this scanner does not read (an anchor,
+    /// an alias, a tag, a block scalar, an escape, a merge key).
+    Unreadable,
+}
+
+/// Reads the top-level `name` of a subagent file by scanning the lines of
+/// the frontmatter block. No YAML tree is built, so nesting and aliases in
+/// the rest of the frontmatter cost nothing. Only a plain or a quoted scalar
+/// on the `name:` line is read; any other way of writing the name, or a
+/// construct that could carry the key (a flow mapping, a merge key, a quoted
+/// or complex key), is `Unreadable`.
+pub(super) fn declared_agent_name(text: &str) -> DeclaredName {
+    let parts = split_frontmatter(text);
+    if !parts.has_frontmatter {
+        return DeclaredName::Missing;
+    }
+    if !parts.has_closing {
+        return DeclaredName::Unreadable;
+    }
+    let mut name = None;
+    let mut lines = parts.frontmatter.lines().peekable();
+    while let Some(line) = lines.next() {
+        if line.starts_with(['{', '[', '?', '"', '\'', '&', '*', '!', '%', '<'])
+            || line.starts_with("---")
+            || line.starts_with("...")
+        {
+            return DeclaredName::Unreadable;
+        }
+        let Some(value) = line
+            .strip_prefix("name")
+            .and_then(|rest| rest.trim_start_matches([' ', '\t']).strip_prefix(':'))
+        else {
+            continue;
+        };
+        let continued = lines.peek().is_some_and(|next| {
+            next.starts_with([' ', '\t'])
+                && !next.trim().is_empty()
+                && !next.trim_start().starts_with('#')
+        });
+        let separated = value.is_empty() || value.starts_with([' ', '\t']);
+        if name.is_some() || continued || !separated {
+            return DeclaredName::Unreadable;
+        }
+        match simple_yaml_scalar(value.trim()) {
+            Some(value) => name = Some(value),
+            None => return DeclaredName::Unreadable,
+        }
+    }
+    name.map_or(DeclaredName::Missing, DeclaredName::Is)
+}
+
+/// A plain, single-quoted or double-quoted YAML scalar written on one line,
+/// with an optional comment after it. `None` for an empty value and for
+/// everything else.
+fn simple_yaml_scalar(value: &str) -> Option<String> {
+    let only_comment = |rest: &str| {
+        let rest = rest.trim();
+        rest.is_empty() || rest.starts_with('#')
+    };
+    match value.chars().next()? {
+        '"' => {
+            let end = value[1..].find('"')?;
+            let inner = &value[1..=end];
+            (!inner.contains('\\') && only_comment(&value[end + 2..])).then(|| inner.to_string())
+        }
+        '\'' => {
+            let body = &value[1..];
+            let mut out = String::new();
+            let mut chars = body.char_indices().peekable();
+            loop {
+                let (index, ch) = chars.next()?;
+                if ch != '\'' {
+                    out.push(ch);
+                } else if chars.peek().is_some_and(|(_, next)| *next == '\'') {
+                    chars.next();
+                    out.push('\'');
+                } else {
+                    return only_comment(&body[index + 1..]).then_some(out);
+                }
+            }
+        }
+        '|' | '>' | '&' | '*' | '!' | '[' | ']' | '{' | '}' | '@' | '`' | '%' | '#' | ',' => None,
+        _ => {
+            let plain = value
+                .find(" #")
+                .or_else(|| value.find("\t#"))
+                .map_or(value, |comment| value[..comment].trim_end());
+            let indicator = plain == "-" || plain == "?" || plain.starts_with("- ");
+            (!indicator && !plain.contains(": ") && !plain.ends_with(':'))
+                .then(|| plain.to_string())
+        }
+    }
 }
 
 /// Looks for a custom subagent that declares exactly `name`: one in a
@@ -60,104 +272,111 @@ pub(super) enum AgentLookup {
 /// `.claude/agents/` between there and the repository root is scanned." It
 /// stops at the first directory with a `.git` entry and never reads above
 /// the lint root, so the answer does not depend on what sits above the
-/// project (a home directory's `~/.claude/agents/`, for example).
+/// project (a home directory's `~/.claude/agents/`, for example). Each
+/// directory is resolved before it is listed and is read only when it lies
+/// inside the resolved lint root (the repository root when there is no lint
+/// root), so a symlinked `.claude` or `agents` does not lead outside.
 ///
-/// The answer is `Absent` only when the walk reached the repository root, or
-/// the skill sits in a plugin or in the user-level `.claude` directory,
-/// whose own `agents/` directory is what it ships with. When the lint root
-/// comes first (an editor workspace opened below the repository root), or no
-/// repository root is found, Claude Code may scan directories agnix did not
-/// read: that is `Unknown`. So is a path that is not under the lint root as
-/// written (a symlinked workspace): where the root lies on that path is not
-/// known, and nothing is read.
+/// `Absent` means absence was established: the walk reached the repository
+/// root, every directory on the way was read in full, and the skill is a
+/// project skill. Everything else is `Unknown`:
+///
+/// - the lint root comes before the repository root (an editor workspace
+///   opened below it), or no repository root is found;
+/// - the path is not under the lint root as written (a symlinked workspace):
+///   where the root lies on that path is not known, and nothing is read;
+/// - the skill is in a plugin or in the user-level `.claude` directory:
+///   Claude Code also resolves project and user subagents for it, so its own
+///   `agents/` directory can show `Found` and nothing more;
+/// - a directory or file could not be read in full (see `scan_agent_root`).
 pub(super) fn custom_agent_lookup(
     skill_path: &Path,
     name: &str,
     fs: &dyn crate::fs::FileSystem,
     lint_root: Option<&Path>,
     home: Option<&Path>,
+    cache: Option<&AgentNamesCache>,
 ) -> AgentLookup {
     if lint_root.is_some_and(|root| !skill_path.starts_with(root)) {
         return AgentLookup::Unknown;
     }
     let mut roots: Vec<PathBuf> = Vec::new();
-    // How many of `roots` belong to the plugin that holds the skill.
-    let mut plugin_roots: Option<usize> = None;
-    let mut reached_end = false;
+    // The plugin that holds the skill, with how many of `roots` are its own.
+    let mut plugin: Option<(&Path, usize)> = None;
+    let mut user_level = false;
+    let mut repository_root = false;
+    let mut top = skill_path;
     for dir in skill_path.ancestors().skip(1).take(32) {
+        top = dir;
         roots.push(dir.join(".claude").join("agents"));
         let claude_dir = dir.file_name().is_some_and(|n| n == ".claude");
-        let plugin = fs.exists(&dir.join(".claude-plugin"));
-        if claude_dir || plugin {
+        let plugin_dir = fs.exists(&dir.join(".claude-plugin"));
+        if claude_dir || plugin_dir {
             roots.push(dir.join("agents"));
         }
-        if plugin {
-            plugin_roots.get_or_insert(roots.len());
+        if plugin_dir {
+            plugin.get_or_insert((dir, roots.len()));
         }
-        // The user-level `.claude` directory, or the repository root.
-        if (claude_dir && home.is_some_and(|home| dir.parent() == Some(home)))
-            || fs.exists(&dir.join(".git"))
-        {
-            reached_end = true;
+        if claude_dir && home.is_some_and(|home| dir.parent() == Some(home)) {
+            user_level = true;
+            break;
+        }
+        if fs.exists(&dir.join(".git")) {
+            repository_root = true;
             break;
         }
         if lint_root.is_some_and(|root| root == dir) {
             break;
         }
     }
-    if !reached_end {
-        // Only a plugin is complete by itself. Without a lint root the walk
-        // went up unbounded, so nothing above the plugin is kept.
-        let Some(plugin_roots) = plugin_roots else {
+    // The directory nothing is read outside of.
+    let mut bound = lint_root.unwrap_or(top);
+    if lint_root.is_none() && !repository_root && !user_level {
+        // The walk went up unbounded. Only the plugin's own directories are
+        // read, if the skill is in one.
+        let Some((plugin_dir, plugin_roots)) = plugin else {
             return AgentLookup::Unknown;
         };
-        if lint_root.is_none() {
-            roots.truncate(plugin_roots);
-        }
+        roots.truncate(plugin_roots);
+        bound = plugin_dir;
     }
-    let mut seen = 0usize;
-    let mut stack: Vec<(PathBuf, usize)> = roots.into_iter().map(|root| (root, 0)).collect();
-    while let Some((dir, depth)) = stack.pop() {
-        let Ok(entries) = fs.read_dir(&dir) else {
+    let project_skill = plugin.is_none() && !user_level;
+    if project_skill && !repository_root {
+        return AgentLookup::Unknown;
+    }
+    let Ok(bound) = fs.canonicalize(bound) else {
+        return AgentLookup::Unknown;
+    };
+    let mut complete = project_skill;
+    for root in roots {
+        match fs.symlink_metadata(&root) {
+            Ok(_) => {}
+            // A missing directory is an empty one.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(_) => {
+                complete = false;
+                continue;
+            }
+        }
+        let Some(real) = fs
+            .canonicalize(&root)
+            .ok()
+            .filter(|real| real.starts_with(&bound))
+        else {
+            complete = false;
             continue;
         };
-        for entry in entries {
-            if entry.metadata.is_symlink {
-                continue;
-            }
-            if entry.metadata.is_dir {
-                if depth < MAX_AGENT_DEPTH {
-                    stack.push((entry.path, depth + 1));
-                }
-                continue;
-            }
-            if !entry.metadata.is_file
-                || entry.metadata.len > MAX_AGENT_FILE_BYTES
-                || entry.path.extension().is_none_or(|ext| ext != "md")
-            {
-                continue;
-            }
-            seen += 1;
-            if seen > MAX_AGENT_FILES {
-                return AgentLookup::Unknown;
-            }
-            let Ok(text) = fs.read_to_string(&entry.path) else {
-                continue;
-            };
-            let parts = split_frontmatter(&text);
-            let declared = serde_yaml::from_str::<serde_yaml::Value>(&parts.frontmatter)
-                .ok()
-                .and_then(|yaml| {
-                    yaml.get("name")
-                        .and_then(|v| v.as_str())
-                        .map(str::to_string)
-                });
-            if declared.as_deref() == Some(name) {
-                return AgentLookup::Found;
-            }
+        let agents = root_agents(&real, fs, cache);
+        if agents.names.contains(name) {
+            return AgentLookup::Found;
         }
+        complete &= agents.complete;
     }
-    AgentLookup::Absent
+    if complete {
+        AgentLookup::Absent
+    } else {
+        AgentLookup::Unknown
+    }
 }
 
 /// Vague names from the platform best practices "Naming conventions".

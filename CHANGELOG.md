@@ -92,10 +92,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   agent name only by letter case or separator, such as `EXPLORE` or
   `general_purpose`. Claude Code matches the name exactly and otherwise runs
   the skill on `general-purpose`. A project or plugin subagent with exactly
-  that name turns the warning off. The lookup stops at the repository root
-  and never reads above the lint root; when that leaves part of what
-  Claude Code scans unread (a workspace opened below the repository root,
-  no `.git` entry, a symlinked path), the warning is not given.
+  that name turns the warning off. The warning is given only when absence
+  of such a subagent was established: a project skill, with every
+  `.claude/agents/` directory up to the repository root inside the lint
+  root read in full. It is not given for a workspace opened below the
+  repository root, without a `.git` entry, for a skill in a plugin or in
+  the user-level `.claude` directory, or when part of the search could
+  not be read (a symlink out of the lint root, an unreadable or oversized
+  file, a search bound).
 - CC-AG-019 now reports `mode` in subagent frontmatter. Claude Code does not
   read the key; agnix had accepted it.
 - The JetBrains plugin and the Neovim plugin now open the files agnix-lsp

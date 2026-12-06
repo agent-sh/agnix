@@ -22,7 +22,7 @@ use std::sync::OnceLock;
 
 mod claude_ext;
 mod helpers;
-pub(crate) use claude_ext::{is_claude_command_path, unbraced_plugin_var};
+pub(crate) use claude_ext::{AgentNamesCache, is_claude_command_path, unbraced_plugin_var};
 use helpers::*;
 mod portable;
 #[cfg(feature = "filesystem")]
@@ -1345,13 +1345,14 @@ impl<'a> ValidationContext<'a> {
                         self.config.fs().as_ref(),
                         self.config.root_dir().map(PathBuf::as_path),
                         crate::file_types::native::home_dir().as_deref(),
+                        self.config.agent_names_cache(),
                     ) == claude_ext::AgentLookup::Absent
                 {
-                    // A custom subagent with exactly this name would be
-                    // selected, so the finding is skipped when the project
-                    // or the plugin has one, and when agnix could not read
-                    // every directory Claude Code scans. User-level agents
-                    // can't be seen, which is why this is a warning.
+                    // Reported only when absence of a subagent with exactly
+                    // this name was established: a project skill whose
+                    // `.claude/agents` directories up to the repository
+                    // root were all read in full. User-level agents can't
+                    // be seen, which is why this is a warning.
                     let (agent_line, agent_col) = self.frontmatter_key_line_col("agent");
                     let mut diagnostic = Diagnostic::warning(
                         self.path.to_path_buf(),

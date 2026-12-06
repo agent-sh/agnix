@@ -1637,7 +1637,7 @@ fn test_cc_sk_005_lint_root_below_the_repository_root_is_not_reported() {
     config.set_root_dir(app.clone());
     assert_eq!(cc_sk_005_count(&skill, content, &config), 0);
     assert_eq!(
-        claude_ext::custom_agent_lookup(&skill, "plan", config.fs().as_ref(), Some(&app), None),
+        plan_lookup(&skill, Some(&app)),
         claude_ext::AgentLookup::Unknown
     );
 
@@ -1697,56 +1697,304 @@ fn test_cc_sk_005_path_outside_the_lint_root_as_written_is_not_reported() {
     config.set_root_dir(repo.clone());
     assert_eq!(cc_sk_005_count(&through_link, content, &config), 0);
     assert_eq!(
-        claude_ext::custom_agent_lookup(
-            &through_link,
-            "plan",
-            config.fs().as_ref(),
-            Some(&repo),
-            None
-        ),
+        plan_lookup(&through_link, Some(&repo)),
         claude_ext::AgentLookup::Unknown
     );
     // The same file by its path under the root is reported.
     assert_eq!(cc_sk_005_count(&skill, content, &config), 1);
 }
 
-#[test]
-fn test_cc_sk_005_plugin_and_user_level_skills_are_complete_by_themselves() {
-    let temp = tempfile::tempdir().unwrap();
+/// The lookup for `plan` on the real file system, with no home directory and
+/// no run cache.
+fn plan_lookup(skill: &Path, lint_root: Option<&Path>) -> claude_ext::AgentLookup {
+    claude_ext::custom_agent_lookup(skill, "plan", &RealFileSystem, lint_root, None, None)
+}
 
-    // A plugin outside any repository: its own agents/ directory decides.
-    let plugin = temp.path().join("plugin");
-    std::fs::create_dir_all(plugin.join(".claude-plugin")).unwrap();
-    let skill_dir = plugin.join("skills").join("x");
-    std::fs::create_dir_all(&skill_dir).unwrap();
-    let skill = skill_dir.join("SKILL.md");
+/// A repository with a `plan` skill and an empty `.claude/agents` directory.
+fn plan_repository(temp: &Path) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
+    let repo = temp.join("repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    let (skill, _) = write_plan_skill(&repo);
+    let agents = repo.join(".claude").join("agents");
+    std::fs::create_dir_all(&agents).unwrap();
+    (repo, skill, agents)
+}
+
+#[test]
+fn test_cc_sk_005_plugin_and_user_level_skills_show_found_never_absent() {
+    // Claude Code also resolves project and user subagents for these
+    // skills, so their own agents/ directory can show that the name is
+    // there, never that it is nowhere.
+    use claude_ext::AgentLookup;
+    let temp = tempfile::tempdir().unwrap();
     let content =
         "---\nname: x\ndescription: Use when testing\ncontext: fork\nagent: plan\n---\nBody";
-    let mut config = LintConfig::default();
-    config.set_root_dir(plugin.clone());
-    assert_eq!(cc_sk_005_count(&skill, content, &config), 1);
-    std::fs::create_dir_all(plugin.join("agents")).unwrap();
-    std::fs::write(
-        plugin.join("agents").join("plan.md"),
-        "---\nname: plan\ndescription: Plans the work\n---\nPlan.\n",
-    )
-    .unwrap();
-    assert_eq!(cc_sk_005_count(&skill, content, &config), 0);
+
+    // A plugin linted on its own, and a plugin inside a repository.
+    let repo = temp.path().join("repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    for (plugin, root) in [
+        (temp.path().join("plugin"), temp.path().join("plugin")),
+        (repo.join("plugins").join("p"), repo.clone()),
+    ] {
+        std::fs::create_dir_all(plugin.join(".claude-plugin")).unwrap();
+        let skill_dir = plugin.join("skills").join("x");
+        std::fs::create_dir_all(&skill_dir).unwrap();
+        let skill = skill_dir.join("SKILL.md");
+        let mut config = LintConfig::default();
+        config.set_root_dir(root.clone());
+        assert_eq!(plan_lookup(&skill, Some(&root)), AgentLookup::Unknown);
+        assert_eq!(cc_sk_005_count(&skill, content, &config), 0);
+
+        std::fs::create_dir_all(plugin.join("agents")).unwrap();
+        std::fs::write(
+            plugin.join("agents").join("plan.md"),
+            "---\nname: plan\ndescription: Plans the work\n---\nPlan.\n",
+        )
+        .unwrap();
+        assert_eq!(plan_lookup(&skill, Some(&root)), AgentLookup::Found);
+        assert_eq!(cc_sk_005_count(&skill, content, &config), 0);
+    }
 
     // A skill in the user-level `.claude` directory.
     let home = temp.path().join("home");
     let (user_skill, _) = write_plan_skill(&home);
-    let files = config.fs();
     let lookup = |root: Option<&Path>| {
-        claude_ext::custom_agent_lookup(&user_skill, "plan", files.as_ref(), root, Some(&home))
+        claude_ext::custom_agent_lookup(
+            &user_skill,
+            "plan",
+            &RealFileSystem,
+            root,
+            Some(&home),
+            None,
+        )
     };
-    assert_eq!(lookup(None), claude_ext::AgentLookup::Absent);
+    assert_eq!(lookup(None), AgentLookup::Unknown);
+    write_plan_agent(&home);
+    assert_eq!(lookup(None), AgentLookup::Found);
     // A lint root below `~/.claude` leaves `~/.claude/agents` unread.
     let skills_dir = home.join(".claude").join("skills");
-    assert_eq!(lookup(Some(&skills_dir)), claude_ext::AgentLookup::Unknown);
-    write_plan_agent(&home);
-    assert_eq!(lookup(None), claude_ext::AgentLookup::Found);
-    assert_eq!(lookup(Some(&skills_dir)), claude_ext::AgentLookup::Unknown);
+    assert_eq!(lookup(Some(&skills_dir)), AgentLookup::Unknown);
+}
+
+#[cfg(unix)]
+#[test]
+fn test_cc_sk_005_symlinks_out_of_the_lint_root_are_not_followed() {
+    use claude_ext::AgentLookup;
+    use std::os::unix::fs::symlink;
+    let temp = tempfile::tempdir().unwrap();
+    // A `plan` subagent outside the repository.
+    let outside = temp.path().join("outside");
+    write_plan_agent(&outside);
+    let outside_agents = outside.join(".claude").join("agents");
+
+    // .claude/agents is a link to it. Reading it would give Found.
+    let (repo, skill, agents) = plan_repository(temp.path());
+    std::fs::remove_dir(&agents).unwrap();
+    symlink(&outside_agents, &agents).unwrap();
+    assert_eq!(plan_lookup(&skill, Some(&repo)), AgentLookup::Unknown);
+    let mut config = LintConfig::default();
+    config.set_root_dir(repo.clone());
+    let content = std::fs::read_to_string(&skill).unwrap();
+    assert_eq!(cc_sk_005_count(&skill, &content, &config), 0);
+    // With a lint root that holds the target, the link is inside it.
+    assert_eq!(plan_lookup(&skill, Some(temp.path())), AgentLookup::Found);
+
+    // The .claude parent is the link.
+    let second = tempfile::tempdir().unwrap();
+    let repo = second.path().join("repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    let (skill, _) = write_plan_skill(&repo.join("packages").join("app"));
+    symlink(outside.join(".claude"), repo.join(".claude")).unwrap();
+    assert_eq!(plan_lookup(&skill, Some(&repo)), AgentLookup::Unknown);
+
+    // A linked file inside a real agents directory is not read either.
+    let third = tempfile::tempdir().unwrap();
+    let (repo, skill, agents) = plan_repository(third.path());
+    symlink(outside_agents.join("plan.md"), agents.join("plan.md")).unwrap();
+    assert_eq!(plan_lookup(&skill, Some(&repo)), AgentLookup::Unknown);
+}
+
+#[test]
+fn test_cc_sk_005_agent_name_is_read_without_building_yaml() {
+    use claude_ext::{DeclaredName, declared_agent_name};
+    let is = |name: &str| DeclaredName::Is(name.to_string());
+    for (text, name) in [
+        ("---\nname: plan\ndescription: x\n---\nBody", "plan"),
+        ("---\ndescription: x\nname:   plan   \n---\n", "plan"),
+        ("---\nname : plan\n---\n", "plan"),
+        ("---\nname: \"plan\" # the planner\n---\n", "plan"),
+        ("---\nname: 'it''s'\n---\n", "it's"),
+        ("---\nname: plan # comment\n---\n", "plan"),
+        ("---\nname: plan\r\ndescription: x\r\n---\r\n", "plan"),
+    ] {
+        assert_eq!(declared_agent_name(text), is(name), "{text:?}");
+    }
+    for text in [
+        "No frontmatter",
+        "---\ndescription: x\n---\n",
+        "---\nmetadata:\n  name: plan\n---\n",
+        "---\nnamespace: plan\n---\n",
+    ] {
+        assert_eq!(declared_agent_name(text), DeclaredName::Missing, "{text:?}");
+    }
+    for text in [
+        "---\nname: &n plan\n---\n",
+        "---\nbase: &n plan\nname: *n\n---\n",
+        "---\nname: !!str plan\n---\n",
+        "---\nname: |\n  plan\n---\n",
+        "---\nname:\n  plan\n---\n",
+        "---\nname:\n---\n",
+        "---\nname: plan\n  more\n---\n",
+        "---\nname: \"pl\\u0061n\"\n---\n",
+        "---\nname: 'plan\n---\n",
+        "---\nname: plan\nname: plan\n---\n",
+        "---\nname:plan\n---\n",
+        "---\n<<: *base\ndescription: x\n---\n",
+        "---\n{name: plan}\n---\n",
+        "---\n\"name\": plan\n---\n",
+        "---\nname: plan\n",
+    ] {
+        assert_eq!(
+            declared_agent_name(text),
+            DeclaredName::Unreadable,
+            "{text:?}"
+        );
+    }
+
+    // Aliases that would expand to 10^40 nodes if a tree were built. The
+    // scanner reads the name line and nothing else.
+    let mut bomb = String::from("---\na0: &a0 [x, x, x, x, x, x, x, x, x, x]\n");
+    for level in 1..40 {
+        let alias = format!("*a{}", level - 1);
+        bomb.push_str(&format!(
+            "a{level}: &a{level} [{}]\n",
+            [alias.as_str(); 10].join(", ")
+        ));
+    }
+    let named = format!("{bomb}name: plan\n---\nBody");
+    assert_eq!(declared_agent_name(&named), is("plan"));
+    let aliased = format!("{bomb}name: *a39\n---\nBody");
+    assert_eq!(declared_agent_name(&aliased), DeclaredName::Unreadable);
+
+    // In a lookup: the first proves the name, the second proves nothing.
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, skill, agents) = plan_repository(temp.path());
+    std::fs::write(agents.join("bomb.md"), &aliased).unwrap();
+    assert_eq!(
+        plan_lookup(&skill, Some(&repo)),
+        claude_ext::AgentLookup::Unknown
+    );
+    std::fs::write(agents.join("bomb.md"), &named).unwrap();
+    assert_eq!(
+        plan_lookup(&skill, Some(&repo)),
+        claude_ext::AgentLookup::Found
+    );
+}
+
+#[test]
+fn test_cc_sk_005_incomplete_scans_are_unknown() {
+    use claude_ext::AgentLookup;
+    // Each case fills the agents directory of a fresh repository.
+    let case = |fill: &dyn Fn(&Path)| {
+        let temp = tempfile::tempdir().unwrap();
+        let (repo, skill, agents) = plan_repository(temp.path());
+        fill(&agents);
+        plan_lookup(&skill, Some(&repo))
+    };
+    let other = "---\nname: other\ndescription: Another agent\n---\nBody\n";
+    let plan = "---\nname: plan\ndescription: Plans the work\n---\nPlan.\n";
+
+    // Read in full: absence is established.
+    assert_eq!(case(&|_| {}), AgentLookup::Absent);
+    assert_eq!(
+        case(&|agents| {
+            std::fs::write(agents.join("notes.txt"), "name: plan").unwrap();
+            std::fs::create_dir_all(agents.join("team")).unwrap();
+            std::fs::write(agents.join("team").join("other.md"), other).unwrap();
+        }),
+        AgentLookup::Absent
+    );
+    // A missing directory is an empty one.
+    assert_eq!(
+        case(&|agents| std::fs::remove_dir(agents).unwrap()),
+        AgentLookup::Absent
+    );
+
+    // An oversized agent file.
+    assert_eq!(
+        case(&|agents| std::fs::write(agents.join("big.md"), "x".repeat(262_145)).unwrap()),
+        AgentLookup::Unknown
+    );
+    // More directories than the scan reads.
+    assert_eq!(
+        case(&|agents| {
+            for index in 0..100 {
+                std::fs::create_dir(agents.join(format!("d{index}"))).unwrap();
+            }
+        }),
+        AgentLookup::Unknown
+    );
+    // More entries than the scan lists, none of them a Markdown file.
+    assert_eq!(
+        case(&|agents| {
+            for index in 0..2_001 {
+                std::fs::write(agents.join(format!("f{index}.txt")), "").unwrap();
+            }
+        }),
+        AgentLookup::Unknown
+    );
+    // A subtree below the depth limit.
+    assert_eq!(
+        case(&|agents| std::fs::create_dir_all(agents.join("a/b/c/d/e")).unwrap()),
+        AgentLookup::Unknown
+    );
+    // A name the scanner does not read.
+    assert_eq!(
+        case(&|agents| std::fs::write(agents.join("x.md"), "---\nname: &n plan\n---\n").unwrap()),
+        AgentLookup::Unknown
+    );
+    // .claude/agents is a file, so it cannot be listed.
+    assert_eq!(
+        case(&|agents| {
+            std::fs::remove_dir(agents).unwrap();
+            std::fs::write(agents, "not a directory").unwrap();
+        }),
+        AgentLookup::Unknown
+    );
+    // The name found elsewhere still counts.
+    assert_eq!(
+        case(&|agents| {
+            std::fs::write(agents.join("big.md"), "x".repeat(262_145)).unwrap();
+            std::fs::write(agents.join("plan.md"), plan).unwrap();
+        }),
+        AgentLookup::Found
+    );
+}
+
+#[test]
+fn test_cc_sk_005_search_roots_are_scanned_once_per_run() {
+    use claude_ext::AgentLookup;
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, skill, _) = plan_repository(temp.path());
+    let cache = claude_ext::AgentNamesCache::default();
+    let lookup = |cache: Option<&claude_ext::AgentNamesCache>| {
+        claude_ext::custom_agent_lookup(&skill, "plan", &RealFileSystem, Some(&repo), None, cache)
+    };
+    assert_eq!(lookup(Some(&cache)), AgentLookup::Absent);
+    // The scan of this run is reused; a lookup without the cache reads again.
+    write_plan_agent(&repo);
+    assert_eq!(lookup(Some(&cache)), AgentLookup::Absent);
+    assert_eq!(lookup(None), AgentLookup::Found);
+
+    // A validation run starts with a fresh cache.
+    let mut config = LintConfig::default();
+    config.set_root_dir(repo.clone());
+    let content = std::fs::read_to_string(&skill).unwrap();
+    assert_eq!(
+        cc_sk_005_count(&skill, &content, &config.for_validation_run()),
+        0
+    );
 }
 
 #[test]
