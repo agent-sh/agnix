@@ -493,6 +493,11 @@ pub(crate) fn find_unique_toml_string_value(
 /// plus the captured string content.
 ///
 /// Replaces `find_unique_json_string_value_range` in rules/plugin.rs.
+///
+/// No fix uses this: the only string of a key in the text can belong to
+/// another object, so the plugin rules take the value from the parsed
+/// manifest.
+#[cfg(test)]
 pub(crate) fn find_unique_json_string_value_range(
     content: &str,
     key: &str,

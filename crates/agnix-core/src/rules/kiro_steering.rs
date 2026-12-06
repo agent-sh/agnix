@@ -312,7 +312,10 @@ fn top_level_entries_at(text: &str, base: usize) -> Vec<YamlTopLevelEntry> {
 }
 
 /// Apply one edit to `content` and confirm that the result still has a closed
-/// frontmatter block that parses to `expected`, with the body unchanged.
+/// frontmatter block that parses to `expected`, with the body and the
+/// opening delimiter line unchanged. The splitter accepts text right after
+/// the opening `---` (`---name: x`), which no tool reads as a delimiter, so
+/// that line is compared as it is in the file.
 pub(crate) fn frontmatter_edit_yields(
     content: &str,
     start: usize,
@@ -334,6 +337,13 @@ pub(crate) fn frontmatter_edit_yields(
     edited.push_str(&content[end..]);
     let parts = split_frontmatter(&edited);
     if !parts.has_frontmatter || !parts.has_closing || parts.body != original.body {
+        return false;
+    }
+    let opening_line = |text: &str| {
+        let text = text.strip_prefix('\u{FEFF}').unwrap_or(text).trim_start();
+        text.split('\n').next().map(str::to_string)
+    };
+    if opening_line(content) != opening_line(&edited) {
         return false;
     }
     serde_yaml::from_str::<serde_yaml::Value>(&parts.frontmatter)

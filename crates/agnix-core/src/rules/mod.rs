@@ -537,7 +537,18 @@ pub(crate) fn frontmatter_key_insertion(
         })
         .map_or("", |line| &line[..line.len() - line.trim_start().len()]);
     let line = format!("{indent}{key}: {text}\n");
-    let at = parts.frontmatter_start;
+    // The splitter stops right after `---` when spaces follow it on the
+    // opening line (Gemini skills allow them). The new line goes below the
+    // opening line, never on it.
+    let mut at = parts.frontmatter_start;
+    if !content.get(..at)?.ends_with('\n') {
+        let rest = content.get(at..)?;
+        let line_break = rest.find('\n')?;
+        if !rest[..line_break].trim().is_empty() {
+            return None;
+        }
+        at += line_break + 1;
+    }
     frontmatter_edit_sets_key(content, at, at, &line, key, value).then_some((at, line))
 }
 

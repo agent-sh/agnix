@@ -514,9 +514,11 @@ pub(crate) fn valid_events_for_pin(config: &PerFileLintConfig<'_>) -> Vec<&'stat
         .collect()
 }
 
-/// CC-HK-001: Invalid event name with auto-fix support
+/// CC-HK-001: Invalid event name with auto-fix support. `all_events` are
+/// the keys of the event map `event` is in.
 pub(super) fn validate_cc_hk_001_event_name(
     event: &str,
+    all_events: &[&str],
     path: &Path,
     content: &str,
     locator: &JsonLocator<'_>,
@@ -575,7 +577,22 @@ pub(super) fn validate_cc_hk_001_event_name(
     )
     .with_suggestion(closest.suggestion);
 
+    // No rename onto an event that is already a key, and none when two
+    // unknown events lead to the same name: the map would hold that key
+    // twice, and a JSON reader keeps one of the two hook lists.
     if let Some(corrected) = closest.corrected_event.as_deref()
+        && !all_events.contains(&corrected)
+        && all_events
+            .iter()
+            .filter(|other| {
+                !HooksSchema::VALID_EVENTS.contains(*other)
+                    && find_closest_event(other, &valid_events)
+                        .corrected_event
+                        .as_deref()
+                        == Some(corrected)
+            })
+            .count()
+            == 1
         && let Some((start, end)) = event_key_span(content, locator, event)
     {
         let replacement = format!("\"{}\"", corrected);

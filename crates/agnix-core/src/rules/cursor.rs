@@ -452,8 +452,20 @@ fn validate_cursor_hooks_file(
             )
             .with_suggestion(t!("rules.cur_011.suggestion"));
 
-            if let Some(suggested) =
-                crate::rules::find_closest_value(event_name.as_str(), CURSOR_HOOK_EVENTS)
+            // No rename onto a key that is already there, and none when two
+            // unknown events lead to the same name: the object would hold
+            // that key twice and one of the two hook lists would be lost.
+            let closest = |event: &str| crate::rules::find_closest_value(event, CURSOR_HOOK_EVENTS);
+            if let Some(suggested) = closest(event_name.as_str())
+                && !hooks.contains_key(suggested)
+                && hooks
+                    .keys()
+                    .filter(|other| {
+                        !CURSOR_HOOK_EVENTS.contains(&other.as_str())
+                            && closest(other.as_str()) == Some(suggested)
+                    })
+                    .count()
+                    == 1
             {
                 // The event's own key: the member of the top-level `hooks`
                 // object, from the parsed document. The first `"<event>":`

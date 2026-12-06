@@ -313,7 +313,7 @@ Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix r
 ### CC-SK-007 [MEDIUM] Unrestricted Bash
 **Requirement**: Bash in allowed-tools SHOULD be scoped. Vendor text: "Claude Code applies a project skill's `allowed-tools` even in a `-p` run in a folder you've never trusted. A skill can grant itself broad tool access, so review the `allowed-tools` of skills checked into a repository before you run Claude Code there." (skills, "Pre-approve tools for a skill")
 **Detection**: `allowed_tools.contains("Bash") && !allowed_tools.contains("Bash(")`
-**Fix**: [AUTO-FIX] (unsafe) Replace plain Bash with a scoped `Bash(git:*)`. Only a `Bash` inside the top-level `allowed-tools` entry is edited; without that entry in the text no edit is offered
+**Fix**: [AUTO-FIX] (unsafe) Replace plain Bash with a scoped `Bash(git:*)`. The bare `Bash` entry is edited where the value has it, not the word inside another entry (`Bash(echo Bash)`). No edit when the value is not written as one scalar on the key line without escapes
 **Source**: code.claude.com/docs/en/skills
 
 <a id="cc-sk-008"></a>
@@ -1034,7 +1034,7 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 ### KR-HK-005 [HIGH] Invalid Kiro Agent Hook Trigger
 **Requirement**: Agent hook triggers MUST be names the targeted engines accept
 **Detection**: An object-form `hooks` key other than `agentSpawn`, `userPromptSubmit`, `preToolUse`, `postToolUse` or `stop` skips the agent in Kiro CLI 2.x; V3 converts the object form and runs the hook if the key is a V3 trigger or exact-case alias (`PreToolUse`, `sessionStart`, ...), otherwise skips the hook. An array-form `trigger` that is not a V3 trigger or alias (case-sensitive; `AgentSpawn` is not an alias) makes V3 skip that hook (warning). `SubagentStop` in an array requires Kiro CLI 3.6.0; an older pin gets an info diagnostic. This does not add a legacy object key.
-**Fix**: [AUTO-FIX, unsafe] Rename a case variant or V3 name of a CLI 2.x trigger key to its camelCase form (when that key is not already present), or an array trigger to its canonical V3 name; the hook then runs
+**Fix**: [AUTO-FIX, unsafe] Rename a case variant or V3 name of a CLI 2.x trigger key to its camelCase form (when that key is not already present and no other key leads to the same form), or an array trigger to its canonical V3 name; the hook then runs
 **Source**: kiro.dev/docs/cli/2x-reference, kiro.dev/docs/hooks/types, kiro.dev/docs/custom-agents/configuration-reference
 
 <a id="kr-hk-006"></a>
@@ -1137,7 +1137,7 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 **Requirement**: Event MUST be one of 35 valid names (case-sensitive)
 **Valid**: PreToolUse, PermissionRequest, PostToolUse, PostToolUseFailure, Notification, MessageDisplay, UserPromptSubmit, UserPromptExpansion, Stop, SubagentStart, SubagentStop, TeammateIdle, TaskCompleted, TaskCreated, PreCompact, PostCompact, PreModelSwitch, PostModelSwitch, Setup, SessionStart, SessionEnd, InstructionsLoaded, ConfigChange, CwdChanged, DirectoryAdded, FileChanged, WorktreeCreate, WorktreeRemove, Elicitation, ElicitationResult, PermissionDenied, PostToolBatch, StopFailure, PreSkillShellCommand, Interrupt
 **Detection**: `!VALID_EVENTS.contains(event)`, or the name is an event the pinned Claude Code version predates. `PreSkillShellCommand` (v2.1.332): "Requires Claude Code v2.1.332 or later" and "on 2.1.331 and older, a settings file naming it opens a dialog at start" (hooks reference). `Interrupt` (v2.1.335): "Added an `Interrupt` hook event that fires when a turn is interrupted and says whether a person, another session or the system stopped it" (release notes); the hooks reference has no `Interrupt` section yet. The 2.1.335 floor rests on that release note and on the binaries: the v2.1.334 binary has no such event and its hook loader reports "unknown hook event; entry ignored", so the message for a pin below 2.1.335 says only that the hook never runs there. The type declarations (`mods/types/claude-code.d.ts`, `InterruptHookInput`) do not date the event, since they already carry it at tag v2.1.334. An unpinned run takes the latest release, and the pin path carries no auto-fix. Suggestions and typo fixes exclude events unavailable on that pin.
-**Fix**: [AUTO-FIX] Replace with closest matching valid event name. The fix replaces the event's own key under `hooks`, never an earlier key of the same name elsewhere in the file
+**Fix**: [AUTO-FIX] Replace with closest matching valid event name. The fix replaces the event's own key under `hooks`, never an earlier key of the same name elsewhere in the file. No edit when the valid name is already an event of the file, or when two unknown events lead to the same name (the map would hold that key twice)
 **Source**: code.claude.com/docs/en/hooks, github.com/anthropics/claude-code/releases/tag/v2.1.219, github.com/anthropics/claude-code/releases/tag/v2.1.251, github.com/anthropics/claude-code/releases/tag/v2.1.332, github.com/anthropics/claude-code/releases/tag/v2.1.335
 
 <a id="cc-hk-002"></a>
@@ -1769,7 +1769,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 ### CC-PL-005 [HIGH] Empty Plugin Name
 **Requirement**: name field MUST NOT be empty
 **Detection**: `name.trim().is_empty()`
-**Fix**: Add plugin name
+**Fix**: Auto-fix (unsafe) - set a blank `name` to the placeholder `my-plugin`, on the top-level `name` where the parsed manifest has it (also next to an `author.name`). Otherwise add the name by hand
 **Source**: code.claude.com/docs/en/plugins/manifest-reference
 
 <a id="cc-pl-006"></a>
@@ -2571,7 +2571,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 ### CUR-011 [MEDIUM] Unknown Cursor Hook Event Name
 **Requirement**: Hook event names in `.cursor/hooks.json` SHOULD use documented Cursor events, including `workspaceOpen`
 **Detection**: Validate each `hooks.<event>` key against allowlisted event names
-**Fix**: [AUTO-FIX, unsafe] Rename event keys to supported Cursor hook events. The key renamed is the member of the top-level `hooks` object in the parsed file, not the first key of that name in the text; no edit for a key written with escapes
+**Fix**: [AUTO-FIX, unsafe] Rename event keys to supported Cursor hook events. The key renamed is the member of the top-level `hooks` object in the parsed file, not the first key of that name in the text; no edit for a key written with escapes, when the supported name is already a key of `hooks`, or when two unknown events lead to the same name (the object would hold that key twice)
 **Source**: cursor.com/docs/hooks
 
 <a id="cur-012"></a>
@@ -4009,7 +4009,7 @@ The 0.173.0 feature schema recognizes `daemon_updates` and retires `hosted_searc
 ### CDX-PL-003 [HIGH] Missing or Empty Plugin Name
 **Requirement**: Plugin manifest MUST have a non-empty string `name` field; Agent Plugins 1.0 requires it
 **Detection**: Check `name` field is present and non-empty after trimming
-**Fix**: Auto-fix (unsafe) - set an empty `name` to the placeholder `my-codex-plugin`. Offered only when the top-level `name` is an empty or blank string: a manifest with no `name`, or with a `name` that is not a string, gets no edit
+**Fix**: Auto-fix (unsafe) - set an empty `name` to the placeholder `my-codex-plugin`. The edit is made on the top-level `name` where the parsed manifest has it, when it is an empty or blank string (also next to an `author.name`): a manifest with no `name`, or with a `name` that is not a string, gets no edit
 **Source**: github.com/openai/codex (codex-rs/core-plugins/src/manifest.rs @ rust-v0.137.0)
 
 <a id="cdx-pl-004"></a>
@@ -5320,7 +5320,7 @@ Rules for `REVIEW_RULES.yaml`, the rule file of Kiro reviewer (Preview, Kiro CLI
 ### REF-003 [LOW] Duplicate Import
 **Requirement**: Each `@import` path SHOULD appear only once per file. An agnix tidiness heuristic: Claude Code loads each file once ("Claude Code skips an `AGENTS.md` it has already loaded"), so a duplicate import adds nothing.
 **Detection**: Extract @imports, normalize paths (strip `./` prefix), flag duplicates. Info level.
-**Fix**: [AUTO-FIX, unsafe] Remove the line of the duplicate @import. Offered only when the line holds nothing but that import: `@path` alone or behind block quote (`>`), list (`-`, `*`, `+`, `1.`, `1)`) and task (`[ ]`, `[x]`) markers, with nothing after it but the punctuation that is not part of the path. Not for a list item whose next non-blank line is indented deeper: that line belongs to the item
+**Fix**: [AUTO-FIX, unsafe] Remove the line of the duplicate @import. Offered only when the line holds nothing but that import: `@path` alone or behind block quote (`>`), list (`-`, `*`, `+`, `1.`, `1)`) and task (`[ ]`, `[x]`) markers, with nothing after it but the punctuation that is not part of the path. A list item is removed only when nothing after it can belong to it: it is the last line, the next line starts another list item or a heading at the same or a shallower indentation, or a blank line follows and the next text is not indented deeper (tabs count to the next multiple of four columns). An indented or quoted line, a paragraph line right below the item, and an item with a tab after its marker keep the item
 **Source**: community heuristic; code.claude.com/docs/en/memory
 
 ---

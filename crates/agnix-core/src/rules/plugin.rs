@@ -486,12 +486,17 @@ impl Validator for PluginValidator {
                     .with_suggestion(t!("rules.cc_pl_005.suggestion"));
 
                     // Unsafe auto-fix: populate empty plugin name with a deterministic placeholder.
-                    if let Some((start, end, _)) =
-                        find_unique_json_string_value_range(content, "name")
+                    // The top-level `name` (a string here) where the parsed
+                    // manifest has it; a text search for `"name": "..."`
+                    // gives up when `author.name` is there too.
+                    if let Some((start, end)) =
+                        JsonLocator::new(content).value_span(&[Seg::Key("name")])
+                        && end >= start + 2
+                        && content.get(start..start + 1) == Some("\"")
                     {
                         diagnostic = diagnostic.with_fix(Fix::replace(
-                            start,
-                            end,
+                            start + 1,
+                            end - 1,
                             "my-plugin",
                             "Set plugin name to 'my-plugin'",
                             false,
@@ -1672,12 +1677,6 @@ fn normalize_partial_semver(version: &str) -> Option<String> {
         }
         _ => None,
     }
-}
-
-/// Find a unique string value span for a JSON key.
-/// Returns (value_start, value_end, value_content_without_quotes).
-fn find_unique_json_string_value_range(content: &str, key: &str) -> Option<(usize, usize, String)> {
-    crate::span_utils::find_unique_json_string_value_range(content, key)
 }
 
 /// Check if a path string is invalid for a component path.

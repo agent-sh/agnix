@@ -1405,3 +1405,227 @@ fn changed_fixes_hold_on_crlf_behind_a_bom_and_after_multi_byte_text() {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// Pull request review: comments after a removed key, renames onto an
+// existing key, list items with content, the opening line, bare Bash, and
+// a blank plugin name next to author.name
+// ---------------------------------------------------------------------------
+
+#[test]
+fn key_removal_keeps_a_comment_after_a_value_that_uses_an_anchor() {
+    // The entry alone does not parse (the anchor is in another key), so the
+    // comment was taken for part of the value and went with it.
+    let content = "---\ndescription: &d TS rules\nglobs: *d\n  # applies to the web app\nalwaysApply: true\n---\nBody\n";
+    assert_eq!(
+        fixed(CURSOR_RULE, content, "CUR-007").as_deref(),
+        Some(
+            "---\ndescription: &d TS rules\n  # applies to the web app\nalwaysApply: true\n---\nBody\n"
+        )
+    );
+}
+
+#[test]
+fn key_removal_keeps_a_comment_below_a_block_scalar_that_ends_in_hash_lines() {
+    // The last line of the scalar starts with `#` and is text; the line
+    // below it is a comment. Both were tried as one run and both went.
+    let content = "---\nnotes: |\n    first\n    # part of the text\n  # about the paths\npaths: \"src/**\"\n---\nBody\n";
+    assert_eq!(
+        fixed(CLAUDE_RULE, content, "CC-MEM-012").as_deref(),
+        Some("---\n  # about the paths\npaths: \"src/**\"\n---\nBody\n")
+    );
+}
+
+fn cursor_hooks(events: &[&str]) -> String {
+    let members: Vec<String> = events
+        .iter()
+        .map(|event| format!("    \"{event}\": [{{ \"command\": \"./{event}.sh\" }}]"))
+        .collect();
+    format!(
+        "{{\n  \"version\": 1,\n  \"hooks\": {{\n{}\n  }}\n}}\n",
+        members.join(",\n")
+    )
+}
+
+#[test]
+fn cur_011_does_not_rename_onto_a_key_that_exists_or_is_claimed_twice() {
+    // Before: the rename left two "beforeShellExecution" keys, and a JSON
+    // reader keeps one of the two hook lists.
+    let content = cursor_hooks(&["beforeShellExec", "beforeShellExecution"]);
+    assert_eq!(fixed(".cursor/hooks.json", &content, "CUR-011"), None);
+    let content = cursor_hooks(&["beforeShellExec", "beforeShellExecutio"]);
+    assert_eq!(fixed(".cursor/hooks.json", &content, "CUR-011"), None);
+    // One unknown event next to a different valid one keeps its fix.
+    assert_eq!(
+        fixed(
+            ".cursor/hooks.json",
+            &cursor_hooks(&["sessionStart", "beforeShellExec"]),
+            "CUR-011"
+        ),
+        Some(cursor_hooks(&["sessionStart", "beforeShellExecution"]))
+            .map(|fixed| { fixed.replace("./beforeShellExecution.sh", "./beforeShellExec.sh") })
+    );
+}
+
+fn claude_hooks(events: &[&str]) -> String {
+    let members: Vec<String> = events
+        .iter()
+        .map(|event| {
+            format!(
+                "    \"{event}\": [{{ \"matcher\": \"Bash\", \"hooks\": [{{ \"type\": \"command\", \"command\": \"echo {event}\" }}] }}]"
+            )
+        })
+        .collect();
+    format!("{{\n  \"hooks\": {{\n{}\n  }}\n}}\n", members.join(",\n"))
+}
+
+#[test]
+fn cc_hk_001_does_not_rename_onto_a_key_that_exists_or_is_claimed_twice() {
+    let content = claude_hooks(&["pretooluse", "PreToolUse"]);
+    assert_eq!(fixed(SETTINGS, &content, "CC-HK-001"), None);
+    let content = claude_hooks(&["pretooluse", "PreToolUs"]);
+    assert_eq!(fixed(SETTINGS, &content, "CC-HK-001"), None);
+    assert_eq!(
+        fixed(SETTINGS, &claude_hooks(&["Stop", "PreToolUs"]), "CC-HK-001"),
+        Some(claude_hooks(&["Stop", "PreToolUse"]).replace("echo PreToolUse", "echo PreToolUs"))
+    );
+}
+
+fn kiro_agent_hooks(triggers: &[&str]) -> String {
+    let members: Vec<String> = triggers
+        .iter()
+        .map(|trigger| format!("    \"{trigger}\": [{{ \"command\": \"echo {trigger}\" }}]"))
+        .collect();
+    format!(
+        "{{\n  \"name\": \"dev\",\n  \"hooks\": {{\n{}\n  }}\n}}\n",
+        members.join(",\n")
+    )
+}
+
+#[test]
+fn kr_hk_005_does_not_rename_two_keys_to_the_same_trigger() {
+    let content = kiro_agent_hooks(&["PreToolUse", "pretooluse"]);
+    assert_eq!(fixed(KIRO_AGENT, &content, "KR-HK-005"), None);
+    assert_eq!(
+        fixed(KIRO_AGENT, &kiro_agent_hooks(&["PreToolUse"]), "KR-HK-005"),
+        Some(kiro_agent_hooks(&["preToolUse"]).replace("echo preToolUse", "echo PreToolUse"))
+    );
+}
+
+#[test]
+fn ref_003_keeps_a_list_item_that_something_after_it_can_belong_to() {
+    for (what, after) in [
+        ("a block quote under the item", "  > Setup notes\n"),
+        ("a block quote at the margin", "> Setup notes\n"),
+        ("a lazy continuation line", "continues the item\n"),
+        ("a child indented with a tab", "\t- child\n"),
+        (
+            "a paragraph indented with a tab",
+            "\n\tmore about the item\n",
+        ),
+        ("a fenced block", "~~~\ncode\n~~~\n"),
+    ] {
+        let content = format!("@docs/setup.md\n\n  - @docs/setup.md\n{after}");
+        assert_eq!(fixed("CLAUDE.md", &content, "REF-003"), None, "{what}");
+    }
+    // The same inside a block quote: a deeper quote belongs to the item.
+    let content = "@docs/setup.md\n\n> - @docs/setup.md\n> > Setup notes\n";
+    assert_eq!(fixed("CLAUDE.md", content, "REF-003"), None);
+    // A tab between the marker and the import has no column to rely on.
+    let content = "@docs/setup.md\n\n-\t@docs/setup.md\n";
+    assert_eq!(fixed("CLAUDE.md", content, "REF-003"), None);
+}
+
+#[test]
+fn ref_003_still_removes_a_list_item_that_stands_alone() {
+    for (what, after) in [
+        ("the last line", ""),
+        ("a sibling item", "  - @docs/api.md\n"),
+        ("an item of the parent list", "- next\n"),
+        ("an ordered item", "1. next\n"),
+        ("a heading", "## Next\n"),
+        ("a blank line and a paragraph", "\nNext paragraph.\n"),
+        (
+            "a blank line and text at the item's indentation",
+            "\n  Next paragraph.\n",
+        ),
+    ] {
+        let content = format!("@docs/setup.md\n\n  - @docs/setup.md\n{after}");
+        assert_eq!(
+            fixed("CLAUDE.md", &content, "REF-003"),
+            Some(format!("@docs/setup.md\n\n{after}")),
+            "{what}"
+        );
+    }
+    let content = "@docs/setup.md\n\n> - @docs/setup.md\n> - @docs/api.md\n";
+    assert_eq!(
+        fixed("CLAUDE.md", content, "REF-003").as_deref(),
+        Some("@docs/setup.md\n\n> - @docs/api.md\n")
+    );
+}
+
+#[test]
+fn frontmatter_insert_goes_below_an_opening_line_with_trailing_spaces() {
+    // Gemini skills allow spaces after the opening `---`. The splitter
+    // then starts the frontmatter right after the dashes, and the new key
+    // was written on the delimiter line (`---description: ...`).
+    let path = ".gemini/skills/my-skill/SKILL.md";
+    let expected = "--- \ndescription: TODO - add skill description\nname: my-skill\n---\nBody\n";
+    assert_eq!(
+        fixed(path, "--- \nname: my-skill\n---\nBody\n", "AS-003").as_deref(),
+        Some(expected)
+    );
+    assert_eq!(
+        fixed(path, "--- \r\nname: my-skill\r\n---\r\nBody\r\n", "AS-003").as_deref(),
+        Some(expected)
+    );
+}
+
+#[test]
+fn cc_sk_007_scopes_the_bare_bash_not_the_word_inside_another_entry() {
+    // Before: the first "Bash" not followed by "(" is the one in
+    // `echo Bash`, and that one was rewritten.
+    let file = |tools: &str| {
+        format!("---\nname: my-skill\ndescription: Deploys\nallowed-tools: {tools}\n---\nBody\n")
+    };
+    assert_eq!(
+        fixed(CLAUDE_SKILL, &file("Bash(echo Bash), Bash"), "CC-SK-007"),
+        Some(file("Bash(echo Bash), Bash(git:*)"))
+    );
+    assert_eq!(
+        fixed(
+            CLAUDE_SKILL,
+            &file("\"Bash, Read(Bash notes), Bash\""),
+            "CC-SK-007"
+        ),
+        Some(file("\"Bash(git:*), Read(Bash notes), Bash(git:*)\""))
+    );
+}
+
+#[test]
+fn cc_sk_007_offers_no_fix_when_the_value_is_not_the_text_of_the_entry() {
+    // An escape in the quoted value: the offsets of the parsed value are
+    // not offsets into the file.
+    let content =
+        "---\nname: my-skill\ndescription: Deploys\nallowed-tools: \"Read,\\tBash\"\n---\nBody\n";
+    assert_eq!(fixed(CLAUDE_SKILL, content, "CC-SK-007"), None);
+}
+
+#[test]
+fn plugin_name_fix_fills_the_blank_top_level_name_next_to_author_name() {
+    // Before the audit the text search gave up on two "name" strings; the
+    // parser has the top-level one.
+    let content = "{\n  \"name\": \"\",\n  \"version\": \"1.0.0\",\n  \"author\": { \"name\": \"Jane Doe\" }\n}\n";
+    assert_eq!(
+        fixed(CODEX_PLUGIN, content, "CDX-PL-003").as_deref(),
+        Some(
+            "{\n  \"name\": \"my-codex-plugin\",\n  \"version\": \"1.0.0\",\n  \"author\": { \"name\": \"Jane Doe\" }\n}\n"
+        )
+    );
+    assert_eq!(
+        fixed(PLUGIN, content, "CC-PL-005").as_deref(),
+        Some(
+            "{\n  \"name\": \"my-plugin\",\n  \"version\": \"1.0.0\",\n  \"author\": { \"name\": \"Jane Doe\" }\n}\n"
+        )
+    );
+}

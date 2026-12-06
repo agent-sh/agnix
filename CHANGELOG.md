@@ -37,8 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   field now each get their own fix; before, neither got one.
 - REF-003: the "Remove duplicate import" fix is now offered only when the
   line holds nothing but that import (alone, or behind a list, task or block
-  quote marker; not a list item that has nested lines below it). Before,
-  `--fix-unsafe` deleted the whole line, so in
+  quote marker). A list item is removed only when nothing after it can
+  belong to it: no indented or quoted line, and no paragraph line right
+  below it. Before, `--fix-unsafe` deleted the whole line, so in
   `See @docs/setup.md and @docs/api.md for details.` the sentence and the
   import of `docs/api.md` went too.
 - AMP-001: the "Remove unknown key" fix of an Amp check now removes a list
@@ -66,13 +67,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CC-SK-004: the "Add 'context: fork'" fix is no longer offered next to an
   empty `context:` key. Before, `--fix-unsafe` inserted a second `context`
   key and the frontmatter no longer parsed.
-- CC-SK-007: the "Bash(git:*)" fix now edits only a `Bash` inside the
-  `allowed-tools` entry. Before, with a quoted `"allowed-tools":` key the
+- CC-SK-007: the "Bash(git:*)" fix now edits the bare `Bash` entry of the
+  `allowed-tools` value. Before, with a quoted `"allowed-tools":` key the
   search started at the top of the frontmatter and `--fix-unsafe` rewrote
-  the word "Bash" in the description.
+  the word "Bash" in the description; and for
+  `allowed-tools: Bash(echo Bash), Bash` it rewrote the word inside
+  `echo Bash`.
 - CUR-011: the fix that renames an unknown Cursor hook event now renames the
   key under `hooks`. Before, it renamed the first key of that name in the
   file, which can be a key outside `hooks`.
+- CC-HK-001, CUR-011 and KR-HK-005: the fixes that rename a hook event or
+  trigger key are no longer offered when the corrected name is already a key
+  of the same object, or when two unknown keys lead to the same name. Before,
+  with `"pretooluse"` next to `"PreToolUse"` (or `"beforeShellExec"` next to
+  `"beforeShellExecution"`), the fix left the object with that key twice,
+  and a JSON reader keeps only one of the two hook lists.
 - CC-PL-007: the "Prepend './'" fix now edits the reported path where the
   parsed manifest has it, also when the field is a list. Before, for
   `"commands": ["cmds/run.md"]` the entry of the list got no fix, and when
@@ -93,17 +102,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the frontmatter no longer parsed; and next to a key that is there with no
   value (`name:`, `description:`, `name: ""`) or a
   `disable-model-invocation: false` it added a second key of the same name,
-  which is a YAML error.
+  which is a YAML error. In a Gemini skill whose opening line has spaces
+  after the dashes (`--- `), the new key was written on that line
+  (`---description: ...`); it now goes below it.
 - Fix metadata of 16 rules now matches the fixes agnix creates. `rules.json`
   and the rule pages listed the fixes of AS-001, AS-002, AS-003, AS-009,
   CC-AG-002, CDX-004, CUR-011 and CUR-013 as safe; they are applied only with
   `--fix-unsafe`. CC-HK-005, CC-HK-022, CC-HK-024, CC-SK-018 and CDX-CFG-024
   to CDX-CFG-027 were listed with an automatic fix and have none. The count
   of rules with an automatic fix goes from 125 to 117.
-- CDX-PL-003: the "Set plugin name" fix is now offered only for a top-level
-  `name` that is an empty string. Before, in a Codex plugin manifest with
-  no `name` and an `"author": { "name": "Jane Doe" }`, `--fix-unsafe`
-  replaced the author's name with `my-codex-plugin`.
+- CDX-PL-003 and CC-PL-005: the "Set plugin name" fix now edits the
+  top-level `name` where the parsed manifest has it, and is offered only
+  when that `name` is an empty or blank string. Before, in a Codex plugin
+  manifest with no `name` and an `"author": { "name": "Jane Doe" }`,
+  `--fix-unsafe` replaced the author's name with `my-codex-plugin`; and a
+  manifest with a blank `name` and an `author.name` got no fix from either
+  rule.
 - CDX-CFG-035: the fix for an unknown built-in `default_permissions` now
   edits the top-level value. Before, with the top-level value in single
   quotes and a table holding the same key and value in double quotes,

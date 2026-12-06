@@ -228,9 +228,9 @@ fn closest_value_fix(
 /// `key` is the key as written. An unquoted key that YAML reads as a number
 /// or a boolean (`123:`, `true:`) is matched as that scalar. The keys of a
 /// frontmatter that is indented as a whole are found too. An indented comment
-/// line after the value is not part of the entry and stays (re-parsing does
-/// not see comments, so this is decided on the text: the lines stay only
-/// when the entry reads the same without them).
+/// line after the value is not part of the entry and stays (re-parsing the
+/// edit does not see comments, so this is decided first: the lines stay
+/// only when the frontmatter reads the same without them).
 pub(crate) fn frontmatter_key_removal(content: &str, key: &str) -> Option<(usize, usize)> {
     let parts = split_frontmatter(content);
     if !parts.has_frontmatter || !parts.has_closing {
@@ -247,7 +247,6 @@ pub(crate) fn frontmatter_key_removal(content: &str, key: &str) -> Option<(usize
     .into_iter()
     .flatten()
     .find(|candidate| mapping.contains_key(candidate))?;
-    let value = mapping.get(&yaml_key)?;
     let mut expected = yaml.clone();
     expected.as_mapping_mut()?.shift_remove(&yaml_key)?;
     // Removing the only key leaves an empty block, which parses as null.
@@ -264,8 +263,7 @@ pub(crate) fn frontmatter_key_removal(content: &str, key: &str) -> Option<(usize
         return None;
     }
     let start = parts.frontmatter_start + entry.start;
-    let mut end =
-        parts.frontmatter_start + entry_removal_end(&parts.frontmatter, entry, &yaml_key, value);
+    let mut end = parts.frontmatter_start + entry_removal_end(&parts.frontmatter, entry, &yaml);
     let rest = content.get(end..)?;
     if rest.starts_with("\r\n") {
         end += 2;
@@ -277,16 +275,21 @@ pub(crate) fn frontmatter_key_removal(content: &str, key: &str) -> Option<(usize
 
 /// Where the text of `entry` ends for a removal: the end of its value,
 /// without the comment lines that follow the value at an indentation. The
-/// scanner counts every indented line as part of the entry; a trailing
-/// `# comment` line is one only inside a block scalar or a quoted string,
-/// so the lines are left out only when the entry parses to the same value
-/// without them.
+/// scanner counts every indented line as part of the entry, and a trailing
+/// `# ...` line is text, not a comment, inside a block scalar or a quoted
+/// string. So the longest run of trailing `#` lines is left out whose
+/// removal from the whole frontmatter (`yaml` is its parsed form) changes
+/// nothing: those lines are comments. Checking against the whole block,
+/// not the entry alone, keeps a value that refers to an anchor of another
+/// key readable, and a `#` line of a block scalar does not hide a real
+/// comment below it.
 fn entry_removal_end(
     frontmatter: &str,
     entry: &super::kiro_steering::YamlTopLevelEntry,
-    key: &serde_yaml::Value,
-    value: &serde_yaml::Value,
+    yaml: &serde_yaml::Value,
 ) -> usize {
+    // The end of the entry before each trailing `#` line, the last line first.
+    let mut ends = Vec::new();
     let mut end = entry.value_end;
     while end > entry.line_end {
         let line_start = frontmatter[..end].rfind('\n').map_or(0, |i| i + 1);
@@ -297,19 +300,17 @@ fn entry_removal_end(
             .trim_end_matches(['\n', '\r'])
             .len()
             .max(entry.line_end);
+        ends.push(end);
     }
-    if end == entry.value_end {
-        return end;
-    }
-    let same_value = frontmatter
-        .get(entry.start..end)
-        .and_then(|text| serde_yaml::from_str::<serde_yaml::Value>(text).ok())
-        .is_some_and(|parsed| {
-            parsed
-                .as_mapping()
-                .is_some_and(|mapping| mapping.len() == 1 && mapping.get(key) == Some(value))
-        });
-    if same_value { end } else { entry.value_end }
+    ends.into_iter()
+        .rev()
+        .find(|end| {
+            let mut without = String::with_capacity(frontmatter.len());
+            without.push_str(&frontmatter[..*end]);
+            without.push_str(&frontmatter[entry.value_end..]);
+            serde_yaml::from_str::<serde_yaml::Value>(&without).is_ok_and(|parsed| &parsed == yaml)
+        })
+        .unwrap_or(entry.value_end)
 }
 
 /// True when the run explicitly targets Copilot (`tools = ["copilot"]` or

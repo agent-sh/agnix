@@ -3078,7 +3078,17 @@ impl Ctx<'_> {
         v3_trigger: Option<&'static str>,
     ) {
         let key_offset = self.at(&[K("hooks"), K(trigger)], Anchor::Key);
-        let replacement = v2_trigger_for(trigger).filter(|candidate| !map.contains_key(*candidate));
+        // No rename onto a trigger that is already a key, and none when two
+        // keys lead to the same trigger (`PreToolUse` and `pretooluse`): the
+        // object would hold that key twice.
+        let replacement = v2_trigger_for(trigger).filter(|candidate| {
+            !map.contains_key(*candidate)
+                && map
+                    .keys()
+                    .filter(|other| v2_trigger_for(other) == Some(*candidate))
+                    .count()
+                    == 1
+        });
         let fix = replacement.and_then(|replacement| {
             let node = self.doc.node(&[K("hooks")])?;
             let member = node.member(trigger)?;

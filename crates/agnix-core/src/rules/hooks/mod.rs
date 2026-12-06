@@ -585,11 +585,20 @@ fn validate_hooks_document(
         }
     };
 
+    let event_names: Vec<&str> = settings.hooks.keys().map(String::as_str).collect();
     for (event, matchers) in &settings.hooks {
         // --- Event-level validation ---
         // CC-HK-001: Invalid event name
         if config.is_rule_enabled("CC-HK-001") {
-            if !validate_cc_hk_001_event_name(event, path, content, locator, config, diagnostics) {
+            if !validate_cc_hk_001_event_name(
+                event,
+                &event_names,
+                path,
+                content,
+                locator,
+                config,
+                diagnostics,
+            ) {
                 continue;
             }
         } else if !event_known_to_pin(config, event.as_str()) {

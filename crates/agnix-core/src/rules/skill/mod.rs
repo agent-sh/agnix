@@ -180,6 +180,7 @@ struct PathMatch {
 static_regex!(fn name_format_regex, r"^[a-z0-9]+(-[a-z0-9]+)*$");
 static_regex!(fn consecutive_hyphen_regex, r"-{2,}");
 static_regex!(fn reference_path_regex, "(?i)\\b(?:references?|refs|scripts|assets)[/\\\\][^\\s)\\]}>\"'`]+");
+#[cfg(test)]
 static_regex!(fn plain_bash_regex, r"\bBash\b");
 static_regex!(fn imperative_verb_regex, r"(?i)\b(run|execute|create|build|deploy|install|configure|update|delete|remove|add|write|read|check|test|validate|ensure|make|use|call|invoke|start|stop|send|fetch|generate|implement|fix|analyze|review|search|find|move|copy|replace|push|pull|commit|clean|format|lint|parse|process|handle|prepare|download|upload|export|import|open|save|load|connect|verify|apply|enable|disable)\b");
 static_regex!(fn indexed_arguments_regex, r"\$ARGUMENTS\[\d+\]");
@@ -515,6 +516,11 @@ pub(crate) fn convert_to_kebab_case(name: &str) -> String {
 
 /// Find byte positions of plain "Bash" (not scoped like "Bash(...)") in content
 /// Returns Vec of (start_byte, end_byte) for each occurrence
+///
+/// No fix uses this: the word also occurs inside the parentheses of another
+/// entry (`Bash(echo Bash)`). CC-SK-007 maps the tokens of the parsed value
+/// to the file instead.
+#[cfg(test)]
 fn find_plain_bash_positions(content: &str, search_start: usize) -> Vec<(usize, usize)> {
     let re = plain_bash_regex();
 
@@ -1562,29 +1568,30 @@ impl<'a> ValidationContext<'a> {
         // CC-SK-007: Unrestricted Bash warning
         if self.config.is_rule_enabled("CC-SK-007") {
             if let Some(ref tools) = allowed_tool_list {
-                // Plain `Bash` tokens inside the top-level `allowed-tools`
-                // entry only (also of a frontmatter whose keys are all
-                // indented alike). A search from the start of the frontmatter
-                // (when the key line is not found) or past the end of the
-                // entry finds "Bash" in other fields and in the body, so
-                // without the entry no fix is offered.
-                let bash_positions: Vec<(usize, usize)> =
-                    crate::rules::kiro_steering::yaml_top_level_entries_indented(
-                        &self.parts.frontmatter,
-                    )
-                    .into_iter()
-                    .find(|entry| entry.key == "allowed-tools")
-                    .map(|entry| {
-                        let entry_start = self.parts.frontmatter_start + entry.start;
-                        let entry_end = self.parts.frontmatter_start + entry.value_end;
-                        find_plain_bash_positions(self.content, entry_start)
-                            .into_iter()
-                            .filter(|(_, end)| *end <= entry_end)
-                            .collect()
-                    })
-                    .unwrap_or_default();
-
-                let mut bash_pos_iter = bash_positions.iter();
+                // Where the parsed value starts in the file: the scalar of
+                // the top-level `allowed-tools` entry (also of a frontmatter
+                // whose keys are all indented alike), when its text is the
+                // parsed value. The tokens of the detection are slices of
+                // that value, so each one maps to its own place in the file.
+                // A search for the word "Bash" does not: it finds the one
+                // inside `Bash(echo Bash)`, in other fields and in the body.
+                // No fix when the text is not the value (escapes, a value on
+                // several lines).
+                let value = schema.allowed_tools.as_deref().unwrap_or_default();
+                let value_in_file: Option<usize> =
+                    crate::rules::frontmatter_top_level_scalar(self.content, "allowed-tools")
+                        .and_then(|(start, end)| {
+                            let written = self.content.get(start..end)?;
+                            let (inner_start, inner) = match written.chars().next()? {
+                                quote @ ('"' | '\'')
+                                    if written.len() >= 2 && written.ends_with(quote) =>
+                                {
+                                    (start + 1, &written[1..written.len() - 1])
+                                }
+                                _ => (start, written),
+                            };
+                            (inner == value).then_some(inner_start)
+                        });
 
                 for &tool in tools {
                     if tool == "Bash" {
@@ -1597,8 +1604,12 @@ impl<'a> ValidationContext<'a> {
                         )
                         .with_suggestion(t!("rules.cc_sk_007.suggestion"));
 
-                        // Try to attach a fix for each plain Bash
-                        if let Some(&(start, end)) = bash_pos_iter.next() {
+                        // Attach a fix to this bare Bash, at its own offset
+                        // in the value.
+                        if let Some(value_in_file) = value_in_file {
+                            let start =
+                                value_in_file + (tool.as_ptr() as usize - value.as_ptr() as usize);
+                            let end = start + tool.len();
                             // Default replacement: Bash(git:*) as a common use case
                             // safe=false because we don't know what scope the user wants
                             let fix = Fix::replace(

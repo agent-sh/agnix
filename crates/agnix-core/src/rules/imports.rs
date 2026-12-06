@@ -151,9 +151,9 @@ fn expand_link_variables(url: &str, base_dir: &Path, fs: &dyn FileSystem) -> Opt
 /// Before the import the line may have indentation, block quote markers
 /// (`>`), one list marker (`-`, `*`, `+`, `1.`, `1)`) and a task box
 /// (`[ ]`, `[x]`); after it only the punctuation the import scanner leaves
-/// out of the path (`.`, `,`, `;`, `:`). A list item whose next non-blank
-/// line is indented deeper is kept: that line belongs to the item and would
-/// lose its parent. `None` for any other line.
+/// out of the path (`.`, `,`, `;`, `:`). A list item is removed only when
+/// nothing after it can belong to it, see [`list_item_stands_alone`].
+/// `None` for any other line.
 fn import_only_line(content: &str, import: &Import) -> Option<(usize, usize)> {
     // The offsets are checked against the text: they come from a sanitized
     // copy of the content, which differs in length when it has a lone CR.
@@ -172,7 +172,7 @@ fn import_only_line(content: &str, import: &Import) -> Option<(usize, usize)> {
         return None;
     }
     let (quote_depth, lead) = strip_quote_markers(&content[start..import.start_byte]);
-    let indent = lead.len() - lead.trim_start().len();
+    let indent = indent_columns(lead);
     let mut marker = lead.trim_start();
     let mut is_list_item = false;
     let digits = marker.len()
@@ -202,20 +202,66 @@ fn import_only_line(content: &str, import: &Import) -> Option<(usize, usize)> {
         return None;
     }
     if is_list_item {
-        // The next line with text, blank lines skipped, read at the same
-        // block quote depth.
-        let nested = content[end..]
-            .lines()
-            .map(strip_quote_markers)
-            .find(|(_, line)| !line.trim().is_empty())
-            .is_some_and(|(depth, line)| {
-                depth == quote_depth && line.len() - line.trim_start().len() > indent
-            });
-        if nested {
+        // A tab after the indentation (in the quote markers, or between the
+        // list marker and the import) has no column that can be relied on.
+        let prefix = &content[start..import.start_byte];
+        if prefix.trim_start_matches([' ', '\t']).contains('\t')
+            || !list_item_stands_alone(&content[end..], quote_depth, indent)
+        {
             return None;
         }
     }
     Some((start, end))
+}
+
+/// True when nothing in `rest`, the text after a list item, can belong to
+/// that item, so deleting the item's line orphans nothing. `indent` is the
+/// item's indentation in columns and `quote_depth` the number of block quote
+/// markers in front of it; the lines of `rest` are read without that many
+/// markers.
+///
+/// The item stands alone when the next line is absent; when it is blank and
+/// the next line with text is not indented deeper than the item; or when it
+/// starts another list item or a heading at the item's indentation or less.
+/// Any other next line is taken to belong to the item: an indented child, a
+/// block quote under the item, or paragraph text, which Markdown reads as a
+/// continuation of the item even when it is not indented.
+fn list_item_stands_alone(rest: &str, quote_depth: usize, indent: usize) -> bool {
+    let mut lines = rest
+        .lines()
+        .map(|line| strip_quote_markers_up_to(line, quote_depth));
+    let Some(next) = lines.next() else {
+        return true;
+    };
+    if next.trim().is_empty() {
+        return lines
+            .find(|line| !line.trim().is_empty())
+            .is_none_or(|line| indent_columns(line) <= indent);
+    }
+    let text = next.trim_start();
+    let digits = text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let after_marker = if digits > 0 {
+        text[digits..].strip_prefix(['.', ')'])
+    } else {
+        text.strip_prefix(['-', '*', '+'])
+            .or_else(|| Some(text.trim_start_matches('#')).filter(|rest| rest.len() < text.len()))
+    };
+    after_marker.is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t']))
+        && indent_columns(next) <= indent
+}
+
+/// The width of the leading whitespace of `line` in columns, a tab reaching
+/// to the next multiple of four.
+fn indent_columns(line: &str) -> usize {
+    let mut columns = 0;
+    for byte in line.bytes() {
+        match byte {
+            b' ' => columns += 1,
+            b'\t' => columns = (columns / 4 + 1) * 4,
+            _ => break,
+        }
+    }
+    columns
 }
 
 /// `line` without its leading block quote markers (`>`, each with the
@@ -228,6 +274,18 @@ fn strip_quote_markers(line: &str) -> (usize, &str) {
         rest = after.strip_prefix(' ').unwrap_or(after);
     }
     (depth, rest)
+}
+
+/// `line` without at most `depth` leading block quote markers.
+fn strip_quote_markers_up_to(line: &str, depth: usize) -> &str {
+    let mut rest = line;
+    for _ in 0..depth {
+        match rest.trim_start_matches(' ').strip_prefix('>') {
+            Some(after) => rest = after.strip_prefix(' ').unwrap_or(after),
+            None => break,
+        }
+    }
+    rest
 }
 
 impl Validator for ImportsValidator {
