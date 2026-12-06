@@ -287,13 +287,33 @@ cargo install agnix-lsp
 
 ## Supported File Types
 
+`agnix-lsp` lints every file the CLI detects from its path. The most common ones:
+
 - `SKILL.md` - Agent skill definitions
 - `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.local.md`, `AGENTS.override.md` - Memory files
 - `.claude/settings.json`, `.claude/settings.local.json` - Hook configurations
 - `plugin.json` - Plugin manifests
-- `*.mcp.json`, `mcp.json` - MCP tool configurations
+- `*.mcp.json`, `mcp.json`, `mcp-*.json` - MCP tool configurations
 - `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` - Copilot instructions
 - `.cursor/rules/*.mdc`, `.cursorrules` - Cursor project rules
+- `REVIEW.md` - Review instructions, linted where the repository shows Claude Code or Kiro
+- `REVIEW_RULES.yaml` - Kiro reviewer rules, at the root of a Kiro project
+- `.grok/workflows/*.js` - Grok Build workflow modules
+- Codex CLI, OpenCode, Kiro, Pi, Antigravity CLI, Grok Build, Gemini CLI, Cline, Amp and Windsurf configuration files
+
+The full list by tool is in the [VS Code extension README](../editors/vscode/README.md#supported-file-types).
+
+Which of them an editor sends to the server depends on the integration:
+
+| Editor | Files sent to `agnix-lsp` |
+|--------|---------------------------|
+| VS Code, Cursor | Every detected file, in any language mode |
+| JetBrains | Detected Markdown, JSON and TOML files, and files whose name alone says agent file (`REVIEW_RULES.yaml`, the ignore files, `opencode.jsonc`, `openai.yaml`, `copilot-setup-steps.yml`, `*.kiro.hook`). Not Grok Build workflows, OpenCode tools and plugins, `.codex/rules/*.rules`, other YAML and JSONC files, Cline `.txt` rules and hook scripts, the `commands/` and `policies/` files of a Gemini CLI extension outside `.gemini/extensions/`, or the `package.json` of a Pi package; the [plugin README](../editors/jetbrains/README.md#supported-files) says why |
+| Neovim (agnix.nvim) | Every detected file except the `commands/` and `policies/` files of a Gemini CLI extension outside `.gemini/extensions/`, and the `package.json` of a Pi package |
+| Zed | Markdown and JSON files only: not TOML, YAML, JSONC, JavaScript, TypeScript, `.rules` or ignore files |
+| Other LSP clients | The files your client configuration attaches the server to |
+
+Every integration keeps common names narrow: `settings.json` is sent in `.claude/` and other tool directories, not in `.vscode/`.
 
 ## Features
 

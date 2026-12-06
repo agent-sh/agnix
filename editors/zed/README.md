@@ -41,6 +41,8 @@ disabled_rules = ["AS-001"]
 
 ## Supported File Types
 
+The extension attaches `agnix-lsp` to Markdown and JSON files, and the server lints the ones it recognises as agent configuration. The most common ones:
+
 | File Pattern | Type |
 |---|---|
 | `SKILL.md` | Agent skill definitions |
@@ -54,6 +56,14 @@ disabled_rules = ["AS-001"]
 | `.cursor/rules/*.mdc` | Cursor project rules |
 | `.cursorrules` | Legacy Cursor rules |
 | `.claude/agents/*.md` | Claude agent definitions |
+| `.claude/rules/**/*.md`, `.claude/commands/**/*.md` | Claude Code rules and commands |
+| `REVIEW.md` | Review instructions (linted where the repository shows Claude Code or Kiro) |
+| `.kiro/steering/**/*.md`, `.kiro/agents/**/*.json`, `.kiro/hooks/*.json` | Kiro steering, agents and hooks |
+| `.codex/hooks.json`, `opencode.json`, `.pi/settings.json`, `.grok/hooks/*.json` | Other tools' JSON configuration |
+
+Other Markdown and JSON agent files are linted too; the [VS Code extension README](../vscode/README.md#supported-file-types) has the full list by tool.
+
+Files in other languages are not sent to the server in Zed, because a Zed extension attaches a language server by language and this one registers Markdown and JSON only. That leaves out TOML (`.codex/config.toml`, `.gemini/commands/*.toml`, `.grok/config.toml`), YAML (`REVIEW_RULES.yaml`, `.kiro/workflows/*.workflow.yaml`), JSONC (`opencode.jsonc`), JavaScript and TypeScript (`.grok/workflows/*.js`, `.opencode/tools/*.ts`), `.codex/rules/*.rules` and ignore files such as `.cursorignore`. Run the `agnix` CLI to check those.
 
 ## Troubleshooting
 

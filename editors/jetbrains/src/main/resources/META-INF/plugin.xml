@@ -20,9 +20,11 @@
         <li>SKILL.md - Agent Skills specification</li>
         <li>CLAUDE.md / AGENTS.md variants - Project memory files</li>
         <li>.claude/settings.json and .claude/settings.local.json - Claude Code settings</li>
+        <li>REVIEW.md and REVIEW_RULES.yaml - Review instructions and Kiro reviewer rules</li>
         <li>*.mcp.json - MCP server configurations</li>
         <li>.cursor/rules/*.mdc - Cursor rules</li>
         <li>.github/copilot-instructions.md - GitHub Copilot instructions</li>
+        <li>Markdown, JSON and TOML configuration files of Codex CLI, OpenCode, Kiro, Pi, Antigravity CLI, Grok Build, Gemini CLI, Cline, Amp and Windsurf</li>
     </ul>
 
     <h2>Quick Start</h2>
@@ -80,21 +82,48 @@
             LSP4IJ file name patterns do not encode parent-directory semantics. We pair
             patterns with AgnixDocumentMatcher for path-aware checks so files like
             .vscode/settings.json are ignored while .claude/settings.json is matched.
+
+            Every mapping needs the matcher: these patterns only say which file
+            names can be agent files.
+
+            Keep the patterns narrow. LSP4IJ treats every file whose name matches
+            a pattern as supported by a language server before it asks the
+            matcher: it hides its own "install a language server" banner on the
+            file and, for plain text and TextMate files, replaces the PSI view
+            provider. So beyond the Markdown, JSON and TOML mappings, a name is
+            listed only when the name itself says agent file; there is no
+            mapping for *.yaml, *.js, *.ts, *.txt, *.rules or *.jsonc. A unit
+            test keeps this list and AgnixFileTypes identical.
         -->
         <fileNamePatternMapping
-            patterns="*.md;*.mdc;.cursorrules"
+            patterns="*.md;*.mdc;.cursorrules;.clinerules;.windsurfrules"
             serverId="io.agnix.lsp"
             languageId="markdown"
             documentMatcher="io.agnix.jetbrains.lsp.AgnixDocumentMatcher"/>
         <fileNamePatternMapping
-            patterns="*.json"
+            patterns="*.json;*.kiro.hook"
             serverId="io.agnix.lsp"
             languageId="json"
+            documentMatcher="io.agnix.jetbrains.lsp.AgnixDocumentMatcher"/>
+        <fileNamePatternMapping
+            patterns="opencode.jsonc"
+            serverId="io.agnix.lsp"
+            languageId="jsonc"
             documentMatcher="io.agnix.jetbrains.lsp.AgnixDocumentMatcher"/>
         <fileNamePatternMapping
             patterns="*.toml"
             serverId="io.agnix.lsp"
             languageId="toml"
+            documentMatcher="io.agnix.jetbrains.lsp.AgnixDocumentMatcher"/>
+        <fileNamePatternMapping
+            patterns="REVIEW_RULES.yaml;openai.yaml;copilot-setup-steps.yml;copilot-setup-steps.yaml"
+            serverId="io.agnix.lsp"
+            languageId="yaml"
+            documentMatcher="io.agnix.jetbrains.lsp.AgnixDocumentMatcher"/>
+        <fileNamePatternMapping
+            patterns=".claudeignore;.cursorignore;.clineignore;.geminiignore;.kiroignore;kiroignore"
+            serverId="io.agnix.lsp"
+            languageId="ignore"
             documentMatcher="io.agnix.jetbrains.lsp.AgnixDocumentMatcher"/>
     </extensions>
 

@@ -8,7 +8,7 @@ Install from the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/30
 
 Features:
 
-- Validation for `SKILL.md`, `CLAUDE.md`, `AGENTS.md`, `.claude/settings.json`, `*.mcp.json`, `.cursor/rules/*.mdc`, and related files
+- Validation for `SKILL.md`, `CLAUDE.md`, `AGENTS.md`, `.claude/settings.json`, `*.mcp.json`, `.cursor/rules/*.mdc`, `REVIEW.md`, `REVIEW_RULES.yaml`, and the Markdown, JSON and TOML configuration files of Codex CLI, OpenCode, Kiro, Pi, Grok Build and other tools
 - Diagnostics with quick fixes and hover docs through `agnix-lsp`
 - Native Markdown highlighting and preview, including for `SKILL.md`
 - Automatic `agnix-lsp` install/update via LSP4IJ server installer flow
@@ -16,6 +16,44 @@ Features:
 
 ![agnix diagnostics in JetBrains](https://raw.githubusercontent.com/agent-sh/agnix/main/editors/jetbrains/assets/jetbrains-validation.png)
 <!-- Plugin description end -->
+
+## Supported Files
+
+The plugin sends these files to `agnix-lsp`. A common name is sent only in the directory that makes it an agent file: `.claude/settings.json` is, `.vscode/settings.json` is not, and no other Markdown, JSON, TOML or YAML file is sent. User-level and system files (for example `~/.codex/hooks.json`) are validated when opened.
+
+| Tool | Files |
+|------|-------|
+| All | `SKILL.md`, `AGENTS.md` (`AGENTS.local.md`, `AGENTS.override.md`), `mcp.json`, `*.mcp.json`, `mcp-*.json` |
+| Claude Code | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/settings.json`, `.claude/settings.local.json`, managed settings, `hooks/hooks.json`, `plugin.json`, `.claude-plugin/marketplace.json`, `agents/*.md`, `.claude/rules/**/*.md`, `.claude/commands/**/*.md`, `.claude/output-styles/*.md`, `MEMORY.md` indexes, `.claudeignore`, `REVIEW.md` (also Kiro; linted where the repository shows either tool) |
+| Codex CLI | `.codex/config.toml` (`.json`), `.codex/hooks.json`, `.codex/agents/*.toml`, `.codex/prompts/*.md`, `codex/requirements.toml`, `.codex-plugin/plugin.json`, `skills/<skill>/agents/openai.yaml` |
+| OpenCode | `opencode.json`, `opencode.jsonc`, `.opencode/agents/**/*.md`, `.opencode/commands/**/*.md`, including the singular legacy directories and `~/.config/opencode/` |
+| Kiro | `.kiro/steering/**/*.md`, `.kiro/agents/**/*.json` (`.md`), `.kiro/hooks/*.json`, `.kiro/hooks/*.kiro.hook`, `.kiro/settings/mcp.json`, `.kiro/settings/cli.json`, `permissions.json`, `.kiro/workflows/*.workflow.json`, `.kiroignore`, `REVIEW_RULES.yaml`, `POWER.md` and power files, `.amazonq/cli-agents/*.json` |
+| GitHub Copilot | `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md`, `.github/agents/**/*.md`, `*.agent.md`, `*.chatmode.md`, `.github/prompts/*.prompt.md`, `.github/hooks/*.json`, `.github/copilot/settings.json`, `.github/plugin/plugin.json`, `copilot-setup-steps.yml` |
+| Cline | `.clinerules` (file, or folder of `.md` rules and workflows), `.cline/rules/`, `.cline/workflows/`, `.clineignore`, `cline_mcp_settings.json` |
+| Cursor | `.cursor/rules/**/*.mdc` (`.md`), `.cursor/agents/**/*.md`, `.cursor/hooks.json`, `.cursor/mcp.json`, `.cursor/environment.json`, `.cursor/cli.json`, `~/.cursor/cli-config.json`, `.cursor/permissions.json`, `.cursor-plugin/plugin.json`, `.cursor-plugin/marketplace.json`, `.cursorignore`, `.cursorrules` |
+| Amp | `.amp/settings.json`, `~/.config/amp/settings.json`, managed settings, `.agents/checks/**/*.md`, skill `mcp.json` |
+| Gemini CLI | `GEMINI.md`, `.gemini/settings.json`, `.gemini/agents/*.md`, `.gemini/commands/**/*.toml`, `.gemini/policies/*.toml`, `gemini-extension.json`, `.geminiignore`, an extension's `agents/` and `hooks/hooks.json`, and the `commands/` and `policies/` of an extension installed in `.gemini/extensions/` |
+| Windsurf (Devin Desktop) | `.devin/rules/**/*.md`, `.devin/workflows/**/*.md`, `.devin/hooks.json` (and the legacy `.windsurf/` equivalents), `~/.codeium/windsurf/memories/global_rules.md`, global workflows, `.windsurfrules` |
+| Pi | `.pi/settings.json`, `.pi/models.json`, `.pi/keybindings.json`, `.pi/mcp.json` (and the same files in `~/.pi/agent/`), `.pi/prompts/*.md`, `.pi/themes/*.json`, `SYSTEM.md`, `APPEND_SYSTEM.md` |
+| Antigravity CLI | `.agents/mcp_config.json`, `.agents/hooks.json`, `.agents/rules.json`, `.agents/rules/*.md` (also in `.agent/`, `_agents/` and `_agent/`), and the same files, `settings.json` and plugins in `~/.gemini/config/` and `~/.gemini/antigravity-cli/` |
+| Grok Build | `.grok/config.toml`, `requirements.toml`, `sandbox.toml`, `lsp.json` (also in `/etc/grok/`), `.grok/personas/*.toml`, `.grok/roles/*.toml`, `.grok/hooks/*.json`, `.grok/rules/*.md`, `.grok/agents/*.md`, `.grok/plugins/`, `.grok-plugin/marketplace.json` |
+
+`REVIEW.md` is linted where the repository shows Claude Code or Kiro, and `REVIEW_RULES.yaml` at the root of a Kiro project.
+
+Not sent, because their file names cannot be mapped to the server without touching every file of that kind (see below):
+
+| Files | Why |
+|-------|-----|
+| Grok Build workflows (`.grok/workflows/*.js`), OpenCode tools and plugins (`.ts`, `.js`, `.mts`, `.mjs`, `.cts`, `.cjs`) | Any name with a JavaScript or TypeScript extension |
+| `.codex/config.yaml` (`.yml`), Kiro `permissions.yaml`, `.kiro/workflows/*.workflow.yaml` (`.yml`), and misnamed Kiro files in `.yaml`, `.yml`, `.jsonc` or `.json5` | Common or free YAML and JSONC names |
+| `.amp/settings.jsonc` | A common JSONC name |
+| `.codex/rules/*.rules` | Any name with the `.rules` extension |
+| `.clinerules/**/*.txt`, Cline hook scripts (`.clinerules/hooks/`, `.cline/hooks/`) | Any text file name; hook scripts have any extension or none |
+| The `commands/` and `policies/` files of a Gemini CLI extension outside `.gemini/extensions/`, the `package.json` of a Pi package | agnix decides these from a sibling file or the file's content, not from the path |
+
+The agnix CLI and the VS Code extension check all of them.
+
+LSP4IJ, which connects the plugin to `agnix-lsp`, maps a server by file name and asks the plugin about the path afterwards. A file whose name is mapped counts as supported by a language server even when the plugin then declines it: LSP4IJ hides its own "install a language server" suggestion on it and, for plain text and TextMate files, replaces the view provider. A mapping for `*.yaml`, `*.js`, `*.ts`, `*.txt` or `*.rules` would do that to every such file in every project, so beyond Markdown, JSON and TOML the plugin maps only names that say agent file by themselves (`REVIEW_RULES.yaml`, `openai.yaml`, `copilot-setup-steps.yml`, `opencode.jsonc`, `*.kiro.hook`, the ignore files, `.clinerules`, `.windsurfrules`).
 
 ## Requirements
 

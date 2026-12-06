@@ -18,6 +18,84 @@ class AgnixFileTypesTest {
     }
 
     @Test
+    fun `matches Antigravity project folders under their other names`() {
+        listOf("/project/_agents/rules/review.md", "/project/_agent/mcp_config.json", "/project/_agents/skills/deploy/SKILL.md").forEach {
+            assertTrue(AgnixFileTypes.isAgnixFilePath(it), it)
+        }
+    }
+
+    @Test
+    fun `matches review instructions and Kiro reviewer rules`() {
+        assertTrue(AgnixFileTypes.isAgnixFilePath("/project/REVIEW.md"))
+        assertTrue(AgnixFileTypes.isAgnixFilePath("/project/services/billing/REVIEW.md"))
+        assertTrue(AgnixFileTypes.isAgnixFilePath("/project/REVIEW_RULES.yaml"))
+        assertTrue(AgnixFileTypes.isAgnixFilePath("C:\\project\\REVIEW_RULES.yaml"))
+
+        assertFalse(AgnixFileTypes.isAgnixFilePath("/project/review.md"))
+        assertFalse(AgnixFileTypes.isAgnixFilePath("/project/REVIEW_RULES.yml"))
+        assertFalse(AgnixFileTypes.isAgnixFilePath("/project/config/app.yaml"))
+    }
+
+    @Test
+    fun `does not match agent files whose names plugin xml cannot map narrowly`() {
+        for ((fileType, paths) in AgnixSamplePaths.NOT_SENT) {
+            for (path in paths) {
+                assertFalse(AgnixFileTypes.isAgnixFilePath(path), "$path ($fileType)")
+                val absolute = AgnixSamplePaths.absolute(path)
+                assertFalse(AgnixFileTypes.isAgnixFilePath(absolute), "$absolute ($fileType)")
+            }
+        }
+    }
+
+    @Test
+    fun `maps a file name only when the name itself says agent file`() {
+        listOf("SKILL.md", "settings.json", "config.toml", "lint.kiro.hook", "REVIEW_RULES.yaml", ".cursorignore", "README.MD").forEach {
+            assertTrue(AgnixFileTypes.hasMappedFileName(it), it)
+        }
+        listOf("app.yaml", "ci.yml", "index.js", "index.ts", "notes.txt", "default.rules", "settings.jsonc", "TaskStart").forEach {
+            assertFalse(AgnixFileTypes.hasMappedFileName(it), it)
+        }
+    }
+
+    @Test
+    fun `matches every detected file type`() {
+        for ((fileType, paths) in AgnixSamplePaths.DETECTED) {
+            for (path in paths) {
+                assertTrue(AgnixFileTypes.isAgnixFilePath(path), "$path ($fileType)")
+                val absolute = AgnixSamplePaths.absolute(path)
+                assertTrue(AgnixFileTypes.isAgnixFilePath(absolute), "$absolute ($fileType)")
+            }
+        }
+    }
+
+    @Test
+    fun `does not match files agnix does not lint`() {
+        for (path in AgnixSamplePaths.NOT_DETECTED) {
+            assertFalse(AgnixFileTypes.isAgnixFilePath(path), path)
+            assertFalse(AgnixFileTypes.isAgnixFilePath("/project/$path"), "/project/$path")
+        }
+    }
+
+    @Test
+    fun `keeps common names narrow`() {
+        listOf(
+            "/project/hooks.json",
+            "/project/config/hooks.json",
+            "/project/marketplace.json",
+            "/project/.codex/settings.toml",
+            "/project/rules/default.rules",
+            "/project/requirements.toml",
+            "/project/.github/workflows/release.yaml",
+            "/project/.kiro/specs/feature/tasks.md",
+            "/project/src/tools/search.ts",
+            "/project/notes/MEMORY.md",
+            "/project/permissions.yaml"
+        ).forEach {
+            assertFalse(AgnixFileTypes.isAgnixFilePath(it), it)
+        }
+    }
+
+    @Test
     fun `matches top-level markdown memory files`() {
         assertTrue(AgnixFileTypes.isAgnixFilePath("/project/SKILL.md"))
         assertTrue(AgnixFileTypes.isAgnixFilePath("/project/CLAUDE.md"))

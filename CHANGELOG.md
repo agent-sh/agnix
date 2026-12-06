@@ -71,6 +71,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that name turns the warning off.
 - CC-AG-019 now reports `mode` in subagent frontmatter. Claude Code does not
   read the key; agnix had accepted it.
+- The JetBrains plugin and the Neovim plugin now open the files agnix-lsp
+  detects from their path, not a short list (skills, memory files,
+  `.claude/settings.json`, MCP files, Copilot instructions, Cursor `.mdc`
+  rules and the Pi, Antigravity and Grok directories), so rules for the rest
+  show in those editors. That includes `REVIEW.md` (CC-RV-001 to CC-RV-004,
+  KR-RV-001) and `REVIEW_RULES.yaml` (KR-RV-002 to KR-RV-006), added in agnix
+  0.64.0, and the Codex CLI, OpenCode, Kiro, Copilot, Cursor, Cline, Gemini
+  CLI, Amp and Windsurf files the VS Code extension already opened. Both
+  plugins use the VS Code extension's pattern list, and common names such as
+  `settings.json`, `hooks.json` or `config.toml` are still opened only in
+  the directory that makes them agent files.
+- Neovim opens every such file, including Grok Build workflow files
+  `.grok/workflows/<name>.js` (GRK-WF-001 to GRK-WF-004). The JetBrains
+  plugin opens the Markdown, JSON and TOML ones and the files whose name
+  alone says agent file (`REVIEW_RULES.yaml`, the ignore files,
+  `opencode.jsonc`, `openai.yaml`, `copilot-setup-steps.yml`, `*.kiro.hook`).
+  It still does not open Grok Build workflows, OpenCode tools and plugins,
+  `.codex/rules/*.rules`, YAML and JSONC files with common names, or Cline
+  `.txt` rules and hook scripts: LSP4IJ maps a server by file name, and a
+  mapping for every `.js`, `.ts`, `.yaml` or `.txt` file changes how
+  LSP4IJ treats ordinary files of those types. In both plugins the
+  `commands/` and `policies/` files of a Gemini CLI extension outside
+  `.gemini/extensions/` and the `package.json` of a Pi package are not
+  opened.
+- The VS Code extension starts for, and watches, Antigravity project folders
+  named `_agents/` or `_agent/`, and opens Grok Build personas, roles and
+  workflows in `/etc/grok/`.
 
 ### Changed
 - CUR-039 and GRK-WF-001 rule texts say what the new checks rest on, and

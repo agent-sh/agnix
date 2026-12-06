@@ -157,19 +157,19 @@
     "workspaceContains:**/.pi/agent/themes/**/*.json",
     "workspaceContains:**/.pi/{SYSTEM.md,APPEND_SYSTEM.md}",
     "workspaceContains:**/.pi/agent/{SYSTEM.md,APPEND_SYSTEM.md}",
-    "workspaceContains:**/{.agents,.agent}/{mcp_config.json,hooks.json,rules.json}",
-    "workspaceContains:**/{.agents,.agent}/rules/**/*.md",
+    "workspaceContains:**/{.agents,.agent,_agents,_agent}/{mcp_config.json,hooks.json,rules.json}",
+    "workspaceContains:**/{.agents,.agent,_agents,_agent}/rules/**/*.md",
     "workspaceContains:**/.gemini/config/{config.json,mcp_config.json,hooks.json,rules.json}",
     "workspaceContains:**/.gemini/antigravity-cli/{settings.json,keybindings.json,mcp_config.json,hooks.json,rules.json}",
     "workspaceContains:**/.gemini/{config,antigravity-cli}/rules/**/*.md",
     "workspaceContains:**/.gemini/{config,antigravity-cli}/plugins/**/*.json",
     "workspaceContains:**/{.grok,etc/grok}/{config.toml,managed_config.toml,requirements.toml,sandbox.toml,lsp.json}",
     "workspaceContains:**/.grok-plugin/marketplace.json",
-    "workspaceContains:**/.grok/{personas,roles}/**/*.toml",
+    "workspaceContains:**/{.grok,etc/grok}/{personas,roles}/**/*.toml",
     "workspaceContains:**/.grok/hooks/**/*.json",
     "workspaceContains:**/.grok/rules/**/*.md",
     "workspaceContains:**/.grok/plugins/**/*.json",
-    "workspaceContains:**/.grok/workflows/*.js"
+    "workspaceContains:**/{.grok,etc/grok}/workflows/*.js"
   ],
   "main": "./out/extension.js",
   "contributes": {

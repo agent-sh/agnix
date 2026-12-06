@@ -129,7 +129,10 @@ filetypes ~
     Type: `table`
     Default: `{ 'markdown', 'json' }`
     Neovim filetypes that may contain agnix-relevant files. Autocommands
-    watch these types but only attach if the file path matches.
+    watch these types but only attach if the file path matches. Agent files
+    of other types (TOML, YAML, JavaScript, ignore files) attach when they
+    are read from disk, such as .codex/config.toml, REVIEW_RULES.yaml or
+    .grok/workflows/survey.js.
 
                                                      *agnix-config-root-markers*
 root_markers ~

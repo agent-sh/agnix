@@ -161,3 +161,106 @@ Left as it is, with the reason:
 - What `/review` in the Kiro CLI reads when it is started in a subdirectory was not run. The changelog sentence above and the action's code are the evidence; kiro.dev has no reviewer page besides the changelog entry.
 - A `.kiro/` deeper than four levels, or behind a directory name on the skipped list, does not show Kiro use. `tools = ["kiro"]` or a reviewer workflow does.
 - `verified_on` moved to 2026-12-06 for PI-MCP-006 and the new KR-RV-007 only. The other KR-RV rules did not change and their limits were not read again today, so their dates stay.
+
+## Follow-up: gaps closed (editor integrations)
+
+The 0.64.0 notes said the JetBrains plugin does not open `REVIEW.md`, `REVIEW_RULES.yaml` or Grok Build workflow files for agnix-lsp, so CC-RV-001 to CC-RV-004, KR-RV-001 to KR-RV-006 and GRK-WF-001 to GRK-WF-004 never showed in the IDE. This follow-up compared what agnix-core detects (`detect_file_type` in `crates/agnix-core/src/file_types/detection.rs`, the Pi, Antigravity and Grok paths in `file_types/native.rs`, and the refinements the pipeline adds) with what each editor integration sends to the server.
+
+How the three files are detected: `REVIEW_RULES.yaml` is `KiroReviewRules` by name in any directory, and the validator reports only on the file at the repository root of a project that uses Kiro (a `.kiro/` directory between the file and the root, a workflow that names `kirodotdev/kiro-reviewer-action`, or Kiro as the selected tool; a Kiro CLI pin below 3.8.1 turns it off). `REVIEW.md` is generic Markdown by path; the pipeline types it `ReviewMd` where the repository shows Claude Code (`.claude/` or `CLAUDE.md` between the file and the root, or the tool selected), and the root file where only Kiro shows. A `REVIEW.md` that a tool directory claims (`.kiro/steering/`, `.claude/rules/`, `agents/`) keeps that type, and one under `docs/` or `.github/` stays skipped. A Grok workflow is a `.js` file directly in `.grok/workflows/` (project, `~/.grok/`, `$GROK_HOME` or `/etc/grok/`). All three conditions are decided by the server, so an editor only has to send the file.
+
+State before this change. "yes" means the integration sent the file to agnix-lsp, "no" that it did not. A row is "no" when the group as a whole was not sent: `plugin.json`, `mcp.json` and, in Neovim, `agents/*.md` were sent wherever they sit, also inside the tool directories of the later rows (`.kiro/settings/mcp.json`, `.codex-plugin/plugin.json`, `.cursor/agents/*.md`).
+
+| Detected files (FileType) | VS Code | JetBrains | Neovim | Zed |
+|---|---|---|---|---|
+| `SKILL.md`, `CLAUDE.md` and `AGENTS.md` variants, `.claude/settings.json`, `plugin.json`, `mcp.json`, `*.mcp.json`, `.github/copilot-instructions.md`, `*.instructions.md` | yes | yes | yes | yes |
+| `REVIEW.md` (ReviewMd) | yes | no | no | yes |
+| `REVIEW_RULES.yaml` (KiroReviewRules) | yes | no | no | no |
+| `.grok/workflows/*.js` (GrokWorkflow) | yes | no | no | no |
+| `mcp-*.json` (Mcp) | yes | no | yes | yes |
+| `agents/*.md` (Agent, GeminiAgent) | yes | no | yes | yes |
+| Claude Code managed settings, `hooks/hooks.json`, `.claude-plugin/marketplace.json`, `.claude/rules/`, `.claude/commands/`, `.claude/output-styles/`, `MEMORY.md` indexes | yes | no | no | yes |
+| Ignore files: `.claudeignore`, `.cursorignore`, `.clineignore`, `.geminiignore`, `.kiroignore` | yes | no | no | no |
+| Copilot agents (`.github/agents/`, `*.agent.md`), `*.prompt.md`, `.github/hooks/*.json`, `.github/copilot/settings.json` | yes | no | no (agents: yes) | yes |
+| `.github/workflows/copilot-setup-steps.yml` (CopilotHooks) | yes | no | no | no |
+| Cursor `.cursor/rules/*.mdc`, `.cursorrules` | yes | yes | yes | only if Zed opens them as Markdown |
+| Cursor `.cursor/rules/**/*.md`, `.cursor/agents/`, `hooks.json`, `environment.json`, `cli.json`, `permissions.json`, `.cursor-plugin/marketplace.json`, `.cursorrules.md` | yes | no | no | yes |
+| Cline `.clinerules` (file, folder `.md` and `.txt`), `.cline/rules/`, `.cline/workflows/`, `cline_mcp_settings.json` | yes | no | no | Markdown and JSON only |
+| Cline hook scripts (`.clinerules/hooks/`, `.cline/hooks/`, any extension or none) | yes | no | no | no |
+| OpenCode `opencode.json`, agents and commands (`.md`) | yes | no | no | yes |
+| OpenCode `opencode.jsonc`, tools and plugins (`.ts`, `.js`, `.mts`, `.mjs`, `.cts`, `.cjs`) | yes | no | no | no |
+| Gemini CLI `GEMINI.md`, `.gemini/settings.json`, `gemini-extension.json`, extension `hooks/hooks.json` | yes | no | no | yes |
+| Gemini CLI `.gemini/commands/**/*.toml`, `.gemini/policies/*.toml`, admin policies, and those of an extension in `.gemini/extensions/` | yes | no | no | no |
+| Gemini CLI extension `commands/` and `policies/` outside `.gemini/extensions/` (needs the sibling `gemini-extension.json`) | yes | no | no | no |
+| Amp `.agents/checks/`, `.amp/settings.json`, managed settings | yes | no (`.agents/checks/`: yes) | no (`.agents/checks/`: yes) | yes |
+| Amp `settings.jsonc` | yes | no | no | no |
+| Codex CLI `.codex/hooks.json`, `.codex/config.json`, `.codex/prompts/*.md` | yes | no | no | yes |
+| Codex CLI `.codex/config.toml` (`.yaml`, `.yml`), `.codex/agents/*.toml`, `.codex/rules/*.rules`, `codex/requirements.toml`, `skills/<skill>/agents/openai.yaml` | yes | no | no | no |
+| Windsurf rules, workflows, global rules, `hooks.json` | yes | no | no | yes |
+| `.windsurfrules` | yes | no | no | no |
+| Kiro steering, agents, hooks (`.json`), `.kiro/settings/*.json`, `permissions.json`, `*.workflow.json`, `POWER.md`, power files, `.amazonq/cli-agents/` | yes | no | no | yes |
+| Kiro `*.kiro.hook`, `permissions.yaml`, `*.workflow.yaml` (`.yml`), `kiroignore`, and the near misses of KIRO-026 in `.jsonc`, `.json5`, `.yaml`, `.yml` | yes | no | no | no |
+| Pi `.pi/` Markdown and JSON | yes | yes | yes | yes |
+| Pi package `package.json` (decided from its content) | yes | no | no | yes |
+| Antigravity `.agents/`, `.agent/`, `~/.gemini/config/`, `~/.gemini/antigravity-cli/` | yes | yes | yes | yes |
+| Antigravity project folders named `_agents/` or `_agent/` | sent, but the extension did not start for or watch them | no | no | yes |
+| Grok `.grok/` Markdown, JSON and TOML | yes | yes | yes | Markdown and JSON only |
+| Grok `/etc/grok/` config files, `.grok-plugin/marketplace.json` | yes | no | no | JSON only |
+| Grok `/etc/grok/` personas, roles (`.toml`) and workflows (`.js`) | no | no | no | no |
+| Any other `settings.json` (`Hooks` in agnix-core) | yes when its language mode is JSON | no, by design | no, by design | yes |
+| Markdown typed by `[files]` globs in `.agnix.toml` | yes | no | no | yes |
+
+What changed:
+
+- **JetBrains** (`editors/jetbrains`). `AgnixFileTypes.isAgnixFilePath` now matches the VS Code extension's `AGNIX_FILE_PATTERNS` list instead of five name sets, for the file names `plugin.xml` maps to the server. The mappings stay `*.md`, `*.mdc`, `*.json` and `*.toml`, as released, plus names that say agent file by themselves: `REVIEW_RULES.yaml`, `openai.yaml`, `copilot-setup-steps.yml` (`.yaml`), `opencode.jsonc`, `*.kiro.hook`, the ignore files, `kiroignore`, `.clinerules` and `.windsurfrules`; every mapping goes through `AgnixDocumentMatcher`. That closes `REVIEW.md`, `REVIEW_RULES.yaml` and every Markdown, JSON and TOML row of the JetBrains column. The unit tests check a sample path for every detected file type, on either side of the "sent" line, paths that must stay out, and that `plugin.xml` and `AgnixFileTypes` list the same file names.
+- **Neovim** (`editors/neovim`). `util.is_agnix_file` matches the same pattern list. The plugin already attached on `BufReadPost` for any filetype, so no autocommand changed. Every "no" in the Neovim column is closed except the rows under "Left open".
+- **VS Code** (`editors/vscode`). The pattern list was complete for the three files of 0.64.0. Two patterns now include the Antigravity folder names `_agents` and `_agent`, and the Grok personas, roles and workflow patterns include `/etc/grok/`; the activation events in `package.json` follow.
+- **Zed** (`editors/zed`). No code change; the README now says which files Zed sends.
+- Common names stay narrow in all of them: `settings.json` only in a tool's directory, `hooks.json`, `config.toml` or `requirements.toml` only where the tool reads them. In JetBrains and Neovim `*.instructions.md` now matches only under `.github/instructions/`, where agnix-core detects it; elsewhere the server skipped the file already.
+
+### Why the JetBrains plugin maps no `*.yaml`, `*.js`, `*.ts` or `*.txt`
+
+The first version of this change mapped every `.yaml`, `.yml`, `.js`, `.mjs`, `.cjs`, `.ts`, `.mts`, `.cts`, `.txt`, `.rules`, `.jsonc` and `.json5` file name to the server and left the path decision to `AgnixDocumentMatcher`. That covered Grok Build workflows and the other path-detected files, and it was withdrawn after reading LSP4IJ 0.14.0 and a check in a real IDE.
+
+What LSP4IJ 0.14.0 does with a file whose name has a mapping and whose document matcher returns false:
+
+- The server is not started for it and gets no `didOpen`. `LanguageServiceAccessor.getMatchedLanguageServerDefinitions` adds a server definition only when "`if (match(file, project, mapping))`" holds (or the asynchronous `matchAsync` resolves to true), and `getMatchedLanguageServersWrappers` returns an empty list on "`// There are no mapping for the given file`".
+- The file still counts as supported by a language server. `LanguageServersRegistry.isFileSupported` reads "`if (fileAssociations.stream().anyMatch(mapping -> mapping.match(language, fileType, filename)))`" and then "`return true;`" for a local file: language, file type and file name only, with no call to the document matcher.
+- `isFileSupported` gates LSP4IJ features on the file. `LanguageServerSuggestionEditorNotificationProvider`: "`// File is already supported by an existing language server, don't show the LSP4IJ editor notification`", so LSP4IJ's "Install TypeScript Language Server" banner disappears. `LSPSemanticTokensFileViewProviderFactory`, registered for the `TEXT` and `textmate` languages: "`// Only create a semantic tokens-based view provider for files supported by a configured language server`", so plain text and TextMate files (JavaScript and TypeScript in IntelliJ Community, PyCharm Community and other IDEs without those languages) get LSP4IJ's view provider instead of the platform's. `LSPIJEditorUtils.isSupportedTextMateFile` is "`isTextMateFile(file) && LanguageServersRegistry.getInstance().isFileSupported(file)`", the gate of LSP4IJ's typed, Enter and Backspace handlers for those files; they then ask the matched servers, of which there are none.
+
+Real-IDE check, IntelliJ IDEA Community 2023.3 (IC-233.11799.241, the plugin's platform) under Xvfb on Linux, LSP4IJ 0.14.0, agnix-lsp 0.64.1 from the GitHub release behind a wrapper that records its standard input and output. Three plugin builds in the same fresh profile: the released 0.64.1 from JetBrains Marketplace, the first version of this change, and the narrowed one. Two projects: ordinary files only (`src/app.ts`, `src/util.js`, `config/app.yaml`, `notes.txt`, `README.md`, `package.json`), and the same plus `REVIEW_RULES.yaml` next to `.kiro/`, `.grok/workflows/build.js`, `SKILL.md` and `.claude/settings.json`, each with a deliberate mistake.
+
+| Observation | Released 0.64.1 | First version (`*.yaml`, `*.js`, `*.ts`, `*.txt` mapped) | Narrowed |
+|---|---|---|---|
+| Server started in the project with ordinary files only | no | no | no |
+| `didOpen` received by the server, second project | `SKILL.md`, `.claude/settings.json` | `REVIEW_RULES.yaml`, `.grok/workflows/build.js`, `SKILL.md`, `.claude/settings.json` | `REVIEW_RULES.yaml`, `SKILL.md`, `.claude/settings.json` |
+| `didOpen` for `app.ts`, `util.js`, `app.yaml`, `notes.txt`, `README.md`, `package.json` | none | none | none |
+| LSP4IJ banner "... files are supported by language servers (LSP4IJ)" with "Install TypeScript Language Server" on `app.ts` and `util.js`, and with "Install Camel Language Server" on `app.yaml` | shown | gone | shown |
+| Editor area of the ordinary files against the released plugin, pixel by pixel | - | differs on `app.ts`, `util.js`, `app.yaml` (the banner) | identical apart from the caret |
+| YAML duplicate-key errors, anchor navigation (Ctrl+B), spell checking in `notes.txt`, typing quotes and brackets in `app.ts`, Markdown preview | work | work | work |
+
+So the extension-wide mappings did not send ordinary files to the server and did not start it, but they changed what LSP4IJ shows on every TypeScript, JavaScript and YAML file, and by the source they also swap the view provider of every `.txt`, `.js` and `.ts` file in IDEs where those are plain text or TextMate. This plugin broke Markdown preview for everybody once (#1700) by taking files off their native handling, so the mappings were narrowed to names that are agent files by themselves.
+
+Left open:
+
+- **JetBrains, agent files whose names cannot be mapped narrowly.** The table says what stays uncovered and why.
+
+  | Files | FileType | Why not mapped |
+  |---|---|---|
+  | `.grok/workflows/*.js` | GrokWorkflow (GRK-WF-001 to GRK-WF-004) | Any file name with `.js`; needs `*.js` |
+  | `.opencode/tools/`, `.opencode/plugins/` modules | OpenCodeTool, OpenCodePlugin | Any name with `.ts`, `.js`, `.mts`, `.mjs`, `.cts`, `.cjs` |
+  | `.codex/rules/*.rules` | CodexRules | Any name with `.rules` |
+  | `.codex/config.yaml` (`.yml`) | CodexConfig | `config.yaml` is a common name; `config.toml` and `config.json` are sent |
+  | `permissions.yaml` in `.kiro/settings/` and workspace roots | KiroPermissions | A common name; `permissions.json` is sent |
+  | `.kiro/workflows/*.workflow.yaml` (`.yml`) | KiroWorkflow | Not a Kiro-only suffix; `*.workflow.json` is sent |
+  | Misnamed Kiro files in `.yaml`, `.yml`, `.jsonc`, `.json5` | KiroNotLoaded (KIRO-026) | Any name with those extensions |
+  | `.amp/settings.jsonc` | AmpSettings | A common name; `settings.json` is sent |
+  | `.clinerules/**/*.txt`, Cline hook scripts | ClineRulesFolder | Any `.txt` name; hook scripts have any extension or none |
+
+  Covering them needs LSP4IJ to ask the document matcher before it treats a file as supported, or a path-aware mapping; neither exists in 0.14.0. An exact-name mapping for `permissions.yaml`, `config.yaml` or `settings.jsonc` is possible and would hide the LSP4IJ banner on every file of that name; it was left out and is the owner's call.
+- **Zed, every file that is not Markdown or JSON** (`REVIEW_RULES.yaml`, Grok workflows, TOML, JSONC, `.rules`, ignore files). A Zed extension attaches a language server by language, with no path filter, so sending them means attaching agnix-lsp to every YAML, TOML, JavaScript and TypeScript buffer. That is the opposite of keeping the matcher narrow, so it is a decision for the owner, not a matcher change.
+- **JetBrains and Neovim, Gemini CLI extension `commands/` and `policies/` outside `.gemini/extensions/`, and a Pi package's `package.json`.** agnix-core decides these from a sibling `gemini-extension.json` or from the file's content. A path matcher would have to send every `commands/**/*.toml` and every `package.json`; a lookup on disk in the matcher is a different kind of change.
+- **JetBrains and Neovim, Markdown typed by `[files]` globs in `.agnix.toml`** (`include_as_memory`, `include_as_generic`), and any `settings.json` outside a tool directory. Both need every Markdown or JSON file sent, which these two integrations avoid by design.
+- **Locations moved by an environment variable** (`GROK_HOME`, `PI_CODING_AGENT_DIR`) are matched by no integration's path patterns; Markdown and JSON files there still reach the server in VS Code and Zed.
+- **The released plugin's `*.md`, `*.json` and `*.toml` mappings** have the same LSP4IJ side effect on ordinary files of those types. They are as released and were not changed here.
+
+Verification, on Linux on the pushed branch: `./gradlew test verifyPluginProjectConfiguration verifyPlugin` in `editors/jetbrains` with JDK 17 (the release workflow's command; the plugin verifier ran against ten IDE builds from 2023.3 to 2026.3); `npm ci`, `npm run lint`, `npm run compile -- --production`, `npm run test:unit` and `xvfb-run -a npm test` in `editors/vscode`; `nvim --headless -u tests/minimal_init.lua -c "lua run_tests()"` in `editors/neovim`; and the real-IDE check above for the JetBrains plugin. No workflow runs the editor tests on a pull request: the JetBrains command is in `release.yml`, and the VS Code job there compiles and packages only. The real-IDE check used IntelliJ IDEA Community only; WebStorm and IntelliJ IDEA Ultimate, where JavaScript and TypeScript have their own language support, were not run.

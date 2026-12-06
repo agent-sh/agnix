@@ -22,30 +22,6 @@ local function basename(path)
   return p:match('[^/]+$') or p
 end
 
---- Return the parent directory name component of a path.
---- @param path string
---- @return string|nil
-local function parent_dir_name(path)
-  local p = normalize(path)
-  local parent = p:match('(.+)/[^/]+$')
-  if parent then
-    return parent:match('[^/]+$')
-  end
-  return nil
-end
-
---- Return the grandparent directory name component of a path.
---- @param path string
---- @return string|nil
-local function grandparent_dir_name(path)
-  local p = normalize(path)
-  local gp = p:match('(.+)/[^/]+/[^/]+$')
-  if gp then
-    return gp:match('[^/]+$')
-  end
-  return nil
-end
-
 --- Search for the agnix-lsp binary.
 --- Priority: opts.cmd > PATH > ~/.cargo/bin/agnix-lsp
 --- @param opts table|nil Options with optional `cmd` field
@@ -78,8 +54,282 @@ function M.find_binary(opts)
   return nil
 end
 
+--- Tool directories whose Markdown, JSON and TOML files are all agnix files:
+--- Pi, Grok Build and Antigravity CLI keep skills, agents, rules, prompts and
+--- plugin files below them at any depth.
+local NATIVE_DIRECTORIES = {
+  '/.pi/',
+  '/.grok/',
+  '/.agents/',
+  '/.agent/',
+  '/_agents/',
+  '/_agent/',
+  '/.gemini/config/',
+  '/.gemini/antigravity-cli/',
+  '/etc/grok/',
+}
+
+--- Directories below which OpenCode loads agents, commands, tools and plugins.
+local OPENCODE_ROOTS =
+  '{.opencode,.config/opencode,etc/opencode,Application Support/opencode,ProgramData/opencode}'
+
+--- Module extensions OpenCode loads as custom tools and plugins.
+local JS_MODULE_EXTENSIONS = '{ts,js,mts,mjs,cts,cjs}'
+
+--- Glob patterns for the files agnix recognises from their path alone.
+---
+--- The list is AGNIX_FILE_PATTERNS of editors/vscode/src/filePatterns.ts, which
+--- follows the path detection in crates/agnix-core/src/file_types/detection.rs:
+--- keep the two in step. A common name is matched only in the directory that
+--- makes it an agent file (.claude/settings.json, not every settings.json).
+---
+--- Syntax: `**` as a whole path segment matches any number of segments, `*`
+--- stays within one segment, and `{a,b}` groups are not nested.
+local FILE_PATTERNS = {
+  -- Agent Skills (any tool) and Claude Code / AGENTS.md memory files
+  '**/SKILL.md',
+  '**/CLAUDE.md',
+  '**/CLAUDE.local.md',
+  '**/AGENTS.md',
+  '**/AGENTS.local.md',
+  '**/AGENTS.override.md',
+
+  -- Claude Code
+  '**/.claude/settings.json',
+  '**/.claude/settings.local.json',
+  '**/.claude/managed-settings.json',
+  '**/{Library/Application Support/ClaudeCode,etc/claude-code,Program Files/ClaudeCode}/managed-settings.json',
+  '**/{Library/Application Support/ClaudeCode,etc/claude-code,Program Files/ClaudeCode}/managed-settings.d/*.json',
+  -- Plugin hooks; also Gemini CLI extension hooks
+  '**/hooks/hooks.json',
+  -- Claude Code, Codex, Copilot, Cursor and Kiro power plugin manifests
+  '**/plugin.json',
+  '**/.claude-plugin/marketplace.json',
+  -- Claude Code subagents; also Gemini CLI agents (.gemini/agents/,
+  -- .gemini/extensions/<name>/agents/)
+  '**/agents/*.md',
+  '**/agents/*/*.md',
+  '**/.claude/rules/**/*.md',
+  '**/.claude/commands/**/*.md',
+  '**/.claude/output-styles/*.md',
+  '**/.claude/{agent-memory,agent-memory-local}/*/MEMORY.md',
+  '**/.claude/projects/*/memory/MEMORY.md',
+  '**/.claudeignore',
+  -- Review instructions (Claude Code's Code Review service, Kiro reviewer).
+  -- agnix gives the file its own type only where the repository shows one of
+  -- those tools; elsewhere it is generic Markdown, which the LSP skips.
+  '**/REVIEW.md',
+
+  -- MCP: any mcp.json (.cursor/mcp.json, .kiro/settings/mcp.json, Amp skill
+  -- mcp.json), *.mcp.json (.mcp.json) and mcp-*.json
+  '**/mcp.json',
+  '**/*.mcp.json',
+  '**/mcp-*.json',
+
+  -- GitHub Copilot
+  '**/.github/copilot-instructions.md',
+  '**/.github/instructions/**/*.instructions.md',
+  '**/{.github,.copilot}/agents/**/*.md',
+  '**/*.agent.md',
+  '**/*.chatmode.md',
+  '**/.github/prompts/*.prompt.md',
+  '**/{.github,.copilot}/hooks/*.json',
+  '**/{.github/copilot,.copilot}/{settings.json,settings.local.json}',
+  '**/.github/workflows/copilot-setup-steps.{yml,yaml}',
+
+  -- Cursor
+  '**/.cursor/rules/**/*.{md,mdc}',
+  '**/.cursor/agents/**/*.md',
+  '**/.cursor/{hooks.json,environment.json,cli.json,cli-config.json,permissions.json}',
+  '**/.cursor-plugin/marketplace.json',
+  '**/.cursorignore',
+  '**/{.cursorrules,.cursorrules.md}',
+
+  -- Cline
+  '**/.clinerules',
+  '**/.clinerules/**/*.{md,txt}',
+  '**/.cline/{rules,workflows}/**/*.md',
+  '**/{.clinerules,.cline}/hooks/**',
+  '**/.clineignore',
+  '**/cline_mcp_settings.json',
+
+  -- OpenCode
+  '**/opencode.{json,jsonc}',
+  '**/' .. OPENCODE_ROOTS .. '/{agents,agent,modes,mode}/**/*.md',
+  '**/' .. OPENCODE_ROOTS .. '/{commands,command}/**/*.md',
+  '**/' .. OPENCODE_ROOTS .. '/{tools,tool,plugins,plugin}/**/*.' .. JS_MODULE_EXTENSIONS,
+
+  -- Gemini CLI
+  '**/{GEMINI.md,GEMINI.local.md}',
+  '**/.gemini/{settings.json,settings.local.json}',
+  '**/gemini-extension.json',
+  '**/.geminiignore',
+  '**/.gemini/commands/**/*.toml',
+  '**/.gemini/extensions/*/commands/**/*.toml',
+  '**/.gemini/policies/*.toml',
+  '**/.gemini/extensions/*/policies/*.toml',
+  '**/{etc/gemini-cli,Library/Application Support/GeminiCli,ProgramData/gemini-cli}/policies/*.toml',
+
+  -- Amp (skill mcp.json is covered by **/mcp.json)
+  '**/.agents/checks/**/*.md',
+  '**/.config/{agents,amp}/checks/**/*.md',
+  '**/{.amp,.config/amp}/settings.{json,jsonc}',
+  '**/ampcode/managed-settings.json',
+
+  -- Codex CLI (.codex-plugin/plugin.json is covered by **/plugin.json)
+  '**/.codex/config.{toml,json,yaml,yml}',
+  '**/.codex/hooks.json',
+  '**/.codex/agents/*.toml',
+  '**/{.codex,codex,Codex}/rules/*.rules',
+  '**/{codex,Codex}/requirements.toml',
+  '**/.codex/prompts/**/*.md',
+  '**/skills/**/*/agents/openai.yaml',
+
+  -- Windsurf (Devin Desktop)
+  '**/{.devin,.windsurf}/rules/**/*.md',
+  '**/{.devin,.windsurf}/workflows/**/*.md',
+  '**/.codeium/windsurf/global_workflows/*.md',
+  '**/.codeium/windsurf/memories/global_rules.md',
+  '**/.windsurfrules',
+  '**/{.devin,.windsurf}/hooks.json',
+  '**/.codeium/{hooks.json,windsurf/hooks.json}',
+  '**/{Library/Application Support/Devin,Library/Application Support/Windsurf,etc/devin,etc/windsurf,ProgramData/Devin,ProgramData/Windsurf}/hooks.json',
+
+  -- Kiro, including the near misses Kiro never loads (KIRO-026)
+  '**/.kiro/steering/**/*.md',
+  '**/.kiro/agents/**/*.{json,md,jsonc,json5}',
+  '**/.amazonq/cli-agents/*.json',
+  '**/.kiro/hooks/**/*.{json,kiro.hook,jsonc,json5,yaml,yml}',
+  '**/.kiro/settings/{mcp.json,cli.json,permissions.yaml,permissions.json,kiroignore,permissions.yml,mcp.jsonc,cli.jsonc}',
+  '**/.kiro/workspace-roots/*/{permissions.yaml,permissions.json,permissions.yml}',
+  '**/.kiro/{settings.json,cli.json,permissions.yaml,permissions.yml,permissions.json}',
+  '**/{Library/Application Support/Kiro,etc/kiro,ProgramData/Kiro}/managed-settings.json',
+  '**/.kiro/workflows/**/*.{json,yaml,yml}',
+  '**/.kiroignore',
+  '**/REVIEW_RULES.yaml',
+  '**/POWER.md',
+  '**/{power,powers/*,powers/installed/*}/steering/*.md',
+  '**/dev.kiro/steering/*.md',
+  '**/dev.kiro/INSTRUCTIONS.md',
+
+  -- Pi user/project configuration, resource packages and prompt/theme files.
+  '**/.pi/{settings.json,models.json,keybindings.json}',
+  '**/.pi/agent/{settings.json,models.json,keybindings.json}',
+  '**/.pi/prompts/**/*.md',
+  '**/.pi/agent/prompts/**/*.md',
+  '**/.pi/themes/**/*.json',
+  '**/.pi/agent/themes/**/*.json',
+  '**/.pi/{SYSTEM.md,APPEND_SYSTEM.md}',
+  '**/.pi/agent/{SYSTEM.md,APPEND_SYSTEM.md}',
+
+  -- Antigravity CLI uses a separate layout from legacy Gemini CLI. Its project
+  -- folder is .agents/, or one of the other names it recognises.
+  '**/{.agents,.agent,_agents,_agent}/{mcp_config.json,hooks.json,rules.json}',
+  '**/{.agents,.agent,_agents,_agent}/rules/**/*.md',
+  '**/.gemini/config/{config.json,mcp_config.json,hooks.json,rules.json}',
+  '**/.gemini/antigravity-cli/{settings.json,keybindings.json,mcp_config.json,hooks.json,rules.json}',
+  '**/.gemini/{config,antigravity-cli}/rules/**/*.md',
+  '**/.gemini/{config,antigravity-cli}/plugins/**/*.json',
+
+  -- Grok Build CLI.
+  '**/{.grok,etc/grok}/{config.toml,managed_config.toml,requirements.toml,sandbox.toml,lsp.json}',
+  '**/.grok-plugin/marketplace.json',
+  '**/{.grok,etc/grok}/{personas,roles}/**/*.toml',
+  '**/.grok/hooks/**/*.json',
+  '**/.grok/rules/**/*.md',
+  '**/.grok/plugins/**/*.json',
+  '**/{.grok,etc/grok}/workflows/*.js',
+}
+
+--- Expand the `{a,b}` groups of a glob into globs without groups.
+--- @param glob string
+--- @return string[]
+local function expand_groups(glob)
+  local open = glob:find('{', 1, true)
+  if not open then
+    return { glob }
+  end
+  local close = glob:find('}', open, true)
+  local head = glob:sub(1, open - 1)
+  local tails = expand_groups(glob:sub(close + 1))
+  local out = {}
+  for choice in (glob:sub(open + 1, close - 1) .. ','):gmatch('([^,]*),') do
+    for _, tail in ipairs(tails) do
+      out[#out + 1] = head .. choice .. tail
+    end
+  end
+  return out
+end
+
+--- Turn one path segment of a glob into an anchored Lua pattern.
+--- @param segment string
+--- @return string
+local function segment_pattern(segment)
+  local pattern = segment:gsub('[^%w]', function(ch)
+    if ch == '*' then
+      return '[^/]*'
+    end
+    return '%' .. ch
+  end)
+  return '^' .. pattern .. '$'
+end
+
+--- Compiled FILE_PATTERNS: a list of segment lists, where a segment is '**' or
+--- a Lua pattern. Built on first use.
+--- @type string[][]|nil
+local compiled_patterns = nil
+
+--- @return string[][]
+local function file_patterns()
+  if compiled_patterns then
+    return compiled_patterns
+  end
+  compiled_patterns = {}
+  for _, glob in ipairs(FILE_PATTERNS) do
+    for _, plain in ipairs(expand_groups(glob)) do
+      local segments = {}
+      for segment in plain:gmatch('[^/]+') do
+        segments[#segments + 1] = segment == '**' and segment or segment_pattern(segment)
+      end
+      compiled_patterns[#compiled_patterns + 1] = segments
+    end
+  end
+  return compiled_patterns
+end
+
+--- Match path parts against glob segments, from the given positions.
+--- @param segments string[]
+--- @param si integer
+--- @param parts string[]
+--- @param pi integer
+--- @return boolean
+local function match_segments(segments, si, parts, pi)
+  if si > #segments then
+    return pi > #parts
+  end
+  local segment = segments[si]
+  if segment == '**' then
+    if si == #segments then
+      return pi <= #parts
+    end
+    for start = pi, #parts do
+      if match_segments(segments, si + 1, parts, start) then
+        return true
+      end
+    end
+    return false
+  end
+  return pi <= #parts
+    and parts[pi]:find(segment) ~= nil
+    and match_segments(segments, si + 1, parts, pi + 1)
+end
+
 --- Check whether a file path corresponds to a file type supported by agnix.
---- This mirrors the detect_file_type logic in agnix-core/src/lib.rs.
+--- This follows detect_file_type in
+--- crates/agnix-core/src/file_types/detection.rs, with one name kept narrower
+--- to avoid attaching the LSP to unrelated files: settings.json and
+--- settings.local.json match only in a tool's own directory (.claude/,
+--- .gemini/, .amp/, ...), where agnix-core takes any settings.json.
 --- @param path string Absolute or relative file path
 --- @return boolean
 function M.is_agnix_file(path)
@@ -87,86 +337,26 @@ function M.is_agnix_file(path)
     return false
   end
 
-  -- Normalize once, then use the existing helper functions.
   local p = normalize(path)
   local name = basename(p)
-  local parent = parent_dir_name(p)
-  local grandparent = grandparent_dir_name(p)
   local rooted = '/' .. p
-  if rooted:find('/%.pi/') or rooted:find('/%.grok/')
-    or rooted:find('/%.gemini/config/') or rooted:find('/%.gemini/antigravity%-cli/')
-    or rooted:find('/%.agents/') or rooted:find('/%.agent/') then
-    if name:match('%.md$') or name:match('%.json$') or name:match('%.toml$') then
-      return true
+  if name:match('%.md$') or name:match('%.json$') or name:match('%.toml$') then
+    for _, dir in ipairs(NATIVE_DIRECTORIES) do
+      if rooted:find(dir, 1, true) then
+        return true
+      end
     end
   end
 
-  -- SKILL.md
-  if name == 'SKILL.md' then
-    return true
+  local parts = {}
+  for part in p:gmatch('[^/]+') do
+    parts[#parts + 1] = part
   end
-
-  -- Memory files: CLAUDE.md, CLAUDE.local.md, AGENTS.md, AGENTS.local.md, AGENTS.override.md
-  if
-    name == 'CLAUDE.md'
-    or name == 'CLAUDE.local.md'
-    or name == 'AGENTS.md'
-    or name == 'AGENTS.local.md'
-    or name == 'AGENTS.override.md'
-  then
-    return true
-  end
-
-  -- Hook settings: .claude/settings.json, .claude/settings.local.json
-  -- Note: Intentionally more restrictive than agnix-core (which matches any settings.json)
-  -- to avoid attaching LSP to unrelated settings.json files (e.g. VS Code settings).
-  if (name == 'settings.json' or name == 'settings.local.json') and parent == '.claude' then
-    return true
-  end
-
-  -- Plugin manifest: plugin.json
-  if name == 'plugin.json' then
-    return true
-  end
-
-  -- MCP configuration files: *.mcp.json, mcp.json, mcp-*.json
-  if name == 'mcp.json' then
-    return true
-  end
-  if name:match('%.mcp%.json$') then
-    return true
-  end
-  if name:match('^mcp%-') and name:match('%.json$') then
-    return true
-  end
-
-  -- GitHub Copilot global instructions: .github/copilot-instructions.md
-  if name == 'copilot-instructions.md' and parent == '.github' then
-    return true
-  end
-
-  -- GitHub Copilot scoped instructions: .github/instructions/*.instructions.md
-  if name:match('%.instructions%.md$') and parent == 'instructions' and grandparent == '.github' then
-    return true
-  end
-
-  -- Cursor project rules: .cursor/rules/*.mdc
-  if name:match('%.mdc$') and parent == 'rules' and grandparent == '.cursor' then
-    return true
-  end
-
-  -- Legacy Cursor rules: .cursorrules
-  if name == '.cursorrules' then
-    return true
-  end
-
-  -- Agent files: .claude/agents/*.md or agents/*.md (parent or grandparent named "agents")
-  if name:match('%.md$') then
-    if parent == 'agents' or grandparent == 'agents' then
+  for _, segments in ipairs(file_patterns()) do
+    if match_segments(segments, 1, parts, 1) then
       return true
     end
   end
-
   return false
 end
 

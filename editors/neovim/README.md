@@ -181,19 +181,28 @@ Then use:
 
 ## Supported File Types
 
-| File Pattern | Type |
-|---|---|
-| `SKILL.md` | Agent skill definitions |
-| `CLAUDE.md`, `CLAUDE.local.md` | Claude Code memory |
-| `AGENTS.md`, `AGENTS.local.md`, `AGENTS.override.md` | Agent memory |
-| `.claude/settings.json`, `.claude/settings.local.json` | Hook configurations |
-| `plugin.json` | Plugin manifests |
-| `*.mcp.json`, `mcp.json`, `mcp-*.json` | MCP tool configurations |
-| `.github/copilot-instructions.md` | Copilot instructions |
-| `.github/instructions/*.instructions.md` | Copilot scoped instructions |
-| `.cursor/rules/*.mdc` | Cursor project rules |
-| `.cursorrules` | Legacy Cursor rules |
-| `.claude/agents/*.md` | Claude agent definitions |
+The plugin attaches `agnix-lsp` to these files when they are opened, whatever their filetype. A common name attaches only in the directory that makes it an agent file: `.claude/settings.json` does, `.vscode/settings.json` does not.
+
+| Tool | Files |
+|------|-------|
+| All | `SKILL.md`, `AGENTS.md` (`AGENTS.local.md`, `AGENTS.override.md`), `mcp.json`, `*.mcp.json`, `mcp-*.json` |
+| Claude Code | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/settings.json`, `.claude/settings.local.json`, managed settings, `hooks/hooks.json`, `plugin.json`, `.claude-plugin/marketplace.json`, `agents/*.md`, `.claude/rules/**/*.md`, `.claude/commands/**/*.md`, `.claude/output-styles/*.md`, `MEMORY.md` indexes, `.claudeignore`, `REVIEW.md` (also Kiro; linted where the repository shows either tool) |
+| Codex CLI | `.codex/config.toml` (`.json`, `.yaml`), `.codex/hooks.json`, `.codex/agents/*.toml`, `.codex/rules/*.rules`, `.codex/prompts/*.md`, `codex/requirements.toml`, `.codex-plugin/plugin.json`, `skills/<skill>/agents/openai.yaml` |
+| OpenCode | `opencode.json`, `opencode.jsonc`, `.opencode/agents/**/*.md`, `.opencode/commands/**/*.md`, `.opencode/tools/*.ts` (`.js`), `.opencode/plugins/*.ts` (`.js`), including the singular legacy directories and `~/.config/opencode/` |
+| Kiro | `.kiro/steering/**/*.md`, `.kiro/agents/**/*.json` (`.md`), `.kiro/hooks/*.json`, `.kiro/hooks/*.kiro.hook`, `.kiro/settings/mcp.json`, `.kiro/settings/cli.json`, `permissions.yaml`, `.kiro/workflows/*.workflow.json` (`.yaml`, `.yml`), `.kiroignore`, `REVIEW_RULES.yaml`, `POWER.md` and power files, `.amazonq/cli-agents/*.json` |
+| GitHub Copilot | `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md`, `.github/agents/**/*.md`, `*.agent.md`, `*.chatmode.md`, `.github/prompts/*.prompt.md`, `.github/hooks/*.json`, `.github/copilot/settings.json`, `.github/plugin/plugin.json`, `copilot-setup-steps.yml` |
+| Cline | `.clinerules` (file or folder, with workflows and hooks), `.cline/rules/`, `.cline/workflows/`, `.cline/hooks/`, `.clineignore`, `cline_mcp_settings.json` |
+| Cursor | `.cursor/rules/**/*.mdc` (`.md`), `.cursor/agents/**/*.md`, `.cursor/hooks.json`, `.cursor/mcp.json`, `.cursor/environment.json`, `.cursor/cli.json`, `~/.cursor/cli-config.json`, `.cursor/permissions.json`, `.cursor-plugin/plugin.json`, `.cursor-plugin/marketplace.json`, `.cursorignore`, `.cursorrules` |
+| Amp | `.amp/settings.json` (`.jsonc`), `~/.config/amp/settings.json` (`.jsonc`), managed settings, `.agents/checks/**/*.md`, skill `mcp.json` |
+| Gemini CLI | `GEMINI.md`, `.gemini/settings.json`, `.gemini/agents/*.md`, `.gemini/commands/**/*.toml`, `.gemini/policies/*.toml`, `gemini-extension.json`, `.geminiignore`, an extension's `agents/` and `hooks/hooks.json`, and the `commands/` and `policies/` of an extension installed in `.gemini/extensions/` |
+| Windsurf (Devin Desktop) | `.devin/rules/**/*.md`, `.devin/workflows/**/*.md`, `.devin/hooks.json` (and the legacy `.windsurf/` equivalents), `~/.codeium/windsurf/memories/global_rules.md`, global workflows, `.windsurfrules` |
+| Pi | `.pi/settings.json`, `.pi/models.json`, `.pi/keybindings.json`, `.pi/mcp.json` (and the same files in `~/.pi/agent/`), `.pi/prompts/*.md`, `.pi/themes/*.json`, `SYSTEM.md`, `APPEND_SYSTEM.md` |
+| Antigravity CLI | `.agents/mcp_config.json`, `.agents/hooks.json`, `.agents/rules.json`, `.agents/rules/*.md` (also in `.agent/`, `_agents/` and `_agent/`), and the same files, `settings.json` and plugins in `~/.gemini/config/` and `~/.gemini/antigravity-cli/` |
+| Grok Build | `.grok/config.toml`, `requirements.toml`, `sandbox.toml`, `lsp.json` (also in `/etc/grok/`), `.grok/personas/*.toml`, `.grok/roles/*.toml`, `.grok/hooks/*.json`, `.grok/rules/*.md`, `.grok/agents/*.md`, `.grok/plugins/`, `.grok/workflows/*.js`, `.grok-plugin/marketplace.json` |
+
+`REVIEW.md` is linted where the repository shows Claude Code or Kiro, and `REVIEW_RULES.yaml` at the root of a Kiro project.
+
+Not attached yet: the `commands/` and `policies/` files of a Gemini CLI extension outside `.gemini/extensions/`, and the `package.json` of a Pi package. The agnix CLI and the VS Code extension check them.
 
 ## Health Check
 

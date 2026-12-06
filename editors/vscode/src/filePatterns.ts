@@ -168,9 +168,10 @@ export const AGNIX_FILE_PATTERNS: readonly string[] = [
   '**/.pi/{SYSTEM.md,APPEND_SYSTEM.md}',
   '**/.pi/agent/{SYSTEM.md,APPEND_SYSTEM.md}',
 
-  // Antigravity CLI uses a separate layout from legacy Gemini CLI.
-  '**/{.agents,.agent}/{mcp_config.json,hooks.json,rules.json}',
-  '**/{.agents,.agent}/rules/**/*.md',
+  // Antigravity CLI uses a separate layout from legacy Gemini CLI. Its project
+  // folder is .agents/, or one of the other names it recognises.
+  '**/{.agents,.agent,_agents,_agent}/{mcp_config.json,hooks.json,rules.json}',
+  '**/{.agents,.agent,_agents,_agent}/rules/**/*.md',
   '**/.gemini/config/{config.json,mcp_config.json,hooks.json,rules.json}',
   '**/.gemini/antigravity-cli/{settings.json,keybindings.json,mcp_config.json,hooks.json,rules.json}',
   '**/.gemini/{config,antigravity-cli}/rules/**/*.md',
@@ -179,11 +180,11 @@ export const AGNIX_FILE_PATTERNS: readonly string[] = [
   // Grok Build CLI.
   '**/{.grok,etc/grok}/{config.toml,managed_config.toml,requirements.toml,sandbox.toml,lsp.json}',
   '**/.grok-plugin/marketplace.json',
-  '**/.grok/{personas,roles}/**/*.toml',
+  '**/{.grok,etc/grok}/{personas,roles}/**/*.toml',
   '**/.grok/hooks/**/*.json',
   '**/.grok/rules/**/*.md',
   '**/.grok/plugins/**/*.json',
-  '**/.grok/workflows/*.js',
+  '**/{.grok,etc/grok}/workflows/*.js',
 ];
 
 /**
