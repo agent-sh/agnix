@@ -4231,6 +4231,95 @@ mod tests {
         );
         let matcher = diagnostics.iter().find(|d| d.rule == "CC-HK-033").unwrap();
         assert_eq!(matcher.line, 10, "reported at the matcher in plugin.json");
+        // A finding that a hooks file shows at line 1 points at the
+        // manifest's `hooks` key.
+        let event = diagnostics.iter().find(|d| d.rule == "CC-HK-001").unwrap();
+        assert_eq!(event.line, 5, "reported at the hooks key: {event:?}");
+    }
+
+    #[test]
+    fn inline_hooks_event_fix_renames_the_event_and_no_other_key() {
+        // A manifest has maps with user-chosen keys before `hooks`. The
+        // case fix for the event `setup` must not touch the command of the
+        // same name.
+        let content = r#"{
+  "name": "deploy-tools",
+  "version": "1.0.0",
+  "description": "Deploy helpers",
+  "commands": { "setup": { "source": "./commands/setup.md" } },
+  "mcpServers": { "setup": { "command": "node", "args": ["server.js"] } },
+  "hooks": {
+    "setup": [
+      { "hooks": [{ "type": "command", "command": "echo ready" }] }
+    ]
+  }
+}"#;
+        let diagnostics = validate_manifest(content);
+        let finding = diagnostics
+            .iter()
+            .find(|d| d.rule == "CC-HK-001")
+            .unwrap_or_else(|| panic!("{diagnostics:?}"));
+        assert_eq!(finding.fixes.len(), 1, "{finding:?}");
+        let fix = &finding.fixes[0];
+        let fixed = format!(
+            "{}{}{}",
+            &content[..fix.start_byte],
+            fix.replacement,
+            &content[fix.end_byte..]
+        );
+        let expected = content.replace(
+            "\"hooks\": {\n    \"setup\": [",
+            "\"hooks\": {\n    \"Setup\": [",
+        );
+        assert_ne!(expected, content);
+        assert_eq!(fixed, expected);
+    }
+
+    #[test]
+    fn inline_hooks_with_a_hooks_file_wrapper_are_reported_as_that() {
+        // "An inline object is the event map itself, with no wrapper."
+        let content = r#"{
+  "name": "deploy-tools",
+  "version": "1.0.0",
+  "description": "Deploy helpers",
+  "hooks": {
+    "hooks": {
+      "PostToolUse": [
+        { "matcher": "Edit", "hooks": [{ "type": "command", "command": "echo done" }] }
+      ]
+    }
+  }
+}"#;
+        let diagnostics = validate_manifest(content);
+        let found: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.rule.starts_with("CC-HK-"))
+            .collect();
+        assert_eq!(found.len(), 1, "{diagnostics:?}");
+        assert_eq!(found[0].rule, "CC-HK-012");
+        assert_eq!(found[0].line, 6, "reported at the inner hooks key");
+        assert!(
+            found[0].message.contains("event map"),
+            "{}",
+            found[0].message
+        );
+
+        // The same object inside an array is reported at the array element.
+        let in_array = r#"{
+  "name": "deploy-tools",
+  "version": "1.0.0",
+  "description": "Deploy helpers",
+  "hooks": [
+    { "hooks": { "PostToolUse": [] } }
+  ]
+}"#;
+        let diagnostics = validate_manifest(in_array);
+        let found: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.rule.starts_with("CC-HK-"))
+            .collect();
+        assert_eq!(found.len(), 1, "{diagnostics:?}");
+        assert_eq!((found[0].rule.as_str(), found[0].line), ("CC-HK-012", 6));
     }
 
     #[test]

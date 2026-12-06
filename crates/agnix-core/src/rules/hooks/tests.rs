@@ -1729,6 +1729,28 @@ fn test_find_event_key_position_not_found() {
     assert!(pos.is_none());
 }
 
+#[test]
+fn test_cc_hk_001_fix_targets_the_event_key_not_an_earlier_key() {
+    // A settings file can hold a key of the same name before `hooks`.
+    let content = r#"{
+  "env": { "setup": "1" },
+  "hooks": {
+    "setup": [
+      { "hooks": [{ "type": "command", "command": "echo ready" }] }
+    ]
+  }
+}"#;
+    let diagnostics = validate(content);
+    let finding = diagnostics
+        .iter()
+        .find(|d| d.rule == "CC-HK-001")
+        .unwrap_or_else(|| panic!("{diagnostics:?}"));
+    assert_eq!(finding.fixes.len(), 1, "{finding:?}");
+    let fix = &finding.fixes[0];
+    assert_eq!(&content[fix.start_byte..fix.end_byte], "\"setup\"");
+    assert!(fix.start_byte > content.find("\"hooks\"").unwrap());
+}
+
 // ===== CC-HK-010 Tests: timeouts other than SessionEnd are not reported =====
 // CC-HK-010 no longer warns about a missing timeout or one above the default:
 // the hooks reference documents defaults only, and its own agent-hook example
@@ -4999,7 +5021,7 @@ fn test_cc_hk_025_current_literal_values_and_matcher_semantics() {
         ("Notification", "(?<=agent_)completed", false),
         ("StopFailure", "rate_limit|server_error", false),
         ("StopFailure", "verification_required", false),
-        // A 529 is reported as server_error, so `overloaded` never fires.
+        // A 529 is reported as server_error, so `overloaded` is reported.
         ("StopFailure", "rate_limit|overloaded", true),
         // Spaces and commas select JavaScript regex for StopFailure, even
         // though other lifecycle events interpret them as exact lists.

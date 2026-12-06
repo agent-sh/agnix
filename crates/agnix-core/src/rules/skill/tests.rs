@@ -1571,6 +1571,84 @@ fn test_cc_sk_005_builtin_name_variants_do_not_resolve() {
     }
 }
 
+/// A skill at `<project>/.claude/skills/x/SKILL.md` with `agent: plan`.
+fn write_plan_skill(project: &Path) -> (std::path::PathBuf, &'static str) {
+    let skill_dir = project.join(".claude").join("skills").join("x");
+    std::fs::create_dir_all(&skill_dir).unwrap();
+    let skill = skill_dir.join("SKILL.md");
+    let content =
+        "---\nname: x\ndescription: Use when testing\ncontext: fork\nagent: plan\n---\nBody";
+    std::fs::write(&skill, content).unwrap();
+    (skill, content)
+}
+
+fn write_plan_agent(dir: &Path) {
+    let agents = dir.join(".claude").join("agents");
+    std::fs::create_dir_all(&agents).unwrap();
+    std::fs::write(
+        agents.join("plan.md"),
+        "---\nname: plan\ndescription: Plans the work\n---\nPlan.\n",
+    )
+    .unwrap();
+}
+
+fn cc_sk_005_count(skill: &Path, content: &str, config: &LintConfig) -> usize {
+    SkillValidator
+        .validate(skill, content, config)
+        .iter()
+        .filter(|d| d.rule == "CC-SK-005")
+        .count()
+}
+
+#[test]
+fn test_cc_sk_005_agent_lookup_stops_at_the_repository_root() {
+    // "every `.claude/agents/` between there and the repository root is
+    // scanned": an agent above the repository (a home directory's
+    // ~/.claude/agents, say) is not one of them.
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().join("home");
+    let repo = home.join("repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    write_plan_agent(&home);
+    let (skill, content) = write_plan_skill(&repo.join("packages").join("app"));
+    assert_eq!(cc_sk_005_count(&skill, content, &LintConfig::default()), 1);
+
+    // An agent between the skill and the repository root is scanned.
+    write_plan_agent(&repo);
+    assert_eq!(cc_sk_005_count(&skill, content, &LintConfig::default()), 0);
+}
+
+#[test]
+fn test_cc_sk_005_agent_lookup_stops_at_the_lint_root() {
+    // Without a `.git` entry the lint root bounds the walk.
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().join("home");
+    let project = home.join("project");
+    write_plan_agent(&home);
+    let (skill, content) = write_plan_skill(&project.join("packages").join("app"));
+    let mut config = LintConfig::default();
+    config.set_root_dir(project.clone());
+    assert_eq!(cc_sk_005_count(&skill, content, &config), 1);
+
+    write_plan_agent(&project);
+    assert_eq!(cc_sk_005_count(&skill, content, &config), 0);
+}
+
+#[test]
+fn test_cc_sk_005_agent_lookup_without_a_root_reads_the_skills_own_claude_dir() {
+    // No `.git` and no lint root: only the `.claude` directory that holds
+    // the skill is read, never a directory above it.
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().join("home");
+    let project = home.join("project");
+    write_plan_agent(&home);
+    let (skill, content) = write_plan_skill(&project);
+    assert_eq!(cc_sk_005_count(&skill, content, &LintConfig::default()), 1);
+
+    write_plan_agent(&project);
+    assert_eq!(cc_sk_005_count(&skill, content, &LintConfig::default()), 0);
+}
+
 #[test]
 fn test_cc_sk_005_custom_agent_with_the_variant_name_resolves() {
     // A project subagent named exactly `plan` is what `agent: plan` selects.

@@ -65,20 +65,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   drive. `node dist/index.js`, `npx @scope/pkg` and `bun run src/index.ts`
   are therefore still reported there, as in 0.64.1; `my tools/server` is
   not.
-- CC-HK-025 now reports a StopFailure matcher `overloaded`. Claude Code
-  reports an HTTP 529 as `server_error`, and no released build produces
-  `overloaded`, so such a hook never ran. The message names `server_error`.
-  The value `verification_required`, which Claude Code 2.1.270 and later
-  produce and the hooks reference does not list, is accepted.
+- CC-HK-025 now reports a StopFailure matcher `overloaded`. The hooks
+  reference says an HTTP 529 gives `server_error`, and in the three Claude
+  Code builds traced for this (2.1.78, 2.1.250 and 2.1.337) nothing writes
+  `overloaded` into the StopFailure `error`. The message names
+  `server_error`, and another unknown value in the same matcher gets a
+  finding of its own. The value `verification_required`, which Claude Code
+  2.1.270 and later produce and the hooks reference does not list, is
+  accepted.
 - The CC-HK rules now run on inline hooks in a Claude Code plugin manifest
   (`hooks` written as an object, or objects inside a `hooks` array, in
   `.claude-plugin/plugin.json`), as they do on the plugin's
-  `hooks/hooks.json`. Such hooks were not checked before.
+  `hooks/hooks.json`. Such hooks were not checked before. A fix is offered
+  only inside the manifest's `hooks` value, and an inline object that wraps
+  the events in another `hooks` key, the shape of a hooks file, is reported
+  as that.
+- The CC-HK-001 fix renames the event key under `hooks`. It renamed the
+  first key of that name in the file, which could be a key of `env` or of
+  another map written before `hooks`.
 - CC-SK-005 now warns about a skill `agent` that differs from a built-in
   agent name only by letter case or separator, such as `EXPLORE` or
   `general_purpose`. Claude Code matches the name exactly and otherwise runs
   the skill on `general-purpose`. A project or plugin subagent with exactly
-  that name turns the warning off.
+  that name turns the warning off; the lookup stops at the repository root
+  or at the lint root, whichever comes first.
 - CC-AG-019 now reports `mode` in subagent frontmatter. Claude Code does not
   read the key; agnix had accepted it.
 - The JetBrains plugin and the Neovim plugin now open the files agnix-lsp

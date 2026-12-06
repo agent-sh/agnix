@@ -274,15 +274,18 @@ const DIRECTORY_ADDED_MATCHERS: &[&str] = &["slash_command", "register_repo_root
 // The values Claude Code can put in the StopFailure `error` field.
 //
 // `overloaded` is not one of them, although the hooks reference listed it
-// until November 2026 and the `/hooks` menu still does. The reference now
-// says "For an HTTP `529` overloaded response, the value is `server_error`",
-// and the shipped program agrees in every build read on 2026-12-06 (2.1.78,
-// where the event arrived, 2.1.100, 2.1.110, 2.1.150, 2.1.170, 2.1.200,
-// 2.1.220, 2.1.240, 2.1.250, 2.1.270, 2.1.300, 2.1.318, 2.1.325 and
-// 2.1.337): no build assigns `error:"overloaded"` to the message StopFailure
-// reads, and from 2.1.150 on the repeated-529 message is built with
-// `error:"server_error"`. A matcher `overloaded` therefore never fires, on
-// any release, and is reported.
+// until November 2026, the `/hooks` menu still does, and the declared type
+// of the field (`SDKAssistantMessageError`, shared with retry events) has it.
+// The reference now says "For an HTTP `529` overloaded response, the value
+// is `server_error`". The shipped program was traced in three builds on
+// 2026-12-06 (2.1.78, where the event arrived, 2.1.250 and 2.1.337): the
+// field is copied from the failed assistant message, every such message
+// comes from one creator function, and every call of it passes a string
+// literal other than `overloaded`, or nothing. The classifier that returns
+// `overloaded` for a 529 feeds retry events only. Eleven builds in between
+// were searched only for the assignment `error:"overloaded"`, without a
+// match. So the matcher is reported; the record is in
+// `knowledge-base/rules.json` (`binary_probes` of CC-HK-025).
 //
 // `verification_required` is not on the hooks reference. The 2.1.270 and
 // 2.1.337 builds assign it and list it in the `/hooks` menu, and the type of
@@ -379,6 +382,54 @@ fn known_matcher_values(
 /// The CC-HK-025 diagnostic for a matcher that names a value the event never
 /// has. A StopFailure matcher with `overloaded` gets its own text: the value
 /// was documented, so the user needs to know what to match instead.
+fn unknown_matcher_value_diagnostics(
+    path: &Path,
+    event: &str,
+    matcher_val: &str,
+    location: &str,
+    valid_values: &[&str],
+) -> Vec<Diagnostic> {
+    if event == "StopFailure"
+        && matcher_val
+            .split('|')
+            .any(|value| value.trim() == "overloaded")
+    {
+        let mut found = vec![
+            Diagnostic::warning(
+                path.to_path_buf(),
+                1,
+                0,
+                "CC-HK-025",
+                t!("rules.cc_hk_025.overloaded_message", location = location),
+            )
+            .with_suggestion(t!("rules.cc_hk_025.overloaded_suggestion")),
+        ];
+        // Another unknown value beside `overloaded` is named too.
+        let others: Vec<&str> = matcher_val
+            .split('|')
+            .map(str::trim)
+            .filter(|value| *value != "overloaded" && !valid_values.contains(value))
+            .collect();
+        if !others.is_empty() {
+            found.push(unknown_matcher_value_diagnostic(
+                path,
+                event,
+                &others.join("|"),
+                location,
+                valid_values,
+            ));
+        }
+        return found;
+    }
+    vec![unknown_matcher_value_diagnostic(
+        path,
+        event,
+        matcher_val,
+        location,
+        valid_values,
+    )]
+}
+
 fn unknown_matcher_value_diagnostic(
     path: &Path,
     event: &str,
@@ -386,20 +437,6 @@ fn unknown_matcher_value_diagnostic(
     location: &str,
     valid_values: &[&str],
 ) -> Diagnostic {
-    if event == "StopFailure"
-        && matcher_val
-            .split('|')
-            .any(|value| value.trim() == "overloaded")
-    {
-        return Diagnostic::warning(
-            path.to_path_buf(),
-            1,
-            0,
-            "CC-HK-025",
-            t!("rules.cc_hk_025.overloaded_message", location = location),
-        )
-        .with_suggestion(t!("rules.cc_hk_025.overloaded_suggestion"));
-    }
     Diagnostic::warning(
         path.to_path_buf(),
         1,
@@ -479,6 +516,7 @@ pub(super) fn validate_cc_hk_001_event_name(
     event: &str,
     path: &Path,
     content: &str,
+    locator: &JsonLocator<'_>,
     config: &PerFileLintConfig<'_>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> bool {
@@ -535,7 +573,7 @@ pub(super) fn validate_cc_hk_001_event_name(
     .with_suggestion(closest.suggestion);
 
     if let Some(corrected) = closest.corrected_event.as_deref()
-        && let Some((start, end)) = find_event_key_position(content, event)
+        && let Some((start, end)) = event_key_span(content, locator, event)
     {
         let replacement = format!("\"{}\"", corrected);
         let description = t!("rules.cc_hk_001.fix", old = event, new = corrected);
@@ -943,8 +981,28 @@ pub(super) fn find_closest_event(invalid_event: &str, valid_events: &[&str]) -> 
 
 /// Find the byte position of an event key in JSON content
 /// Returns (start, end) byte positions of the event key (including quotes)
+#[cfg(test)]
 pub(super) fn find_event_key_position(content: &str, event: &str) -> Option<(usize, usize)> {
     crate::span_utils::find_event_key_span(content, event)
+}
+
+/// The span of the event's own key, quotes included: the member `event` of
+/// the document's top-level `hooks` object. A text search for the first
+/// `"<event>":` is not enough: a settings file or a plugin manifest can hold
+/// a key of the same name before `hooks` (a command, an MCP server, an
+/// environment variable), and the fix would rename that key. `None` when
+/// the event map is not at `hooks.<event>` in the file, or the key is
+/// written with escapes.
+fn event_key_span(content: &str, locator: &JsonLocator<'_>, event: &str) -> Option<(usize, usize)> {
+    let (start, end) = locator.key_span(&[Seg::Key("hooks"), Seg::Key(event)])?;
+    let quoted = format!("\"{event}\"");
+    if content.get(start..end) == Some(quoted.as_str()) {
+        return Some((start, end));
+    }
+    // A locator that reports the key without its quotes.
+    let (outer_start, outer_end) = (start.checked_sub(1)?, end + 1);
+    (content.get(outer_start..outer_end) == Some(quoted.as_str()))
+        .then_some((outer_start, outer_end))
 }
 
 /// Find a unique JSON key/value span for a specific key and serialized value.
@@ -1401,7 +1459,7 @@ pub(super) fn validate_all_raw_hooks(
                         if let Some(matcher_val) = matcher.get("matcher").and_then(|m| m.as_str()) {
                             if has_unknown_exact_matcher(event, matcher_val, valid_values) {
                                 let location = format!("hooks.{}[{}]", event, matcher_idx);
-                                conditional_diags.push(unknown_matcher_value_diagnostic(
+                                conditional_diags.extend(unknown_matcher_value_diagnostics(
                                     path,
                                     event,
                                     matcher_val,
@@ -1895,7 +1953,7 @@ pub(super) fn validate_cc_hk_025_invalid_matcher_value(
                     if let Some(matcher_val) = matcher.get("matcher").and_then(|m| m.as_str()) {
                         if has_unknown_exact_matcher(event, matcher_val, valid_values) {
                             let location = format!("hooks.{}[{}]", event, matcher_idx);
-                            diagnostics.push(unknown_matcher_value_diagnostic(
+                            diagnostics.extend(unknown_matcher_value_diagnostics(
                                 path,
                                 event,
                                 matcher_val,
@@ -2237,10 +2295,11 @@ mod tests {
     }
 
     #[test]
-    fn test_cc_hk_025_stop_failure_overloaded_never_fires() {
+    fn test_cc_hk_025_stop_failure_overloaded_is_reported() {
         // The hooks reference: "For an HTTP `529` overloaded response, the
-        // value is `server_error`". No shipped build assigns `overloaded`,
-        // so the matcher is reported with or without a version pin.
+        // value is `server_error`", and in the builds traced (2.1.250 and
+        // 2.1.337) no call that creates the failed message passes
+        // `overloaded`. The matcher is reported with or without a pin.
         for matcher in ["overloaded", "rate_limit|overloaded"] {
             let content = format!(
                 r#"{{
@@ -2269,6 +2328,31 @@ mod tests {
                 diagnostics[0].message
             );
         }
+    }
+
+    #[test]
+    fn test_cc_hk_025_names_another_unknown_value_beside_overloaded() {
+        let content = r#"{
+  "hooks": {
+    "StopFailure": [
+      {
+        "matcher": "overloaded|unknown_error|rate_limit",
+        "hooks": [{ "type": "command", "command": "echo err" }]
+      }
+    ]
+  }
+}"#;
+        let raw_value: serde_json::Value = serde_json::from_str(content).unwrap();
+        let mut diagnostics = Vec::new();
+        validate_cc_hk_025_invalid_matcher_value(
+            &raw_value,
+            Path::new(".claude/settings.json"),
+            &mut diagnostics,
+        );
+        assert_eq!(diagnostics.len(), 2, "{diagnostics:?}");
+        assert!(diagnostics[0].message.contains("server_error"));
+        assert!(diagnostics[1].message.contains("'unknown_error'"));
+        assert!(!diagnostics[1].message.contains("'overloaded"));
     }
 
     #[test]

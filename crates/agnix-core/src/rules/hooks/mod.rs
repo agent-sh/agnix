@@ -588,7 +588,7 @@ fn validate_hooks_document(
         // --- Event-level validation ---
         // CC-HK-001: Invalid event name
         if config.is_rule_enabled("CC-HK-001") {
-            if !validate_cc_hk_001_event_name(event, path, content, config, diagnostics) {
+            if !validate_cc_hk_001_event_name(event, path, content, locator, config, diagnostics) {
                 continue;
             }
         } else if !event_known_to_pin(config, event.as_str()) {
@@ -798,10 +798,11 @@ fn validate_hooks_document(
 /// object in the same shape as `hooks` in `settings.json`, or an array mixing
 /// both", and "An inline object is the event map itself, with no wrapper."
 /// The hooks belong to the plugin, so they are checked like the plugin's
-/// `hooks/hooks.json`. A finding in an inline object written directly as
-/// `hooks` points at its own line. An object inside an array is not at
-/// `hooks.<event>` in the file, so its findings point at the array element
-/// and carry no fix.
+/// `hooks/hooks.json`. In an inline object written directly as `hooks`, a
+/// finding that has a position in a hooks file has the same one here, and a
+/// finding a hooks file shows at line 1 points at the manifest's `hooks`
+/// key. An object inside an array is not at `hooks.<event>` in the file, so
+/// its findings point at the array element and carry no fix.
 pub(crate) fn validate_plugin_manifest_hooks(
     manifest: &serde_json::Value,
     path: &Path,
@@ -815,8 +816,37 @@ pub(crate) fn validate_plugin_manifest_hooks(
         return diagnostics;
     }
     let plugin = crate::rules::plugin::plugin_mcp_servers(plugin_root, config.fs().as_ref());
+    // "An inline object is the event map itself, with no wrapper." An object
+    // whose `hooks` member is itself an object has the wrapper a hooks file
+    // needs; it is reported as that, not as a JSON syntax problem.
+    let wrapper = |events: &serde_json::Map<String, serde_json::Value>,
+                   position: (usize, usize)| {
+        (events
+            .get("hooks")
+            .is_some_and(serde_json::Value::is_object)
+            && config.is_rule_enabled("CC-HK-012"))
+        .then(|| {
+            Diagnostic::error(
+                path.to_path_buf(),
+                position.0,
+                position.1,
+                "CC-HK-012",
+                t!("rules.cc_hk_012.manifest_wrapper"),
+            )
+            .with_suggestion(t!("rules.cc_hk_012.manifest_wrapper_suggestion"))
+        })
+    };
     match manifest.get("hooks") {
         Some(serde_json::Value::Object(events)) => {
+            let inner_key = [Seg::Key("hooks"), Seg::Key("hooks")];
+            if events
+                .get("hooks")
+                .is_some_and(serde_json::Value::is_object)
+            {
+                diagnostics.extend(wrapper(events, locator.key_pos(&inner_key)));
+                return diagnostics;
+            }
+            let mut found = Vec::new();
             validate_hooks_document(
                 serde_json::json!({ "hooks": events }),
                 path,
@@ -825,14 +855,40 @@ pub(crate) fn validate_plugin_manifest_hooks(
                 config,
                 Some(plugin),
                 plugin_root,
-                &mut diagnostics,
+                &mut found,
             );
+            // The checks that have no position of their own report at line
+            // 1, column 0 of a hooks file. In a manifest that is the top of
+            // an unrelated document, so they point at the `hooks` key. A
+            // fix found by searching the text is kept only when it lies
+            // inside the `hooks` value: the manifest has other maps with
+            // user-chosen keys (commands, MCP servers, user options).
+            let hooks_key = locator.key_pos(&[Seg::Key("hooks")]);
+            let hooks_span = locator.value_span(&[Seg::Key("hooks")]);
+            for mut diagnostic in found {
+                if (diagnostic.line, diagnostic.column) == (1, 0) {
+                    (diagnostic.line, diagnostic.column) = hooks_key;
+                }
+                diagnostic.fixes.retain(|fix| {
+                    hooks_span
+                        .is_some_and(|(start, end)| fix.start_byte >= start && fix.end_byte <= end)
+                });
+                diagnostics.push(diagnostic);
+            }
         }
         Some(serde_json::Value::Array(items)) => {
             for (index, item) in items.iter().enumerate() {
                 let Some(events) = item.as_object() else {
                     continue;
                 };
+                let element = locator.value_pos(&[Seg::Key("hooks"), Seg::Index(index)]);
+                if events
+                    .get("hooks")
+                    .is_some_and(serde_json::Value::is_object)
+                {
+                    diagnostics.extend(wrapper(events, element));
+                    continue;
+                }
                 let mut found = Vec::new();
                 validate_hooks_document(
                     serde_json::json!({ "hooks": events }),
@@ -844,10 +900,8 @@ pub(crate) fn validate_plugin_manifest_hooks(
                     plugin_root,
                     &mut found,
                 );
-                let (line, column) = locator.value_pos(&[Seg::Key("hooks"), Seg::Index(index)]);
                 for mut diagnostic in found {
-                    diagnostic.line = line;
-                    diagnostic.column = column;
+                    (diagnostic.line, diagnostic.column) = element;
                     diagnostic.fixes.clear();
                     diagnostics.push(diagnostic);
                 }

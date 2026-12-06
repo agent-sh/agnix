@@ -1318,10 +1318,11 @@ mod tests {
         );
     }
 
-    /// REF-001 reported "Import path escapes project root" on Gemini's own
-    /// example `@../shared/style-guide.md` from a repo-root GEMINI.md. Gemini
-    /// allows relative and absolute imports, so only a missing target is
-    /// reported.
+    /// REF-001 reported "Import path escapes project root" on a parent
+    /// directory import such as `@../shared/style-guide.md` from a repo-root
+    /// GEMINI.md (the memport page had that example when this test was
+    /// written; on 2026-12-06 it lists `@../file.md`). Gemini allows relative
+    /// and absolute imports, so only a missing target is reported.
     #[test]
     fn test_gemini_parent_import_checked_for_existence_only() {
         let temp = TempDir::new().unwrap();

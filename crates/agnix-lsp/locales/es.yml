@@ -413,7 +413,7 @@ rules:
     variant_suggestion: "Escribe el agente como '%{builtin}'"
     variant_fix: "Reemplazar por el agente integrado '%{builtin}'"
   cc_hk_025:
-    overloaded_message: "El matcher 'overloaded' en %{location} nunca se activa: Claude Code informa una respuesta HTTP 529 de sobrecarga a los hooks StopFailure como 'server_error'"
+    overloaded_message: "El matcher 'overloaded' en %{location} no coincide con ningun error de StopFailure: Claude Code informa una respuesta HTTP 529 de sobrecarga como 'server_error'"
     overloaded_suggestion: "Usa 'server_error' en su lugar"
   ws_008:
     message: "Instruccion generica '%{phrase}': la documentacion de Devin Local indica omitir reglas genericas como 'write good code'"
@@ -471,6 +471,8 @@ rules:
   cc_hk_012:
     message: 'Error al analizar la configuracion de hooks: %{error}'
     suggestion: Valida la sintaxis JSON en la configuracion de hooks -- verifica comas faltantes, corchetes o claves sin comillas
+    manifest_wrapper: "Los hooks en linea de plugin.json son el propio mapa de eventos; este objeto envuelve los eventos en otra clave 'hooks', la forma que usa un archivo de hooks"
+    manifest_wrapper_suggestion: "Sube los eventos un nivel, de modo que 'hooks' asigne nombres de eventos a listas de matchers"
   mcp_001:
     invalid_version: Version JSON-RPC invalida '%{version}', debe ser '2.0'
     not_string: La version JSON-RPC debe ser una cadena

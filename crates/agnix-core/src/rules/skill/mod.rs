@@ -1339,7 +1339,12 @@ impl<'a> ValidationContext<'a> {
 
                     self.diagnostics.push(diagnostic);
                 } else if let Some(builtin) = builtin_agent_variant(agent)
-                    && !claude_ext::custom_agent_named(self.path, agent, self.config.fs().as_ref())
+                    && !claude_ext::custom_agent_named(
+                        self.path,
+                        agent,
+                        self.config.fs().as_ref(),
+                        self.config.root_dir().map(PathBuf::as_path),
+                    )
                 {
                     // A custom subagent with exactly this name would be
                     // selected, so the finding is skipped when the project

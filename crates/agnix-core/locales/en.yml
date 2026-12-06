@@ -715,6 +715,8 @@ rules:
   cc_hk_012:
     message: 'Failed to parse hooks configuration: %{error}'
     suggestion: Validate JSON syntax in hooks configuration -- check for missing commas, brackets, or unquoted keys
+    manifest_wrapper: "Inline hooks in plugin.json are the event map itself; this object wraps the events in another 'hooks' key, the shape a hooks file uses"
+    manifest_wrapper_suggestion: "Move the events up one level, so that 'hooks' maps event names to matcher arrays"
   cc_hk_013:
     message: async field is only valid on command hooks, not %{hook_type} hooks at %{location}
     suggestion: Remove the async field or change the hook type to command
@@ -3112,7 +3114,7 @@ rules:
   cc_hk_025:
     case_message: Matcher '%{matcher}' at %{location} matches no tool because matchers are case-sensitive; the tool is '%{tool}'
     case_suggestion: Write the tool name as '%{tool}'
-    overloaded_message: "Matcher 'overloaded' at %{location} never fires: Claude Code reports an HTTP 529 overloaded response to StopFailure hooks as 'server_error'"
+    overloaded_message: "Matcher 'overloaded' at %{location} does not match a StopFailure error: Claude Code reports an HTTP 529 overloaded response as 'server_error'"
     overloaded_suggestion: "Match 'server_error' instead"
   cc_hk_029:
     invalid: 'Hook at %{location} has onFailure ''%{value}''; it accepts only "continue" or "block"'

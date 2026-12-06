@@ -39,23 +39,49 @@ const MAX_AGENT_DEPTH: usize = 4;
 const MAX_AGENT_FILE_BYTES: u64 = 262_144;
 
 /// Whether a custom subagent the skill can reach declares exactly `name`:
-/// one in a `.claude/agents/` directory at or above the skill, or in the
-/// `agents/` directory of the plugin that ships the skill. User-level agents
-/// (`~/.claude/agents/`) are outside the project and are not seen.
+/// one in a `.claude/agents/` directory between the skill and the repository
+/// root, or in the `agents/` directory of the plugin that ships the skill.
+///
+/// The walk follows what Claude Code scans: "Project subagents are discovered
+/// by walking up from the current working directory, so every
+/// `.claude/agents/` between there and the repository root is scanned." It
+/// stops at the first directory with a `.git` entry or at the lint root,
+/// whichever comes first, and never reads above the lint root, so the answer
+/// does not depend on what sits above the project (a home directory's
+/// `~/.claude/agents/`, for example). When neither bound is known (a file
+/// linted on its own outside a repository), only the `.claude` directory or
+/// the plugin that holds the skill is read.
 pub(super) fn custom_agent_named(
     skill_path: &Path,
     name: &str,
     fs: &dyn crate::fs::FileSystem,
+    lint_root: Option<&Path>,
 ) -> bool {
+    // A lint root that is not a prefix of the path (a relative path against
+    // an absolute root) cannot bound the walk.
+    let lint_root = lint_root.filter(|root| skill_path.starts_with(root));
     let mut roots: Vec<PathBuf> = Vec::new();
-    for dir in skill_path.ancestors().skip(1).take(8) {
+    let mut nearest: Option<usize> = None;
+    let mut bounded = false;
+    for dir in skill_path.ancestors().skip(1).take(32) {
+        if lint_root.is_some_and(|root| !dir.starts_with(root)) {
+            bounded = true;
+            break;
+        }
         roots.push(dir.join(".claude").join("agents"));
-        if dir.file_name().is_some_and(|n| n == ".claude") {
+        let holds_skill = dir.file_name().is_some_and(|n| n == ".claude")
+            || fs.exists(&dir.join(".claude-plugin"));
+        if holds_skill {
             roots.push(dir.join("agents"));
+            nearest.get_or_insert(roots.len());
         }
-        if fs.exists(&dir.join(".claude-plugin")) {
-            roots.push(dir.join("agents"));
+        if lint_root.is_some_and(|root| root == dir) || fs.exists(&dir.join(".git")) {
+            bounded = true;
+            break;
         }
+    }
+    if !bounded {
+        roots.truncate(nearest.unwrap_or(0));
     }
     let mut seen = 0usize;
     let mut stack: Vec<(PathBuf, usize)> = roots.into_iter().map(|root| (root, 0)).collect();
