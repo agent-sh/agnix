@@ -13,7 +13,7 @@ import sysconfig
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-__version__ = "0.64.1"
+__version__ = "0.65.0"
 
 __all__ = ["AgnixError", "binary_path", "lint", "run", "version", "__version__"]
 

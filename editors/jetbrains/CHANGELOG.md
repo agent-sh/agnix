@@ -7,9 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-06
+
+### Changed
+
+- The plugin downloads agnix-lsp 0.65.0, which adds KR-RV-007 (a `REVIEW_RULES.yaml` below the repository root, which Kiro reviewer does not read) and brings the catalog to 787 rules.
+- Existing rules check more than before, so a file that was clean can show a new finding: the Claude Code hook rules run on inline `hooks` in `.claude-plugin/plugin.json`, CC-HK-025 reports the StopFailure matcher `overloaded`, CC-AG-019 reports `mode` in subagent frontmatter, CC-SK-005 warns about a miscased built-in agent name, and CUR-039 reports a project `.cursor/cli.json` whose `permissions` lacks `allow` or `deny`.
+
 ### Fixed
 
-- `REVIEW.md` and `REVIEW_RULES.yaml` are now opened for agnix-lsp, so the rules agnix 0.64.0 added for them show in the IDE: CC-RV-001 to CC-RV-004 and KR-RV-001 to KR-RV-006. `REVIEW.md` is checked where the repository shows Claude Code or Kiro, and `REVIEW_RULES.yaml` at the root of a Kiro project.
+- `REVIEW.md` and `REVIEW_RULES.yaml` are now opened for agnix-lsp, so the rules agnix 0.64.0 added for them show in the IDE: CC-RV-001 to CC-RV-004 and KR-RV-001 to KR-RV-006. `REVIEW.md` is checked where the repository shows Claude Code or Kiro, and `REVIEW_RULES.yaml` at the root of a repository that uses Kiro; a copy below the repository root gets only KR-RV-007.
 - The plugin now opens the other Markdown, JSON and TOML files agnix detects from their path, which it used to skip:
   - Claude Code: managed settings, a plugin's `hooks/hooks.json`, `.claude-plugin/marketplace.json`, subagents (`agents/*.md`), `.claude/rules/`, `.claude/commands/`, `.claude/output-styles/` and `MEMORY.md` indexes.
   - Codex CLI: `.codex/config.toml` (`.json`), `.codex/hooks.json`, `.codex/agents/*.toml`, `.codex/prompts/` and `codex/requirements.toml`.

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-06
+
+One new rule brings the catalog to 787: KR-RV-007 notes a `REVIEW_RULES.yaml` below the repository root, which Kiro reviewer does not read. The rest of the release closes gaps the December 5 and December 6 reviews had listed as left open; what stays as it is, by decision, is in the December 6 review. The Claude Code hook rules run on inline hooks in a plugin manifest, CUR-039 reports a project `.cursor/cli.json` whose `permissions` lacks `allow` or `deny`, GRK-WF-001 keeps checking after a shape warning, PI-MCP-006 resolves a command path with a space, and the root review files of a Kiro monorepo are checked. The Neovim integration sends the files the language server detects from their path, and the JetBrains plugin the Markdown, JSON and TOML ones and those with an agent file name. Several existing rules check more than before (CC-HK-025 reports the StopFailure matcher `overloaded`, CC-AG-019 reports `mode` in subagent frontmatter, CC-SK-005 warns about a miscased built-in agent name), so a configuration that was clean on 0.64.1 can get a new finding.
+
 ### Added
 - KR-RV-007 (LOW) notes a `REVIEW_RULES.yaml` below the root of a repository
   that uses Kiro. Kiro reviewer reads the file only at the repository root, so
@@ -61,7 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and reports the command when no such folder exists there. Before, it looked
   in the lint root and did not look at all when the server set `cwd`. Where
   the directory is not known (the user-level file, a `cwd` outside the
-  project or under `~`, no project root), a command of the shape
+  project or under `~`, a `cwd` or command with `..`, a file that is not
+  directly in `.pi/`, no project root), a command of the shape
   `name word/...` is reported when its first word is a launcher or a later
   word can only be an argument: an option, or a path that starts at a root,
   at `~`, at `./` or `../`, or at a Windows drive. The launchers are `node`,
@@ -82,7 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`hooks` written as an object, or objects inside a `hooks` array, in
   `.claude-plugin/plugin.json`), as they do on the plugin's
   `hooks/hooks.json`. Such hooks were not checked before. A fix is offered
-  only inside the manifest's `hooks` value, and an inline object that wraps
+  only inside the manifest's `hooks` value; an object inside a `hooks` array
+  is reported at the array element and gets no fix. An inline object that wraps
   the events in another `hooks` key, the shape of a hooks file, is reported
   as that.
 - The CC-HK-001 fix renames the event key under `hooks`. It renamed the
@@ -91,8 +97,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CC-SK-005 now warns about a skill `agent` that differs from a built-in
   agent name only by letter case or separator, such as `EXPLORE` or
   `general_purpose`. Claude Code matches the name exactly and otherwise runs
-  the skill on `general-purpose`. A project or plugin subagent with exactly
-  that name turns the warning off. The warning is given only when absence
+  the skill on `general-purpose`. The warning offers the built-in name as an
+  unsafe fix, and a subagent with exactly that name turns it off. The
+  warning is given only when absence
   of such a subagent was established: a project skill, with every
   `.claude/agents/` directory up to the repository root inside the lint
   root read in full. It is not given for a workspace opened below the
@@ -102,8 +109,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file, a search bound).
 - CC-AG-019 now reports `mode` in subagent frontmatter. Claude Code does not
   read the key; agnix had accepted it.
-- The JetBrains plugin and the Neovim plugin now open the files agnix-lsp
-  detects from their path, not a short list (skills, memory files,
+- The JetBrains plugin and the Neovim plugin now open files agnix-lsp
+  detects from their path (the next entry says which each one opens), not a
+  short list (skills, memory files,
   `.claude/settings.json`, MCP files, Copilot instructions, Cursor `.mdc`
   rules and the Pi, Antigravity and Grok directories), so rules for the rest
   show in those editors. That includes `REVIEW.md` (CC-RV-001 to CC-RV-004,
