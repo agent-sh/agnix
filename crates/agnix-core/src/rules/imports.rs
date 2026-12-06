@@ -179,6 +179,9 @@ fn import_only_line(content: &str, import: &Import) -> Option<(usize, usize)> {
         - marker
             .trim_start_matches(|c: char| c.is_ascii_digit())
             .len();
+    let ordered_delimiter = (digits > 0)
+        .then(|| marker[digits..].chars().next())
+        .flatten();
     let bullet = if digits > 0 {
         marker[digits..].strip_prefix(['.', ')'])
     } else {
@@ -206,7 +209,7 @@ fn import_only_line(content: &str, import: &Import) -> Option<(usize, usize)> {
         // list marker and the import) has no column that can be relied on.
         let prefix = &content[start..import.start_byte];
         if prefix.trim_start_matches([' ', '\t']).contains('\t')
-            || !list_item_stands_alone(&content[end..], quote_depth, indent)
+            || !list_item_stands_alone(&content[end..], quote_depth, indent, ordered_delimiter)
         {
             return None;
         }
@@ -222,11 +225,21 @@ fn import_only_line(content: &str, import: &Import) -> Option<(usize, usize)> {
 ///
 /// The item stands alone when the next line is absent; when it is blank and
 /// the next line with text is not indented deeper than the item; or when it
-/// starts another list item or a heading at the item's indentation or less.
-/// Any other next line is taken to belong to the item: an indented child, a
-/// block quote under the item, or paragraph text, which Markdown reads as a
-/// continuation of the item even when it is not indented.
-fn list_item_stands_alone(rest: &str, quote_depth: usize, indent: usize) -> bool {
+/// is, at the item's indentation or less, something CommonMark never reads
+/// as paragraph text: a bullet item with text, a heading, the next item of
+/// the import's own ordered list (`ordered_delimiter` is that list's `.` or
+/// `)`), or an ordered item numbered 1. Any other next line is taken to
+/// belong to the item: an indented child, a block quote under the item, or
+/// paragraph text, which Markdown reads as a continuation of the item even
+/// when it is not indented. That includes `2. text` under a bullet item: a
+/// new ordered list can follow paragraph text without a blank line only when
+/// it starts at 1.
+fn list_item_stands_alone(
+    rest: &str,
+    quote_depth: usize,
+    indent: usize,
+    ordered_delimiter: Option<char>,
+) -> bool {
     let mut lines = rest
         .lines()
         .map(|line| strip_quote_markers_up_to(line, quote_depth));
@@ -238,23 +251,31 @@ fn list_item_stands_alone(rest: &str, quote_depth: usize, indent: usize) -> bool
             .find(|line| !line.trim().is_empty())
             .is_none_or(|line| indent_columns(line) <= indent);
     }
+    let next_indent = indent_columns(next);
+    if next_indent > indent {
+        return false;
+    }
     let text = next.trim_start();
+    let has_text = |rest: &str| rest.starts_with([' ', '\t']) && !rest.trim().is_empty();
     let digits = text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-    // CommonMark: an ordered list marker has at most nine digits and a
-    // heading one to six `#`. Anything longer is paragraph text, which
-    // continues the item.
-    let after_marker = if digits > 0 {
-        (digits <= 9)
-            .then(|| text[digits..].strip_prefix(['.', ')']))
-            .flatten()
-    } else {
-        text.strip_prefix(['-', '*', '+']).or_else(|| {
-            let rest = text.trim_start_matches('#');
-            (1..=6).contains(&(text.len() - rest.len())).then_some(rest)
-        })
-    };
-    after_marker.is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t']))
-        && indent_columns(next) <= indent
+    if digits > 0 {
+        // An ordered marker has at most nine digits; a longer number is text.
+        let delimiter = text[digits..].chars().next();
+        if digits > 9 || !matches!(delimiter, Some('.' | ')')) || !has_text(&text[digits + 1..]) {
+            return false;
+        }
+        let same_list = ordered_delimiter == delimiter && next_indent == indent;
+        return same_list || text[..digits].trim_start_matches('0') == "1";
+    }
+    if let Some(rest) = text.strip_prefix(['-', '*', '+']) {
+        return has_text(rest);
+    }
+    // A heading has one to six `#`, then a space or the end of the line, and
+    // sits less than four columns in, where the line would be code instead.
+    let rest = text.trim_start_matches('#');
+    (1..=6).contains(&(text.len() - rest.len()))
+        && (rest.is_empty() || rest.starts_with([' ', '\t']))
+        && next_indent <= 3
 }
 
 /// The width of the leading whitespace of `line` in columns, a tab reaching

@@ -1528,6 +1528,10 @@ fn ref_003_keeps_a_list_item_that_something_after_it_can_belong_to() {
         // so both lines are paragraph text that continues the item.
         ("seven hashes", "####### Read this first\n"),
         ("a ten-digit number and a dot", "1234567890. next\n"),
+        // A new ordered list can follow paragraph text without a blank line
+        // only when it starts at 1, so this line continues the bullet item.
+        ("an ordered marker that is not 1", "123456789. next\n"),
+        ("a bullet with nothing after it", "-\n"),
     ] {
         let content = format!("@docs/setup.md\n\n  - @docs/setup.md\n{after}");
         assert_eq!(fixed("CLAUDE.md", &content, "REF-003"), None, "{what}");
@@ -1541,6 +1545,25 @@ fn ref_003_keeps_a_list_item_that_something_after_it_can_belong_to() {
 }
 
 #[test]
+fn ref_003_ordered_items_go_on_with_their_own_list_only() {
+    // The next item of the import's own ordered list goes on with that list.
+    let content = "@docs/setup.md\n\n3. @docs/setup.md\n4. next\n";
+    assert_eq!(
+        fixed("CLAUDE.md", content, "REF-003").as_deref(),
+        Some("@docs/setup.md\n\n4. next\n")
+    );
+    // Another delimiter would start a new list, which cannot follow the
+    // item's text unless it starts at 1.
+    let content = "@docs/setup.md\n\n3. @docs/setup.md\n4) next\n";
+    assert_eq!(fixed("CLAUDE.md", content, "REF-003"), None);
+    let content = "@docs/setup.md\n\n3. @docs/setup.md\n1) next\n";
+    assert_eq!(
+        fixed("CLAUDE.md", content, "REF-003").as_deref(),
+        Some("@docs/setup.md\n\n1) next\n")
+    );
+}
+
+#[test]
 fn ref_003_still_removes_a_list_item_that_stands_alone() {
     for (what, after) in [
         ("the last line", ""),
@@ -1549,7 +1572,6 @@ fn ref_003_still_removes_a_list_item_that_stands_alone() {
         ("an ordered item", "1. next\n"),
         ("a heading", "## Next\n"),
         ("a six-hash heading", "###### Next\n"),
-        ("a nine-digit ordered item", "123456789. next\n"),
         ("a blank line and a paragraph", "\nNext paragraph.\n"),
         (
             "a blank line and text at the item's indentation",
