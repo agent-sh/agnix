@@ -166,8 +166,8 @@ Upstream replaced the copyright line of its LICENSE on 2026-11-26 ("Copyright (c
 
 Two independent reviews of this work found more than was fixed. Left as they are, with the reason:
 
-- CUR-039 does not report a project `.cursor/cli.json` whose `permissions` lacks `allow` or `deny`, although the CLI's strict project schema requires both. It is a missed finding, not a false one, and needs its own test matrix.
-- In GRK-WF-001, a `#!` line below line 1 and an opening that is not exactly `/**` end the check, so an error later in the same comment is not reported until the first is fixed. Only the BOM case continues.
+- Closed on 2026-12-06: CUR-039 now reports a project `.cursor/cli.json` whose `permissions` lacks `allow` or `deny`, one error per missing list, and stays quiet for `cli-config.json`, where the CLI fills a missing list from its defaults. See the 2026-12-06 review, "Follow-up: gaps closed (Grok and Cursor)".
+- Closed on 2026-12-06: in GRK-WF-001 a warning about the shape of the comment no longer ends the check. After a `#!` line below line 1, an opening that is not exactly `/**`, a line without the ` *` prefix or a close that is not bare, the keys are still checked wherever the two `---` lines can be read. See the same section.
 - PI-MCP-006 reports `"command": "my tools/server"` (a relative path whose first directory has a space) when it cannot look the path up: when the server sets `cwd` or no project root is known.
 - A `REVIEW_RULES.yaml` at the root of a monorepo whose only `.kiro/` sits in a package directory is not checked unless `kiro` is in `tools` or a workflow runs the reviewer action.
 

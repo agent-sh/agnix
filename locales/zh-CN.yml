@@ -619,6 +619,9 @@ rules:
   cur_027:
     key_case: "permissions.json 的键 '%{key}' 在参考文档中写作 '%{canonical}'；Cursor CLI 匹配该键时不区分大小写，而编辑器的设置加载器要求拼写完全一致"
     key_case_suggestion: "请将该键写为 '%{canonical}'"
+  cur_039:
+    missing_list: "缺少 permissions.%{list}：设置了 permissions 的项目 .cursor/cli.json 必须同时包含 allow 和 deny，否则 Cursor CLI 会报 'Invalid project config' 并停止运行"
+    missing_list_suggestion: "请在 permissions 中添加 \"%{list}\": []"
   cln_001:
     message_empty: Cline 规则文件为空
     message_no_content: Cline 规则文件在 frontmatter 之后没有内容

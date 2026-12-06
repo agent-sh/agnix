@@ -131,6 +131,20 @@ pub(crate) fn validate_cli_config(
     }
     for list in ["allow", "deny"] {
         let Some(member) = permissions.value.value.get(list) else {
+            // The project schema is `{permissions: {allow: string[], deny:
+            // string[]}}` with `permissions` alone optional, so a project file
+            // that sets `permissions` without one of the lists stops the CLI
+            // ("Invalid project config"). The global file is merged over the
+            // defaults first, which supplies a missing list.
+            if project && cx.enabled("CUR-039") {
+                cx.push(
+                    DiagnosticLevel::Error,
+                    "CUR-039",
+                    key_span(permissions),
+                    t!("rules.cur_039.missing_list", list = list),
+                    t!("rules.cur_039.missing_list_suggestion", list = list),
+                );
+            }
             continue;
         };
         let field = format!("permissions.{list}");
@@ -478,7 +492,7 @@ mod tests {
 
     #[test]
     fn cur_039_invalid_cli_config() {
-        let comments = "{\n  // allow git\n  \"permissions\": { \"allow\": [\"Shell(git)\"] }\n}";
+        let comments = "{\n  // allow git\n  \"permissions\": { \"allow\": [\"Shell(git)\"], \"deny\": [] }\n}";
         let diagnostics = validate(".cursor/cli.json", comments);
         let cur_039 = rule(&diagnostics, "CUR-039");
         assert_eq!(cur_039.len(), 1);
@@ -496,6 +510,84 @@ mod tests {
                 .iter()
                 .any(|d| d.suggestion.as_deref().unwrap().contains("Shell"))
         );
+    }
+
+    #[test]
+    fn cur_039_project_permissions_need_both_lists() {
+        // The project schema requires allow and deny once permissions is set.
+        for (content, missing) in [
+            (
+                r#"{ "permissions": { "allow": ["Shell(git)"] } }"#,
+                vec!["deny"],
+            ),
+            (
+                r#"{ "permissions": { "deny": ["Shell(rm)"] } }"#,
+                vec!["allow"],
+            ),
+            (r#"{ "permissions": {} }"#, vec!["allow", "deny"]),
+            // The schema keys are matched exactly.
+            (
+                r#"{ "permissions": { "Allow": [], "deny": [] } }"#,
+                vec!["allow"],
+            ),
+        ] {
+            let diagnostics = validate(".cursor/cli.json", content);
+            let cur_039 = rule(&diagnostics, "CUR-039");
+            assert_eq!(cur_039.len(), missing.len(), "{content}: {cur_039:#?}");
+            assert_eq!(
+                diagnostics.len(),
+                missing.len(),
+                "{content}: {diagnostics:#?}"
+            );
+            for (diagnostic, list) in cur_039.iter().zip(&missing) {
+                assert_eq!(diagnostic.level, DiagnosticLevel::Error);
+                assert!(
+                    diagnostic.message.contains(&format!("permissions.{list} ")),
+                    "{content}: {}",
+                    diagnostic.message
+                );
+                assert!(
+                    diagnostic
+                        .suggestion
+                        .as_deref()
+                        .unwrap()
+                        .contains(&format!("\"{list}\": []"))
+                );
+            }
+        }
+        // The finding sits on the permissions key.
+        let spread = "{\n  \"permissions\": {\n    \"allow\": []\n  }\n}";
+        let diagnostics = validate(".cursor/cli.json", spread);
+        assert_eq!(rule(&diagnostics, "CUR-039").len(), 1);
+        assert_eq!(rule(&diagnostics, "CUR-039")[0].line, 2);
+
+        // Clean: both lists, empty or not; no permissions at all; and the
+        // global file, where the CLI fills a missing list from its defaults.
+        for content in [
+            r#"{ "permissions": { "allow": [], "deny": [] } }"#,
+            r#"{ "permissions": { "allow": ["Shell(git)"], "deny": ["Shell(rm)"] } }"#,
+            "{}",
+        ] {
+            assert!(
+                validate(".cursor/cli.json", content).is_empty(),
+                "{content}"
+            );
+        }
+        for content in [
+            r#"{ "permissions": { "allow": ["Shell(git)"] } }"#,
+            r#"{ "permissions": { "deny": ["Shell(rm)"] } }"#,
+            r#"{ "version": 1, "permissions": {} }"#,
+        ] {
+            assert!(
+                validate("/home/u/.cursor/cli-config.json", content).is_empty(),
+                "{content}"
+            );
+        }
+        // A list of the wrong type is reported as that, not as missing.
+        let wrong_type = r#"{ "permissions": { "allow": [], "deny": "Shell(rm)" } }"#;
+        let diagnostics = validate(".cursor/cli.json", wrong_type);
+        assert_eq!(diagnostics.len(), 1, "{diagnostics:#?}");
+        assert!(!diagnostics[0].message.contains("is missing"));
     }
 
     #[test]

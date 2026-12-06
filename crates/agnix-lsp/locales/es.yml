@@ -633,6 +633,9 @@ rules:
   cur_027:
     key_case: "La clave '%{key}' de permissions.json se escribe '%{canonical}' en la referencia; la CLI de Cursor la reconoce sin distinguir mayúsculas de minúsculas, el cargador de ajustes del editor exige la grafía exacta"
     key_case_suggestion: "Escribe la clave como '%{canonical}'"
+  cur_039:
+    missing_list: "Falta permissions.%{list}: un .cursor/cli.json de proyecto que define permissions necesita allow y deny, y sin ellos la CLI de Cursor se detiene con 'Invalid project config'"
+    missing_list_suggestion: "Añade \"%{list}\": [] a permissions"
   cln_001:
     message_empty: El archivo de reglas de Cline esta vacio
     message_no_content: El archivo de reglas de Cline no tiene contenido despues del frontmatter

@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- CUR-039 now reports a project `.cursor/cli.json` whose `permissions`
+  object has no `allow` or no `deny` list, one error per missing list. The
+  Cursor CLI checks the project file against a schema that requires both and
+  stops with "Invalid project config" without them. `cli-config.json` is not
+  reported: there the CLI fills a missing list from its defaults. A project
+  file that was clean before can get this error.
+- GRK-WF-001 no longer stops at a warning about the shape of a Grok workflow's
+  front-matter comment. After a `#!` line below line 1, an opening that is
+  not exactly `/**`, a line without the ` *` prefix or a close that is not a
+  bare ` */`, the keys are still checked where the two `---` lines can be
+  read, so an unknown key, a missing `name` or the other GRK-WF-002 to
+  GRK-WF-004 findings show in the same run. Each shape problem is reported
+  once per file, and a comment with no close is reported on the line where it
+  breaks off.
+
+### Changed
+- CUR-039 and GRK-WF-001 rule texts say what the new checks rest on, and
+  their evidence was read again on 2026-12-06 (Cursor CLI 2026.12.04-3564be9,
+  Grok Build 2.0.13, the Grok workflows guide and changelog).
+
 ## [0.64.1] - 2026-12-06
 
 A patch release with no new rules; the catalog stays at 786. It follows the review of spec drift #1963: five Claude Code documentation pages changed and the best-practices page was rewritten. It removes false positives on a skill's `agent` name and on a Notification hook matcher, and the emphasis note no longer gives advice that Claude Code's best practices retired. CC-HK-002 now also checks hooks in skill and subagent frontmatter and an `mcp_tool` hook on `Setup`, and Notification matcher values follow a pinned Claude Code version, so a configuration that was clean on 0.64.0 can get a new finding.

@@ -1412,6 +1412,8 @@ rules:
     not_object: Cursor CLI config must be a JSON object
     field_type: "'%{field}' must be %{expected} (found %{got})"
     entry_type: "permissions.%{list} entries must be strings (found %{got})"
+    missing_list: "permissions.%{list} is missing: a project .cursor/cli.json that sets permissions needs both allow and deny, and the Cursor CLI stops with 'Invalid project config' without them"
+    missing_list_suggestion: "Add \"%{list}\": [] to permissions"
     entry_format: "Permission entry '%{entry}' is not a Shell(...), Read(...), Write(...), WebFetch(...) or Mcp(server:tool) token"
     entry_suggestion: "Use a documented permission token, for example Shell(git) or Mcp(github:*)"
     entry_suggestion_close: "Did you mean %{kind}(...)?"
