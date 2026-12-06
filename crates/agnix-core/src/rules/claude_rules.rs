@@ -20,31 +20,6 @@ const RULE_IDS: &[&str] = &["CC-MEM-011", "CC-MEM-012"];
 
 pub struct ClaudeRulesValidator;
 
-fn line_byte_range(content: &str, line_number: usize) -> Option<(usize, usize)> {
-    if line_number == 0 {
-        return None;
-    }
-
-    let mut current_line = 1usize;
-    let mut line_start = 0usize;
-
-    for (idx, ch) in content.char_indices() {
-        if current_line == line_number && ch == '\n' {
-            return Some((line_start, idx + 1));
-        }
-        if ch == '\n' {
-            current_line += 1;
-            line_start = idx + 1;
-        }
-    }
-
-    if current_line == line_number {
-        Some((line_start, content.len()))
-    } else {
-        None
-    }
-}
-
 impl Validator for ClaudeRulesValidator {
     fn metadata(&self) -> ValidatorMetadata {
         ValidatorMetadata {
@@ -141,10 +116,13 @@ impl Validator for ClaudeRulesValidator {
                     key = unknown.key.as_str()
                 ));
 
-                // Auto-fix: remove unknown top-level frontmatter key line.
-                // Marked unsafe because the key's value may span multiple lines
-                // (e.g. block scalars, nested maps) and we only delete the key line.
-                if let Some((start, end)) = line_byte_range(content, unknown.line) {
+                // Auto-fix: remove the whole entry (key line and the lines
+                // of its value), and only when re-parsing shows that nothing
+                // but this key is gone. Unsafe: another tool that reads the
+                // file may use the key.
+                if let Some((start, end)) =
+                    super::copilot::frontmatter_key_removal(content, &unknown.key)
+                {
                     diagnostic = diagnostic.with_fix(Fix::delete(
                         start,
                         end,

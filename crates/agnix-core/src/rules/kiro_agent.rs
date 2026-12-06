@@ -2847,7 +2847,15 @@ impl Ctx<'_> {
             } else if let Some(next) = members.get(last + 1) {
                 (members[first].key_start, next.key_start)
             } else {
-                (members[first].key_start, members[last].value.end)
+                // Every member goes: also remove a trailing comma after the
+                // last one, which would otherwise be left between the braces.
+                let mut end = members[last].value.end;
+                let rest = self.doc.content.get(end..).unwrap_or_default();
+                let trimmed = rest.trim_start_matches([' ', '\t']);
+                if trimmed.starts_with(',') {
+                    end += rest.len() - trimmed.len() + 1;
+                }
+                (members[first].key_start, end)
             });
             index += 1;
         }

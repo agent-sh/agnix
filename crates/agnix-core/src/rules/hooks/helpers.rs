@@ -1042,6 +1042,7 @@ pub(super) fn validate_cc_hk_013_async_field(
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     let known_non_command = ["prompt", "agent", "http", "mcp_tool"];
+    let locator = JsonLocator::new(content);
     for_each_raw_hook(raw_value, |event, matcher_idx, hook_idx, hook| {
         if hook.get("async").is_some() {
             if let Some(hook_type) = hook.get("type").and_then(|t| t.as_str()) {
@@ -1063,8 +1064,18 @@ pub(super) fn validate_cc_hk_013_async_field(
                     )
                     .with_suggestion(t!("rules.cc_hk_013.suggestion"));
 
-                    // Safe auto-fix: remove the async field line
-                    if let Some((start, end)) = find_unique_json_field_line_span(content, "async") {
+                    // Safe auto-fix: remove this hook's own async member
+                    if let Some((start, end)) = locator.member_removal_span(
+                        content,
+                        &[
+                            Seg::Key("hooks"),
+                            Seg::Key(event),
+                            Seg::Index(matcher_idx),
+                            Seg::Key("hooks"),
+                            Seg::Index(hook_idx),
+                            Seg::Key("async"),
+                        ],
+                    ) {
                         diagnostic = diagnostic.with_fix(Fix::delete(
                             start,
                             end,
@@ -1169,19 +1180,12 @@ pub(super) fn validate_cc_hk_016_unknown_type(
 /// Find a unique JSON field line span that can be safely deleted.
 /// Matches a line like `  "field": value,\n` and returns byte range.
 /// Returns None if 0 or 2+ matches (uniqueness guard).
+#[cfg(test)]
 pub(super) fn find_unique_json_field_line_span(
     content: &str,
     field_name: &str,
 ) -> Option<(usize, usize)> {
     crate::span_utils::find_unique_json_field_line(content, field_name)
-}
-
-/// Find a unique matcher line span that can be safely deleted.
-pub(super) fn find_unique_matcher_line_span(
-    content: &str,
-    matcher_value: &str,
-) -> Option<(usize, usize)> {
-    crate::span_utils::find_unique_json_matcher_line(content, matcher_value)
 }
 
 /// CC-HK-020: HTTP hook missing required `url` field.
@@ -1597,9 +1601,20 @@ pub(super) fn validate_all_raw_hooks(
                                         )
                                         .with_suggestion(t!("rules.cc_hk_013.suggestion"));
 
-                                        if let Some((start, end)) =
-                                            find_unique_json_field_line_span(content, "async")
-                                        {
+                                        // Remove this hook's own `async`
+                                        // member, located from the parsed
+                                        // document.
+                                        if let Some((start, end)) = locator.member_removal_span(
+                                            content,
+                                            &[
+                                                Seg::Key("hooks"),
+                                                Seg::Key(event.as_str()),
+                                                Seg::Index(matcher_idx),
+                                                Seg::Key("hooks"),
+                                                Seg::Index(hook_idx),
+                                                Seg::Key("async"),
+                                            ],
+                                        ) {
                                             diagnostic = diagnostic.with_fix(Fix::delete(
                                                 start,
                                                 end,

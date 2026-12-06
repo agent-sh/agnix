@@ -175,8 +175,20 @@ impl Validator for CodexPluginValidator {
                 )
                 .with_suggestion(t!("rules.cdx_pl_003.suggestion"));
 
+                // The only `"name": "..."` in the text must be the top-level
+                // member. In a manifest with no `name`, or with one that is
+                // not a string, it is the name of something else (`author`,
+                // `interface`), which the fix would overwrite.
+                let top_level_name = crate::rules::claude_json_spans::JsonLocator::new(content)
+                    .value_span(&[crate::rules::claude_json_spans::Seg::Key("name")]);
                 if let Some((start, end, _)) =
-                    crate::span_utils::find_unique_json_string_value_range(content, "name")
+                    crate::span_utils::find_unique_json_string_value_range(content, "name").filter(
+                        |(start, end, _)| {
+                            top_level_name.is_some_and(|(value_start, value_end)| {
+                                value_start + 1 == *start && value_end == *end + 1
+                            })
+                        },
+                    )
                 {
                     diagnostic = diagnostic.with_fix(Fix::replace(
                         start,

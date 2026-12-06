@@ -241,6 +241,29 @@ pub struct AgentValidator;
 /// Maximum directory traversal depth to prevent unbounded filesystem walking
 const MAX_TRAVERSAL_DEPTH: usize = 10;
 
+/// [`frontmatter_value_byte_range_from_parts`] for a fix that sets `key` to
+/// the string `value`. The range comes from a line scan, which can land on a
+/// nested key of the same name, on text inside a block scalar, or on the
+/// first line of a multi-line value, so it is returned only when re-parsing
+/// the edited file shows that exactly the top-level `key` changed to `value`.
+fn frontmatter_string_fix_range(
+    content: &str,
+    parts: &FrontmatterParts,
+    key: &str,
+    value: &str,
+) -> Option<(usize, usize)> {
+    frontmatter_value_byte_range_from_parts(parts, key).filter(|(start, end)| {
+        crate::rules::frontmatter_edit_sets_key(
+            content,
+            *start,
+            *end,
+            value,
+            key,
+            serde_yaml::Value::String(value.to_string()),
+        )
+    })
+}
+
 /// Find the byte range of a scalar frontmatter value for a key, using
 /// pre-computed [`FrontmatterParts`]. Returns the value-only range (without
 /// quotes) in full-content byte offsets.
@@ -582,7 +605,7 @@ impl Validator for AgentValidator {
 
                     // Unsafe auto-fix: default invalid model to sonnet.
                     if let Some((start, end)) =
-                        frontmatter_value_byte_range_from_parts(&parts, "model")
+                        frontmatter_string_fix_range(content, &parts, "model", "sonnet")
                     {
                         diagnostic = diagnostic.with_fix(Fix::replace(
                             start,
@@ -620,7 +643,7 @@ impl Validator for AgentValidator {
 
                     // Unsafe auto-fix: normalize invalid permission mode to default.
                     if let Some((start, end)) =
-                        frontmatter_value_byte_range_from_parts(&parts, "permissionMode")
+                        frontmatter_string_fix_range(content, &parts, "permissionMode", "default")
                     {
                         diagnostic = diagnostic.with_fix(Fix::replace(
                             start,
@@ -793,7 +816,7 @@ impl Validator for AgentValidator {
                         super::find_closest_value(memory.as_str(), VALID_MEMORY_SCOPES)
                     {
                         if let Some((start, end)) =
-                            frontmatter_value_byte_range_from_parts(&parts, "memory")
+                            frontmatter_string_fix_range(content, &parts, "memory", closest)
                         {
                             diagnostic = diagnostic.with_fix(Fix::replace(
                                 start,
@@ -1140,7 +1163,7 @@ impl Validator for AgentValidator {
                         super::find_closest_value(effort.as_str(), VALID_EFFORT_LEVELS)
                     {
                         if let Some((start, end)) =
-                            frontmatter_value_byte_range_from_parts(&parts, "effort")
+                            frontmatter_string_fix_range(content, &parts, "effort", closest)
                         {
                             diagnostic = diagnostic.with_fix(Fix::replace(
                                 start,
@@ -1176,7 +1199,7 @@ impl Validator for AgentValidator {
 
                     // Unsafe auto-fix: replace with 'worktree' (the only valid value)
                     if let Some((start, end)) =
-                        frontmatter_value_byte_range_from_parts(&parts, "isolation")
+                        frontmatter_string_fix_range(content, &parts, "isolation", "worktree")
                     {
                         diagnostic = diagnostic.with_fix(Fix::replace(
                             start,

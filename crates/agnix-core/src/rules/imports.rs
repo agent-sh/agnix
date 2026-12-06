@@ -145,6 +145,33 @@ fn expand_link_variables(url: &str, base_dir: &Path, fs: &dyn FileSystem) -> Opt
     Some(root.join(rest).to_string_lossy().into_owned())
 }
 
+/// Byte range of the line of `import` (line break included) when the line
+/// holds nothing but that import: `@path` alone, or as the whole text of a
+/// `-`, `*` or `+` list item with no nested line below it. `None` for a
+/// line with other text, where deleting the line would delete that text too.
+fn import_only_line(content: &str, import: &Import) -> Option<(usize, usize)> {
+    let (start, end) = line_byte_range(content, import.line)?;
+    let text = content.get(start..end)?.trim_end_matches(['\n', '\r']);
+    let indent = text.len() - text.trim_start().len();
+    let item = text.trim();
+    let (is_list_item, reference) = match item.strip_prefix(['-', '*', '+']) {
+        Some(rest) if rest.starts_with([' ', '\t']) => (true, rest.trim_start()),
+        _ => (false, item),
+    };
+    if reference.strip_prefix('@')?.replace("\\ ", " ") != import.path {
+        return None;
+    }
+    if is_list_item {
+        // A nested line would be left without its parent item.
+        let next = content.get(end..)?.lines().next().unwrap_or("");
+        let next_indent = next.len() - next.trim_start().len();
+        if !next.trim().is_empty() && next_indent > indent {
+            return None;
+        }
+    }
+    Some((start, end))
+}
+
 impl Validator for ImportsValidator {
     fn metadata(&self) -> ValidatorMetadata {
         ValidatorMetadata {
@@ -220,7 +247,10 @@ impl Validator for ImportsValidator {
                     )
                     .with_suggestion(t!("rules.ref_003.suggestion"));
 
-                    if let Some((start, end)) = line_byte_range(content, import.line) {
+                    // Offered only when the line holds nothing but this
+                    // import: deleting the line would also delete any other
+                    // text or import on it.
+                    if let Some((start, end)) = import_only_line(content, import) {
                         diagnostic = diagnostic.with_fix(Fix::delete(
                             start,
                             end,

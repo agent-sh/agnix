@@ -380,6 +380,47 @@ pub(crate) fn frontmatter_content_offset(_content: &str, frontmatter_start: usiz
     frontmatter_start
 }
 
+/// True when replacing `start..end` of `content` with `replacement` leaves a
+/// closed frontmatter block that parses to the original mapping with the
+/// top-level `key` holding `value`, and nothing else changed (the body
+/// included).
+///
+/// The scalar locators (`find_yaml_value_range` and the agent and skill
+/// `frontmatter_value_byte_range` helpers) scan lines. They can land on a
+/// nested key of the same name, on text inside a block scalar, or on the first
+/// line of a value that continues on the following lines. Checking the edit
+/// against the parser keeps such a fix from being offered.
+pub(crate) fn frontmatter_edit_sets_key(
+    content: &str,
+    start: usize,
+    end: usize,
+    replacement: &str,
+    key: &str,
+    value: serde_yaml::Value,
+) -> bool {
+    let parts = crate::parsers::frontmatter::split_frontmatter(content);
+    if !parts.has_frontmatter || !parts.has_closing {
+        return false;
+    }
+    let Ok(mut expected) = serde_yaml::from_str::<serde_yaml::Value>(&parts.frontmatter) else {
+        return false;
+    };
+    let Some(mapping) = expected.as_mapping_mut() else {
+        return false;
+    };
+    let key = serde_yaml::Value::String(key.to_string());
+    // A sequence or a mapping is not one scalar to swap: replacing it whole
+    // would drop its other entries.
+    if mapping
+        .get(&key)
+        .is_some_and(|current| current.is_sequence() || current.is_mapping())
+    {
+        return false;
+    }
+    mapping.insert(key, value);
+    kiro_steering::frontmatter_edit_yields(content, start, end, replacement, &expected)
+}
+
 /// Find the byte range of a YAML value for a given key in frontmatter.
 /// Returns the range including quotes if the value is quoted.
 /// Handles `#` comments correctly (ignores them inside quotes).

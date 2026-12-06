@@ -3487,8 +3487,8 @@ fn test_cc_hk_013_has_autofix_when_unique() {
 }
 
 #[test]
-fn test_cc_hk_013_no_autofix_when_duplicate() {
-    // Two hooks with async - no fix due to uniqueness guard
+fn test_cc_hk_013_two_hooks_each_get_their_own_fix() {
+    // Two hooks with async: each fix is located from the parsed document
     let content = r#"{
         "hooks": {
             "Stop": [
@@ -3515,12 +3515,25 @@ fn test_cc_hk_013_no_autofix_when_duplicate() {
         .filter(|d| d.rule == "CC-HK-013")
         .collect();
     assert_eq!(cc_hk_013.len(), 2);
-    // At least one should lack a fix due to duplicate "async" fields
-    let no_fix = cc_hk_013.iter().any(|d| !d.has_fixes());
+    // Each diagnostic removes the member of its own hook, so both get a fix
+    // and the two fixes together leave valid JSON without the field.
+    assert!(cc_hk_013.iter().all(|d| d.has_fixes()));
+    let mut ranges: Vec<(usize, usize)> = cc_hk_013
+        .iter()
+        .map(|d| (d.fixes[0].start_byte, d.fixes[0].end_byte))
+        .collect();
+    ranges.sort();
+    ranges.dedup();
+    assert_eq!(ranges.len(), 2, "each fix has its own range");
+    let mut fixed = content.to_string();
+    for (start, end) in ranges.into_iter().rev() {
+        fixed.replace_range(start..end, "");
+    }
     assert!(
-        no_fix,
-        "CC-HK-013 should not have auto-fix when async appears multiple times"
+        serde_json::from_str::<serde_json::Value>(&fixed).is_ok(),
+        "{fixed}"
     );
+    assert!(!fixed.contains("\"async\""), "{fixed}");
 }
 
 // ===== CC-HK-015 Auto-Fix =====
@@ -3561,7 +3574,7 @@ fn test_cc_hk_015_has_autofix_when_unique() {
 }
 
 #[test]
-fn test_cc_hk_015_no_autofix_when_duplicate() {
+fn test_cc_hk_015_two_hooks_each_get_their_own_fix() {
     let content = r#"{
         "hooks": {
             "PreToolUse": [
@@ -3589,11 +3602,25 @@ fn test_cc_hk_015_no_autofix_when_duplicate() {
         .filter(|d| d.rule == "CC-HK-015")
         .collect();
     assert_eq!(cc_hk_015.len(), 2);
-    let no_fix = cc_hk_015.iter().any(|d| !d.has_fixes());
+    // Each diagnostic removes the member of its own hook, so both get a fix
+    // and the two fixes together leave valid JSON without the field.
+    assert!(cc_hk_015.iter().all(|d| d.has_fixes()));
+    let mut ranges: Vec<(usize, usize)> = cc_hk_015
+        .iter()
+        .map(|d| (d.fixes[0].start_byte, d.fixes[0].end_byte))
+        .collect();
+    ranges.sort();
+    ranges.dedup();
+    assert_eq!(ranges.len(), 2, "each fix has its own range");
+    let mut fixed = content.to_string();
+    for (start, end) in ranges.into_iter().rev() {
+        fixed.replace_range(start..end, "");
+    }
     assert!(
-        no_fix,
-        "CC-HK-015 should not have auto-fix when model appears multiple times"
+        serde_json::from_str::<serde_json::Value>(&fixed).is_ok(),
+        "{fixed}"
     );
+    assert!(!fixed.contains("\"model\""), "{fixed}");
 }
 
 // ===== CC-HK-018 Auto-Fix =====
@@ -3630,8 +3657,9 @@ fn test_cc_hk_018_has_autofix_when_unique() {
 }
 
 #[test]
-fn test_cc_hk_018_no_autofix_when_duplicate_matcher() {
-    // Two matchers with same value - no fix
+fn test_cc_hk_018_two_groups_each_get_their_own_fix() {
+    // Two groups with the same matcher value: each fix is located from the
+    // parsed document
     let content = r#"{
         "hooks": {
             "UserPromptSubmit": [
@@ -3656,11 +3684,25 @@ fn test_cc_hk_018_no_autofix_when_duplicate_matcher() {
         .filter(|d| d.rule == "CC-HK-018")
         .collect();
     assert_eq!(cc_hk_018.len(), 2);
-    // Both should lack fixes because matcher "test-tool" appears twice
+    // Each diagnostic removes the member of its own hook, so both get a fix
+    // and the two fixes together leave valid JSON without the field.
+    assert!(cc_hk_018.iter().all(|d| d.has_fixes()));
+    let mut ranges: Vec<(usize, usize)> = cc_hk_018
+        .iter()
+        .map(|d| (d.fixes[0].start_byte, d.fixes[0].end_byte))
+        .collect();
+    ranges.sort();
+    ranges.dedup();
+    assert_eq!(ranges.len(), 2, "each fix has its own range");
+    let mut fixed = content.to_string();
+    for (start, end) in ranges.into_iter().rev() {
+        fixed.replace_range(start..end, "");
+    }
     assert!(
-        cc_hk_018.iter().all(|d| !d.has_fixes()),
-        "CC-HK-018 should not have auto-fix when matcher is duplicated"
+        serde_json::from_str::<serde_json::Value>(&fixed).is_ok(),
+        "{fixed}"
     );
+    assert!(!fixed.contains("\"matcher\""), "{fixed}");
 }
 
 // ===== CC-HK-016 Auto-Fix =====

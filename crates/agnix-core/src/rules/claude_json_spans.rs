@@ -59,6 +59,24 @@ impl<'a> JsonLocator<'a> {
         }
     }
 
+    /// Byte range that removes the member at `path` (the last segment must be
+    /// a key) from its object and leaves valid JSON: the member with one
+    /// separating comma, and its whole line when it sits alone on it. `None`
+    /// when no such member is in the file, or when its key repeats in the
+    /// object (removing one occurrence would change which value wins).
+    pub(crate) fn member_removal_span(
+        &self,
+        content: &str,
+        path: &[Seg<'_>],
+    ) -> Option<(usize, usize)> {
+        let (Seg::Key(key), parent) = path.split_last()? else {
+            return None;
+        };
+        let members = self.node(parent)?.value.as_object()?;
+        let index = members.iter().position(|member| member.key == *key)?;
+        super::amp_mcp::member_deletion_span(content, members, index)
+    }
+
     /// (line, column) of the value at `path`, falling back to the nearest
     /// ancestor that exists and then to line 1.
     pub(crate) fn value_pos(&self, path: &[Seg<'_>]) -> (usize, usize) {

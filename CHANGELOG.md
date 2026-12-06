@@ -14,6 +14,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The "Remove unknown config key" fix is only offered for a single
   `key = value` line: before, `--fix-unsafe` deleted line 1 of the file,
   which could be a valid setting, and left the unknown table in place.
+- CC-MEM-012: the "Remove unknown frontmatter key" fix now removes the
+  whole entry of a `.claude/rules/*.md` file. Before, `--fix-unsafe` deleted
+  only the key line, so a block scalar (`notes: |`), a nested map or a list
+  left its value lines behind and the frontmatter no longer parsed. The fix
+  is offered only when re-parsing shows that nothing but that key is gone.
+- CUR-007: the "Remove redundant globs field" fix now removes the `globs`
+  entry that the parser sees. Before, `--fix` took the first line that starts
+  with `globs:`, which can be text inside a `description: |` block; with a
+  quoted `"globs":` key it found no line and deleted the opening `---`
+  of the frontmatter; and for a list written at the key's own indentation it
+  deleted `globs:` and left the `- "*.ts"` items. The fix is offered only
+  when re-parsing shows that nothing but `globs` is gone.
+- CC-HK-013, CC-HK-015 and CC-HK-018: the fixes that remove `async`,
+  `model` or `matcher` now remove that member of the reported hook, with
+  one separating comma. Before, `--fix` deleted the only line in the file
+  that holds such a member: when it was the last member of its object the
+  comma before it stayed and the JSON no longer parsed, and when the
+  reported hook was written on one line the deleted line belonged to
+  something else (a valid `"async": true` of a command hook, or the
+  top-level `"model"` setting of `settings.json`). Two hooks with the same
+  field now each get their own fix; before, neither got one.
+- REF-003: the "Remove duplicate import" fix is now offered only when the
+  line holds nothing but that import (alone, or as a list item with no
+  nested line). Before, `--fix-unsafe` deleted the whole line, so in
+  `See @docs/setup.md and @docs/api.md for details.` the sentence and the
+  import of `docs/api.md` went too.
+- AMP-001: the "Remove unknown key" fix of an Amp check now removes a list
+  written at the key's own indentation with its key. Before, `--fix-unsafe`
+  deleted `owners:` and left the `- alice` items, and the frontmatter no
+  longer parsed. The fix is offered only when re-parsing shows that nothing
+  but that key is gone.
+- KR-AG-015: removing the empty `allowedTools` or `toolsSettings` keys of a
+  Kiro agent whose object holds nothing else now also removes the comma
+  after the last one. Before, `{ "allowedTools": [], }` became `{ , }`.
+- The fixes that replace one frontmatter value (AS-004, AS-005, AS-006,
+  AS-009, CC-SK-001, CC-SK-002, CC-SK-005, CC-AG-003, CC-AG-004, CC-AG-008,
+  CC-AG-014, CC-AG-015, COP-005, COP-009, CUR-008) are now offered only when
+  re-parsing the edited frontmatter shows that exactly that top-level value
+  changed. Before, the value was taken from the first line that reads
+  `key: ...`, so with a line such as `model: ...` inside a
+  `description: |` block, or a nested key of the same name above the real
+  one, the fix rewrote that line and left the reported value as it was. For
+  AS-009 a folded or continued description (`description: >`) got the
+  stripped text written over its first line and kept the old lines, so the
+  text was there twice.
+- CC-SK-004: the "Add 'context: fork'" fix is no longer offered next to an
+  empty `context:` key. Before, `--fix-unsafe` inserted a second `context`
+  key and the frontmatter no longer parsed.
+- CC-SK-007: the "Bash(git:*)" fix now edits only a `Bash` inside the
+  `allowed-tools` entry. Before, with a quoted `"allowed-tools":` key the
+  search started at the top of the frontmatter and `--fix-unsafe` rewrote
+  the word "Bash" in the description.
+- CUR-011: the fix that renames an unknown Cursor hook event now renames the
+  key under `hooks`. Before, it renamed the first key of that name in the
+  file, which can be a key outside `hooks`.
+- CC-PL-007: the "Prepend './'" fix is no longer offered for a field written
+  as a list. Before, with `"commands": ["cmds/run.md"]` and another object
+  holding `"commands": "legacy"`, `--fix` replaced `legacy` with
+  `./cmds/run.md`.
+- CDX-PL-003: the "Set plugin name" fix is now offered only for a top-level
+  `name` that is an empty string. Before, in a Codex plugin manifest with
+  no `name` and an `"author": { "name": "Jane Doe" }`, `--fix-unsafe`
+  replaced the author's name with `my-codex-plugin`.
+- CDX-CFG-035: the fix for an unknown built-in `default_permissions` is now
+  offered only when it lands on the top-level value. Before, with the
+  top-level value in single quotes and a table holding the same key and
+  value in double quotes, `--fix-unsafe` rewrote the key of the table.
 
 ## [0.65.0] - 2026-12-06
 

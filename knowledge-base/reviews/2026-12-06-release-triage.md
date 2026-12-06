@@ -276,3 +276,70 @@ After an independent review a second commit corrected the documentation (which f
 Run on Linux on the combined tree of the four follow-up sections, after three independent reviews, the pull request's review bots and their fixes: `cargo fmt --all -- --check`, `bash scripts/preflight.sh --full` (Clippy with `-D warnings`, the eval suite, the self-lint), `cargo test --locked --workspace --no-fail-fast` (6100 passed, 0 failed, 10 ignored), `node scripts/sync-rule-bookkeeping.js --validators=68 --check`, `python3 scripts/check-rule-counts.py`, `python3 scripts/tool-support-policy.test.py` and `bash scripts/check-locale-sync.sh`. The editor suites ran on the same tree: `./gradlew test verifyPluginProjectConfiguration` in `editors/jetbrains`, lint, compile and 174 unit tests in `editors/vscode`, and the Neovim tests (5 of 5 files).
 
 A release build of that tree was run over 132 local repositories (17,074 checked files) and compared with the released agnix 0.64.1 on the same files: both report the same 687 findings, rule by rule. The new and changed checks (CUR-039, GRK-WF-001, PI-MCP-006, KR-RV-007, CC-HK-025, CC-SK-005, CC-AG-019 and the CC-HK rules on inline plugin hooks) add nothing in those repositories.
+
+## Follow-up: auto-fix audit
+
+CDX-004 attached a "delete this line" fix to a line that did not hold the key (an unknown table fell back to line 1) and to keys whose definition is more than that line; commit 8e38fd40 fixed it from the TOML parser's spans. Every other `Fix::delete`, `Fix::replace` and `Fix::insert` under `crates/agnix-core/src/rules` (97 sites: 20 delete, 65 replace, 12 insert) was then read for the same two classes:
+
+- **A, wrong target.** The byte range comes from a fallback line or offset, from the first match in the text, or from a line scan that can match another line (a nested key of the same name, text inside a string or a block scalar), so the fix edits something the diagnostic is not about.
+- **B, partial removal.** The fix deletes or replaces one line of a construct that spans several (a YAML key with a block scalar, a nested map or a list; a JSON member whose removal leaves a comma), so the file no longer parses or means something else.
+
+Verdicts: **ok** (the range comes from the parser, or the edit is checked by re-parsing), **ok, text** (a text search that returns nothing unless the key and the reported value occur exactly once in the file; see the note under the tables), **A**, **B**.
+
+### Delete fixes
+
+| Rule | Site | Range source | Verdict | Change |
+|---|---|---|---|---|
+| CC-MEM-012 | `claude_rules.rs` | Line number from a scan of unindented `key:` lines; that one line | A, B | Uses `frontmatter_key_removal`: the entry from the top-level entries, offered only when re-parsing shows nothing but the key is gone |
+| CUR-007 | `cursor.rs` | First line starting with `globs:`, falling back to the opening `---`; plus the indented lines after it | A, B | Uses `frontmatter_key_removal` |
+| CC-HK-013 | `hooks/helpers.rs` (two sites) | The only line in the file that holds an `"async"` member, by text search | A, B | The member of the reported hook from the parsed document, removed with one comma (`JsonLocator::member_removal_span`) |
+| CC-HK-015 | `hooks/mod.rs` | Same search for `"model"` | A, B | Same |
+| CC-HK-018 | `hooks/mod.rs` | The only line holding `"matcher": "<value>"` | A, B | Same |
+| REF-003 | `imports.rs` | The whole line of the duplicate import | A (other text and imports on the line), B (a list item with nested lines) | Offered only when the line holds nothing but the import |
+| AMP-001 | `amp.rs` | Key offset from the YAML node tree, extended over deeper-indented lines | B (a list at the key's own indentation) | The span is kept when re-parsing confirms it; otherwise `frontmatter_key_removal` |
+| KR-AG-015 | `kiro_agent.rs` | JSON member spans | B (`{ "allowedTools": [], }` became `{ , }`) | The trailing comma goes with the last removed member |
+| CDX-004 | `codex.rs` | TOML spans, one-line `key = value` only (8e38fd40) | ok | none |
+| COP-004, COP-008, COP-014, CUR-005, CLN-003 | `copilot.rs`, `cursor.rs`, `cline.rs` | `frontmatter_key_removal` | ok | none |
+| CL-, CP-, CR-, CX-, KR-, OC-, WS-SK-001 | `per_client_skill.rs` | Top-level entries, checked by re-parsing | ok | none |
+| GM-009 | `gemini_settings.rs` | JSON member spans with one comma | ok. A single member followed by a trailing comma would leave `{ , }`, but such a file fails to parse before the rule runs | none |
+| AMP-004 | `amp_settings.rs` | JSON member spans with one comma, trailing comma included | ok | none |
+| XML-003 | `xml.rs` | Tag span from the tag scanner, unique by line, column and name | ok | none |
+| PE-005 | `prompt.rs` | The line of the phrase, only when the line holds nothing but generic phrases | ok (unsafe). The line goes alone; an indented continuation line of the same list item stays as text | none |
+
+### Replace and insert fixes
+
+| Rule | Site | Range source | Verdict | Change |
+|---|---|---|---|---|
+| AS-004, AS-005, AS-006, CC-SK-001, CC-SK-002, CC-SK-005 | `skill/mod.rs` | First line whose text after indentation starts with `key:`; the value on that line | A (nested key, text in a block scalar) | Offered only when re-parsing shows exactly the top-level key changed (`frontmatter_edit_sets_key`) |
+| AS-009 | `skill/mod.rs` | Same scan for `description` | A, B (block scalar, continued value, quoted value with escapes) | Same |
+| CC-SK-004 | `skill/mod.rs` | Same scan for `context`; else an insert at the first `agent:` line | A, B (an empty `context:` got a second key) | Both edits checked by re-parsing |
+| CC-SK-007 | `skill/mod.rs` | Regex for `Bash` from the `allowed-tools` line to the end of the file, falling back to the start of the frontmatter | A | Only inside the top-level `allowed-tools` entry; no fix without it |
+| CC-AG-003, CC-AG-004, CC-AG-008, CC-AG-014, CC-AG-015 | `agent.rs` | Same line scan as the skill rules | A | Checked by re-parsing |
+| COP-005, COP-009, CUR-008 | `copilot.rs`, `cursor.rs` | `find_yaml_value_range`: first line starting with the key | A | Checked by re-parsing |
+| CUR-011 | `cursor.rs` | First `"<event>":` in the text | A | The key of the member under `hooks` in the parsed document |
+| CC-PL-007 | `plugin.rs` | The only `"<field>": "<string>"` in the text, whatever the string | A (the field is a list, the string is in another object) | The string must be the reported path |
+| CDX-CFG-035 | `codex.rs` | The only line `default_permissions = "<value>"` in the text | A (the same key in a table) | The match must be the top-level value in the TOML spans |
+| CDX-PL-003 | `codex_plugin.rs` | The only `"name": "<string>"` in the text | A (no top-level `name`, the string is `author.name`) | The match must be the top-level `name` in the parsed document |
+| CC-OS-002, COP-027 | `output_style.rs`, `copilot.rs` | `find_yaml_value_range`, then re-parsed (CC-OS-002) or required to sit on an unindented key line with the value on it (COP-027) | ok | none |
+| CUR-023, CLN-004, KIRO-001, CL- to WS-SK-001 (move under metadata) | `cursor.rs`, `cline.rs`, `kiro_steering.rs`, `per_client_skill.rs` | Top-level entries, checked by re-parsing | ok | none |
+| CC-HK-001, CC-HK-010 and CC-HK-029 to CC-HK-035, the quoted `once` of a hook, CC-MCP-004, CC-SET-016, CC-OS-007, the quoted booleans of `settings.json` | `hooks/`, `claude_mcp.rs`, `claude_settings/` | Spans of the parsed JSON document (the last one refuses any repeated key) | ok | none |
+| AMP-002, CUR-022, KR-HK-001, KR-HK-005, the Kiro agent and V3 hook renames, KR-SET-008, KR-SET-009, OC-DEP-001, OC-DEP-003, OC-DEP-006, OC-DEP-007 and the OpenCode value fixes | `amp.rs`, `cursor_hooks.rs`, `kiro_*.rs`, `opencode*.rs` | Spans of the parsed document | ok | none |
+| OC-DEP-005 | `opencode.rs` | The whole file, rewritten from the parsed document | ok | none |
+| CC-HK-011, CC-HK-016, CUR-013, CC-PL-003, CC-PL-005, CDX-PL-005, MCP-001, MCP-008, MCP-011, MCP-012, MCP-013, MCP-017, MCP-021 | `hooks/helpers.rs`, `cursor.rs`, `plugin.rs`, `codex_plugin.rs`, `mcp.rs` | Unique `"key": value` in the text | ok, text | none |
+| XML-001, XML-002 | `xml.rs` | Offsets from the tag scanner | ok | none |
+| AGM-001, GM-001 | `agents_md.rs`, `gemini_md.rs` | End of the file | ok | none |
+| AS-001, COP-002, CUR-002 | `skill/mod.rs`, `copilot.rs`, `cursor.rs` | Start of the file (after a BOM for CUR-002), only when there is no frontmatter | ok | none |
+| AS-002, AS-003, CC-SK-006, CC-AG-001, CC-AG-002 | `skill/mod.rs`, `agent.rs` | First byte after the opening `---` line, from `split_frontmatter` | ok for a block mapping at column 0; see below | none |
+
+### Notes
+
+- **Text searches left in place.** The "ok, text" fixes search for `"key"`, a colon and the reported value, and give up unless that occurs exactly once (MCP-001 and CC-PL-005 search for the key alone; both report only when the top-level member exists, and CC-PL-005 only when it is a string). A unique match is the reported member unless that member is written so the search misses it (an escape in the key or the value, or for MCP-001 a `jsonrpc` that is an array or an object) while another object holds the same key in plain text. No input of that kind was found that a user would write, so they stay; moving them to document spans is the same change as for CUR-011 and can be done rule by rule.
+- **Inserts at the start of the frontmatter** (AS-002, AS-003, CC-SK-006, CC-AG-001, CC-AG-002) add an unindented `key: value` line. In a frontmatter whose keys are all indented (`  description: x`) the result does not parse. Neither class covers it and no file like that was seen; it is left open.
+- **The line-scan locators stay** (`find_yaml_value_range`, `frontmatter_value_byte_range`); their fixes are now checked against the parser instead. A file with a decoy line gets no fix where a locator that reads the top-level entries could still offer one. That is the conservative side of the same trade as CDX-004.
+- **`find_unique_json_field_line`, `find_unique_json_matcher_line` and `find_event_key_span`** in `span_utils.rs` have no caller left outside tests and are compiled for tests only, like `find_event_key_position` before them.
+- **Two hook tests changed meaning.** `test_cc_hk_013_no_autofix_when_duplicate`, its CC-HK-015 twin and `test_cc_hk_018_no_autofix_when_duplicate_matcher` asserted that two hooks with the same field get no fix, which was the text search giving up. Each hook now gets a fix for its own member, and the tests apply both and parse the result.
+- **Metadata that does not match the code**, not changed here: `rules.json` gives `fix_safety: "safe"` for CDX-004 and CUR-011, whose fixes are created unsafe.
+
+Tests: `crates/agnix-core/tests/autofix_audit.rs` applies each changed fix through `apply_fixes_with_fs` on the damaging input and compares the text, and applies it on the plain input to show the fix is still offered. On the sources of 8e38fd40 the 27 damaging-input tests fail and the 20 plain-input tests pass; on this change all 47 pass.
+
+Verification, on Linux on the committed tree: `cargo fmt --all -- --check`, `bash scripts/preflight.sh --full`, `cargo test --locked --workspace --no-fail-fast` (6154 passed, 0 failed, 10 ignored), `node scripts/sync-rule-bookkeeping.js --validators=68 --check`, `python3 scripts/check-rule-counts.py` and `bash scripts/check-locale-sync.sh`. No locale string and no `rules.json` entry changed.

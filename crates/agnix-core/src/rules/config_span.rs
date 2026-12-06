@@ -53,6 +53,27 @@ impl<'i> TomlSpans<'i> {
         }
     }
 
+    /// Byte span of the value at `path` as written (quotes included).
+    pub fn value_span(&self, path: &[Seg<'_>]) -> Option<Range<usize>> {
+        let (last, parent) = path.split_last()?;
+        match last {
+            Seg::Key(key) => {
+                let table = match parent {
+                    [] => &self.root,
+                    parent => match self.value(parent)? {
+                        DeValue::Table(table) => table,
+                        _ => return None,
+                    },
+                };
+                table
+                    .iter()
+                    .find(|(name, _)| name.get_ref().as_ref() == *key)
+                    .map(|(_, value)| value.span())
+            }
+            Seg::Index(_) => self.key_span(path),
+        }
+    }
+
     /// Start of the key at `path`, falling back to the nearest ancestor key
     /// that has a position (inline tables and arrays of tables can lose the
     /// span of an implicit parent).

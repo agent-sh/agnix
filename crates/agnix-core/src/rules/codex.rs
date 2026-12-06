@@ -2612,6 +2612,12 @@ fn validate_codex_config_rules(
                     "default_permissions",
                     selected,
                 )
+                // The text match must be the value the parser has for the
+                // top-level key: a table can hold a key of the same name.
+                && toml_spans
+                    .as_ref()
+                    .and_then(|spans| spans.value_span(&[Seg::Key("default_permissions")]))
+                    .is_some_and(|span| span.start + 1 == start && span.end == end + 1)
             {
                 diagnostic = diagnostic.with_fix(Fix::replace(
                     start,

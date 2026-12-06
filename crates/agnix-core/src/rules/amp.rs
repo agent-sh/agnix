@@ -129,6 +129,29 @@ fn frontmatter_entry_span(content: &str, fm: &Range<usize>, key_start: usize) ->
     )
 }
 
+/// True when deleting `start..end` removes the top-level frontmatter `key`
+/// and nothing else, checked by re-parsing the edited text.
+fn deletion_removes_only_key(content: &str, start: usize, end: usize, key: &str) -> bool {
+    let parts = split_frontmatter(content);
+    let Ok(mut expected) = serde_yaml::from_str::<YamlValue>(&parts.frontmatter) else {
+        return false;
+    };
+    let Some(mapping) = expected.as_mapping_mut() else {
+        return false;
+    };
+    if mapping
+        .shift_remove(YamlValue::String(key.to_string()))
+        .is_none()
+    {
+        return false;
+    }
+    // Removing the only key leaves an empty block, which parses as null.
+    if mapping.is_empty() {
+        expected = YamlValue::Null;
+    }
+    super::kiro_steering::frontmatter_edit_yields(content, start, end, "", &expected)
+}
+
 fn validate_amp_check(
     path: &Path,
     content: &str,
@@ -239,17 +262,26 @@ fn check_check_key(sink: &mut Sink<'_, '_>, content: &str, fm: &Range<usize>, me
     let key = member.key.as_str();
     let span = (member.key_start, member.key_end);
     if !VALID_CHECK_KEYS.contains(&key) {
-        let (start, end) = frontmatter_entry_span(content, fm, member.key_start);
         // Unsafe: the plugin may read keys the page does not document. Only
-        // offered when the key was located in the text (block style).
-        let fix = (span.1 > span.0).then(|| {
-            Fix::delete(
-                start,
-                end,
-                t!("rules.amp_001.fix_remove", key = key).to_string(),
-                false,
-            )
-        });
+        // offered when the key was located in the text (block style) and
+        // re-parsing shows that nothing but this key is gone. A value the
+        // indentation scan cuts short (a list at the key's own indentation)
+        // is removed through the top-level entries instead.
+        let fix = (span.1 > span.0)
+            .then(|| {
+                Some(frontmatter_entry_span(content, fm, member.key_start))
+                    .filter(|(start, end)| deletion_removes_only_key(content, *start, *end, key))
+                    .or_else(|| super::copilot::frontmatter_key_removal(content, key))
+            })
+            .flatten()
+            .map(|(start, end)| {
+                Fix::delete(
+                    start,
+                    end,
+                    t!("rules.amp_001.fix_remove", key = key).to_string(),
+                    false,
+                )
+            });
         sink.push_with_fix(
             DiagnosticLevel::Warning,
             "AMP-001",

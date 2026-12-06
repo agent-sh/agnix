@@ -1887,7 +1887,12 @@ fn check_component_paths(
                 )
                 .with_suggestion(t!("rules.cc_pl_007.suggestion"));
 
-                if let Some((start, end, _)) = find_unique_json_string_value_range(content, field) {
+                // The unique `"field": "..."` in the text must hold this
+                // path: when the field is a list or a nested object, the only
+                // string of that key can belong to another object.
+                if let Some((start, end, _)) = find_unique_json_string_value_range(content, field)
+                    .filter(|(_, _, written)| *written == p)
+                {
                     let fixed = format!("./{}", p.trim());
                     diagnostic = diagnostic.with_fix(Fix::replace(
                         start,

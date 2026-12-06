@@ -238,6 +238,10 @@ fn parse_scalar_at(bytes: &[u8], pos: usize) -> Option<(usize, usize)> {
 /// Returns the span of the quoted key including both quotes.
 ///
 /// Replaces `find_event_key_position` in hooks/helpers.rs.
+///
+/// No fix uses this: the first match can be another key of the same name, so
+/// the hook rules take the key from the parsed document instead.
+#[cfg(test)]
 pub(crate) fn find_event_key_span(content: &str, event: &str) -> Option<(usize, usize)> {
     let positions = find_all_json_key_colon_positions(content, event);
     let (key_start, key_end, _) = positions.into_iter().next()?;
@@ -276,6 +280,11 @@ pub(crate) fn find_unique_json_key_value(
 /// Matches the regex: `(?m)^[ \t]*"field"\s*:\s*(?:"[^"]*"|true|false|null|\d+(?:\.\d+)?)\s*,?\r?\n?`
 ///
 /// Replaces `find_unique_json_field_line_span` in hooks/helpers.rs.
+///
+/// No fix uses this: deleting the line of an object's last member leaves a
+/// comma before the closing brace, and the unique line can belong to another
+/// object. The hook rules remove the member located from the parsed document.
+#[cfg(test)]
 pub(crate) fn find_unique_json_field_line(
     content: &str,
     field_name: &str,
@@ -334,6 +343,9 @@ pub(crate) fn find_unique_json_field_line(
 /// Matches the regex: `(?m)^[ \t]*"matcher"\s*:\s*"value"\s*,?\r?\n?`
 ///
 /// Replaces `find_unique_matcher_line_span` in hooks/helpers.rs.
+///
+/// No fix uses this, for the reasons given at [`find_unique_json_field_line`].
+#[cfg(test)]
 pub(crate) fn find_unique_json_matcher_line(
     content: &str,
     matcher_value: &str,

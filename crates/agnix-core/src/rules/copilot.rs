@@ -627,13 +627,25 @@ fn validate_custom_agent(
                         } else {
                             suggested.to_string()
                         };
-                        diagnostic = diagnostic.with_fix(Fix::replace(
+                        // The range comes from a line scan: offer the edit
+                        // only when re-parsing shows that it changes exactly
+                        // the top-level `target`.
+                        if crate::rules::frontmatter_edit_sets_key(
+                            content,
                             start,
                             end,
-                            replacement,
-                            format!("Replace target with '{}'", suggested),
-                            false,
-                        ));
+                            &replacement,
+                            "target",
+                            serde_yaml::Value::String(suggested.to_string()),
+                        ) {
+                            diagnostic = diagnostic.with_fix(Fix::replace(
+                                start,
+                                end,
+                                replacement,
+                                format!("Replace target with '{}'", suggested),
+                                false,
+                            ));
+                        }
                     }
                 }
 
@@ -2294,13 +2306,25 @@ impl Validator for CopilotValidator {
                                 } else {
                                     closest.to_string()
                                 };
-                                diagnostic = diagnostic.with_fix(Fix::replace(
+                                // The range comes from a line scan: offer the
+                                // edit only when re-parsing shows that it
+                                // changes exactly the top-level `excludeAgent`.
+                                if crate::rules::frontmatter_edit_sets_key(
+                                    content,
                                     start,
                                     end,
-                                    replacement,
-                                    t!("rules.cop_005.fix", fixed = closest),
-                                    false,
-                                ));
+                                    &replacement,
+                                    "excludeAgent",
+                                    serde_yaml::Value::String(closest.to_string()),
+                                ) {
+                                    diagnostic = diagnostic.with_fix(Fix::replace(
+                                        start,
+                                        end,
+                                        replacement,
+                                        t!("rules.cop_005.fix", fixed = closest),
+                                        false,
+                                    ));
+                                }
                             }
                         }
 

@@ -170,11 +170,12 @@ fn validate_cc_hk_028_user_config_interpolation(
     }
 }
 
-/// CC-HK-015: Model on command hook
+/// CC-HK-015: Model on command hook. `removal` is the byte range that removes
+/// the hook's own `model` member, located from the parsed document.
 fn validate_cc_hk_015_model_on_command(
     hook_location: &str,
     path: &Path,
-    content: &str,
+    removal: Option<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     let mut diagnostic = Diagnostic::warning(
@@ -186,21 +187,23 @@ fn validate_cc_hk_015_model_on_command(
     )
     .with_suggestion(t!("rules.cc_hk_015.suggestion"));
 
-    // Safe auto-fix: remove the model field line
-    if let Some((start, end)) = find_unique_json_field_line_span(content, "model") {
+    // Safe auto-fix: remove the model member of this hook
+    if let Some((start, end)) = removal {
         diagnostic = diagnostic.with_fix(Fix::delete(start, end, t!("rules.cc_hk_015.fix"), true));
     }
 
     diagnostics.push(diagnostic);
 }
 
-/// CC-HK-018: Matcher on events where Claude Code silently ignores it
+/// CC-HK-018: Matcher on events where Claude Code silently ignores it.
+/// `removal` is the byte range that removes this group's own `matcher`
+/// member, located from the parsed document.
 fn validate_cc_hk_018_matcher_ignored(
     event: &str,
     matcher: &Option<String>,
     matcher_idx: usize,
     path: &Path,
-    content: &str,
+    removal: Option<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     if HooksSchema::ignores_matcher(event) && matcher.is_some() {
@@ -218,16 +221,14 @@ fn validate_cc_hk_018_matcher_ignored(
         )
         .with_suggestion(t!("rules.cc_hk_018.suggestion", event = event));
 
-        // Safe auto-fix: remove the matcher field line
-        if let Some(matcher_val) = matcher {
-            if let Some((start, end)) = find_unique_matcher_line_span(content, matcher_val) {
-                diagnostic = diagnostic.with_fix(Fix::delete(
-                    start,
-                    end,
-                    t!("rules.cc_hk_018.fix", event = event),
-                    true,
-                ));
-            }
+        // Safe auto-fix: remove the matcher member of this group
+        if let Some((start, end)) = removal {
+            diagnostic = diagnostic.with_fix(Fix::delete(
+                start,
+                end,
+                t!("rules.cc_hk_018.fix", event = event),
+                true,
+            ));
         }
 
         diagnostics.push(diagnostic);
@@ -620,7 +621,15 @@ fn validate_hooks_document(
                     &matcher.matcher,
                     matcher_idx,
                     path,
-                    content,
+                    locator.member_removal_span(
+                        content,
+                        &[
+                            Seg::Key("hooks"),
+                            Seg::Key(event.as_str()),
+                            Seg::Index(matcher_idx),
+                            Seg::Key("matcher"),
+                        ],
+                    ),
                     diagnostics,
                 );
             }
@@ -660,7 +669,17 @@ fn validate_hooks_document(
                             validate_cc_hk_015_model_on_command(
                                 &hook_location,
                                 path,
-                                content,
+                                locator.member_removal_span(
+                                    content,
+                                    &[
+                                        Seg::Key("hooks"),
+                                        Seg::Key(event.as_str()),
+                                        Seg::Index(matcher_idx),
+                                        Seg::Key("hooks"),
+                                        Seg::Index(hook_idx),
+                                        Seg::Key("model"),
+                                    ],
+                                ),
                                 diagnostics,
                             );
                         }

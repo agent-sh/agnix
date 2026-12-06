@@ -95,31 +95,6 @@ fn is_positive_integer(value: &JsonValue) -> bool {
 
 pub struct CursorValidator;
 
-fn line_byte_range(content: &str, line_number: usize) -> Option<(usize, usize)> {
-    if line_number == 0 {
-        return None;
-    }
-
-    let mut current_line = 1usize;
-    let mut line_start = 0usize;
-
-    for (idx, ch) in content.char_indices() {
-        if current_line == line_number && ch == '\n' {
-            return Some((line_start, idx + 1));
-        }
-        if ch == '\n' {
-            current_line += 1;
-            line_start = idx + 1;
-        }
-    }
-
-    if current_line == line_number {
-        Some((line_start, content.len()))
-    } else {
-        None
-    }
-}
-
 /// Find the 1-indexed line number of a YAML field in parsed frontmatter.
 fn find_field_line(parsed: &ParsedMdcFrontmatter, field_prefix: &str) -> usize {
     parsed
@@ -129,26 +104,6 @@ fn find_field_line(parsed: &ParsedMdcFrontmatter, field_prefix: &str) -> usize {
         .find(|(_, line)| line.trim_start().starts_with(field_prefix))
         .map(|(idx, _)| parsed.start_line + 1 + idx)
         .unwrap_or(parsed.start_line)
-}
-
-/// Get the byte range of a YAML block (key line + indented continuation lines).
-/// This is used for auto-fix deletion of multi-line fields like list-style `globs:`.
-fn yaml_block_byte_range(content: &str, start_line: usize) -> Option<(usize, usize)> {
-    let (block_start, mut block_end) = line_byte_range(content, start_line)?;
-
-    // Extend to include subsequent indented lines (list items under the key)
-    let mut current_line = start_line + 1;
-    while let Some((next_start, next_end)) = line_byte_range(content, current_line) {
-        let line_text = &content[next_start..next_end.min(content.len())];
-        // Stop if the line is not indented (new top-level key or closing ---)
-        if !line_text.starts_with(' ') && !line_text.starts_with('\t') {
-            break;
-        }
-        block_end = next_end;
-        current_line += 1;
-    }
-
-    Some((block_start, block_end))
 }
 
 /// Find the byte range of a quoted YAML value for a given key in frontmatter.
@@ -497,8 +452,17 @@ fn validate_cursor_hooks_file(
             if let Some(suggested) =
                 crate::rules::find_closest_value(event_name.as_str(), CURSOR_HOOK_EVENTS)
             {
+                // The event's own key: the member of the top-level `hooks`
+                // object, from the parsed document. The first `"<event>":`
+                // in the text can be another key of the same name.
+                let quoted = format!("\"{event_name}\"");
                 if let Some((start, end)) =
-                    crate::span_utils::find_event_key_span(content, event_name)
+                    crate::rules::claude_json_spans::JsonLocator::new(content)
+                        .key_span(&[
+                            crate::rules::claude_json_spans::Seg::Key("hooks"),
+                            crate::rules::claude_json_spans::Seg::Key(event_name.as_str()),
+                        ])
+                        .filter(|(start, end)| content.get(*start..*end) == Some(quoted.as_str()))
                 {
                     diagnostic = diagnostic.with_fix(Fix::replace(
                         start,
@@ -2418,8 +2382,22 @@ impl Validator for CursorValidator {
                     if lower == "true" || lower == "false" {
                         let bool_str = if lower == "true" { "true" } else { "false" };
                         // Find the quoted value in the raw frontmatter
+                        // The range comes from a line scan: offer the edit
+                        // only when re-parsing shows that it changes exactly
+                        // the top-level `alwaysApply`, to the boolean.
                         if let Some((start, end)) =
-                            find_yaml_quoted_value_range(content, &parsed, "alwaysApply")
+                            find_yaml_quoted_value_range(content, &parsed, "alwaysApply").filter(
+                                |(start, end)| {
+                                    crate::rules::frontmatter_edit_sets_key(
+                                        content,
+                                        *start,
+                                        *end,
+                                        bool_str,
+                                        "alwaysApply",
+                                        serde_yaml::Value::Bool(lower == "true"),
+                                    )
+                                },
+                            )
                         {
                             diagnostic = diagnostic.with_fix(Fix::replace(
                                 start,
@@ -2456,8 +2434,12 @@ impl Validator for CursorValidator {
                     )
                     .with_suggestion(t!("rules.cur_007.suggestion"));
 
-                    // Safe auto-fix: remove the entire globs block (key + indented children)
-                    if let Some((start, end)) = yaml_block_byte_range(content, globs_line) {
+                    // Safe auto-fix: remove the whole `globs` entry, located
+                    // from the top-level entries and offered only when
+                    // re-parsing shows that nothing but `globs` is gone.
+                    if let Some((start, end)) =
+                        super::copilot::frontmatter_key_removal(content, "globs")
+                    {
                         diagnostic = diagnostic.with_fix(Fix::delete(
                             start,
                             end,
