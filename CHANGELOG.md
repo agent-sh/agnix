@@ -86,18 +86,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.grok/workflows/<name>.js` (GRK-WF-001 to GRK-WF-004). The JetBrains
   plugin opens the Markdown, JSON and TOML ones and the files whose name
   alone says agent file (`REVIEW_RULES.yaml`, the ignore files,
-  `opencode.jsonc`, `openai.yaml`, `copilot-setup-steps.yml`, `*.kiro.hook`).
+  `opencode.jsonc`, `copilot-setup-steps.yml`, `*.kiro.hook`).
   It still does not open Grok Build workflows, OpenCode tools and plugins,
-  `.codex/rules/*.rules`, YAML and JSONC files with common names, or Cline
-  `.txt` rules and hook scripts: LSP4IJ maps a server by file name, and a
-  mapping for every `.js`, `.ts`, `.yaml` or `.txt` file changes how
-  LSP4IJ treats ordinary files of those types. In both plugins the
+  `.codex/rules/*.rules`, a Codex skill's `agents/openai.yaml`, YAML and
+  JSONC files with common names, or Cline `.txt` rules and hook scripts:
+  LSP4IJ maps a server by file name, and a mapping for every `.js`, `.ts`,
+  `.yaml` or `.txt` file changes how LSP4IJ treats ordinary files of those
+  types. Neither plugin opens files the server types from a sibling marker,
+  the file's content or configuration instead of the path, such as the
   `commands/` and `policies/` files of a Gemini CLI extension outside
-  `.gemini/extensions/` and the `package.json` of a Pi package are not
-  opened.
+  `.gemini/extensions/`, the `package.json` of a Pi package, the rules of a
+  standalone Antigravity plugin or Markdown typed by `[files]` globs.
+- Both plugins match directory names, and the file names and extensions
+  inside them, without regard to case, as the server does
+  (`.KIRO/HOOKS/audit.JSON`); a name that counts in any directory, such as
+  `SKILL.md`, needs its exact case. As before, agnix-lsp validates only
+  files inside the root the editor gives it (the project in JetBrains, the
+  nearest root marker or the working directory in Neovim, the first
+  workspace folder in VS Code), so a user-level or system file such as
+  `~/.codex/hooks.json` is linted when that root contains it.
 - The VS Code extension starts for, and watches, Antigravity project folders
-  named `_agents/` or `_agent/`, and opens Grok Build personas, roles and
-  workflows in `/etc/grok/`.
+  named `_agents/` or `_agent/`, and its patterns for Grok Build personas,
+  roles and workflows include `/etc/grok/`. A unit test of the extension now
+  fails when the pattern lists of the three editors drift apart.
 
 ### Changed
 - CUR-039 and GRK-WF-001 rule texts say what the new checks rest on, and

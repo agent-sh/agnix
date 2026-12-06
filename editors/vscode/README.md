@@ -24,7 +24,7 @@ Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/item
 
 ## Supported File Types
 
-The extension starts when the workspace contains one of these files and sends them to agnix-lsp in any language mode. User-level and system files (for example `~/.codex/hooks.json` or `/etc/gemini-cli/policies/*.toml`) are validated when opened.
+The extension starts when the workspace contains one of these files and sends them to agnix-lsp in any language mode. A file gets diagnostics only when it is inside the first workspace folder: agnix-lsp does not validate a file outside the root the editor gives it. User-level and system files (for example `~/.codex/hooks.json` or `/etc/gemini-cli/policies/*.toml`) are therefore linted when the folder you opened contains them. In a window with no folder open the server has no root and lints any of these files you open, once the extension is running (opening a `SKILL.md` or running an agnix command starts it).
 
 | Tool | Files |
 |------|-------|

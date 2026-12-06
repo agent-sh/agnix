@@ -56,7 +56,8 @@ end
 
 --- Tool directories whose Markdown, JSON and TOML files are all agnix files:
 --- Pi, Grok Build and Antigravity CLI keep skills, agents, rules, prompts and
---- plugin files below them at any depth.
+--- plugin files below them at any depth. Compared in lower case, as the server
+--- lowers every path component for these three tools.
 local NATIVE_DIRECTORIES = {
   '/.pi/',
   '/.grok/',
@@ -82,6 +83,15 @@ local JS_MODULE_EXTENSIONS = '{ts,js,mts,mjs,cts,cjs}'
 --- follows the path detection in crates/agnix-core/src/file_types/detection.rs:
 --- keep the two in step. A common name is matched only in the directory that
 --- makes it an agent file (.claude/settings.json, not every settings.json).
+--- A unit test of the VS Code extension compares the three editors' lists.
+---
+--- Case: a pattern that names a directory is matched without regard to ASCII
+--- case, because the server compares most directory names, and the file names
+--- and extensions it looks up in them, that way (.KIRO/HOOKS/audit.JSON,
+--- .GITHUB/copilot-instructions.md). A bare file name that is an agent file
+--- anywhere (SKILL.md, REVIEW.md) keeps its exact case, as on the server.
+--- Where the server is stricter than this, the file is sent and the server
+--- skips it.
 ---
 --- Syntax: `**` as a whole path segment matches any number of segments, `*`
 --- stays within one segment, and `{a,b}` groups are not nested.
@@ -274,24 +284,35 @@ local function segment_pattern(segment)
   return '^' .. pattern .. '$'
 end
 
---- Compiled FILE_PATTERNS: a list of segment lists, where a segment is '**' or
---- a Lua pattern. Built on first use.
---- @type string[][]|nil
+--- Whether a glob is a bare file name that counts anywhere ('**/SKILL.md'):
+--- one path separator outside its groups.
+--- @param glob string
+--- @return boolean
+local function is_bare_name(glob)
+  local _, separators = glob:gsub('%b{}', ''):gsub('/', '')
+  return separators == 1
+end
+
+--- Compiled FILE_PATTERNS: a list of { segments, fold }, where a segment is
+--- '**' or a Lua pattern and fold says the pattern is matched in lower case.
+--- Built on first use.
+--- @type table[]|nil
 local compiled_patterns = nil
 
---- @return string[][]
+--- @return table[]
 local function file_patterns()
   if compiled_patterns then
     return compiled_patterns
   end
   compiled_patterns = {}
   for _, glob in ipairs(FILE_PATTERNS) do
-    for _, plain in ipairs(expand_groups(glob)) do
+    local fold = not is_bare_name(glob)
+    for _, plain in ipairs(expand_groups(fold and glob:lower() or glob)) do
       local segments = {}
       for segment in plain:gmatch('[^/]+') do
         segments[#segments + 1] = segment == '**' and segment or segment_pattern(segment)
       end
-      compiled_patterns[#compiled_patterns + 1] = segments
+      compiled_patterns[#compiled_patterns + 1] = { segments = segments, fold = fold }
     end
   end
   return compiled_patterns
@@ -338,8 +359,9 @@ function M.is_agnix_file(path)
   end
 
   local p = normalize(path)
-  local name = basename(p)
-  local rooted = '/' .. p
+  local lower = p:lower()
+  local name = basename(lower)
+  local rooted = '/' .. lower
   if name:match('%.md$') or name:match('%.json$') or name:match('%.toml$') then
     for _, dir in ipairs(NATIVE_DIRECTORIES) do
       if rooted:find(dir, 1, true) then
@@ -348,12 +370,13 @@ function M.is_agnix_file(path)
     end
   end
 
-  local parts = {}
+  local parts, lower_parts = {}, {}
   for part in p:gmatch('[^/]+') do
     parts[#parts + 1] = part
+    lower_parts[#lower_parts + 1] = part:lower()
   end
-  for _, segments in ipairs(file_patterns()) do
-    if match_segments(segments, 1, parts, 1) then
+  for _, pattern in ipairs(file_patterns()) do
+    if match_segments(pattern.segments, 1, pattern.fold and lower_parts or parts, 1) then
       return true
     end
   end

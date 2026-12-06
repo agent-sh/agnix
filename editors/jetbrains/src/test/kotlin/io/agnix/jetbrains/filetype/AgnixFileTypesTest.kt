@@ -48,11 +48,33 @@ class AgnixFileTypesTest {
     }
 
     @Test
+    fun `follows the server where it ignores case`() {
+        for (path in AgnixSamplePaths.CASE_VARIANTS) {
+            assertTrue(AgnixFileTypes.isAgnixFilePath(path), path)
+            assertTrue(AgnixFileTypes.isAgnixFilePath("/$path"), "/$path")
+        }
+        listOf("/project/.Grok/Config.TOML", "/home/me/.PI/agent/Models.JSON", "C:\\Project\\.Claude\\Rules\\Style.MD").forEach {
+            assertTrue(AgnixFileTypes.isAgnixFilePath(it), it)
+        }
+    }
+
+    @Test
+    fun `keeps the exact case of names that are agent files anywhere`() {
+        for (path in AgnixSamplePaths.EXACT_CASE_ONLY) {
+            assertFalse(AgnixFileTypes.isAgnixFilePath(path), path)
+            assertFalse(AgnixFileTypes.isAgnixFilePath("/project/$path"), "/project/$path")
+        }
+    }
+
+    @Test
     fun `maps a file name only when the name itself says agent file`() {
         listOf("SKILL.md", "settings.json", "config.toml", "lint.kiro.hook", "REVIEW_RULES.yaml", ".cursorignore", "README.MD").forEach {
             assertTrue(AgnixFileTypes.hasMappedFileName(it), it)
         }
-        listOf("app.yaml", "ci.yml", "index.js", "index.ts", "notes.txt", "default.rules", "settings.jsonc", "TaskStart").forEach {
+        listOf(
+            "app.yaml", "ci.yml", "index.js", "index.ts", "notes.txt", "default.rules", "settings.jsonc", "TaskStart",
+            "openai.yaml", "permissions.yaml", "config.yaml"
+        ).forEach {
             assertFalse(AgnixFileTypes.hasMappedFileName(it), it)
         }
     }

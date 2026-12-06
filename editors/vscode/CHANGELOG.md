@@ -6,7 +6,7 @@ All notable changes to the "agnix" extension will be documented in this file.
 
 ### Fixed
 
-- **Antigravity and Grok Build locations** - the extension now starts for, and watches, Antigravity project folders named `_agents/` or `_agent/` (`mcp_config.json`, `hooks.json`, `rules.json`, `rules/*.md`), and sends Grok Build personas, roles and workflows in `/etc/grok/` to agnix-lsp
+- **Antigravity and Grok Build locations** - the extension now starts for, and watches, Antigravity project folders named `_agents/` or `_agent/` (`mcp_config.json`, `hooks.json`, `rules.json`, `rules/*.md`), and its patterns for Grok Build personas, roles and workflows include `/etc/grok/` (linted, like any file, when the opened folder contains it)
 - **Download cleanup hardening** - `downloadFile()` now handles write-stream and non-200 failures safely (#240)
   - Closes stream handles on failure paths
   - Deletes temporary download artifacts when a download fails

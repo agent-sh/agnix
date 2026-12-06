@@ -12,7 +12,7 @@ Provides real-time validation of AI agent configuration files (CLAUDE.md, AGENTS
 - Real-time diagnostics as you type
 - Quick-fix code actions for auto-fixable issues
 - Hover documentation for configuration fields
-- 786 validation rules across 48 categories, including Pi, Antigravity CLI and Grok Code
+- 787 validation rules across 48 categories, including Pi, Antigravity CLI and Grok Code
 - Commands for server management and rule browsing
 - Optional Telescope integration
 - `:checkhealth` support
@@ -181,7 +181,11 @@ Then use:
 
 ## Supported File Types
 
-The plugin attaches `agnix-lsp` to these files when they are opened, whatever their filetype. A common name attaches only in the directory that makes it an agent file: `.claude/settings.json` does, `.vscode/settings.json` does not.
+The plugin attaches `agnix-lsp` to these files when they are opened, whatever their filetype. A common name attaches only in the directory that makes it an agent file: `.claude/settings.json` does, `.vscode/settings.json` does not. Besides the table, every Markdown, JSON and TOML file below `.pi/`, `.grok/`, `.agents/`, `.agent/`, `_agents/`, `_agent/`, `.gemini/config/`, `.gemini/antigravity-cli/` or a directory `etc/grok/` attaches; the server skips those that are not agent files.
+
+Directory names, and the file names and extensions inside them, match without regard to case, as on the server (`.KIRO/HOOKS/audit.JSON` attaches). A name that counts in any directory, such as `SKILL.md` or `REVIEW.md`, needs its exact case.
+
+A file gets diagnostics only when it is inside the root the plugin gives the server: `agnix-lsp` does not validate a file outside it. The root is the nearest directory above the file that holds one of `root_markers` (`.git`, `.agnix.toml`, `CLAUDE.md`, `AGENTS.md`; the search stops below your home directory), or else Neovim's working directory. So the user-level and system paths in the table (`~/.codex/hooks.json`, `~/.config/opencode/`, `/etc/grok/`) are linted when Neovim's working directory contains them or a marker sits beside or above them (a `CLAUDE.md` in `~/.claude/` is enough for `~/.claude/settings.json`), and not when you open them while working in a project elsewhere.
 
 | Tool | Files |
 |------|-------|
@@ -202,7 +206,7 @@ The plugin attaches `agnix-lsp` to these files when they are opened, whatever th
 
 `REVIEW.md` is linted where the repository shows Claude Code or Kiro, and `REVIEW_RULES.yaml` at the root of a Kiro project.
 
-Not attached yet: the `commands/` and `policies/` files of a Gemini CLI extension outside `.gemini/extensions/`, and the `package.json` of a Pi package. The agnix CLI and the VS Code extension check them.
+Not attached: files the server types from a sibling marker, the file's content or configuration, not from its path. Examples: the `commands/` and `policies/` files of a Gemini CLI extension outside `.gemini/extensions/`; the `package.json` of a Pi package and the prompts, themes and skills it names; the files of a standalone Antigravity plugin (marker `.antigravity-plugin/plugin.json`: `rules/*.md`, `mcp_config.json`, `hooks.json`) or Grok Build plugin (marker `.grok-plugin/plugin.json`: `hooks/*.json` other than `hooks.json`, `.lsp.json`, and what its manifest names); JSON with a Pi or Antigravity `$schema`; rules and skills named by an Antigravity discovery manifest; Markdown typed by `[files]` globs in `.agnix.toml`. The agnix CLI checks them.
 
 ## Health Check
 

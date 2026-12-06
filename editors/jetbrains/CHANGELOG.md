@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The plugin now opens the other Markdown, JSON and TOML files agnix detects from their path, which it used to skip:
   - Claude Code: managed settings, a plugin's `hooks/hooks.json`, `.claude-plugin/marketplace.json`, subagents (`agents/*.md`), `.claude/rules/`, `.claude/commands/`, `.claude/output-styles/` and `MEMORY.md` indexes.
   - Codex CLI: `.codex/config.toml` (`.json`), `.codex/hooks.json`, `.codex/agents/*.toml`, `.codex/prompts/` and `codex/requirements.toml`.
-  - OpenCode: `opencode.json` and the agents and commands of `.opencode/` and `~/.config/opencode/`.
+  - OpenCode: `opencode.json` and the agents and commands of `.opencode/`.
   - Kiro: steering, agents, hooks, `.kiro/settings/`, `permissions.json`, `*.workflow.json`, `POWER.md` and power files.
   - GitHub Copilot: custom agents, `*.prompt.md`, hook files and `.github/copilot/settings.json`.
   - Cursor: `.cursor/rules/**/*.md`, `.cursor/agents/`, `.cursor/hooks.json`, `environment.json`, `cli.json`, `permissions.json`, `.cursor-plugin/marketplace.json` and `.cursorrules.md`.
@@ -21,10 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Gemini CLI: `GEMINI.md`, `.gemini/settings.json`, `.gemini/agents/`, `.gemini/commands/`, `.gemini/policies/` and `gemini-extension.json`.
   - Amp: `.amp/settings.json`, managed settings and `.agents/checks/`.
   - Windsurf (Devin Desktop): rules, workflows, `hooks.json` and global rules.
-  - Also `mcp-*.json`, Antigravity project folders named `_agents/` or `_agent/`, Grok Build files in `/etc/grok/` and `.grok-plugin/marketplace.json`.
-- Files whose name alone says agent file are opened too: the ignore files (`.claudeignore`, `.cursorignore`, `.clineignore`, `.geminiignore`, `.kiroignore`), `.clinerules`, `.windsurfrules`, `opencode.jsonc`, a Codex skill's `agents/openai.yaml`, `copilot-setup-steps.yml` and Kiro `*.kiro.hook` files.
+  - Also `mcp-*.json`, Antigravity project folders named `_agents/` or `_agent/` and `.grok-plugin/marketplace.json`.
+- Files whose name alone says agent file are opened too: the ignore files (`.claudeignore`, `.cursorignore`, `.clineignore`, `.geminiignore`, `.kiroignore`), `.clinerules`, `.windsurfrules`, `opencode.jsonc`, `copilot-setup-steps.yml` and Kiro `*.kiro.hook` files.
 - Common names are still opened only where they are agent files: `settings.json` in a tool's own directory, `hooks.json` or `config.toml` in the directory the tool reads.
-- Still not opened for the server: Grok Build workflow files (`.grok/workflows/<name>.js`, GRK-WF-001 to GRK-WF-004), OpenCode tools and plugins, `.codex/rules/*.rules`, YAML and JSONC files with common names (`.codex/config.yaml`, Kiro `permissions.yaml` and `*.workflow.yaml`, `.amp/settings.jsonc`), `.txt` rules and hook scripts of Cline, the `commands/` and `policies/` files of a Gemini CLI extension outside `.gemini/extensions/`, and the `package.json` of a Pi package. LSP4IJ maps a server by file name, and a mapping for every `.js`, `.ts`, `.yaml` or `.txt` file changes how LSP4IJ treats ordinary files of those types, so the plugin does not add one. The README has the list.
+- Directory names, and the file names and extensions inside them, match without regard to case, as on the server, so `.KIRO/HOOKS/audit.JSON` or `.GITHUB/copilot-instructions.md` are opened. A name that counts in any directory, such as `SKILL.md`, needs its exact case.
+- Only files inside the open project get diagnostics, as before: agnix-lsp does not validate a file outside the root LSP4IJ gives it, which is the project directory. A user-level or system file, such as `~/.codex/hooks.json` or one in `/etc/grok/`, is linted when the project you opened contains it.
+- Still not opened for the server: Grok Build workflow files (`.grok/workflows/<name>.js`, GRK-WF-001 to GRK-WF-004), OpenCode tools and plugins, `.codex/rules/*.rules`, a Codex skill's `agents/openai.yaml`, YAML and JSONC files with common names (`.codex/config.yaml`, Kiro `permissions.yaml` and `*.workflow.yaml`, `.amp/settings.jsonc`), `.txt` rules and hook scripts of Cline, and files the server types from a sibling marker, the file's content or configuration, not from its path (for example a Gemini CLI extension's `commands/` outside `.gemini/extensions/`, the `package.json` of a Pi package, or the rules of a standalone Antigravity plugin). LSP4IJ maps a server by file name, and a mapping for every `.js`, `.ts`, `.yaml` or `.txt` file changes how LSP4IJ treats ordinary files of those types, so the plugin does not add one. The README has the list.
 
 ## [0.64.1] - 2026-12-06
 

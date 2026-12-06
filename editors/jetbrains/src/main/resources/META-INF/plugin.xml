@@ -92,8 +92,12 @@
             file and, for plain text and TextMate files, replaces the PSI view
             provider. So beyond the Markdown, JSON and TOML mappings, a name is
             listed only when the name itself says agent file; there is no
-            mapping for *.yaml, *.js, *.ts, *.txt, *.rules or *.jsonc. A unit
-            test keeps this list and AgnixFileTypes identical.
+            mapping for *.yaml, *.js, *.ts, *.txt, *.rules or *.jsonc, and none
+            for names that ordinary files also have (openai.yaml,
+            permissions.yaml, config.yaml). An exact name still has that
+            effect on any file with the same name outside an agent location:
+            the file is not sent, and LSP4IJ shows no suggestion banner on it.
+            A unit test keeps this list and AgnixFileTypes identical.
         -->
         <fileNamePatternMapping
             patterns="*.md;*.mdc;.cursorrules;.clinerules;.windsurfrules"
@@ -116,7 +120,7 @@
             languageId="toml"
             documentMatcher="io.agnix.jetbrains.lsp.AgnixDocumentMatcher"/>
         <fileNamePatternMapping
-            patterns="REVIEW_RULES.yaml;openai.yaml;copilot-setup-steps.yml;copilot-setup-steps.yaml"
+            patterns="REVIEW_RULES.yaml;copilot-setup-steps.yml;copilot-setup-steps.yaml"
             serverId="io.agnix.lsp"
             languageId="yaml"
             documentMatcher="io.agnix.jetbrains.lsp.AgnixDocumentMatcher"/>

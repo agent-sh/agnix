@@ -19,13 +19,17 @@ Features:
 
 ## Supported Files
 
-The plugin sends these files to `agnix-lsp`. A common name is sent only in the directory that makes it an agent file: `.claude/settings.json` is, `.vscode/settings.json` is not, and no other Markdown, JSON, TOML or YAML file is sent. User-level and system files (for example `~/.codex/hooks.json`) are validated when opened.
+The plugin sends these files to `agnix-lsp`. A common name is sent only in the directory that makes it an agent file: `.claude/settings.json` is, `.vscode/settings.json` is not. Besides the table, the plugin sends every `.mdc` file and every Markdown, JSON and TOML file below `.pi/`, `.grok/`, `.agents/`, `.agent/`, `_agents/`, `_agent/`, `.gemini/config/`, `.gemini/antigravity-cli/` or a directory `etc/grok/`; the server skips those that are not agent files. No other Markdown, JSON, TOML or YAML file is sent.
+
+Directory names, and the file names and extensions inside them, match without regard to case, as on the server (`.KIRO/HOOKS/audit.JSON` is sent). A name that counts in any directory, such as `SKILL.md` or `REVIEW.md`, needs its exact case.
+
+Only files inside the open project are linted. LSP4IJ gives the server the project directory as its root, and `agnix-lsp` does not validate a file outside that root. The user-level and system paths in the table (`~/.codex/hooks.json`, `~/.config/opencode/`, `~/.codeium/windsurf/`, `/etc/grok/`) are sent when you open them, and get diagnostics only when the project you opened contains them, for example your home directory or `~/.codex` itself.
 
 | Tool | Files |
 |------|-------|
 | All | `SKILL.md`, `AGENTS.md` (`AGENTS.local.md`, `AGENTS.override.md`), `mcp.json`, `*.mcp.json`, `mcp-*.json` |
 | Claude Code | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/settings.json`, `.claude/settings.local.json`, managed settings, `hooks/hooks.json`, `plugin.json`, `.claude-plugin/marketplace.json`, `agents/*.md`, `.claude/rules/**/*.md`, `.claude/commands/**/*.md`, `.claude/output-styles/*.md`, `MEMORY.md` indexes, `.claudeignore`, `REVIEW.md` (also Kiro; linted where the repository shows either tool) |
-| Codex CLI | `.codex/config.toml` (`.json`), `.codex/hooks.json`, `.codex/agents/*.toml`, `.codex/prompts/*.md`, `codex/requirements.toml`, `.codex-plugin/plugin.json`, `skills/<skill>/agents/openai.yaml` |
+| Codex CLI | `.codex/config.toml` (`.json`), `.codex/hooks.json`, `.codex/agents/*.toml`, `.codex/prompts/*.md`, `codex/requirements.toml`, `.codex-plugin/plugin.json` |
 | OpenCode | `opencode.json`, `opencode.jsonc`, `.opencode/agents/**/*.md`, `.opencode/commands/**/*.md`, including the singular legacy directories and `~/.config/opencode/` |
 | Kiro | `.kiro/steering/**/*.md`, `.kiro/agents/**/*.json` (`.md`), `.kiro/hooks/*.json`, `.kiro/hooks/*.kiro.hook`, `.kiro/settings/mcp.json`, `.kiro/settings/cli.json`, `permissions.json`, `.kiro/workflows/*.workflow.json`, `.kiroignore`, `REVIEW_RULES.yaml`, `POWER.md` and power files, `.amazonq/cli-agents/*.json` |
 | GitHub Copilot | `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md`, `.github/agents/**/*.md`, `*.agent.md`, `*.chatmode.md`, `.github/prompts/*.prompt.md`, `.github/hooks/*.json`, `.github/copilot/settings.json`, `.github/plugin/plugin.json`, `copilot-setup-steps.yml` |
@@ -49,11 +53,12 @@ Not sent, because their file names cannot be mapped to the server without touchi
 | `.amp/settings.jsonc` | A common JSONC name |
 | `.codex/rules/*.rules` | Any name with the `.rules` extension |
 | `.clinerules/**/*.txt`, Cline hook scripts (`.clinerules/hooks/`, `.cline/hooks/`) | Any text file name; hook scripts have any extension or none |
-| The `commands/` and `policies/` files of a Gemini CLI extension outside `.gemini/extensions/`, the `package.json` of a Pi package | agnix decides these from a sibling file or the file's content, not from the path |
+| A Codex skill's `agents/openai.yaml` | `openai.yaml` is an ordinary file name too |
+| Files the server types from a sibling marker, the file's content or configuration, not from its path, such as the `commands/` and `policies/` files of a Gemini CLI extension outside `.gemini/extensions/`; the `package.json` of a Pi package and the prompts, themes and skills it names; the files of a standalone Antigravity plugin (marker `.antigravity-plugin/plugin.json`: `rules/*.md`, `mcp_config.json`, `hooks.json`) or Grok Build plugin (marker `.grok-plugin/plugin.json`: `hooks/*.json` other than `hooks.json`, `.lsp.json`, and what its manifest names); JSON with a Pi or Antigravity `$schema`; rules and skills named by an Antigravity discovery manifest; Markdown typed by `[files]` globs in `.agnix.toml` | No path pattern can name them |
 
 The agnix CLI and the VS Code extension check all of them.
 
-LSP4IJ, which connects the plugin to `agnix-lsp`, maps a server by file name and asks the plugin about the path afterwards. A file whose name is mapped counts as supported by a language server even when the plugin then declines it: LSP4IJ hides its own "install a language server" suggestion on it and, for plain text and TextMate files, replaces the view provider. A mapping for `*.yaml`, `*.js`, `*.ts`, `*.txt` or `*.rules` would do that to every such file in every project, so beyond Markdown, JSON and TOML the plugin maps only names that say agent file by themselves (`REVIEW_RULES.yaml`, `openai.yaml`, `copilot-setup-steps.yml`, `opencode.jsonc`, `*.kiro.hook`, the ignore files, `.clinerules`, `.windsurfrules`).
+LSP4IJ, which connects the plugin to `agnix-lsp`, maps a server by file name and asks the plugin about the path afterwards. A file whose name is mapped counts as supported by a language server even when the plugin then declines it: LSP4IJ hides its own "install a language server" suggestion on it and, for plain text and TextMate files, replaces the view provider. A mapping for `*.yaml`, `*.js`, `*.ts`, `*.txt` or `*.rules` would do that to every such file in every project, so beyond Markdown, JSON and TOML the plugin maps only names that say agent file by themselves (`REVIEW_RULES.yaml`, `copilot-setup-steps.yml`, `opencode.jsonc`, `*.kiro.hook`, the ignore files, `.clinerules`, `.windsurfrules`). Names that ordinary files also have (`openai.yaml`, `permissions.yaml`, `config.yaml`) are not mapped. An exact name still has the effect on a file of the same name outside an agent location: a `REVIEW_RULES.yaml` in a subdirectory is sent and the server reports nothing on it, and LSP4IJ shows no suggestion banner on it.
 
 ## Requirements
 

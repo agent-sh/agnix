@@ -24,7 +24,8 @@ object AgnixFileTypes {
     /**
      * Tool directories whose Markdown, JSON and TOML files are all sent: Pi,
      * Grok Build and Antigravity CLI keep skills, agents, rules, prompts and
-     * plugin files below them at any depth.
+     * plugin files below them at any depth. Compared in lower case, as the
+     * server lowers every path component for these three tools.
      */
     private val NATIVE_DIRECTORIES = listOf(
         "/.pi/",
@@ -59,7 +60,10 @@ object AgnixFileTypes {
      * file, next to the Markdown, JSON and TOML mappings the plugin always
      * had. Agent files with other names (Grok Build workflows, OpenCode tools
      * and plugins, Codex `.rules`, most YAML and JSONC files) are not sent;
-     * the README lists them. A unit test keeps these two lists and plugin.xml
+     * the README lists them. `openai.yaml`, `permissions.yaml` and
+     * `config.yaml` are left out for the same reason: they are ordinary file
+     * names too, and the mapping would change LSP4IJ's treatment of every
+     * file with such a name. A unit test keeps these two lists and plugin.xml
      * identical.
      */
     internal val MAPPED_SUFFIXES = listOf(".md", ".mdc", ".json", ".toml", ".kiro.hook")
@@ -70,7 +74,6 @@ object AgnixFileTypes {
         ".windsurfrules",
         "opencode.jsonc",
         "REVIEW_RULES.yaml",
-        "openai.yaml",
         "copilot-setup-steps.yml",
         "copilot-setup-steps.yaml",
         ".claudeignore",
@@ -90,7 +93,16 @@ object AgnixFileTypes {
      * A common name is matched only in the directory that makes it an agent
      * file (`.claude/settings.json`, not every `settings.json`). One entry is
      * added to that list: every `.mdc` file is sent, as before. A pattern
-     * matters here only for file names that [hasMappedFileName] accepts.
+     * matters here only for file names that [hasMappedFileName] accepts. A
+     * unit test of the VS Code extension compares the three editors' lists.
+     *
+     * Case: a pattern that names a directory is matched without regard to
+     * ASCII case, because the server compares most directory names, and the
+     * file names and extensions it looks up in them, that way
+     * (`.KIRO/HOOKS/audit.JSON`, `.GITHUB/copilot-instructions.md`). A bare
+     * file name that is an agent file anywhere (`SKILL.md`, `REVIEW.md`)
+     * keeps its exact case, as on the server. Where the server is stricter
+     * than this, the file is sent and the server skips it.
      *
      * Syntax: a path segment of two stars matches any number of segments, one
      * star stays within a segment, and `{a,b}` groups are not nested.
@@ -205,7 +217,8 @@ object AgnixFileTypes {
         "**/.codeium/{hooks.json,windsurf/hooks.json}",
         "**/{Library/Application Support/Devin,Library/Application Support/Windsurf,etc/devin,etc/windsurf,ProgramData/Devin,ProgramData/Windsurf}/hooks.json",
 
-        // Kiro, including the near misses Kiro never loads (KIRO-026)
+        // Kiro, including the near misses Kiro never loads (KIRO-026); the
+        // plugin sends those in .json and .md, whatever their case
         "**/.kiro/steering/**/*.md",
         "**/.kiro/agents/**/*.{json,md,jsonc,json5}",
         "**/.amazonq/cli-agents/*.json",
@@ -255,7 +268,11 @@ object AgnixFileTypes {
     )
 
     private val FILE_PATTERN_REGEXES: List<Regex> by lazy {
-        FILE_PATTERNS.map { Regex(globSource(it)) }
+        FILE_PATTERNS.map { pattern ->
+            // "**/NAME" is a file name that counts anywhere: exact case.
+            val bareName = splitOutsideGroups(pattern, '/').size <= 2
+            if (bareName) Regex(globSource(pattern)) else Regex(globSource(pattern), RegexOption.IGNORE_CASE)
+        }
     }
 
     /**
@@ -270,15 +287,22 @@ object AgnixFileTypes {
         if (!hasMappedFileName(fileName)) {
             return false
         }
-        val rooted = "/$normalizedPath"
-        if (NATIVE_DIRECTORIES.any { rooted.contains(it) } && NATIVE_SUFFIXES.any { fileName.endsWith(it) }) {
+        val rooted = "/$normalizedPath".lowercase()
+        if (NATIVE_DIRECTORIES.any { rooted.contains(it) } &&
+            NATIVE_SUFFIXES.any { fileName.endsWith(it, ignoreCase = true) }
+        ) {
             return true
         }
 
         return FILE_PATTERN_REGEXES.any { it.matches(normalizedPath) }
     }
 
-    /** Whether plugin.xml maps this file name to the server. */
+    /**
+     * Whether plugin.xml maps this file name to the server. IntelliJ compares
+     * an extension pattern without regard to case; its wildcard pattern for
+     * `.kiro.hook` follows the file system, so on a case-sensitive one this
+     * accepts `X.KIRO.HOOK` and plugin.xml does not.
+     */
     internal fun hasMappedFileName(fileName: String): Boolean =
         fileName in MAPPED_NAMES || MAPPED_SUFFIXES.any { fileName.endsWith(it, ignoreCase = true) }
 

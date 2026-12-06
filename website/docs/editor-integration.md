@@ -62,10 +62,12 @@ Install the agnix extension from the
 
 | Editor | Files sent to `agnix-lsp` |
 |--------|---------------------------|
-| VS Code | Every detected file, in any language mode |
-| JetBrains | Detected Markdown, JSON and TOML files, and files whose name alone says agent file (`REVIEW_RULES.yaml`, the ignore files, `opencode.jsonc`, `openai.yaml`, `copilot-setup-steps.yml`, `*.kiro.hook`). Not Grok Build workflows, OpenCode tools and plugins, `.codex/rules/*.rules`, other YAML and JSONC files, Cline `.txt` rules and hook scripts, the `commands/` and `policies/` files of a Gemini CLI extension outside `.gemini/extensions/`, or the `package.json` of a Pi package; the [plugin README](https://github.com/agent-sh/agnix/tree/main/editors/jetbrains#supported-files) says why |
-| Neovim | Every detected file except the `commands/` and `policies/` files of a Gemini CLI extension outside `.gemini/extensions/`, and the `package.json` of a Pi package |
-| Zed | Markdown and JSON files only |
+| VS Code | Every detected file, in any language mode, and every other Markdown and JSON document |
+| JetBrains | Detected Markdown, JSON and TOML files, and files whose name alone says agent file (`REVIEW_RULES.yaml`, the ignore files, `opencode.jsonc`, `copilot-setup-steps.yml`, `*.kiro.hook`). Not Grok Build workflows, OpenCode tools and plugins, `.codex/rules/*.rules`, a Codex skill's `agents/openai.yaml`, other YAML and JSONC files, Cline `.txt` rules and hook scripts, or files the server types from a sibling marker, the file's content or configuration, not from its path; the [plugin README](https://github.com/agent-sh/agnix/tree/main/editors/jetbrains#supported-files) lists them and says why |
+| Neovim | Every file detected from its path. Not files the server types from a sibling marker, the file's content or configuration, not from its path, such as the `commands/` and `policies/` files of a Gemini CLI extension outside `.gemini/extensions/`, the `package.json` of a Pi package or Markdown typed by `[files]` globs in `.agnix.toml`; the plugin README lists more |
+| Zed | Every Markdown and JSON file, and nothing else |
+
+Whatever the editor sends, `agnix-lsp` validates only files inside the root the editor gives it: the first workspace folder in VS Code, the project directory in JetBrains, and in Neovim the nearest directory above the file with a root marker (`.git`, `.agnix.toml`, `CLAUDE.md`, `AGENTS.md`) or else the working directory. A user-level or system file such as `~/.codex/hooks.json` gets diagnostics when that root contains it.
 
 ## Other editors
 

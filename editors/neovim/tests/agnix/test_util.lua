@@ -306,6 +306,49 @@ local NOT_DETECTED_PATHS = {
   'notes/MEMORY.md',
 }
 
+--- Paths the detection tests of agnix-core type as agent files although their
+--- directories, file names or extensions differ in case from the usual
+--- spelling. The server compares these without regard to case.
+local CASE_VARIANT_PATHS = {
+  '.GITHUB/copilot-instructions.md',
+  '.GITHUB/PROMPTS/refactor.prompt.md',
+  '.GITHUB/HOOKS/hooks.json',
+  '.GITHUB/WORKFLOWS/copilot-setup-steps.yml',
+  '.cursor/rules/custom.MD',
+  '.cursor/rules/custom.MDC',
+  'project/.CURSOR/HOOKS.JSON',
+  'project/.CURSOR/ENVIRONMENT.JSON',
+  'project/.cursor/agents/reviewer.MD',
+  '.GEMINI/settings.json',
+  '.GeMiNi/settings.local.json',
+  '.AGENTS/CHECKS/security.md',
+  'home/.kiro/agents/reviewer.JSON',
+  'home/.KIRO/AGENTS/reviewer.json',
+  'home/.KIRO/AGENTS/team/reviewer.md',
+  'home/.KIRO/AGENTS/team/reviewer.MD',
+  '.KIRO/HOOKS/on-save.kiro.hook',
+  '.KIRO/HOOKS/global-audit.json',
+  '.KIRO/HOOKS/global-audit.JSON',
+  '.KIRO/SETTINGS/MCP.JSON',
+  '.Grok/Config.TOML',
+  '/home/me/.PI/agent/Models.JSON',
+  'C:\\Project\\.Claude\\Rules\\Style.MD',
+}
+
+--- Case variants of names the server matches exactly; they are not agent files.
+local EXACT_CASE_ONLY_PATHS = {
+  'skill.md',
+  'Skill.md',
+  'claude.md',
+  'agents.md',
+  'review.md',
+  'gemini.md',
+  'Plugin.json',
+  'MCP.json',
+  'review_rules.yaml',
+  'OpenCode.json',
+}
+
 local function test_is_agnix_file()
   for _, path in ipairs({ '.pi/settings.json', '/home/me/.pi/agent/models.json', '.pi/prompts/review.md', '.gemini/antigravity-cli/settings.json', '.agents/mcp_config.json', '.grok/config.toml', '.grok/agents/review.md' }) do
     assert(util.is_agnix_file(path), path .. ' should attach to native validation')
@@ -438,6 +481,17 @@ end
 local function test_is_agnix_file_not_detected()
   for _, path in ipairs(NOT_DETECTED_PATHS) do
     assert(not util.is_agnix_file(path), path .. ' should not match')
+    local absolute = '/home/user/project/' .. path
+    assert(not util.is_agnix_file(absolute), absolute .. ' should not match')
+  end
+end
+
+local function test_is_agnix_file_case()
+  for _, path in ipairs(CASE_VARIANT_PATHS) do
+    assert(util.is_agnix_file(path), path .. ' should match: the server ignores case here')
+  end
+  for _, path in ipairs(EXACT_CASE_ONLY_PATHS) do
+    assert(not util.is_agnix_file(path), path .. ' should not match: the server needs the exact case')
     local absolute = '/home/user/project/' .. path
     assert(not util.is_agnix_file(absolute), absolute .. ' should not match')
   end
@@ -614,6 +668,7 @@ test_is_agnix_file()
 test_is_agnix_file_windows_paths()
 test_is_agnix_file_every_detected_type()
 test_is_agnix_file_not_detected()
+test_is_agnix_file_case()
 test_is_agnix_file_review_and_grok_workflows()
 test_find_binary_explicit_valid()
 test_find_binary_explicit_invalid_falls_through()

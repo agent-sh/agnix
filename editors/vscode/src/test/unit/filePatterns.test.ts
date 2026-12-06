@@ -496,6 +496,90 @@ describe('package.json contributions', () => {
   });
 });
 
+/**
+ * The JetBrains plugin and the Neovim plugin carry their own copy of
+ * AGNIX_FILE_PATTERNS, in Kotlin and in Lua. These tests read both copies
+ * from the repository and fail when one drifts from this extension's list.
+ */
+describe('Pattern lists of the other editors', () => {
+  const EDITORS_ROOT = path.resolve(PACKAGE_ROOT, '..');
+  const KOTLIN_FILE = path.join(
+    EDITORS_ROOT,
+    'jetbrains/src/main/kotlin/io/agnix/jetbrains/filetype/AgnixFileTypes.kt'
+  );
+  const LUA_FILE = path.join(EDITORS_ROOT, 'neovim/lua/agnix/util.lua');
+
+  /** The lines of a list literal, from the line holding `open` to the first line that is only `close`. */
+  function listLines(source: string, open: string, close: string): string[] {
+    const lines = source.split('\n');
+    const start = lines.findIndex((line) => line.includes(open));
+    assert.ok(start >= 0, `${open} not found`);
+    const end = lines.findIndex((line, index) => index > start && line.trim() === close);
+    assert.ok(end > start, `end of ${open} not found`);
+    return lines.slice(start + 1, end);
+  }
+
+  /** FILE_PATTERNS of AgnixFileTypes.kt, with its two string constants filled in. */
+  function kotlinPatterns(): string[] {
+    const source = fs.readFileSync(KOTLIN_FILE, 'utf8');
+    const constants = new Map<string, string>();
+    for (const match of source.matchAll(/const val (\w+) =\s*"([^"]*)"/g)) {
+      constants.set(match[1], match[2]);
+    }
+    const patterns: string[] = [];
+    for (const line of listLines(source, 'private val FILE_PATTERNS = listOf(', ')')) {
+      const match = line.trim().match(/^"(.*)",?$/);
+      if (!match) continue;
+      patterns.push(
+        match[1].replace(/\$(\w+)/g, (_whole, name: string) => {
+          const value = constants.get(name);
+          assert.ok(value !== undefined, `Kotlin constant ${name} not found`);
+          return value;
+        })
+      );
+    }
+    return patterns;
+  }
+
+  /** FILE_PATTERNS of util.lua, with its two string constants filled in. */
+  function luaPatterns(): string[] {
+    const source = fs.readFileSync(LUA_FILE, 'utf8');
+    const constants = new Map<string, string>();
+    for (const match of source.matchAll(/^local (\w+) =\s*'([^']*)'/gm)) {
+      constants.set(match[1], match[2]);
+    }
+    const patterns: string[] = [];
+    for (const line of listLines(source, 'local FILE_PATTERNS = {', '}')) {
+      const text = line.trim().replace(/,$/, '');
+      if (text === '' || text.startsWith('--')) continue;
+      patterns.push(
+        text
+          .split(' .. ')
+          .map((piece) => {
+            const quoted = piece.match(/^'(.*)'$/);
+            if (quoted) return quoted[1];
+            const value = constants.get(piece);
+            assert.ok(value !== undefined, `Lua constant ${piece} not found`);
+            return value;
+          })
+          .join('')
+      );
+    }
+    return patterns;
+  }
+
+  it('Neovim has exactly this list', () => {
+    assert.deepStrictEqual(luaPatterns(), [...AGNIX_FILE_PATTERNS]);
+  });
+
+  it('JetBrains has this list plus every .mdc file', () => {
+    // The one known difference: the plugin has always sent every .mdc file,
+    // which this extension selects through AGNIX_DOCUMENT_SELECTOR instead.
+    assert.deepStrictEqual(kotlinPatterns(), [...AGNIX_FILE_PATTERNS, '**/*.mdc']);
+    assert.ok(AGNIX_DOCUMENT_SELECTOR.some((filter) => filter.pattern === '**/*.mdc'));
+  });
+});
+
 describe('Roo Code removal', () => {
   const ROO = /\.roo\b|\.roomodes|\.rooignore|roo[-_ ]?code/i;
 

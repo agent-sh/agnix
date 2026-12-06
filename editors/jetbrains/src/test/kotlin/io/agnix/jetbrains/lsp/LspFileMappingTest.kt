@@ -43,7 +43,12 @@ class LspFileMappingTest : BasePlatformTestCase() {
             ".kiro/hooks/lint.kiro.hook",
             ".github/workflows/copilot-setup-steps.yml",
             ".cursorignore",
-            ".windsurfrules"
+            ".windsurfrules",
+            // Case variants the server accepts.
+            ".KIRO/HOOKS/global-audit.JSON",
+            ".cursor/rules/custom.MDC",
+            ".claude/rules/Style.MD",
+            ".KIRO/HOOKS/on-save.kiro.hook"
         )
         for (path in paths) {
             val file = myFixture.addFileToProject(path, "").virtualFile
@@ -66,6 +71,7 @@ class LspFileMappingTest : BasePlatformTestCase() {
             ".opencode/tools/search.ts",
             ".codex/rules/default.rules",
             ".kiro/workflows/plan.workflow.yaml",
+            ".agents/skills/review/agents/openai.yaml",
             ".clinerules/hooks/TaskStart"
         )
         for (path in paths) {

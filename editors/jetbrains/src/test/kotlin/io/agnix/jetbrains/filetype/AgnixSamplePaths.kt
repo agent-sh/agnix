@@ -130,10 +130,6 @@ internal object AgnixSamplePaths {
         "CodexHooks" to listOf(".codex/hooks.json", "/home/me/.codex/hooks.json"),
         "CodexAgent" to listOf(".codex/agents/reviewer.toml"),
         "CodexPrompt" to listOf("/home/me/.codex/prompts/review.md"),
-        "CodexSkillMetadata" to listOf(
-            ".agents/skills/review/agents/openai.yaml",
-            "plugin/skills/deploy/agents/openai.yaml"
-        ),
         "WindsurfRule" to listOf(".devin/rules/style.md", ".windsurf/rules/web/react.md"),
         "WindsurfWorkflow" to listOf(
             ".devin/workflows/release.md",
@@ -250,6 +246,10 @@ internal object AgnixSamplePaths {
             "/home/me/.codex/rules/git.rules",
             "/etc/codex/rules/admin.rules"
         ),
+        "CodexSkillMetadata" to listOf(
+            ".agents/skills/review/agents/openai.yaml",
+            "plugin/skills/deploy/agents/openai.yaml"
+        ),
         "KiroPermissions" to listOf(
             "/home/me/.kiro/settings/permissions.yaml",
             "/home/me/.kiro/workspace-roots/abc123/permissions.yaml"
@@ -266,6 +266,48 @@ internal object AgnixSamplePaths {
             ".kiro/settings/permissions.yml",
             ".kiro/settings/mcp.jsonc"
         )
+    )
+
+    /**
+     * Paths the detection tests of agnix-core type as agent files although
+     * their directories, file names or extensions differ in case from the
+     * usual spelling. The server compares these without regard to case.
+     */
+    val CASE_VARIANTS: List<String> = listOf(
+        ".GITHUB/copilot-instructions.md",
+        ".GITHUB/PROMPTS/refactor.prompt.md",
+        ".GITHUB/HOOKS/hooks.json",
+        ".GITHUB/WORKFLOWS/copilot-setup-steps.yml",
+        ".cursor/rules/custom.MD",
+        ".cursor/rules/custom.MDC",
+        "project/.CURSOR/HOOKS.JSON",
+        "project/.CURSOR/ENVIRONMENT.JSON",
+        "project/.cursor/agents/reviewer.MD",
+        ".GEMINI/settings.json",
+        ".GeMiNi/settings.local.json",
+        ".AGENTS/CHECKS/security.md",
+        "home/.kiro/agents/reviewer.JSON",
+        "home/.KIRO/AGENTS/reviewer.json",
+        "home/.KIRO/AGENTS/team/reviewer.md",
+        "home/.KIRO/AGENTS/team/reviewer.MD",
+        ".KIRO/HOOKS/on-save.kiro.hook",
+        ".KIRO/HOOKS/global-audit.json",
+        ".KIRO/HOOKS/global-audit.JSON",
+        ".KIRO/SETTINGS/MCP.JSON"
+    )
+
+    /** Case variants of names the server matches exactly; they are not agent files. */
+    val EXACT_CASE_ONLY: List<String> = listOf(
+        "skill.md",
+        "Skill.md",
+        "claude.md",
+        "agents.md",
+        "review.md",
+        "gemini.md",
+        "Plugin.json",
+        "MCP.json",
+        "review_rules.yaml",
+        "OpenCode.json"
     )
 
     /** Paths agnix does not lint as agent files, or lints only after a sibling-file lookup. */
