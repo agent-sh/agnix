@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- CDX-004 now reports an unknown `[table]` or `[[table]]` in
+  `.codex/config.toml` (such as a mistyped `[mcp_server]`) on its header
+  line, and a dotted `key.sub = value` key on its line, instead of on line 1.
+  The "Remove unknown config key" fix is only offered for a single
+  `key = value` line: before, `--fix-unsafe` deleted line 1 of the file,
+  which could be a valid setting, and left the unknown table in place.
+
 ## [0.65.0] - 2026-12-06
 
 One new rule brings the catalog to 787: KR-RV-007 notes a `REVIEW_RULES.yaml` below the repository root, which Kiro reviewer does not read. The rest of the release closes gaps the December 5 and December 6 reviews had listed as left open; what stays as it is, by decision, is in the December 6 review. The Claude Code hook rules run on inline hooks in a plugin manifest, CUR-039 reports a project `.cursor/cli.json` whose `permissions` lacks `allow` or `deny`, GRK-WF-001 keeps checking after a shape warning, PI-MCP-006 resolves a command path with a space, and the root review files of a Kiro monorepo are checked. The Neovim integration sends the files the language server detects from their path, and the JetBrains plugin the Markdown, JSON and TOML ones and those with an agent file name. Several existing rules check more than before (CC-HK-025 reports the StopFailure matcher `overloaded`, CC-AG-019 reports `mode` in subagent frontmatter, CC-SK-005 warns about a miscased built-in agent name), so a configuration that was clean on 0.64.1 can get a new finding.

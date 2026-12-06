@@ -231,6 +231,10 @@ pub struct UnknownKey {
     pub key: String,
     pub line: usize,
     pub column: usize,
+    /// Whether the key is a single `key = value` line, so deleting that line
+    /// removes the key. False for a `[key]` table, a dotted `key.sub = value`
+    /// key, or a key whose line was not found.
+    pub line_removes_key: bool,
 }
 
 /// Partial schema for .codex/config.toml (only fields we validate)
@@ -404,42 +408,67 @@ fn detect_unknown_keys(
     let mut unknown = Vec::new();
     for key in table.keys() {
         if !is_known_top_level_key(key.as_str()) {
+            let (line, line_removes_key) = match find_toml_key_line(content, key) {
+                Some(TomlKeyLine::Assignment(line)) => (line, true),
+                Some(TomlKeyLine::TableOrDotted(line)) => (line, false),
+                None => (1, false),
+            };
             unknown.push(UnknownKey {
                 key: key.clone(),
-                line: find_toml_key_line(content, key).unwrap_or(1),
+                line,
                 column: 0,
+                line_removes_key,
             });
         }
     }
     unknown
 }
 
+/// Where a top-level TOML key is defined.
+#[derive(Debug, PartialEq, Eq)]
+enum TomlKeyLine {
+    /// A `key = value` line.
+    Assignment(usize),
+    /// A `[key]` / `[key.sub]` / `[[key]]` table header or a dotted
+    /// `key.sub = value` line.
+    TableOrDotted(usize),
+}
+
 /// Find the 1-indexed line number of a TOML key in the content.
 ///
-/// Searches for a bare key or quoted key followed by `=` to prevent partial
-/// matches and value-position false positives.
-fn find_toml_key_line(content: &str, key: &str) -> Option<usize> {
+/// Matches a bare or quoted key followed by `=` (an assignment), by `.` (a
+/// dotted key), or a table header that starts with the key. Requiring one of
+/// these after the key prevents partial matches and value-position false
+/// positives.
+fn find_toml_key_line(content: &str, key: &str) -> Option<TomlKeyLine> {
+    let quoted = format!("\"{}\"", key);
+    let strip_key = |s| strip_toml_key(s, key, &quoted);
     for (i, line) in content.lines().enumerate() {
         let trimmed = line.trim_start();
-        // Skip table headers like [section]
-        if trimmed.starts_with('[') {
+        if let Some(header) = trimmed.strip_prefix('[') {
+            let header = header.strip_prefix('[').unwrap_or(header).trim_start();
+            if strip_key(header).is_some_and(|after| after.starts_with(['.', ']'])) {
+                return Some(TomlKeyLine::TableOrDotted(i + 1));
+            }
             continue;
         }
-        // Try bare key match
-        if let Some(after) = trimmed.strip_prefix(key) {
-            if after.trim_start().starts_with('=') {
-                return Some(i + 1);
+        if let Some(after) = strip_key(trimmed) {
+            if after.starts_with('=') {
+                return Some(TomlKeyLine::Assignment(i + 1));
             }
-        }
-        // Try quoted key match
-        let quoted = format!("\"{}\"", key);
-        if let Some(after) = trimmed.strip_prefix(&quoted) {
-            if after.trim_start().starts_with('=') {
-                return Some(i + 1);
+            if after.starts_with('.') && after.contains('=') {
+                return Some(TomlKeyLine::TableOrDotted(i + 1));
             }
         }
     }
     None
+}
+
+/// Strip a bare or quoted `key` from the start of `s` and the whitespace after it.
+fn strip_toml_key<'a>(s: &'a str, key: &str, quoted: &str) -> Option<&'a str> {
+    s.strip_prefix(key)
+        .or_else(|| s.strip_prefix(quoted))
+        .map(str::trim_start)
 }
 
 #[cfg(test)]
@@ -525,6 +554,36 @@ project_doc_max_bytes = 65536
         assert_eq!(result.unknown_keys.len(), 1);
         assert_eq!(result.unknown_keys[0].key, "completely_unknown_key");
         assert_eq!(result.unknown_keys[0].line, 1);
+    }
+
+    #[test]
+    fn test_unknown_table_keys_located_at_header() {
+        let content = "model = \"o4-mini\"\n\n[mcp_server]\ncommand = \"x\"\n\n[[marketplace]]\nname = \"y\"\n\n[ \"quoted_table\" . sub ]\nz = 1\n";
+        let result = parse_codex_toml(content);
+        assert!(result.parse_error.is_none(), "{:?}", result.parse_error);
+        let mut found: Vec<_> = result
+            .unknown_keys
+            .iter()
+            .map(|u| (u.key.as_str(), u.line, u.line_removes_key))
+            .collect();
+        found.sort();
+        assert_eq!(
+            found,
+            vec![
+                ("marketplace", 6, false),
+                ("mcp_server", 3, false),
+                ("quoted_table", 9, false),
+            ]
+        );
+    }
+
+    #[test]
+    fn test_unknown_assignment_line_removes_key() {
+        let content = "model = \"o4-mini\"\nmystery = 1\n";
+        let result = parse_codex_toml(content);
+        assert_eq!(result.unknown_keys.len(), 1);
+        assert_eq!(result.unknown_keys[0].line, 2);
+        assert!(result.unknown_keys[0].line_removes_key);
     }
 
     #[test]
@@ -839,8 +898,14 @@ experimental_realtime_webrtc_call_base_url = "https://realtime.example.com/call"
     #[test]
     fn test_find_toml_key_line_basic() {
         let content = "model = \"o4-mini\"\nunknown_key = true";
-        assert_eq!(find_toml_key_line(content, "model"), Some(1));
-        assert_eq!(find_toml_key_line(content, "unknown_key"), Some(2));
+        assert_eq!(
+            find_toml_key_line(content, "model"),
+            Some(TomlKeyLine::Assignment(1))
+        );
+        assert_eq!(
+            find_toml_key_line(content, "unknown_key"),
+            Some(TomlKeyLine::Assignment(2))
+        );
         assert_eq!(find_toml_key_line(content, "nonexistent"), None);
     }
 
@@ -848,6 +913,18 @@ experimental_realtime_webrtc_call_base_url = "https://realtime.example.com/call"
     fn test_find_toml_key_line_skips_table_headers() {
         let content = "[mcp_servers]\nname = \"test\"";
         // Should not match "mcp_servers" in a table header
-        assert_eq!(find_toml_key_line(content, "name"), Some(2));
+        assert_eq!(
+            find_toml_key_line(content, "name"),
+            Some(TomlKeyLine::Assignment(2))
+        );
+    }
+
+    #[test]
+    fn test_find_toml_key_line_table_header_needs_whole_key() {
+        let content = "[mcp_servers]\nname = \"test\"\n[mcp.sub]\n";
+        assert_eq!(
+            find_toml_key_line(content, "mcp"),
+            Some(TomlKeyLine::TableOrDotted(3))
+        );
     }
 }

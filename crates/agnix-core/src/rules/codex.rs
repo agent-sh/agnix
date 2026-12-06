@@ -704,8 +704,10 @@ impl Validator for CodexValidator {
                             )
                             .with_suggestion(t!("rules.cdx_004.suggestion"));
 
-                            if let Some((start, end)) =
-                                crate::rules::line_byte_range(content, unknown.line)
+                            if let Some((start, end)) = unknown
+                                .line_removes_key
+                                .then(|| crate::rules::line_byte_range(content, unknown.line))
+                                .flatten()
                             {
                                 diagnostic = diagnostic.with_fix(Fix::delete(
                                     start,
@@ -3989,6 +3991,29 @@ project_doc_fallback_filenames = ["AGENTS.md", "README.md"]
         let cdx_004: Vec<_> = diagnostics.iter().filter(|d| d.rule == "CDX-004").collect();
         assert_eq!(cdx_004.len(), 1);
         assert_eq!(cdx_004[0].line, 2);
+    }
+
+    #[test]
+    fn test_cdx_004_unknown_table_points_at_its_header_without_a_fix() {
+        let content = "model = \"o4-mini\"\n\n[mcp_server.docs]\ncommand = \"docs-mcp\"\n";
+        let diagnostics = validate_config(content);
+        let cdx_004: Vec<_> = diagnostics.iter().filter(|d| d.rule == "CDX-004").collect();
+        assert_eq!(cdx_004.len(), 1, "{diagnostics:?}");
+        assert!(cdx_004[0].message.contains("mcp_server"));
+        assert_eq!(cdx_004[0].line, 3);
+        // Deleting the header line alone would move `command` into the
+        // previous table, so no line-delete fix is offered.
+        assert!(cdx_004[0].fixes.is_empty(), "{:?}", cdx_004[0].fixes);
+    }
+
+    #[test]
+    fn test_cdx_004_dotted_unknown_key_has_no_fix() {
+        let content = "model = \"o4-mini\"\nmy_custom.enabled = true\nmy_custom.level = 2\n";
+        let diagnostics = validate_config(content);
+        let cdx_004: Vec<_> = diagnostics.iter().filter(|d| d.rule == "CDX-004").collect();
+        assert_eq!(cdx_004.len(), 1, "{diagnostics:?}");
+        assert_eq!(cdx_004[0].line, 2);
+        assert!(cdx_004[0].fixes.is_empty(), "{:?}", cdx_004[0].fixes);
     }
 
     #[test]
