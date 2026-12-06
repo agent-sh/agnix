@@ -13,9 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the copy is never applied; a rule is limited to one project with
   `file-patterns` in the root file. Not reported in a directory of test
   data, examples, scaffolding (`templates/`), build output (`dist/`) or other
-  people's code, in a directory that the `exclude` patterns or a `.gitignore`
-  keep out of a project run, or in a folder that is another repository (it
-  has a `.git` entry). The content rules KR-RV-002 to KR-RV-006 do not run on
+  people's code, in a directory that the `exclude` patterns match or a
+  `.gitignore` of the repository ignores, or in a folder that is another
+  repository (it has a `.git` entry). The content rules KR-RV-002 to KR-RV-006 do not run on
   such a copy, as before.
 
 ### Fixed
@@ -43,9 +43,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   directories. It does not enter hidden directories, symbolic links, another
   repository (a submodule or a nested clone), directories of test data,
   examples, scaffolding, build output and other people's code (by name, such
-  as `templates/`, `test-fixtures/`, `e2e/` and `dist/`), or what the
-  `exclude` patterns and `.gitignore` files keep out of a project run. It runs
-  only when its answer is used and once per repository in a validation run.
+  as `templates/`, `test-fixtures/`, `e2e/` and `dist/`; `build-tools/` or
+  `demo-app/` is a project like any other), or what the `exclude` patterns
+  or the `.gitignore` files of the repository leave out. A `.kiro/` below the
+  root that is itself ignored or excluded does not count, since a CI
+  checkout does not have it; one in the repository root counts as before. It
+  runs only when its answer is used and once per repository in a validation
+  run.
   In such a monorepo the root `REVIEW.md` is now typed as review
   instructions, so KR-RV-001 runs on it beside the generic Markdown rules. In
   editors, it shows only the CC-RV and KR-RV rules.
@@ -58,13 +62,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in the lint root and did not look at all when the server set `cwd`. Where
   the directory is not known (the user-level file, a `cwd` outside the
   project or under `~`, no project root), a command of the shape
-  `name word/...` is reported when its first word is a launcher (`node`,
-  `npx`, `npm`, `pnpm`, `yarn`, `bun`, `bunx`, `deno`, `python`, `python3`,
-  `uv`, `uvx`, `docker`) or a later word can only be an argument: an option,
-  or a path that starts at a root, at `~`, at `./` or `../`, or at a Windows
-  drive. `node dist/index.js`, `npx @scope/pkg` and `bun run src/index.ts`
-  are therefore still reported there, as in 0.64.1; `my tools/server` is
-  not.
+  `name word/...` is reported when its first word is a launcher or a later
+  word can only be an argument: an option, or a path that starts at a root,
+  at `~`, at `./` or `../`, or at a Windows drive. The launchers are `node`,
+  `npx`, `npm`, `pnpm`, `yarn`, `bun`, `bunx`, `deno`, `tsx`, `ts-node`,
+  `python` (also `python3`, `python3.12`), `uv`, `uvx`, `pipx`, `poetry`,
+  `pdm`, `go`, `cargo`, `java`, `dotnet`, `php`, `ruby`, `perl`, `docker`,
+  `sh`, `bash`, `zsh`, `pwsh`, `powershell` and `cmd`. `node dist/index.js`,
+  `npx @scope/pkg`, `bun run src/index.ts` and `bash scripts/start.sh` are
+  therefore still reported there, as in 0.64.1; `my tools/server` is not.
 - CC-HK-025 now reports a StopFailure matcher `overloaded`. The hooks
   reference says an HTTP 529 gives `server_error`, and in the three Claude
   Code builds traced for this (2.1.78, 2.1.250 and 2.1.337) nothing writes

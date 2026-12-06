@@ -1080,6 +1080,18 @@ fn kr_rv_001_with_a_kiro_project_below_the_root() {
         FileType::GenericMarkdown
     );
     assert!(lint(temp.path()).is_empty());
+    // A .kiro below the root that Git ignores is not committed, so a CI
+    // checkout does not have it: no Kiro use either.
+    let temp = repo(&[
+        (".gitignore", ".kiro/\n"),
+        ("packages/api/.kiro/steering/product.md", "# Product\n"),
+        ("REVIEW.md", &body),
+    ]);
+    assert_eq!(
+        resolve_file_type(&temp.path().join("REVIEW.md"), &config),
+        FileType::GenericMarkdown
+    );
+    assert!(lint(temp.path()).is_empty());
     // A fixture's .kiro is not this repository's: the root file stays
     // generic Markdown and nothing is reported.
     let temp = repo(&[

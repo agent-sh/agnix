@@ -2271,6 +2271,13 @@ fn pi_mcp_relative_command_with_a_space_is_left_alone_where_it_cannot_be_looked_
             "acme tools/bin/server",
             "server tools/run",
             "nodes dist/index.js",
+            // A launcher's name inside a longer word is not a launcher.
+            "pythonista tools/run",
+            "python-tools bin/run",
+            "gopher tools/run",
+            "shell tools/run",
+            "bashful tools/run",
+            "java-out tools/run",
         ] {
             assert!(
                 !pi_server_reported(path, root, server(text, cwd), &["/project/my tools"]),
@@ -2297,6 +2304,29 @@ fn pi_mcp_relative_command_with_a_space_is_left_alone_where_it_cannot_be_looked_
             "node.exe dist\\index.js",
             "NPX.CMD @scope/pkg",
             "node src/../dist/index.js",
+            // Shells, interpreters and the runners of other languages.
+            "bash scripts/start.sh",
+            "sh run/server.sh",
+            "zsh scripts/start.zsh",
+            "pwsh scripts/start.ps1",
+            "powershell scripts/start.ps1",
+            "cmd.exe scripts\\start.bat",
+            "tsx src/index.ts",
+            "ts-node src/x.ts",
+            "pipx run pkg/x",
+            "poetry run app/main.py",
+            "pdm run app/main.py",
+            "go run cmd/server",
+            "cargo run examples/server",
+            "java com/acme/Server",
+            "dotnet bin/Server.dll",
+            "php bin/server.php",
+            "ruby bin/server",
+            "perl bin/server.pl",
+            // Versioned Python names.
+            "python3.12 scripts/x.py",
+            "python2.7 scripts/x.py",
+            "Python3.EXE scripts\\x.py",
         ] {
             assert!(
                 pi_server_reported(path, root, server(text, cwd), &["/project/my tools"]),

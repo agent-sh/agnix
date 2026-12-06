@@ -376,15 +376,49 @@ fn embedded_arguments(cx: &JsonCx<'_>, command: &str, cwd: Option<&Value>, proje
 /// Programs that start a server from a package or a script: the wrappers
 /// Pi's MCP documentation names ("This also stops servers launched through
 /// wrappers such as `npx` or `uvx`.", docs/mcp.md) and the other common
-/// runners. A command whose first word is one of them is a command line; a
-/// relative path whose first folder is named `node dist` is not plausible.
+/// runners, interpreters and shells. A command whose first word is one of
+/// them is a command line; a relative path whose first folder is named
+/// `node dist` or `bash scripts` is not plausible.
 const LAUNCHERS: &[&str] = &[
-    "node", "npx", "npm", "pnpm", "yarn", "bun", "bunx", "deno", "python", "python3", "uv", "uvx",
+    // JavaScript and TypeScript
+    "node",
+    "npx",
+    "npm",
+    "pnpm",
+    "yarn",
+    "bun",
+    "bunx",
+    "deno",
+    "tsx",
+    "ts-node",
+    // Python (`python3` and `python3.12` are matched by [`is_launcher`])
+    "python",
+    "uv",
+    "uvx",
+    "pipx",
+    "poetry",
+    "pdm",
+    // Other runtimes and their runners
+    "go",
+    "cargo",
+    "java",
+    "dotnet",
+    "php",
+    "ruby",
+    "perl",
     "docker",
+    // Shells
+    "sh",
+    "bash",
+    "zsh",
+    "pwsh",
+    "powershell",
+    "cmd",
 ];
 
-/// Whether `program` is one of [`LAUNCHERS`], ignoring case and a Windows
-/// extension (`npx.cmd`, `node.exe`).
+/// Whether `program` is one of [`LAUNCHERS`] or a versioned Python
+/// (`python` followed by digits and dots: `python3`, `python3.12`),
+/// ignoring case and a Windows extension (`npx.cmd`, `node.exe`).
 fn is_launcher(program: &str) -> bool {
     let name = [".exe", ".cmd", ".bat"]
         .iter()
@@ -394,9 +428,16 @@ fn is_launcher(program: &str) -> bool {
                 .then(|| &program[..split])
         })
         .unwrap_or(program);
-    LAUNCHERS
-        .iter()
-        .any(|launcher| launcher.eq_ignore_ascii_case(name))
+    let versioned_python = name.get(..6).is_some_and(|start| {
+        start.eq_ignore_ascii_case("python")
+            && name[6..]
+                .chars()
+                .all(|character| character.is_ascii_digit() || character == '.')
+    });
+    versioned_python
+        || LAUNCHERS
+            .iter()
+            .any(|launcher| launcher.eq_ignore_ascii_case(name))
 }
 
 /// Whether a word after the program name can only be an argument, never the

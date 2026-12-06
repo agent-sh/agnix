@@ -124,12 +124,13 @@ const SKIPPED_DIRECTORIES: &[&str] = &[
 /// file, a fixture), so it is skipped without a finding.
 const REPORTED_SKIPPED_DIRECTORIES: &[&str] = &["test", "tests", "__tests__"];
 
-/// Words that mark a directory as scaffolding, test data or build output,
-/// besides the names of [`SKIPPED_DIRECTORIES`]. Code Review's list matches
-/// whole names only ("`integration-tests` doesn't"). The Kiro checks ask
-/// where a project of this repository lives, so they also leave out
-/// `templates/`, `test-fixtures/`, `e2e/`, `dist/` and the like.
-const SIDE_DIRECTORY_WORDS: &[&str] = &[
+/// Names, besides [`SKIPPED_DIRECTORIES`], of directories that hold
+/// scaffolding, test data or build output. Code Review's list is for where
+/// it skips a `REVIEW.md`; the Kiro checks ask where a project of this
+/// repository lives, so they also leave out `templates/`, `e2e/`, `dist/`
+/// and the like. Whole names only: `build-tools` or `my-starter-app` can be
+/// a project.
+const SIDE_DIRECTORY_NAMES: &[&str] = &[
     // Scaffolding that is copied out, not used in place
     "template",
     "templates",
@@ -149,6 +150,7 @@ const SIDE_DIRECTORY_WORDS: &[&str] = &[
     "e2e",
     "mock",
     "mocks",
+    "__mocks__",
     // Build output
     "dist",
     "build",
@@ -160,22 +162,28 @@ const SIDE_DIRECTORY_WORDS: &[&str] = &[
     "temp",
 ];
 
+/// Words that mark such a directory as a part of its name too, between `-`,
+/// `_`, `.` and spaces: `test-fixtures`, `integration-tests`, `e2e_suite`,
+/// `project-templates`. Only words that cannot be mistaken are listed. A
+/// part such as `build`, `demo`, `vendor`, `starter`, `test` or `example`
+/// is not: `build-tools`, `demo-app`, `vendor-portal`, `my-starter-app`,
+/// `test-platform` and `example.com` can each be a project of this
+/// repository.
+const SIDE_DIRECTORY_PARTS: &[&str] = &["tests", "fixture", "fixtures", "e2e", "templates"];
+
 /// Whether a directory with this name holds test data, examples, scaffolding,
 /// build output or other people's code rather than a project of this
-/// repository: the name, or a part of it between `-`, `_`, `.` and spaces, is
-/// one of [`SKIPPED_DIRECTORIES`] or [`SIDE_DIRECTORY_WORDS`], ignoring case
-/// (`tests`, `Test-Fixtures`, `e2e_suite`, `project-templates`).
+/// repository: the name is one of [`SKIPPED_DIRECTORIES`] or
+/// [`SIDE_DIRECTORY_NAMES`], or a part of it is one of
+/// [`SIDE_DIRECTORY_PARTS`], ignoring case.
 fn is_side_directory(name: &str) -> bool {
-    let listed = |word: &str| {
-        SKIPPED_DIRECTORIES
-            .iter()
-            .chain(SIDE_DIRECTORY_WORDS)
-            .any(|skip| skip.eq_ignore_ascii_case(word))
-    };
-    listed(name)
+    let among =
+        |names: &[&str], word: &str| names.iter().any(|name| name.eq_ignore_ascii_case(word));
+    among(SKIPPED_DIRECTORIES, name)
+        || among(SIDE_DIRECTORY_NAMES, name)
         || name
             .split(['-', '_', '.', ' '])
-            .any(|part| !part.is_empty() && listed(part))
+            .any(|part| among(SIDE_DIRECTORY_PARTS, part))
 }
 
 /// What a `REVIEW.md` belongs to: the repository root it is resolved
@@ -402,6 +410,27 @@ fn is_repository_source(root: &Path, folder: &Path, config: &LintConfig) -> bool
     true
 }
 
+/// Whether `dir`, below the repository root, or a directory above it below
+/// the root, is matched by the `exclude` patterns of the configuration or
+/// ignored by a `.gitignore` ([`IgnoreFiles`]).
+fn is_left_out(root: &Path, dir: &Path, config: &LintConfig) -> bool {
+    let Ok(below) = dir.strip_prefix(root) else {
+        return false;
+    };
+    let fs = config.fs().as_ref();
+    let excluded = ExcludedDirectories::new(root, config);
+    let mut ignores = IgnoreFiles::default().with(root, fs);
+    let mut at = root.to_path_buf();
+    for part in below.components() {
+        at.push(part);
+        if excluded.contains(&at) || ignores.ignore(&at) {
+            return true;
+        }
+        ignores = ignores.with(&at, fs);
+    }
+    false
+}
+
 /// The directories the configuration keeps out of a project walk: the
 /// `exclude` and `[files] exclude` patterns, matched as the walker matches
 /// them (`node_modules/**`, `.git/**` and `target/**` by default).
@@ -429,10 +458,22 @@ impl<'a> ExcludedDirectories<'a> {
     }
 }
 
-/// The `.gitignore` files from the repository root down to one directory.
-/// The project walk skips what they ignore, so a build output directory is
-/// not searched for a Kiro project. Without the `filesystem` feature there
-/// is no walk and nothing is read.
+/// The `.gitignore` files from the repository root down to one directory,
+/// so that a build output directory is not searched for a Kiro project.
+///
+/// Honored: the `.gitignore` in the repository root and in each directory
+/// between the root and the directory judged, with Git's rules (the nearer
+/// file wins, `!pattern` takes a directory back in), whether or not the root
+/// is a Git repository. Not read: a `.gitignore` above the repository root,
+/// `.ignore` files, `.git/info/exclude` and the global ignore file
+/// (`core.excludesFile`).
+///
+/// This is close to the project walk, not the same. The walk
+/// (`ignore::WalkBuilder` in the pipeline) applies `.gitignore` only inside
+/// a Git repository and also reads parent `.gitignore` files, `.ignore`
+/// files and the global ignore file; like this, it does not read
+/// `.git/info/exclude`. Without the `filesystem` feature there is no walk
+/// and nothing is read here.
 #[derive(Clone, Default)]
 struct IgnoreFiles {
     #[cfg(feature = "filesystem")]
@@ -533,7 +574,12 @@ fn review_tools(path: &Path, root: &Path, config: &LintConfig) -> (bool, KiroUse
     let mut kiro = false;
     for dir in path.ancestors().skip(1) {
         claude = claude || fs.is_dir(&dir.join(".claude")) || fs.is_file(&dir.join("CLAUDE.md"));
-        kiro = kiro || fs.is_dir(&dir.join(".kiro"));
+        // A `.kiro` in the root counts as it is, as it has since 0.64.0. One
+        // below the root counts when it is committed: not ignored by Git and
+        // not excluded by the configuration, as in the search below the root.
+        let project = dir.join(".kiro");
+        kiro =
+            kiro || (fs.is_dir(&project) && (dir == root || !is_left_out(root, &project, config)));
         if dir == root {
             break;
         }
@@ -594,9 +640,10 @@ fn has_kiro_project_below(root: &Path, config: &LintConfig) -> bool {
 /// - another repository (a submodule or a nested clone, which has a `.git`
 ///   entry): its `.kiro` belongs to that repository, and
 ///   [`kiro_reviewer_placement`] treats the folder the same way,
-/// - what the project walk leaves out: the `exclude` and `[files] exclude`
-///   patterns of the configuration and what a `.gitignore` on the way
-///   ignores.
+/// - what the `exclude` and `[files] exclude` patterns of the configuration
+///   match and what a `.gitignore` in the root or on the way ignores
+///   ([`IgnoreFiles`] says which files are read). A `.kiro` that is itself
+///   matched or ignored does not count either.
 fn find_kiro_project_below(root: &Path, config: &LintConfig) -> bool {
     let fs = config.fs().as_ref();
     let excluded = ExcludedDirectories::new(root, config);
@@ -637,14 +684,14 @@ fn find_kiro_project_below(root: &Path, config: &LintConfig) -> bool {
                 let Some(name) = entry.path.file_name().and_then(|name| name.to_str()) else {
                     continue;
                 };
-                if name == ".kiro" {
+                let left_out = excluded.contains(&entry.path) || ignores.ignore(&entry.path);
+                // A `.kiro` that Git ignores or the configuration excludes is
+                // not committed: a CI checkout does not have it, and Kiro
+                // reviewer reads committed files.
+                if name == ".kiro" && !left_out {
                     return true;
                 }
-                if name.starts_with('.')
-                    || is_side_directory(name)
-                    || excluded.contains(&entry.path)
-                    || ignores.ignore(&entry.path)
-                {
+                if name.starts_with('.') || is_side_directory(name) || left_out {
                     continue;
                 }
                 next.push((entry.path, std::sync::Arc::clone(&ignores)));
@@ -1287,24 +1334,56 @@ mod tests {
 
     #[test]
     fn side_directories_by_name_and_by_part() {
+        // Whole names, ignoring case.
         for name in [
             "tests",
             "Fixtures",
             "templates",
-            "test-fixtures",
-            "integration-tests",
+            "Template",
+            "starter",
             "e2e",
-            "e2e_suite",
-            "project-templates",
-            "starter.template",
             "dist",
             "build",
             "target",
+            "output",
             "node_modules",
             "third_party",
+            "vendor",
+            "examples",
+            "demo",
             "__mocks__",
         ] {
             assert!(is_side_directory(name), "{name}");
+        }
+        // A part of the name, for the few words that cannot be mistaken.
+        for name in [
+            "test-fixtures",
+            "integration-tests",
+            "e2e_suite",
+            "e2e-tests",
+            "project-templates",
+            "api.fixture",
+            "Unit_Tests",
+        ] {
+            assert!(is_side_directory(name), "{name}");
+        }
+        // Any other listed word as a part is a project name like any other.
+        for name in [
+            "build-tools",
+            "my-starter-app",
+            "output-service",
+            "vendor-portal",
+            "external-api",
+            "test-platform",
+            "demo-app",
+            "sample-service",
+            "pods-operator",
+            "example.com",
+            "starter.template",
+            "mock-server",
+            "dist-tools",
+        ] {
+            assert!(!is_side_directory(name), "{name}");
         }
         // A listed word inside a longer word does not count.
         for name in [
@@ -1357,12 +1436,28 @@ mod tests {
             "integration-tests/app/.kiro",
             "project_templates/app/.kiro",
             "Examples/app/.kiro",
-            "packages/starter-template/.kiro",
+            "packages/e2e-tests/.kiro",
             "tests/fixtures/app/.kiro",
             "vendor/tool/.kiro",
             ".cache/app/.kiro",
         ] {
             assert!(!found(&[directory], &[]), "{directory}");
+        }
+        // A project whose name only has a listed word as a part is entered.
+        for directory in [
+            "build-tools/.kiro",
+            "my-starter-app/.kiro",
+            "output-service/.kiro",
+            "vendor-portal/.kiro",
+            "external-api/.kiro",
+            "test-platform/.kiro",
+            "demo-app/.kiro",
+            "sample-service/.kiro",
+            "pods-operator/.kiro",
+            "example.com/.kiro",
+            "packages/starter-template/.kiro",
+        ] {
+            assert!(found(&[directory], &[]), "{directory}");
         }
     }
 
@@ -1407,6 +1502,68 @@ mod tests {
             &["packages/api/.kiro"],
             &[(".gitignore", "*.log\nnode_modules/\n/coverage-report/\n")],
         ));
+    }
+
+    #[cfg(feature = "filesystem")]
+    #[test]
+    fn an_ignored_kiro_directory_below_the_root_does_not_count() {
+        let ignored: &[(&str, &str)] = &[(".gitignore", ".kiro/\n")];
+        let ignored_in_project: &[(&str, &str)] = &[("packages/api/.gitignore", "/.kiro\n")];
+        // The search: an ignored .kiro is not in a CI checkout.
+        assert!(found(&["packages/api/.kiro"], &[]));
+        assert!(!found(&["packages/api/.kiro"], ignored));
+        assert!(!found(&["packages/api/.kiro"], ignored_in_project));
+        // Another project's committed .kiro still counts.
+        assert!(found(
+            &["packages/api/.kiro", "packages/web/.kiro"],
+            ignored_in_project,
+        ));
+        // Between the file and the root it is the same.
+        let (_, config) = repo(&["packages/api/.kiro"], &[]);
+        assert_eq!(
+            placement("/repo/packages/api/REVIEW_RULES.yaml", &config),
+            below("packages/api")
+        );
+        let (_, config) = repo(&["packages/api/.kiro"], ignored);
+        assert_eq!(
+            placement("/repo/packages/api/REVIEW_RULES.yaml", &config),
+            None
+        );
+        assert_eq!(placement("/repo/REVIEW_RULES.yaml", &config), None);
+        // In the repository root an ignored .kiro counts, as it has since
+        // 0.64.0.
+        let (_, config) = repo(&[".kiro"], ignored);
+        assert_eq!(
+            placement("/repo/REVIEW_RULES.yaml", &config),
+            Some(KiroReviewerPlacement::Root)
+        );
+        assert_eq!(
+            placement("/repo/docs/REVIEW_RULES.yaml", &config),
+            below("docs")
+        );
+        assert!(is_review_instructions(
+            Path::new("/repo/REVIEW.md"),
+            &config,
+            root()
+        ));
+    }
+
+    #[test]
+    fn an_excluded_kiro_directory_below_the_root_does_not_count() {
+        let (_, mut config) = repo(&["packages/api/.kiro"], &[]);
+        config.set_exclude(vec!["**/.kiro/**".to_string()]);
+        assert!(!has_kiro_project_below(Path::new(ROOT), &config));
+        assert_eq!(
+            placement("/repo/packages/api/REVIEW_RULES.yaml", &config),
+            None
+        );
+        // In the repository root it counts.
+        let (_, mut config) = repo(&[".kiro"], &[]);
+        config.set_exclude(vec![".kiro/**".to_string()]);
+        assert_eq!(
+            placement("/repo/REVIEW_RULES.yaml", &config),
+            Some(KiroReviewerPlacement::Root)
+        );
     }
 
     #[test]
@@ -1535,7 +1692,15 @@ mod tests {
             &[(".gitignore", "public/\n")],
         );
         config.set_exclude(vec!["legacy/**".to_string()]);
-        for folder in ["packages/api", "packages/web", "docs", ".github"] {
+        for folder in [
+            "packages/api",
+            "packages/web",
+            "docs",
+            ".github",
+            "build-tools",
+            "demo-app/src",
+            "example.com",
+        ] {
             assert_eq!(
                 placement(&format!("/repo/{folder}/REVIEW_RULES.yaml"), &config),
                 below(folder),
