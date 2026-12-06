@@ -548,9 +548,11 @@ fn is_valid_agent(agent: &str) -> bool {
     if BUILTIN_AGENTS.contains(&agent) {
         return true;
     }
+    // Length and the leading hyphen are checked on the value as written, the
+    // way CC-AG-020 counts a subagent's `name`; trimming only finds a part
+    // that is nothing but space.
     agent.split(':').all(|part| {
-        let part = part.trim();
-        !part.is_empty() && !part.starts_with('-') && part.chars().count() <= 256
+        !part.trim().is_empty() && !part.starts_with('-') && part.chars().count() <= 256
     })
 }
 

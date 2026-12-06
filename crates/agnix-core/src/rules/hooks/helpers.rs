@@ -231,6 +231,37 @@ const NOTIFICATION_MATCHERS: &[&str] = &[
     // Hooks reference, Notification matcher values (reviewed 2026-12-06).
     "plugin_notification",
 ];
+/// The Notification values an explicitly pinned older release knows: "The
+/// `quota_auto_resume_fired`, `quota_auto_resume_stale`, and
+/// `quota_auto_resume_disabled` types require Claude Code v2.1.234 or later.
+/// The `auth_storage_failure` type requires v2.1.288 or later."
+const NOTIFICATION_MATCHERS_BEFORE_2_1_288: &[&str] = &[
+    "permission_prompt",
+    "idle_prompt",
+    "auth_success",
+    "elicitation_dialog",
+    "elicitation_url_dialog",
+    "elicitation_complete",
+    "elicitation_response",
+    "agent_needs_input",
+    "agent_completed",
+    "quota_auto_resume_fired",
+    "quota_auto_resume_stale",
+    "quota_auto_resume_disabled",
+    "plugin_notification",
+];
+const NOTIFICATION_MATCHERS_BEFORE_2_1_234: &[&str] = &[
+    "permission_prompt",
+    "idle_prompt",
+    "auth_success",
+    "elicitation_dialog",
+    "elicitation_url_dialog",
+    "elicitation_complete",
+    "elicitation_response",
+    "agent_needs_input",
+    "agent_completed",
+    "plugin_notification",
+];
 const COMPACT_MATCHERS: &[&str] = &["manual", "auto"];
 const CONFIG_CHANGE_MATCHERS: &[&str] = &[
     "user_settings",
@@ -302,7 +333,26 @@ fn known_matcher_values(
                 SESSION_END_MATCHERS
             })
         }
-        "Notification" => Some(NOTIFICATION_MATCHERS),
+        "Notification" => {
+            // A value newer than an explicitly pinned release never fires
+            // there. A release line (`2.1`) or an unreadable pin behaves like
+            // no pin.
+            let before = |patch: u64| {
+                claude_code_version.is_some_and(|version| {
+                    crate::rules::version_pin::pin_before(
+                        version.trim().trim_start_matches('v'),
+                        (2, 1, patch),
+                    )
+                })
+            };
+            Some(if before(234) {
+                NOTIFICATION_MATCHERS_BEFORE_2_1_234
+            } else if before(288) {
+                NOTIFICATION_MATCHERS_BEFORE_2_1_288
+            } else {
+                NOTIFICATION_MATCHERS
+            })
+        }
         "PreCompact" | "PostCompact" => Some(COMPACT_MATCHERS),
         "ConfigChange" => Some(CONFIG_CHANGE_MATCHERS),
         "DirectoryAdded" => Some(DIRECTORY_ADDED_MATCHERS),
@@ -2398,6 +2448,35 @@ mod tests {
         assert_eq!(
             resolved,
             std::path::PathBuf::from("/workspace/.claude/hooks/hook.sh")
+        );
+    }
+}
+
+#[cfg(test)]
+mod notification_pin_tests {
+    use super::*;
+
+    #[test]
+    fn older_notification_lists_are_the_current_list_minus_the_newer_values() {
+        let without = |skip: &[&str]| -> Vec<&str> {
+            NOTIFICATION_MATCHERS
+                .iter()
+                .copied()
+                .filter(|value| !skip.contains(value))
+                .collect()
+        };
+        assert_eq!(
+            NOTIFICATION_MATCHERS_BEFORE_2_1_288,
+            without(&["auth_storage_failure"])
+        );
+        assert_eq!(
+            NOTIFICATION_MATCHERS_BEFORE_2_1_234,
+            without(&[
+                "auth_storage_failure",
+                "quota_auto_resume_fired",
+                "quota_auto_resume_stale",
+                "quota_auto_resume_disabled",
+            ])
         );
     }
 }

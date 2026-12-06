@@ -5059,6 +5059,41 @@ fn test_cc_hk_025_all_lifecycle_matchers_allow_match_all_and_regex() {
 }
 
 #[test]
+fn test_cc_hk_025_notification_values_respect_version_pin() {
+    // "The `quota_auto_resume_fired`, `quota_auto_resume_stale`, and
+    // `quota_auto_resume_disabled` types require Claude Code v2.1.234 or
+    // later. The `auth_storage_failure` type requires v2.1.288 or later."
+    for (matcher, version, warns) in [
+        ("auth_storage_failure", "2.1.287", true),
+        ("auth_storage_failure", "v2.1.287", true),
+        ("auth_storage_failure", "2.1.288", false),
+        ("auth_storage_failure", "2.1.337", false),
+        // A release line names releases on both sides of the gate.
+        ("auth_storage_failure", "2.1", false),
+        ("auth_storage_failure", "2.0", true),
+        ("auth_storage_failure", "unknown", false),
+        ("quota_auto_resume_fired", "2.1.233", true),
+        ("quota_auto_resume_fired", "2.1.234", false),
+        ("quota_auto_resume_stale", "2.1.287", false),
+        ("auth_success", "2.1.200", false),
+    ] {
+        let content = command_hook_settings(
+            "Notification",
+            Some(matcher),
+            serde_json::json!({"type":"command", "command":"echo notified", "timeout":1}),
+        );
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().claude_code = Some(version.to_string());
+        let diagnostics = validate_with_config(&content, &config);
+        assert_eq!(
+            diagnostics.iter().any(|d| d.rule == "CC-HK-025"),
+            warns,
+            "{matcher} at {version}: {diagnostics:?}"
+        );
+    }
+}
+
+#[test]
 fn test_cc_hk_025_removed_session_end_matcher_respects_version_pin() {
     let content = command_hook_settings(
         "SessionEnd",

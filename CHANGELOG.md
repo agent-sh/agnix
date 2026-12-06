@@ -9,7 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - CC-HK-025 no longer reports the Notification matcher `auth_storage_failure`,
-  which the hooks reference documents for Claude Code v2.1.288 and later.
+  which the hooks reference documents for Claude Code v2.1.288 and later. A
+  `claude_code` pin older than that still gets the finding, and a pin older
+  than v2.1.234 now gets it for the three `quota_auto_resume_*` values,
+  which that release does not know either.
 - CC-HK-002 now reports a `type: "mcp_tool"` hook on `Setup`. Claude Code runs
   only command hooks on that event and always skips an MCP tool hook there.
   SessionStart is not reported: its MCP tool hooks run after `/clear` or a

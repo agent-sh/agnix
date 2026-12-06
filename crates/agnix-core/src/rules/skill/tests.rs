@@ -1457,6 +1457,23 @@ Body"#,
 }
 
 #[test]
+fn test_cc_sk_005_counts_a_quoted_agent_as_written() {
+    // 256 letters and a trailing space are 257 characters. CC-AG-020 rejects
+    // that as a subagent `name`, so no subagent can carry it.
+    let content = format!(
+        "---\nname: test-skill\ndescription: Use when testing\ncontext: fork\nagent: \"{} \"\n---\nBody",
+        "a".repeat(256)
+    );
+    let diagnostics =
+        SkillValidator.validate(Path::new("test.md"), &content, &LintConfig::default());
+    assert_eq!(
+        diagnostics.iter().filter(|d| d.rule == "CC-SK-005").count(),
+        1,
+        "{diagnostics:?}"
+    );
+}
+
+#[test]
 fn test_cc_sk_005_accepts_max_length_agent() {
     let max_agent = "a".repeat(256);
     let content = format!(
