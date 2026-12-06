@@ -1066,6 +1066,20 @@ fn kr_rv_001_with_a_kiro_project_below_the_root() {
         found(temp.path(), &lint(temp.path())),
         [hit("KR-RV-001", "REVIEW.md", 1)]
     );
+    // A submodule's .kiro belongs to that repository, and a directory Git
+    // ignores is build output: neither shows Kiro use here.
+    let temp = repo(&[
+        ("libs/tool/.git", "gitdir: ../../.git/modules/tool\n"),
+        ("libs/tool/.kiro/steering/product.md", "# Product\n"),
+        (".gitignore", "public/\n"),
+        ("public/app/.kiro/steering/product.md", "# Product\n"),
+        ("REVIEW.md", &body),
+    ]);
+    assert_eq!(
+        resolve_file_type(&temp.path().join("REVIEW.md"), &config),
+        FileType::GenericMarkdown
+    );
+    assert!(lint(temp.path()).is_empty());
     // A fixture's .kiro is not this repository's: the root file stays
     // generic Markdown and nothing is reported.
     let temp = repo(&[

@@ -11,10 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - KR-RV-007 (LOW) notes a `REVIEW_RULES.yaml` below the root of a repository
   that uses Kiro. Kiro reviewer reads the file only at the repository root, so
   the copy is never applied; a rule is limited to one project with
-  `file-patterns` in the root file. Not reported in a directory that holds
-  test data, examples or other people's code, or in a folder that is another
-  repository (it has a `.git` entry). The content rules KR-RV-002 to
-  KR-RV-006 do not run on such a copy, as before.
+  `file-patterns` in the root file. Not reported in a directory of test
+  data, examples, scaffolding (`templates/`), build output (`dist/`) or other
+  people's code, in a directory that the `exclude` patterns or a `.gitignore`
+  keep out of a project run, or in a folder that is another repository (it
+  has a `.git` entry). The content rules KR-RV-002 to KR-RV-006 do not run on
+  such a copy, as before.
 
 ### Fixed
 - CUR-039 now reports a project `.cursor/cli.json` whose `permissions`
@@ -37,11 +39,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   both files from the repository root, wherever Kiro is set up. Before, the
   root files were checked only when `kiro` was in `tools`, the root had a
   `.kiro/` directory or a workflow ran `kirodotdev/kiro-reviewer-action`.
-  The search goes four levels below the root, reads at most 2,000 directories
-  and does not enter hidden directories, symbolic links or directories of test
-  data, examples and other people's code. In such a monorepo the root
-  `REVIEW.md` now shows only the CC-RV and KR-RV rules, like any other
-  review instructions file.
+  The search goes four levels below the root and reads at most 2,000
+  directories. It does not enter hidden directories, symbolic links, another
+  repository (a submodule or a nested clone), directories of test data,
+  examples, scaffolding, build output and other people's code (by name, such
+  as `templates/`, `test-fixtures/`, `e2e/` and `dist/`), or what the
+  `exclude` patterns and `.gitignore` files keep out of a project run. It runs
+  only when its answer is used and once per repository in a validation run.
+  In such a monorepo the root `REVIEW.md` is now typed as review
+  instructions, so KR-RV-001 runs on it beside the generic Markdown rules. In
+  editors, it shows only the CC-RV and KR-RV rules.
 - PI-MCP-006 no longer reports a relative `command` whose folder name has a
   space, such as `"my tools/server"`, where agnix cannot look the path up. Pi
   runs a command with a path separator as a path in the server's working
@@ -51,10 +58,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in the lint root and did not look at all when the server set `cwd`. Where
   the directory is not known (the user-level file, a `cwd` outside the
   project or under `~`, no project root), a command of the shape
-  `name word/...` is reported only when a later word can only be an
-  argument: an option, or a path that starts at a root, at `~`, at `./` or
-  `../`, or at a Windows drive. `node dist/index.js` is therefore not
-  reported there.
+  `name word/...` is reported when its first word is a launcher (`node`,
+  `npx`, `npm`, `pnpm`, `yarn`, `bun`, `bunx`, `deno`, `python`, `python3`,
+  `uv`, `uvx`, `docker`) or a later word can only be an argument: an option,
+  or a path that starts at a root, at `~`, at `./` or `../`, or at a Windows
+  drive. `node dist/index.js`, `npx @scope/pkg` and `bun run src/index.ts`
+  are therefore still reported there, as in 0.64.1; `my tools/server` is
+  not.
 - CC-HK-025 now reports a StopFailure matcher `overloaded`. Claude Code
   reports an HTTP 529 as `server_error`, and no released build produces
   `overloaded`, so such a hook never ran. The message names `server_error`.

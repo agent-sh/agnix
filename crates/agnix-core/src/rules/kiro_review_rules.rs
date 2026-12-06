@@ -868,6 +868,10 @@ file-exclusions:
             "vendor/tool/.kiro",
             "node_modules/pkg/.kiro",
             ".cache/app/.kiro",
+            // Scaffolding and build output, by name or by a part of it.
+            "templates/service/.kiro",
+            "test-fixtures/app/.kiro",
+            "dist/app/.kiro",
         ] {
             let (_, config) = repository("/other", &[directory]);
             assert!(
@@ -875,6 +879,10 @@ file-exclusions:
                 "{directory}"
             );
         }
+        // A submodule or a nested clone is another repository: its .kiro
+        // does not show Kiro use here.
+        let (_, nested) = repository("/outer", &["libs/tool/.git", "libs/tool/.kiro"]);
+        assert!(validate_in("/outer/REVIEW_RULES.yaml", BROKEN, &nested).is_empty());
         // A symbolic link to a project is not followed.
         let (fs, linked) = repository("/linked", &["packages"]);
         fs.add_dir("/elsewhere/app");
@@ -913,6 +921,9 @@ file-exclusions:
             "examples/basic",
             "vendor/tool",
             "third_party/lib",
+            "templates/service",
+            "packages/api/test-fixtures",
+            "dist",
         ] {
             let path = format!("/mono/{folder}/REVIEW_RULES.yaml");
             assert!(validate_in(&path, BROKEN, &mono).is_empty(), "{folder}");

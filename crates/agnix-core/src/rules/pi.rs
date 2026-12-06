@@ -312,7 +312,9 @@ fn unknown_fields(
 ///   relative path whose first folder has a space or a program with a path
 ///   argument. Where the server's directory is known, it is a path when the
 ///   folder up to some separator exists and is reported when it does not.
-///   Where it is not known, the command is left alone.
+///   Where it is not known, the first word decides: a launcher
+///   ([`LAUNCHERS`]: `node dist/index.js`, `npx @scope/pkg`) makes it a
+///   command line, which is reported; any other first word is left alone.
 ///
 /// Files are looked at only inside the configured project root, as in the
 /// other validators (GM-023 compares paths with the extension root and stats
@@ -363,10 +365,38 @@ fn embedded_arguments(cx: &JsonCx<'_>, command: &str, cwd: Option<&Value>, proje
         && !Path::new(command)
             .components()
             .any(|part| matches!(part, std::path::Component::ParentDir));
-    followed
-        && !command.match_indices(SEPARATORS).any(|(index, _)| {
-            index > program.len() && inside(&command[..index]).is_some_and(|path| fs.is_dir(&path))
+    if !followed {
+        return is_launcher(program);
+    }
+    !command.match_indices(SEPARATORS).any(|(index, _)| {
+        index > program.len() && inside(&command[..index]).is_some_and(|path| fs.is_dir(&path))
+    })
+}
+
+/// Programs that start a server from a package or a script: the wrappers
+/// Pi's MCP documentation names ("This also stops servers launched through
+/// wrappers such as `npx` or `uvx`.", docs/mcp.md) and the other common
+/// runners. A command whose first word is one of them is a command line; a
+/// relative path whose first folder is named `node dist` is not plausible.
+const LAUNCHERS: &[&str] = &[
+    "node", "npx", "npm", "pnpm", "yarn", "bun", "bunx", "deno", "python", "python3", "uv", "uvx",
+    "docker",
+];
+
+/// Whether `program` is one of [`LAUNCHERS`], ignoring case and a Windows
+/// extension (`npx.cmd`, `node.exe`).
+fn is_launcher(program: &str) -> bool {
+    let name = [".exe", ".cmd", ".bat"]
+        .iter()
+        .find_map(|extension| {
+            let split = program.len().checked_sub(extension.len())?;
+            (program.is_char_boundary(split) && program[split..].eq_ignore_ascii_case(extension))
+                .then(|| &program[..split])
         })
+        .unwrap_or(program);
+    LAUNCHERS
+        .iter()
+        .any(|launcher| launcher.eq_ignore_ascii_case(name))
 }
 
 /// Whether a word after the program name can only be an argument, never the

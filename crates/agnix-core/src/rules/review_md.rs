@@ -124,6 +124,60 @@ const SKIPPED_DIRECTORIES: &[&str] = &[
 /// file, a fixture), so it is skipped without a finding.
 const REPORTED_SKIPPED_DIRECTORIES: &[&str] = &["test", "tests", "__tests__"];
 
+/// Words that mark a directory as scaffolding, test data or build output,
+/// besides the names of [`SKIPPED_DIRECTORIES`]. Code Review's list matches
+/// whole names only ("`integration-tests` doesn't"). The Kiro checks ask
+/// where a project of this repository lives, so they also leave out
+/// `templates/`, `test-fixtures/`, `e2e/`, `dist/` and the like.
+const SIDE_DIRECTORY_WORDS: &[&str] = &[
+    // Scaffolding that is copied out, not used in place
+    "template",
+    "templates",
+    "scaffold",
+    "scaffolds",
+    "scaffolding",
+    "boilerplate",
+    "boilerplates",
+    "skeleton",
+    "skeletons",
+    "starter",
+    "starters",
+    "blueprint",
+    "blueprints",
+    // Test data and test suites
+    "fixture",
+    "e2e",
+    "mock",
+    "mocks",
+    // Build output
+    "dist",
+    "build",
+    "out",
+    "output",
+    "target",
+    "coverage",
+    "tmp",
+    "temp",
+];
+
+/// Whether a directory with this name holds test data, examples, scaffolding,
+/// build output or other people's code rather than a project of this
+/// repository: the name, or a part of it between `-`, `_`, `.` and spaces, is
+/// one of [`SKIPPED_DIRECTORIES`] or [`SIDE_DIRECTORY_WORDS`], ignoring case
+/// (`tests`, `Test-Fixtures`, `e2e_suite`, `project-templates`).
+fn is_side_directory(name: &str) -> bool {
+    let listed = |word: &str| {
+        SKIPPED_DIRECTORIES
+            .iter()
+            .chain(SIDE_DIRECTORY_WORDS)
+            .any(|skip| skip.eq_ignore_ascii_case(word))
+    };
+    listed(name)
+        || name
+            .split(['-', '_', '.', ' '])
+            .any(|part| !part.is_empty() && listed(part))
+}
+
 /// What a `REVIEW.md` belongs to: the repository root it is resolved
 /// against and the tools that read it there.
 pub(crate) struct ReviewContext {
@@ -131,15 +185,40 @@ pub(crate) struct ReviewContext {
     pub(crate) root: PathBuf,
     /// Claude Code is in use: its Code Review service reads the file.
     pub(crate) claude: bool,
-    /// Kiro is in use, and the pinned Kiro CLI, if any, has the reviewer:
-    /// Kiro reviewer reads the root file.
-    pub(crate) kiro: bool,
+    /// What is known about Kiro; read with [`ReviewContext::kiro`].
+    kiro: KiroUse,
+}
+
+/// What is known about Kiro in a repository.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum KiroUse {
+    /// Kiro is selected, or a `.kiro/` between the file and the root or a
+    /// workflow that runs the reviewer action shows it.
+    Shown,
+    /// Another tool is selected, or the pinned Kiro CLI has no reviewer.
+    Absent,
+    /// Neither: only a Kiro project below the root can still show it. That
+    /// takes a search of the repository, which waits until the answer is
+    /// needed.
+    Unsearched,
 }
 
 impl ReviewContext {
     /// Whether `path` sits directly in the repository root.
     pub(crate) fn is_root_file(&self, path: &Path) -> bool {
         absolute(path).parent().is_some_and(|dir| dir == self.root)
+    }
+
+    /// Whether Kiro is in use, and the pinned Kiro CLI, if any, has the
+    /// reviewer: Kiro reviewer reads the root file. This looks for a Kiro
+    /// project below the root when nothing cheaper has settled it, so
+    /// callers ask it last, after the checks that cost nothing.
+    pub(crate) fn kiro(&self, config: &LintConfig) -> bool {
+        match self.kiro {
+            KiroUse::Shown => true,
+            KiroUse::Absent => false,
+            KiroUse::Unsearched => has_kiro_project_below(&self.root, config),
+        }
     }
 }
 
@@ -191,6 +270,12 @@ fn absolute(path: &Path) -> std::borrow::Cow<'_, Path> {
 /// workflow that runs kiro-reviewer-action, for Kiro. For Kiro a `.kiro/` in
 /// a project below the root counts as well (see `has_kiro_project_below`).
 /// This mirrors how the Kiro and Windsurf AGENTS.md checks decide.
+///
+/// The project below the root is looked for only where its answer is used.
+/// Without Claude Code only Kiro reviewer can read a `REVIEW.md`, and it
+/// reads the root one alone, so only that file asks. With Claude Code the
+/// context exists either way and [`ReviewContext::kiro`] asks when a check
+/// needs it.
 pub(crate) fn review_context(
     path: &Path,
     config: &LintConfig,
@@ -198,19 +283,38 @@ pub(crate) fn review_context(
 ) -> Option<ReviewContext> {
     let path = absolute(path);
     let path = path.as_ref();
-    let fs = config.fs().as_ref();
-    let root = repository_root(path, fs, project_root)?;
+    let root = repository_root(path, config.fs().as_ref(), project_root)?;
+    let mut context = context_in(root, path, config);
+    if !context.claude && context.kiro == KiroUse::Unsearched {
+        context.kiro = if context.is_root_file(path) && context.kiro(config) {
+            KiroUse::Shown
+        } else {
+            KiroUse::Absent
+        };
+    }
+    (context.claude || context.kiro == KiroUse::Shown).then_some(context)
+}
+
+/// The tools in use around `path` in the repository at `root` (both
+/// absolute), without the search for a Kiro project below the root.
+fn context_in(root: PathBuf, path: &Path, config: &LintConfig) -> ReviewContext {
     let (claude, kiro) = review_tools(path, &root, config);
     // Kiro reviewer arrived in Kiro CLI 3.8.1; an older pin has no reviewer.
     // A pin is older only when every release it names is: `3.8`, `3` and
     // `latest` can all name 3.8.1.
-    let kiro = kiro
-        && !config.get_kiro_version().is_some_and(|pin| {
+    let no_reviewer = || {
+        config.get_kiro_version().is_some_and(|pin| {
             // `3.x` is how the Kiro rules ask users to name the V3 line.
             let pin = pin.trim().trim_start_matches(['v', 'V']);
             super::version_pin::pin_before(pin.trim_end_matches(".x"), (3, 8, 1))
-        });
-    (claude || kiro).then_some(ReviewContext { root, claude, kiro })
+        })
+    };
+    let kiro = if kiro != KiroUse::Absent && no_reviewer() {
+        KiroUse::Absent
+    } else {
+        kiro
+    };
+    ReviewContext { root, claude, kiro }
 }
 
 /// Whether `path` is a review instructions file some reviewer reads: any
@@ -222,8 +326,9 @@ pub(crate) fn is_review_instructions(
     config: &LintConfig,
     project_root: Option<&Path>,
 ) -> bool {
-    review_context(path, config, project_root)
-        .is_some_and(|context| context.claude || (context.kiro && context.is_root_file(path)))
+    review_context(path, config, project_root).is_some_and(|context| {
+        context.claude || (context.is_root_file(path) && context.kiro(config))
+    })
 }
 
 /// Where a Kiro reviewer file sits in a repository that uses Kiro.
@@ -239,41 +344,146 @@ pub(crate) enum KiroReviewerPlacement {
 /// Where the Kiro reviewer file at `path` sits, or `None` when the
 /// repository root is unknown, Kiro is not in use there or the pinned Kiro
 /// CLI has no reviewer. Shared by the KR-RV rules for `REVIEW_RULES.yaml`,
-/// which decide with [`review_context`] like KR-RV-001 (`REVIEW.md`).
+/// which decide like KR-RV-001 (`REVIEW.md`, [`review_context`]).
 ///
 /// Kiro reviewer reads its files from the repository root only: the action
 /// requires "the repository root (git rev-parse --show-toplevel)" and runs
 /// `git show <merge-base>:REVIEW_RULES.yaml` there
 /// (kiro-reviewer-action `src/collect/git.ts` at 38343df). A copy below the
-/// root is reported as unread unless the folder is another repository (it or
-/// a folder above it, below the root, has a `.git` entry) or holds test
-/// data, examples or other people's code, where it is rarely this
-/// repository's rule file.
+/// root is reported as unread unless its folder is not part of this
+/// repository's own sources ([`is_repository_source`]), where it is rarely
+/// this repository's rule file.
 pub(crate) fn kiro_reviewer_placement(
     path: &Path,
     config: &LintConfig,
 ) -> Option<KiroReviewerPlacement> {
+    let located = absolute(path);
     let project_root = config.root_dir().map(PathBuf::as_path);
-    let context = review_context(path, config, project_root).filter(|context| context.kiro)?;
-    if context.is_root_file(path) {
-        return Some(KiroReviewerPlacement::Root);
+    let root = repository_root(&located, config.fs().as_ref(), project_root)?;
+    let folder = located.parent()?.strip_prefix(&root).ok()?.to_path_buf();
+    let at_root = folder.as_os_str().is_empty();
+    // What the folder settles comes first: it takes a few lookups, while
+    // Kiro use can take a search of the repository.
+    if !at_root && !is_repository_source(&root, &folder, config) {
+        return None;
     }
-    let path = absolute(path);
-    let folder = path.parent()?.strip_prefix(&context.root).ok()?;
+    if !context_in(root, &located, config).kiro(config) {
+        return None;
+    }
+    Some(if at_root {
+        KiroReviewerPlacement::Root
+    } else {
+        KiroReviewerPlacement::BelowRoot(folder)
+    })
+}
+
+/// Whether `folder`, given relative to the repository root, belongs to this
+/// repository's own sources. It does not when a directory on the way
+///
+/// - has the name of test data, examples, scaffolding, build output or other
+///   people's code ([`is_side_directory`]),
+/// - is another repository, with a `.git` entry and a root of its own,
+/// - is kept out of the project walk by the `exclude` or `[files] exclude`
+///   patterns of the configuration, or
+/// - is ignored by a `.gitignore` above it, as the project walk skips it.
+fn is_repository_source(root: &Path, folder: &Path, config: &LintConfig) -> bool {
     let fs = config.fs().as_ref();
-    let mut dir = context.root.clone();
+    let excluded = ExcludedDirectories::new(root, config);
+    let mut ignores = IgnoreFiles::default().with(root, fs);
+    let mut dir = root.to_path_buf();
     for part in folder.components() {
         dir.push(part);
-        let skipped = part.as_os_str().to_str().is_some_and(|name| {
-            SKIPPED_DIRECTORIES
-                .iter()
-                .any(|skip| skip.eq_ignore_ascii_case(name))
-        });
-        if skipped || fs.exists(&dir.join(".git")) {
-            return None;
+        let side = part.as_os_str().to_str().is_some_and(is_side_directory);
+        if side || fs.exists(&dir.join(".git")) || excluded.contains(&dir) || ignores.ignore(&dir) {
+            return false;
         }
+        ignores = ignores.with(&dir, fs);
     }
-    Some(KiroReviewerPlacement::BelowRoot(folder.to_path_buf()))
+    true
+}
+
+/// The directories the configuration keeps out of a project walk: the
+/// `exclude` and `[files] exclude` patterns, matched as the walker matches
+/// them (`node_modules/**`, `.git/**` and `target/**` by default).
+struct ExcludedDirectories<'a> {
+    root: &'a Path,
+    patterns: Vec<crate::pipeline::ExcludePattern>,
+}
+
+impl<'a> ExcludedDirectories<'a> {
+    fn new(root: &'a Path, config: &LintConfig) -> Self {
+        let patterns = config
+            .exclude()
+            .iter()
+            .chain(&config.files_config().exclude)
+            .filter_map(|pattern| crate::pipeline::compile_single_exclude_pattern(pattern).ok())
+            .collect();
+        Self { root, patterns }
+    }
+
+    fn contains(&self, dir: &Path) -> bool {
+        crate::pipeline::should_prune_dir(
+            &crate::pipeline::normalize_rel_path(dir, self.root),
+            &self.patterns,
+        )
+    }
+}
+
+/// The `.gitignore` files from the repository root down to one directory.
+/// The project walk skips what they ignore, so a build output directory is
+/// not searched for a Kiro project. Without the `filesystem` feature there
+/// is no walk and nothing is read.
+#[derive(Clone, Default)]
+struct IgnoreFiles {
+    #[cfg(feature = "filesystem")]
+    files: Vec<std::sync::Arc<ignore::gitignore::Gitignore>>,
+}
+
+#[cfg(feature = "filesystem")]
+impl IgnoreFiles {
+    /// These files and the `.gitignore` of `dir`, if it has one.
+    fn with(&self, dir: &Path, fs: &dyn FileSystem) -> Self {
+        let Ok(text) = fs.read_to_string(&dir.join(".gitignore")) else {
+            return self.clone();
+        };
+        let mut builder = ignore::gitignore::GitignoreBuilder::new(dir);
+        for line in text.lines() {
+            // A line Git cannot read as a pattern ignores nothing.
+            let _ = builder.add_line(None, line);
+        }
+        let Ok(file) = builder.build() else {
+            return self.clone();
+        };
+        let mut files = self.files.clone();
+        files.push(std::sync::Arc::new(file));
+        Self { files }
+    }
+
+    /// Whether the directory `dir` is ignored: the nearest file with a
+    /// pattern for it decides, and `!pattern` takes it back in.
+    fn ignore(&self, dir: &Path) -> bool {
+        for file in self.files.iter().rev() {
+            let matched = file.matched(dir, true);
+            if matched.is_ignore() {
+                return true;
+            }
+            if matched.is_whitelist() {
+                return false;
+            }
+        }
+        false
+    }
+}
+
+#[cfg(not(feature = "filesystem"))]
+impl IgnoreFiles {
+    fn with(&self, _dir: &Path, _fs: &dyn FileSystem) -> Self {
+        self.clone()
+    }
+
+    fn ignore(&self, _dir: &Path) -> bool {
+        false
+    }
 }
 
 /// Whether `path` is a directory itself, not a symbolic link to one.
@@ -301,17 +511,22 @@ fn repository_root(
         .map(Path::to_path_buf)
 }
 
-fn review_tools(path: &Path, root: &Path, config: &LintConfig) -> (bool, bool) {
+fn review_tools(path: &Path, root: &Path, config: &LintConfig) -> (bool, KiroUse) {
     let tools = config.tools();
     if !tools.is_empty() {
         let selected = |name: &str| tools.iter().any(|tool| tool.eq_ignore_ascii_case(name));
-        return (selected("claude-code"), selected("kiro"));
+        let kiro = if selected("kiro") {
+            KiroUse::Shown
+        } else {
+            KiroUse::Absent
+        };
+        return (selected("claude-code"), kiro);
     }
     match config.target() {
-        TargetTool::ClaudeCode => return (true, false),
-        TargetTool::Kiro => return (false, true),
+        TargetTool::ClaudeCode => return (true, KiroUse::Absent),
+        TargetTool::Kiro => return (false, KiroUse::Shown),
         TargetTool::Generic => {}
-        _ => return (false, false),
+        _ => return (false, KiroUse::Absent),
     }
     let fs = config.fs().as_ref();
     let mut claude = false;
@@ -323,10 +538,36 @@ fn review_tools(path: &Path, root: &Path, config: &LintConfig) -> (bool, bool) {
             break;
         }
     }
-    (
-        claude,
-        kiro || runs_kiro_reviewer_action(root, fs) || has_kiro_project_below(root, fs),
-    )
+    let kiro = if kiro || runs_kiro_reviewer_action(root, fs) {
+        KiroUse::Shown
+    } else {
+        KiroUse::Unsearched
+    };
+    (claude, kiro)
+}
+
+/// Whether a repository root has a Kiro project below it, found out once per
+/// validation run: every `REVIEW.md` and `REVIEW_RULES.yaml` of a repository
+/// asks the same question, in type detection and again in its validator.
+/// Each root has its own cell, so parallel validators search it once.
+/// `LintConfig::for_validation_run` makes a fresh one, like the skill version
+/// cache; a configuration without a run searches on every call.
+#[derive(Default)]
+pub(crate) struct KiroProjectCache(
+    std::sync::Mutex<std::collections::HashMap<PathBuf, std::sync::Arc<std::sync::OnceLock<bool>>>>,
+);
+
+impl KiroProjectCache {
+    fn has_project_below(&self, root: &Path, search: impl FnOnce() -> bool) -> bool {
+        let cell = self
+            .0
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .entry(root.to_path_buf())
+            .or_default()
+            .clone();
+        *cell.get_or_init(search)
+    }
 }
 
 /// Whether a project below the repository root has a `.kiro` directory, as in
@@ -335,24 +576,58 @@ fn review_tools(path: &Path, root: &Path, config: &LintConfig) -> (bool, bool) {
 /// `REVIEW_RULES.yaml` file at the repository root"; a matching pull request
 /// "is reviewed in full, not just the files under `services/payments/`"), so
 /// such a project shows Kiro use for the root files.
+fn has_kiro_project_below(root: &Path, config: &LintConfig) -> bool {
+    match config.kiro_project_cache() {
+        Some(cache) => cache.has_project_below(root, || find_kiro_project_below(root, config)),
+        None => find_kiro_project_below(root, config),
+    }
+}
+
+/// The search behind [`has_kiro_project_below`]. It is bounded:
+/// [`KIRO_PROJECT_SEARCH_DEPTH`] levels and
+/// [`KIRO_PROJECT_SEARCH_DIRECTORIES`] directories. It does not enter
 ///
-/// The search is bounded: [`KIRO_PROJECT_SEARCH_DEPTH`] levels and
-/// [`KIRO_PROJECT_SEARCH_DIRECTORIES`] directories. Hidden directories,
-/// symbolic links and the directories that hold test data, examples and other
-/// people's code ([`SKIPPED_DIRECTORIES`]) are not entered, so a fixture's
-/// `.kiro` does not count.
-fn has_kiro_project_below(root: &Path, fs: &dyn FileSystem) -> bool {
-    let mut level = vec![root.to_path_buf()];
+/// - hidden directories and symbolic links,
+/// - directories of test data, examples, scaffolding, build output and other
+///   people's code ([`is_side_directory`]), so a fixture's or a template's
+///   `.kiro` does not count,
+/// - another repository (a submodule or a nested clone, which has a `.git`
+///   entry): its `.kiro` belongs to that repository, and
+///   [`kiro_reviewer_placement`] treats the folder the same way,
+/// - what the project walk leaves out: the `exclude` and `[files] exclude`
+///   patterns of the configuration and what a `.gitignore` on the way
+///   ignores.
+fn find_kiro_project_below(root: &Path, config: &LintConfig) -> bool {
+    let fs = config.fs().as_ref();
+    let excluded = ExcludedDirectories::new(root, config);
+    let named = |entry: &crate::fs::DirEntry, name: &str| {
+        entry.path.file_name().is_some_and(|found| found == name)
+    };
+    let mut level = vec![(
+        root.to_path_buf(),
+        std::sync::Arc::new(IgnoreFiles::default()),
+    )];
     let mut read = 0usize;
-    for _ in 0..KIRO_PROJECT_SEARCH_DEPTH {
+    for depth in 0..KIRO_PROJECT_SEARCH_DEPTH {
         let mut next = Vec::new();
-        for dir in &level {
+        for (dir, ignores) in &level {
             if read == KIRO_PROJECT_SEARCH_DIRECTORIES {
                 return false;
             }
             read += 1;
             let Ok(mut entries) = fs.read_dir(dir) else {
                 continue;
+            };
+            if depth > 0 && entries.iter().any(|entry| named(entry, ".git")) {
+                continue;
+            }
+            let ignores = if entries
+                .iter()
+                .any(|entry| entry.metadata.is_file && named(entry, ".gitignore"))
+            {
+                std::sync::Arc::new(ignores.with(dir, fs))
+            } else {
+                std::sync::Arc::clone(ignores)
             };
             entries.sort_by(|a, b| a.path.cmp(&b.path));
             for entry in entries {
@@ -365,13 +640,14 @@ fn has_kiro_project_below(root: &Path, fs: &dyn FileSystem) -> bool {
                 if name == ".kiro" {
                     return true;
                 }
-                let skipped = name.starts_with('.')
-                    || SKIPPED_DIRECTORIES
-                        .iter()
-                        .any(|skip| skip.eq_ignore_ascii_case(name));
-                if !skipped {
-                    next.push(entry.path);
+                if name.starts_with('.')
+                    || is_side_directory(name)
+                    || excluded.contains(&entry.path)
+                    || ignores.ignore(&entry.path)
+                {
+                    continue;
                 }
+                next.push((entry.path, std::sync::Arc::clone(&ignores)));
             }
         }
         level = next;
@@ -567,10 +843,11 @@ impl Validator for ReviewMdValidator {
         // the action reports "This pull request was NOT reviewed" and, by
         // default, fails the job. A warning like the same limit on
         // REVIEW_RULES.yaml (KR-RV-004): the reviewer is a preview.
-        if context.kiro
-            && is_root
+        // Kiro use is asked last: it can take a search of the repository.
+        if is_root
             && size > KIRO_REVIEW_MD_MAX_BYTES
             && config.is_rule_enabled("KR-RV-001")
+            && context.kiro(config)
         {
             diagnostics.push(
                 Diagnostic::warning(
@@ -903,5 +1180,392 @@ fn check_root(
             t!("rules.cc_rv_004.message", count = links).to_string(),
             t!("rules.cc_rv_004.suggestion").to_string(),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::diagnostics::LintResult;
+    use crate::fs::{DirEntry, FileMetadata, MockFileSystem};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// A file system that counts the directories it lists, to see how often
+    /// the search for a Kiro project runs.
+    #[derive(Debug, Default)]
+    struct Counting {
+        inner: MockFileSystem,
+        listed: AtomicUsize,
+    }
+
+    impl Counting {
+        fn listed(&self) -> usize {
+            self.listed.load(Ordering::Relaxed)
+        }
+    }
+
+    impl FileSystem for Counting {
+        fn exists(&self, path: &Path) -> bool {
+            self.inner.exists(path)
+        }
+        fn is_file(&self, path: &Path) -> bool {
+            self.inner.is_file(path)
+        }
+        fn is_dir(&self, path: &Path) -> bool {
+            self.inner.is_dir(path)
+        }
+        fn is_symlink(&self, path: &Path) -> bool {
+            self.inner.is_symlink(path)
+        }
+        fn metadata(&self, path: &Path) -> std::io::Result<FileMetadata> {
+            self.inner.metadata(path)
+        }
+        fn symlink_metadata(&self, path: &Path) -> std::io::Result<FileMetadata> {
+            self.inner.symlink_metadata(path)
+        }
+        fn read_to_string(&self, path: &Path) -> LintResult<String> {
+            self.inner.read_to_string(path)
+        }
+        fn write(&self, path: &Path, content: &str) -> LintResult<()> {
+            self.inner.write(path, content)
+        }
+        fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
+            self.inner.canonicalize(path)
+        }
+        fn read_dir(&self, path: &Path) -> std::io::Result<Vec<DirEntry>> {
+            self.listed.fetch_add(1, Ordering::Relaxed);
+            self.inner.read_dir(path)
+        }
+    }
+
+    const ROOT: &str = "/repo";
+
+    /// A repository at /repo with a `.git` folder, these directories and
+    /// these files. Each is added with the directories above it, as the mock
+    /// file system lists only what it was given.
+    fn repo(directories: &[&str], files: &[(&str, &str)]) -> (Arc<Counting>, LintConfig) {
+        let fs = Arc::new(Counting::default());
+        let add_dirs = |directory: &str| {
+            let mut path = ROOT.to_string();
+            fs.inner.add_dir(&path);
+            for part in directory.split('/').filter(|part| !part.is_empty()) {
+                path = format!("{path}/{part}");
+                fs.inner.add_dir(&path);
+            }
+        };
+        add_dirs(".git");
+        for directory in directories {
+            add_dirs(directory);
+        }
+        for (file, content) in files {
+            add_dirs(file.rsplit_once('/').map_or("", |(directory, _)| directory));
+            fs.inner.add_file(format!("{ROOT}/{file}"), *content);
+        }
+        let mut config = LintConfig::default();
+        config.set_fs(fs.clone());
+        config.set_root_dir(ROOT.into());
+        (fs, config)
+    }
+
+    fn root() -> Option<&'static Path> {
+        Some(Path::new(ROOT))
+    }
+
+    fn found(directories: &[&str], files: &[(&str, &str)]) -> bool {
+        let (_, config) = repo(directories, files);
+        has_kiro_project_below(Path::new(ROOT), &config)
+    }
+
+    fn placement(path: &str, config: &LintConfig) -> Option<KiroReviewerPlacement> {
+        kiro_reviewer_placement(Path::new(path), config)
+    }
+
+    fn below(folder: &str) -> Option<KiroReviewerPlacement> {
+        Some(KiroReviewerPlacement::BelowRoot(PathBuf::from(folder)))
+    }
+
+    #[test]
+    fn side_directories_by_name_and_by_part() {
+        for name in [
+            "tests",
+            "Fixtures",
+            "templates",
+            "test-fixtures",
+            "integration-tests",
+            "e2e",
+            "e2e_suite",
+            "project-templates",
+            "starter.template",
+            "dist",
+            "build",
+            "target",
+            "node_modules",
+            "third_party",
+            "__mocks__",
+        ] {
+            assert!(is_side_directory(name), "{name}");
+        }
+        // A listed word inside a longer word does not count.
+        for name in [
+            "packages", "api", "services", "contest", "outreach", "builder", "latest", "attest",
+            "web", "src", "docs",
+        ] {
+            assert!(!is_side_directory(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn kiro_project_search_finds_a_project_of_this_repository() {
+        assert!(found(&["packages/api/.kiro", "packages/web/src"], &[]));
+        assert!(found(&["apps/web/.kiro"], &[]));
+        assert!(found(&["services/payments/api/.kiro"], &[]));
+        // The fifth level is not searched.
+        assert!(!found(&["org/services/payments/api/.kiro"], &[]));
+        // Names that only contain a listed word are entered.
+        assert!(found(&["contest/.kiro"], &[]));
+        assert!(found(&["builder/app/.kiro"], &[]));
+        assert!(!found(&["packages/api/src", "docs"], &[]));
+    }
+
+    #[test]
+    fn kiro_project_search_stays_out_of_another_repository() {
+        // A nested clone: its .kiro belongs to that repository.
+        assert!(!found(&["libs/tool/.git", "libs/tool/.kiro"], &[]));
+        assert!(!found(&["libs/tool/.git", "libs/tool/app/.kiro"], &[]));
+        // A submodule has a .git file.
+        assert!(!found(
+            &["libs/tool/.kiro"],
+            &[("libs/tool/.git", "gitdir: ../../.git/modules/tool\n")],
+        ));
+        // A project beside it still counts.
+        assert!(found(
+            &["libs/tool/.git", "libs/tool/.kiro", "packages/api/.kiro"],
+            &[],
+        ));
+    }
+
+    #[test]
+    fn kiro_project_search_stays_out_of_side_directories() {
+        for directory in [
+            "templates/service/.kiro",
+            "test-fixtures/app/.kiro",
+            "e2e/app/.kiro",
+            "dist/app/.kiro",
+            "build/app/.kiro",
+            "target/debug/app/.kiro",
+            "integration-tests/app/.kiro",
+            "project_templates/app/.kiro",
+            "Examples/app/.kiro",
+            "packages/starter-template/.kiro",
+            "tests/fixtures/app/.kiro",
+            "vendor/tool/.kiro",
+            ".cache/app/.kiro",
+        ] {
+            assert!(!found(&[directory], &[]), "{directory}");
+        }
+    }
+
+    #[test]
+    fn kiro_project_search_stays_out_of_what_the_configuration_excludes() {
+        let (_, mut config) = repo(&["legacy/app/.kiro"], &[]);
+        assert!(has_kiro_project_below(Path::new(ROOT), &config));
+        config.set_exclude(vec!["legacy/**".to_string()]);
+        assert!(!has_kiro_project_below(Path::new(ROOT), &config));
+
+        let (_, mut config) = repo(&["archive/app/.kiro"], &[]);
+        config.files_mut().exclude = vec!["archive/**".to_string()];
+        assert!(!has_kiro_project_below(Path::new(ROOT), &config));
+
+        // A pattern for another directory changes nothing.
+        let (_, mut config) = repo(&["packages/api/.kiro"], &[]);
+        config.set_exclude(vec!["legacy/**".to_string()]);
+        assert!(has_kiro_project_below(Path::new(ROOT), &config));
+    }
+
+    #[cfg(feature = "filesystem")]
+    #[test]
+    fn kiro_project_search_stays_out_of_what_git_ignores() {
+        // Build output that no name gives away.
+        assert!(found(&["public/app/.kiro"], &[]));
+        assert!(!found(
+            &["public/app/.kiro"],
+            &[(".gitignore", "# output\npublic/\n")],
+        ));
+        // A .gitignore below the root counts for its own directory.
+        assert!(!found(
+            &["packages/api/gen/client/.kiro"],
+            &[("packages/api/.gitignore", "gen/\n")],
+        ));
+        // The nearer file takes a directory back in.
+        assert!(found(
+            &["packages/gen/app/.kiro"],
+            &[(".gitignore", "gen/\n"), ("packages/.gitignore", "!gen/\n")],
+        ));
+        // Patterns for other things change nothing.
+        assert!(found(
+            &["packages/api/.kiro"],
+            &[(".gitignore", "*.log\nnode_modules/\n/coverage-report/\n")],
+        ));
+    }
+
+    #[test]
+    fn kiro_project_search_runs_once_per_validation_run() {
+        let (fs, config) = repo(&["packages/api/.kiro", "packages/web/src", "docs"], &[]);
+        let review = Path::new("/repo/REVIEW.md");
+        // Without a run every question searches again.
+        assert!(is_review_instructions(review, &config, root()));
+        let one_search = fs.listed();
+        assert!(one_search > 0);
+        assert!(is_review_instructions(review, &config, root()));
+        assert_eq!(fs.listed(), 2 * one_search);
+
+        // In a run the first question searches, in type detection or in a
+        // validator, and the others reuse the answer.
+        let run = config.for_validation_run();
+        let before = fs.listed();
+        assert!(is_review_instructions(review, &run, root()));
+        assert_eq!(fs.listed(), before + one_search);
+        for _ in 0..3 {
+            assert!(is_review_instructions(review, &run, root()));
+            assert!(review_context(review, &run, root()).unwrap().kiro(&run));
+            assert_eq!(
+                placement("/repo/REVIEW_RULES.yaml", &run),
+                Some(KiroReviewerPlacement::Root)
+            );
+            assert_eq!(
+                placement("/repo/packages/web/REVIEW_RULES.yaml", &run),
+                below("packages/web")
+            );
+        }
+        assert_eq!(fs.listed(), before + one_search);
+
+        // The next run asks again: the repository may have changed.
+        let next = config.for_validation_run();
+        assert!(is_review_instructions(review, &next, root()));
+        assert_eq!(fs.listed(), before + 2 * one_search);
+
+        // A search that finds nothing is remembered as well.
+        let (fs, config) = repo(&["packages/api/src", "docs"], &[]);
+        let run = config.for_validation_run();
+        assert!(!is_review_instructions(review, &run, root()));
+        let one_search = fs.listed();
+        assert!(one_search > 0);
+        assert!(!is_review_instructions(review, &run, root()));
+        assert_eq!(placement("/repo/REVIEW_RULES.yaml", &run), None);
+        assert_eq!(placement("/repo/docs/REVIEW_RULES.yaml", &run), None);
+        assert_eq!(fs.listed(), one_search);
+    }
+
+    #[test]
+    fn kiro_project_search_runs_only_when_its_answer_is_used() {
+        // Claude Code shows: a REVIEW.md is review instructions wherever it
+        // sits, and nothing asks about Kiro until a check needs it.
+        let (fs, config) = repo(&[".claude", "packages/api/.kiro", "services/billing"], &[]);
+        for path in ["/repo/REVIEW.md", "/repo/services/billing/REVIEW.md"] {
+            assert!(is_review_instructions(Path::new(path), &config, root()));
+            assert!(review_context(Path::new(path), &config, root()).is_some());
+        }
+        assert_eq!(fs.listed(), 0);
+        let context = review_context(Path::new("/repo/REVIEW.md"), &config, root()).unwrap();
+        assert!(context.kiro(&config));
+        assert!(fs.listed() > 0);
+
+        // Without Claude Code only the root REVIEW.md asks: Kiro reviewer
+        // reads no other.
+        let (fs, config) = repo(&["packages/api/.kiro", "services/billing"], &[]);
+        let below_root = Path::new("/repo/services/billing/REVIEW.md");
+        assert!(review_context(below_root, &config, root()).is_none());
+        assert!(!is_review_instructions(below_root, &config, root()));
+        assert_eq!(fs.listed(), 0);
+        assert!(is_review_instructions(
+            Path::new("/repo/REVIEW.md"),
+            &config,
+            root()
+        ));
+        assert!(fs.listed() > 0);
+
+        // Settled without a search: another selected tool, a Kiro CLI
+        // without the reviewer, a .kiro at the root, and a REVIEW_RULES.yaml
+        // in a folder that is not this repository's own source.
+        let (fs, mut config) = repo(&["packages/api/.kiro"], &[]);
+        config.set_tools(vec!["claude-code".to_string()]);
+        assert_eq!(placement("/repo/REVIEW_RULES.yaml", &config), None);
+        assert_eq!(placement("/repo/docs/REVIEW_RULES.yaml", &config), None);
+        assert_eq!(fs.listed(), 0);
+
+        let (fs, mut config) = repo(&["packages/api/.kiro"], &[]);
+        config.tool_versions_mut().kiro = Some("3.8.0".to_string());
+        assert_eq!(placement("/repo/REVIEW_RULES.yaml", &config), None);
+        assert!(!is_review_instructions(
+            Path::new("/repo/REVIEW.md"),
+            &config,
+            root()
+        ));
+        assert_eq!(fs.listed(), 0);
+
+        let (fs, config) = repo(&[".kiro", "packages/api/.kiro"], &[]);
+        assert_eq!(
+            placement("/repo/REVIEW_RULES.yaml", &config),
+            Some(KiroReviewerPlacement::Root)
+        );
+        assert_eq!(
+            placement("/repo/docs/REVIEW_RULES.yaml", &config),
+            below("docs")
+        );
+        assert_eq!(fs.listed(), 0);
+
+        let (fs, config) = repo(&["packages/api/.kiro", "tests/fixtures/review"], &[]);
+        assert_eq!(
+            placement("/repo/tests/fixtures/review/REVIEW_RULES.yaml", &config),
+            None
+        );
+        assert_eq!(fs.listed(), 0);
+    }
+
+    #[test]
+    fn a_copy_below_the_root_is_placed_only_in_the_sources_of_this_repository() {
+        let (_, mut config) = repo(
+            &[
+                "packages/api/.kiro",
+                "libs/tool/.git",
+                "public/site",
+                "legacy/app",
+            ],
+            &[(".gitignore", "public/\n")],
+        );
+        config.set_exclude(vec!["legacy/**".to_string()]);
+        for folder in ["packages/api", "packages/web", "docs", ".github"] {
+            assert_eq!(
+                placement(&format!("/repo/{folder}/REVIEW_RULES.yaml"), &config),
+                below(folder),
+                "{folder}"
+            );
+        }
+        let mut left_alone = vec![
+            // Scaffolding, test data and build output, by name.
+            "templates/service",
+            "packages/api/test-fixtures",
+            "e2e/app",
+            "dist",
+            "packages/api/build/out",
+            "examples/basic",
+            // Another repository.
+            "libs/tool",
+            "libs/tool/sub",
+            // Kept out of the project walk by the configuration.
+            "legacy/app",
+        ];
+        if cfg!(feature = "filesystem") {
+            // Ignored by Git.
+            left_alone.push("public/site");
+        }
+        for folder in left_alone {
+            assert_eq!(
+                placement(&format!("/repo/{folder}/REVIEW_RULES.yaml"), &config),
+                None,
+                "{folder}"
+            );
+        }
     }
 }

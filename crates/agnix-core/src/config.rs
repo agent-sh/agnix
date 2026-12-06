@@ -291,6 +291,9 @@ struct RuntimeContext {
     import_cache: Option<crate::parsers::ImportCache>,
     /// A fresh package selection cache for one filesystem validation run.
     skill_version_cache: Option<Arc<crate::file_types::native::SkillVersionCache>>,
+    /// Whether a repository root has a Kiro project below it, found out once
+    /// per validation run (the REVIEW.md and REVIEW_RULES.yaml checks).
+    kiro_project_cache: Option<Arc<crate::rules::review_md::KiroProjectCache>>,
 
     /// File system abstraction for testability.
     ///
@@ -347,6 +350,7 @@ impl Default for RuntimeContext {
             config_path: None,
             import_cache: None,
             skill_version_cache: None,
+            kiro_project_cache: None,
             fs: Arc::new(RealFileSystem),
             compiled_overrides: Arc::new(Vec::new()),
         }
@@ -1106,13 +1110,19 @@ impl LintConfig {
     }
 
     /// Clone the configuration for one batch of file validations. The clone
-    /// shares skill-discovery results among those files. Start a fresh batch
+    /// shares skill-discovery results among those files, and whether a
+    /// repository has a Kiro project below its root. Start a fresh batch
     /// after changing the filesystem. Ordinary validation calls do so automatically.
     #[must_use]
     pub fn for_validation_run(&self) -> Self {
         let mut config = self.clone();
         config.runtime.skill_version_cache = Some(Arc::default());
+        config.runtime.kiro_project_cache = Some(Arc::default());
         config
+    }
+
+    pub(crate) fn kiro_project_cache(&self) -> Option<&crate::rules::review_md::KiroProjectCache> {
+        self.runtime.kiro_project_cache.as_deref()
     }
 
     pub(crate) fn skill_version_cache(
@@ -1142,6 +1152,7 @@ impl LintConfig {
     pub fn set_fs(&mut self, fs: Arc<dyn FileSystem>) {
         self.runtime.fs = fs;
         self.runtime.skill_version_cache = None;
+        self.runtime.kiro_project_cache = None;
     }
 
     // =========================================================================

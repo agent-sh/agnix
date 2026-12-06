@@ -2188,6 +2188,14 @@ fn pi_mcp_relative_command_with_a_space_follows_the_server_directory() {
         command("my tools/server"),
         &["/project/my tools"],
     ));
+    // The file system outranks the wording: with a folder of that name even
+    // a launcher's name starts a path.
+    assert!(!pi_server_reported(
+        project,
+        Some("/project"),
+        command("node dist/index.js"),
+        &["/project/node dist"],
+    ));
     // No such folder: a program with a path argument.
     for text in [
         "my tools/server",
@@ -2256,11 +2264,42 @@ fn pi_mcp_relative_command_with_a_space_is_left_alone_where_it_cannot_be_looked_
         ("/home/me/.pi/agent/mcp.json", Some("/home/me"), None),
     ];
     for (path, root, cwd) in unknown {
-        // A relative path whose first folder has a space, or a program with a
-        // relative path argument: the wording does not tell them apart.
-        for text in ["my tools/server", "node dist/index.js"] {
+        // A relative path whose first folder has a space: nothing can be
+        // looked up, and the first word is no launcher, so it is left alone.
+        for text in [
+            "my tools/server",
+            "acme tools/bin/server",
+            "server tools/run",
+            "nodes dist/index.js",
+        ] {
             assert!(
                 !pi_server_reported(path, root, server(text, cwd), &["/project/my tools"]),
+                "{path} {text}"
+            );
+        }
+        // A launcher as the first word makes it a command line: Pi's docs
+        // name "wrappers such as `npx` or `uvx`", and no folder is called
+        // "node dist".
+        for text in [
+            "node dist/index.js",
+            "npx @scope/pkg",
+            "bun run src/index.ts",
+            "bunx @scope/pkg",
+            "deno run src/main.ts",
+            "python scripts/run.py",
+            "python3 scripts/run.py",
+            "uv run server/main.py",
+            "uvx tools/mcp",
+            "docker run ghcr.io/acme/mcp",
+            "pnpm dlx @scope/pkg",
+            "yarn dlx @scope/pkg",
+            "npm exec @scope/pkg",
+            "node.exe dist\\index.js",
+            "NPX.CMD @scope/pkg",
+            "node src/../dist/index.js",
+        ] {
+            assert!(
+                pi_server_reported(path, root, server(text, cwd), &["/project/my tools"]),
                 "{path} {text}"
             );
         }
