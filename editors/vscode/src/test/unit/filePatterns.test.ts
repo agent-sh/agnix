@@ -500,6 +500,13 @@ describe('package.json contributions', () => {
  * The JetBrains plugin and the Neovim plugin carry their own copy of
  * AGNIX_FILE_PATTERNS, in Kotlin and in Lua. These tests read both copies
  * from the repository and fail when one drifts from this extension's list.
+ *
+ * Only the FILE_PATTERNS lists are compared. What the two plugins add around
+ * them is not: NATIVE_DIRECTORIES (tool directories whose Markdown, JSON and
+ * TOML files are all sent), FOLDED_NAME_PATTERNS (names matched without
+ * regard to case), the rule that folds the case of every pattern that names
+ * a directory, and, in JetBrains, MAPPED_NAMES and MAPPED_SUFFIXES (the file
+ * names plugin.xml maps to the server). Their own test suites cover those.
  */
 describe('Pattern lists of the other editors', () => {
   const EDITORS_ROOT = path.resolve(PACKAGE_ROOT, '..');
@@ -528,8 +535,12 @@ describe('Pattern lists of the other editors', () => {
     }
     const patterns: string[] = [];
     for (const line of listLines(source, 'private val FILE_PATTERNS = listOf(', ')')) {
-      const match = line.trim().match(/^"(.*)",?$/);
-      if (!match) continue;
+      const text = line.trim();
+      if (text === '' || text.startsWith('//')) continue;
+      // Anything else must be one quoted pattern: a line this parser cannot
+      // read (a trailing comment, two patterns) would hide a difference.
+      const match = text.match(/^"([^"]*)",?$/);
+      assert.ok(match, `cannot read this line of FILE_PATTERNS in AgnixFileTypes.kt: ${text}`);
       patterns.push(
         match[1].replace(/\$(\w+)/g, (_whole, name: string) => {
           const value = constants.get(name);
@@ -556,7 +567,7 @@ describe('Pattern lists of the other editors', () => {
         text
           .split(' .. ')
           .map((piece) => {
-            const quoted = piece.match(/^'(.*)'$/);
+            const quoted = piece.match(/^'([^']*)'$/);
             if (quoted) return quoted[1];
             const value = constants.get(piece);
             assert.ok(value !== undefined, `Lua constant ${piece} not found`);

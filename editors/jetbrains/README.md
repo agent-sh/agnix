@@ -19,7 +19,7 @@ Features:
 
 ## Supported Files
 
-The plugin sends these files to `agnix-lsp`. A common name is sent only in the directory that makes it an agent file: `.claude/settings.json` is, `.vscode/settings.json` is not. Besides the table, the plugin sends every `.mdc` file and every Markdown, JSON and TOML file below `.pi/`, `.grok/`, `.agents/`, `.agent/`, `_agents/`, `_agent/`, `.gemini/config/`, `.gemini/antigravity-cli/` or a directory `etc/grok/`; the server skips those that are not agent files. No other Markdown, JSON, TOML or YAML file is sent.
+The plugin sends these files to `agnix-lsp`. A common name is sent only in the directory that makes it an agent file: `.claude/settings.json` is, `.vscode/settings.json` is not. Besides the table, the plugin sends every `.mdc` file and every Markdown, JSON and TOML file below `.pi/`, `.grok/`, `.agents/`, `.agent/`, `_agents/`, `_agent/`, `.gemini/config/`, `.gemini/antigravity-cli/`, `.grok-plugin/`, `.antigravity-plugin/` or a directory `etc/grok/`; the server skips those that are not agent files. No other Markdown, JSON, TOML or YAML file is sent.
 
 Directory names, and the file names and extensions inside them, match without regard to case, as on the server (`.KIRO/HOOKS/audit.JSON` is sent). A name that counts in any directory, such as `SKILL.md` or `REVIEW.md`, needs its exact case.
 

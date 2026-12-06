@@ -68,6 +68,8 @@ local NATIVE_DIRECTORIES = {
   '/.gemini/config/',
   '/.gemini/antigravity-cli/',
   '/etc/grok/',
+  '/.grok-plugin/',
+  '/.antigravity-plugin/',
 }
 
 --- Directories below which OpenCode loads agents, commands, tools and plugins.
@@ -89,9 +91,10 @@ local JS_MODULE_EXTENSIONS = '{ts,js,mts,mjs,cts,cjs}'
 --- case, because the server compares most directory names, and the file names
 --- and extensions it looks up in them, that way (.KIRO/HOOKS/audit.JSON,
 --- .GITHUB/copilot-instructions.md). A bare file name that is an agent file
---- anywhere (SKILL.md, REVIEW.md) keeps its exact case, as on the server.
---- Where the server is stricter than this, the file is sent and the server
---- skips it.
+--- anywhere (SKILL.md, REVIEW.md) keeps its exact case, as on the server; the
+--- few bare names the server does compare without case are in
+--- FOLDED_NAME_PATTERNS. Where the server is stricter than this, the file is
+--- sent and the server skips it.
 ---
 --- Syntax: `**` as a whole path segment matches any number of segments, `*`
 --- stays within one segment, and `{a,b}` groups are not nested.
@@ -251,6 +254,19 @@ local FILE_PATTERNS = {
   '**/{.grok,etc/grok}/workflows/*.js',
 }
 
+--- Names the server compares without regard to case that FILE_PATTERNS
+--- reaches only through a bare, exact-case name: the Copilot agent suffixes in
+--- any directory (Reviewer.AGENT.md), and the manifest names Kiro looks up in
+--- a power directory under .kiro/powers (power.md, Plugin.json). Matched
+--- without regard to case. This list is not part of the VS Code extension's
+--- list.
+local FOLDED_NAME_PATTERNS = {
+  '**/*.agent.md',
+  '**/*.chatmode.md',
+  '**/.kiro/powers/*/{POWER.md,plugin.json,mcp.json}',
+  '**/.kiro/powers/installed/*/{POWER.md,plugin.json,mcp.json}',
+}
+
 --- Expand the `{a,b}` groups of a glob into globs without groups.
 --- @param glob string
 --- @return string[]
@@ -305,8 +321,7 @@ local function file_patterns()
     return compiled_patterns
   end
   compiled_patterns = {}
-  for _, glob in ipairs(FILE_PATTERNS) do
-    local fold = not is_bare_name(glob)
+  local function add(glob, fold)
     for _, plain in ipairs(expand_groups(fold and glob:lower() or glob)) do
       local segments = {}
       for segment in plain:gmatch('[^/]+') do
@@ -314,6 +329,12 @@ local function file_patterns()
       end
       compiled_patterns[#compiled_patterns + 1] = { segments = segments, fold = fold }
     end
+  end
+  for _, glob in ipairs(FILE_PATTERNS) do
+    add(glob, not is_bare_name(glob))
+  end
+  for _, glob in ipairs(FOLDED_NAME_PATTERNS) do
+    add(glob, true)
   end
   return compiled_patterns
 end

@@ -36,7 +36,9 @@ object AgnixFileTypes {
         "/_agent/",
         "/.gemini/config/",
         "/.gemini/antigravity-cli/",
-        "/etc/grok/"
+        "/etc/grok/",
+        "/.grok-plugin/",
+        "/.antigravity-plugin/"
     )
 
     private val NATIVE_SUFFIXES = listOf(".md", ".json", ".toml")
@@ -101,8 +103,9 @@ object AgnixFileTypes {
      * file names and extensions it looks up in them, that way
      * (`.KIRO/HOOKS/audit.JSON`, `.GITHUB/copilot-instructions.md`). A bare
      * file name that is an agent file anywhere (`SKILL.md`, `REVIEW.md`)
-     * keeps its exact case, as on the server. Where the server is stricter
-     * than this, the file is sent and the server skips it.
+     * keeps its exact case, as on the server; the few bare names the server
+     * does compare without case are in [FOLDED_NAME_PATTERNS]. Where the
+     * server is stricter than this, the file is sent and the server skips it.
      *
      * Syntax: a path segment of two stars matches any number of segments, one
      * star stays within a segment, and `{a,b}` groups are not nested.
@@ -267,12 +270,27 @@ object AgnixFileTypes {
         "**/*.mdc"
     )
 
+    /**
+     * Names the server compares without regard to case that [FILE_PATTERNS]
+     * reaches only through a bare, exact-case name: the Copilot agent suffixes
+     * in any directory (`Reviewer.AGENT.md`), and the manifest names Kiro
+     * looks up in a power directory under `.kiro/powers` (`power.md`,
+     * `Plugin.json`). Matched without regard to case. This list is not part
+     * of the VS Code extension's list.
+     */
+    private val FOLDED_NAME_PATTERNS = listOf(
+        "**/*.agent.md",
+        "**/*.chatmode.md",
+        "**/.kiro/powers/*/{POWER.md,plugin.json,mcp.json}",
+        "**/.kiro/powers/installed/*/{POWER.md,plugin.json,mcp.json}"
+    )
+
     private val FILE_PATTERN_REGEXES: List<Regex> by lazy {
         FILE_PATTERNS.map { pattern ->
             // "**/NAME" is a file name that counts anywhere: exact case.
             val bareName = splitOutsideGroups(pattern, '/').size <= 2
             if (bareName) Regex(globSource(pattern)) else Regex(globSource(pattern), RegexOption.IGNORE_CASE)
-        }
+        } + FOLDED_NAME_PATTERNS.map { Regex(globSource(it), RegexOption.IGNORE_CASE) }
     }
 
     /**

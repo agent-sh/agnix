@@ -293,7 +293,16 @@ internal object AgnixSamplePaths {
         ".KIRO/HOOKS/on-save.kiro.hook",
         ".KIRO/HOOKS/global-audit.json",
         ".KIRO/HOOKS/global-audit.JSON",
-        ".KIRO/SETTINGS/MCP.JSON"
+        ".KIRO/SETTINGS/MCP.JSON",
+        // Names the server compares without case in any directory or in a
+        // power or plugin directory (FOLDED_NAME_PATTERNS, NATIVE_DIRECTORIES).
+        "src/Reviewer.AGENT.md",
+        "prompts/Legacy.ChatMode.MD",
+        ".kiro/powers/stripe/power.md",
+        ".kiro/powers/installed/stripe/Plugin.JSON",
+        ".KIRO/powers/stripe/MCP.json",
+        ".grok-plugin/Plugin.JSON",
+        "my-plugin/.Antigravity-Plugin/plugin.JSON"
     )
 
     /** Case variants of names the server matches exactly; they are not agent files. */
@@ -307,7 +316,9 @@ internal object AgnixSamplePaths {
         "Plugin.json",
         "MCP.json",
         "review_rules.yaml",
-        "OpenCode.json"
+        "OpenCode.json",
+        "power.md",
+        "powers/stripe/Plugin.JSON"
     )
 
     /** Paths agnix does not lint as agent files, or lints only after a sibling-file lookup. */

@@ -330,6 +330,15 @@ local CASE_VARIANT_PATHS = {
   '.KIRO/HOOKS/global-audit.json',
   '.KIRO/HOOKS/global-audit.JSON',
   '.KIRO/SETTINGS/MCP.JSON',
+  -- Names the server compares without case in any directory or in a power
+  -- or plugin directory (FOLDED_NAME_PATTERNS, NATIVE_DIRECTORIES).
+  'src/Reviewer.AGENT.md',
+  'prompts/Legacy.ChatMode.MD',
+  '.kiro/powers/stripe/power.md',
+  '.kiro/powers/installed/stripe/Plugin.JSON',
+  '.KIRO/powers/stripe/MCP.json',
+  '.grok-plugin/Plugin.JSON',
+  'my-plugin/.Antigravity-Plugin/plugin.JSON',
   '.Grok/Config.TOML',
   '/home/me/.PI/agent/Models.JSON',
   'C:\\Project\\.Claude\\Rules\\Style.MD',
@@ -347,6 +356,8 @@ local EXACT_CASE_ONLY_PATHS = {
   'MCP.json',
   'review_rules.yaml',
   'OpenCode.json',
+  'power.md',
+  'powers/stripe/Plugin.JSON',
 }
 
 local function test_is_agnix_file()

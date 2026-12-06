@@ -181,7 +181,7 @@ Then use:
 
 ## Supported File Types
 
-The plugin attaches `agnix-lsp` to these files when they are opened, whatever their filetype. A common name attaches only in the directory that makes it an agent file: `.claude/settings.json` does, `.vscode/settings.json` does not. Besides the table, every Markdown, JSON and TOML file below `.pi/`, `.grok/`, `.agents/`, `.agent/`, `_agents/`, `_agent/`, `.gemini/config/`, `.gemini/antigravity-cli/` or a directory `etc/grok/` attaches; the server skips those that are not agent files.
+The plugin attaches `agnix-lsp` to these files when they are opened, whatever their filetype. A common name attaches only in the directory that makes it an agent file: `.claude/settings.json` does, `.vscode/settings.json` does not. Besides the table, every Markdown, JSON and TOML file below `.pi/`, `.grok/`, `.agents/`, `.agent/`, `_agents/`, `_agent/`, `.gemini/config/`, `.gemini/antigravity-cli/`, `.grok-plugin/`, `.antigravity-plugin/` or a directory `etc/grok/` attaches; the server skips those that are not agent files.
 
 Directory names, and the file names and extensions inside them, match without regard to case, as on the server (`.KIRO/HOOKS/audit.JSON` attaches). A name that counts in any directory, such as `SKILL.md` or `REVIEW.md`, needs its exact case.
 
