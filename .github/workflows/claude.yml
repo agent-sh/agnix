@@ -39,14 +39,19 @@ jobs:
     # is 6 hours.
     timeout-minutes: 60
 
-    # The commands Claude runs (cargo included) do not get the GitHub or
-    # Anthropic credentials in their environment. The action passes this
-    # setting to Claude Code (action.yml, the run step's env), and its
-    # security notes call the scrub best effort: with bubblewrap on the runner
-    # the commands also run in their own PID namespace, which is why the
-    # isolation step below installs it. This is the second layer; the first is
-    # the grant step, which gives no command at all on a thread that someone
-    # outside the team opened.
+    # Second layer, and a partial one. With this setting Claude Code removes a
+    # fixed list of credentials from the environment of the commands it runs:
+    # the Anthropic keys and CLAUDE_CODE_OAUTH_TOKEN, the Actions runtime and
+    # OIDC tokens, and the action's OVERRIDE_GITHUB_TOKEN and
+    # DEFAULT_WORKFLOW_TOKEN copies. It does NOT remove GITHUB_TOKEN or
+    # GH_TOKEN, which the action sets for the session (src/entrypoints/run.ts),
+    # so a granted cargo command still sees the workflow token. That is read
+    # from the Claude Code 2.1.333 build that v1.0.291 of the action bundles;
+    # check it again when the pin moves. With bubblewrap on the runner the
+    # commands also run in their own PID namespace, so they cannot read the
+    # removed values back from the session's process; the isolation step
+    # below installs it. The first layer is the grant step: a session gets
+    # commands only when everything it reads was written by the team.
     env:
       CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
 
@@ -69,16 +74,18 @@ jobs:
           # git config. Scoped claim - this closes the git-config vector only.
           # The action also passes the token into the CLI step's environment
           # (DEFAULT_WORKFLOW_TOKEN / OVERRIDE_GITHUB_TOKEN in its action.yml),
-          # which cargo and therefore a build.rs would inherit without the
-          # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB setting on this job. The
-          # author_association gate above only says who starts the run: a trusted
-          # person has to type @claude. It does not make the thread trusted. The
-          # action gives Claude the issue or pull request body and every comment,
-          # whoever wrote them ("Issues and comments from outside contributors
-          # still reach Claude", the action's docs/security.md), and its
-          # restrict_untrusted_prs rule covers pull requests only. The grant step
-          # below covers the rest. Do not read this line as covering the whole
-          # threat model.
+          # which cargo and therefore a build.rs inherit: the action also sets
+          # GITHUB_TOKEN for the session, and the scrub on this job leaves that
+          # one in place. The author_association gate above only says who starts
+          # the run: a trusted person has to type @claude. It does not make the
+          # thread trusted. By default the action gives Claude the issue or pull
+          # request body and every comment, whoever wrote them ("Issues and
+          # comments from outside contributors still reach Claude", the action's
+          # docs/security.md), and its restrict_untrusted_prs rule covers pull
+          # requests only. What keeps the token acceptable is that a session
+          # with commands reads only text the team wrote: the grant step and
+          # include_comments_by_actor below. Do not read this line as covering
+          # the whole threat model.
           #
           # (2) Why it is safe: with `use_commit_signing: true` the action takes
           # the API-signing path, so `useApiCommitSigning` is true and
@@ -114,10 +121,12 @@ jobs:
           save-if: "false"
 
       # Same packages and sysctl the action installs for itself when
-      # allowed_non_write_users is set. Best effort: without them the
-      # credentials are still scrubbed from the environment of the commands
-      # Claude runs, but those commands share a PID namespace with the session.
+      # allowed_non_write_users is set. The step fails when bubblewrap is not
+      # there afterwards, and the grant step reads that: without it the
+      # commands share a PID namespace with the session and can read the
+      # scrubbed credentials back from it.
       - name: Install subprocess isolation dependencies
+        id: isolation
         continue-on-error: true
         run: |
           for i in 1 2 3; do
@@ -130,30 +139,50 @@ jobs:
           if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
+          if ! command -v bwrap >/dev/null; then
+            echo "::warning::bubblewrap is not installed, so Claude runs without commands."
+            exit 1
+          fi
 
-      # Who opened the thread decides what Claude may run. Every grant in the
-      # full list executes files from the checkout, which Claude can edit first
-      # (a build.rs or a test under cargo, the scripts under node, bash and
-      # python3), and WebFetch and WebSearch bring in more text nobody on the
-      # team wrote. On a thread opened by someone outside the team (an outside
-      # contributor, Dependabot, the release and spec watchers, whose issue
-      # bodies quote other projects' release notes) the body is text the team
-      # did not write, so Claude gets none of them there: it can still read,
-      # edit and commit, and a person reviews that before it lands. A comment
-      # from an outsider on a thread the team opened is not covered by this
-      # step; the scrub above is what stands between that text and the token.
+      # A session gets commands only when everything it reads was written by
+      # the team. Every grant in the full list executes files from the
+      # checkout, which Claude can edit first (a build.rs or a test under
+      # cargo, the scripts under node, bash and python3), with the workflow
+      # token in the environment.
+      #
+      # - The thread: on one opened by someone outside the team (an outside
+      #   contributor, Dependabot, the release and spec watchers, whose issue
+      #   bodies quote other projects' release notes) the body is text the team
+      #   did not write. Claude gets no command there, and Bash, WebFetch and
+      #   WebSearch are denied outright: the action runs in auto permission
+      #   mode, where leaving a tool off the allow list does not block it.
+      #   Claude can still read, edit and commit, and a person reviews that
+      #   before it lands.
+      # - The comments: include_comments_by_actor on the action step passes
+      #   only the listed authors' comments, so an outsider's comment on a
+      #   thread the team opened does not reach the session.
+      # - The web: WebFetch and WebSearch are not granted with the commands.
+      #   The action denies both unless they are on the allow list.
+      # - The isolation step: when it failed, no commands either.
       - name: Choose tool grants by who opened the thread
         id: grants
         env:
           THREAD_AUTHOR_ASSOCIATION: ${{ github.event.issue.author_association || github.event.pull_request.author_association }}
+          ISOLATION: ${{ steps.isolation.outcome }}
         run: |
+          no_commands='tool_args=--allowedTools "Read" --disallowedTools "Bash,WebFetch,WebSearch"'
           case "$THREAD_AUTHOR_ASSOCIATION" in
             OWNER|MEMBER|COLLABORATOR)
-              echo 'tools=WebFetch,WebSearch,Bash(cargo test:*),Bash(cargo clippy:*),Bash(cargo fmt:*),Bash(cargo check:*),Bash(cargo build:*),Bash(cargo run:*),Bash(node scripts/sync-rule-bookkeeping.js:*),Bash(bash scripts/check-locale-sync.sh:*),Bash(python3 scripts/check-rule-counts.py:*)' >> "$GITHUB_OUTPUT"
+              if [ "$ISOLATION" = "success" ]; then
+                echo 'tool_args=--allowedTools "Bash(cargo test:*),Bash(cargo clippy:*),Bash(cargo fmt:*),Bash(cargo check:*),Bash(cargo build:*),Bash(cargo run:*),Bash(node scripts/sync-rule-bookkeeping.js:*),Bash(bash scripts/check-locale-sync.sh:*),Bash(python3 scripts/check-rule-counts.py:*)"' >> "$GITHUB_OUTPUT"
+              else
+                echo "::notice::The isolation step ended with '${ISOLATION:-unknown}', so Claude runs without commands."
+                echo "$no_commands" >> "$GITHUB_OUTPUT"
+              fi
               ;;
             *)
-              echo "::notice::This thread was opened by an author with association '${THREAD_AUTHOR_ASSOCIATION:-unknown}', so Claude runs without the cargo, script and web grants."
-              echo 'tools=Read' >> "$GITHUB_OUTPUT"
+              echo "::notice::This thread was opened by an author with association '${THREAD_AUTHOR_ASSOCIATION:-unknown}', so Claude runs without commands and without web access."
+              echo "$no_commands" >> "$GITHUB_OUTPUT"
               ;;
           esac
 
@@ -163,6 +192,13 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           use_commit_signing: true
+          # Only these authors' comments, reviews and review comments are
+          # passed to Claude: the people who can start a run, and the review
+          # bots that comment on the team's pull requests. An exact list, so a
+          # new collaborator has to be added here before Claude sees their
+          # comments. The thread's body is not covered by this input; the grant
+          # step above decides on that.
+          include_comments_by_actor: "avifenesh,agent-cairn,revuto-review[bot],copilot-pull-request-reviewer[bot],Copilot,cursor[bot]"
           # `model` is not an action input - it reaches the CLI through
           # claude_args. As an input it produced `Unexpected input(s) 'model'`
           # and was ignored, so this ran on the default model instead. The
@@ -174,12 +210,12 @@ jobs:
           # `@claude fix X and add a test` request would commit code that was
           # never compiled - against the AGENTS.md rule that a feature or fix
           # is done when a test covers it. This workflow commits (`use_commit_signing` +
-          # `contents: write`), so it must verify its own work. The list itself
-          # is in the grant step above, which leaves it out on a thread that
-          # someone outside the team opened.
+          # `contents: write`), so it must verify its own work. The tool flags
+          # come from the grant step above, which gives the cargo and script
+          # list only to a session that reads nothing but the team's text.
           # Explicit file input also covers the action SDK's bundled CLI version.
           # Keep the user mention as the task prompt and load the canonical rules.
           claude_args: |
             --model claude-opus-5
             --append-system-prompt-file AGENTS.md
-            --allowedTools "${{ steps.grants.outputs.tools }}"
+            ${{ steps.grants.outputs.tool_args }}
