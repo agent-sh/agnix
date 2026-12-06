@@ -1287,7 +1287,7 @@ fn test_cc_sk_005_invalid_agent() {
 name: test-skill
 description: Use when testing
 context: fork
-agent: CustomAgent
+agent: -custom-agent
 ---
 Body"#;
 
@@ -1304,7 +1304,7 @@ Body"#;
         cc_sk_005[0].level,
         crate::diagnostics::DiagnosticLevel::Error
     );
-    assert!(cc_sk_005[0].message.contains("CustomAgent"));
+    assert!(cc_sk_005[0].message.contains("-custom-agent"));
 }
 
 #[test]
@@ -1336,7 +1336,10 @@ Body"#,
 
 #[test]
 fn test_cc_sk_005_valid_custom_agents() {
-    // Custom agents in kebab-case should be valid
+    // Any name a subagent can have is valid: the sub-agents page limits a
+    // `name` to 256 characters and skips only one that "starts with `-`,
+    // contains `:`, or is longer than 256 characters". A plugin's agents
+    // carry a scoped name.
     for agent in &[
         "my-custom-agent",
         "code-review",
@@ -1344,6 +1347,12 @@ fn test_cc_sk_005_valid_custom_agents() {
         "a",
         "agent123",
         "my-agent-v2",
+        "CustomAgent",
+        "my_custom_agent",
+        "custom-agent-",
+        "test.agent",
+        "my-plugin:code-reviewer",
+        "my-plugin:review:security",
     ] {
         let content = format!(
             r#"---
@@ -1378,16 +1387,13 @@ Body"#,
 fn test_cc_sk_005_rejects_invalid_agent_formats() {
     // Consolidated test for all invalid agent formats
     let invalid_agents = [
-        ("MyAgent", "uppercase"),
-        ("my_custom_agent", "underscore"),
         ("\"\"", "empty"),
         ("-custom-agent", "leading hyphen"),
-        ("custom-agent-", "trailing hyphen"),
-        ("custom--agent", "consecutive hyphens"),
-        ("my@agent", "special char @"),
-        ("agent!", "special char !"),
-        ("test.agent", "special char ."),
-        ("agent/name", "special char /"),
+        ("\"my-plugin:\"", "empty scoped part"),
+        (
+            "\"my-plugin:-reviewer\"",
+            "scoped part with a leading hyphen",
+        ),
     ];
 
     for (agent, reason) in invalid_agents {
@@ -1423,7 +1429,7 @@ Body"#,
 
 #[test]
 fn test_cc_sk_005_rejects_too_long_agent() {
-    let long_agent = "a".repeat(65);
+    let long_agent = "a".repeat(257);
     let content = format!(
         r#"---
 name: test-skill
@@ -1443,12 +1449,16 @@ Body"#,
         .filter(|d| d.rule == "CC-SK-005")
         .collect();
 
-    assert_eq!(cc_sk_005.len(), 1, "Agent over 64 chars should be rejected");
+    assert_eq!(
+        cc_sk_005.len(),
+        1,
+        "Agent over 256 chars should be rejected"
+    );
 }
 
 #[test]
 fn test_cc_sk_005_accepts_max_length_agent() {
-    let max_agent = "a".repeat(64);
+    let max_agent = "a".repeat(256);
     let content = format!(
         r#"---
 name: test-skill
@@ -1468,7 +1478,7 @@ Body"#,
         .filter(|d| d.rule == "CC-SK-005")
         .collect();
 
-    assert_eq!(cc_sk_005.len(), 0, "Agent at 64 chars should be accepted");
+    assert_eq!(cc_sk_005.len(), 0, "Agent at 256 chars should be accepted");
 }
 
 #[test]
@@ -4383,7 +4393,7 @@ fn test_cc_sk_013_whitespace_only_body_fork() {
 
 #[test]
 fn test_cc_sk_005_autofix_invalid_agent() {
-    let content = "---\nname: my-skill\ndescription: Use when testing\ncontext: fork\nagent: INVALID_AGENT\n---\nRun the tests.";
+    let content = "---\nname: my-skill\ndescription: Use when testing\ncontext: fork\nagent: -invalid-agent\n---\nRun the tests.";
     let validator = SkillValidator;
     let diagnostics = validator.validate(Path::new("test.md"), content, &LintConfig::default());
     let cc_sk_005: Vec<_> = diagnostics
@@ -4403,7 +4413,7 @@ fn test_cc_sk_005_autofix_invalid_agent() {
     );
     // Verify the fix targets the correct bytes
     let target = &content[fix.start_byte..fix.end_byte];
-    assert_eq!(target, "INVALID_AGENT");
+    assert_eq!(target, "-invalid-agent");
 }
 
 #[test]

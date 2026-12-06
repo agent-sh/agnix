@@ -500,8 +500,8 @@ rules:
     message: 'Agent field requires ''context: fork'''
     suggestion: 'Add ''context: fork'' to the frontmatter'
   cc_sk_005:
-    message: Invalid agent type '%{agent}'. Must be Explore, Plan, general-purpose, or a custom kebab-case name (1-64 chars)
-    suggestion: Use a built-in agent (Explore, Plan, general-purpose) or a custom kebab-case name
+    message: Invalid agent type '%{agent}'. Must be Explore, Plan, general-purpose, or the name of a custom subagent (at most 256 characters, not starting with '-')
+    suggestion: Use a built-in agent (Explore, Plan, general-purpose) or the name of a subagent in .claude/agents/
     fix: Replace invalid agent with 'general-purpose'
   cc_sk_006:
     message: 'Skill ''%{name}'' looks like a workflow with side effects, but Claude may invoke it on its own; set ''disable-model-invocation: true'' to run it only when you type /%{name}'
@@ -936,8 +936,8 @@ rules:
     message: "MEMORY.md has %{lines} lines and %{bytes} bytes; Claude Code loads only the first 200 lines or 25KB, so everything from line %{line} on is not loaded"
     suggestion: "Keep one line per entry in MEMORY.md, move detail into topic files, and merge or drop stale entries."
   cc_mem_017:
-    message: "%{count} lines use emphasis such as IMPORTANT, MUST or NEVER (first at lines %{lines}); Claude Code advises emphasizing only the one line Claude keeps skipping, because emphasis on many lines makes none stand out"
-    suggestion: "Write the instructions in plain, specific language and give the reason behind each; keep emphasis for a single instruction Claude keeps missing. Current Claude models over-trigger on aggressive wording such as 'CRITICAL: You MUST'."
+    message: "%{count} lines use emphasis such as IMPORTANT, MUST or NEVER (first at lines %{lines}); Claude Code's best practices say current models follow a plainly worded line, and piling on emphasis mostly makes Claude over-apply the rule"
+    suggestion: "Write the instructions in plain, specific language. Turn a rule that can't bend into a hook or a deny rule, and shorten the file if a line is getting lost in it."
   cc_mem_018:
     prose_message: "%{file} asks Claude in prose to read AGENTS.md ('%{text}'); Claude sees AGENTS.md only if it decides to open the file"
     prose_suggestion: "Replace the sentence with an @AGENTS.md import, or delete CLAUDE.md so Claude Code reads AGENTS.md directly."
@@ -2190,7 +2190,7 @@ rules:
     suggestion: "List the specific tool names to auto-approve (Kiro CLI V3 ignores autoApprove and approves MCP tools through permission rules)"
   pe_002:
     message: Chain-of-thought phrase '%{phrase}' used with simple task '%{task}'
-    suggestion: "Drop the step-by-step instruction for this simple operation; for real reasoning tasks a general instruction such as 'think thoroughly' usually works better than a prescribed plan"
+    suggestion: "Drop the step-by-step instruction for this simple operation; in Claude Code the effort level, not prompt wording, is the main control for how hard Claude thinks"
   pe_004:
     message: Ambiguous term '%{term}' creates unclear instruction
     suggestion: "Replace the hedge with a condition Claude can check (e.g., 'when the change touches src/api/'), or state the rule without it"

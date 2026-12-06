@@ -317,9 +317,10 @@ impl Validator for PluginValidator {
                 let fs = config.fs();
                 // "Put every other plugin file at the plugin root, not
                 // inside `.claude-plugin/`. That includes `skills/`,
-                // `commands/`, and `hooks/`." The eight directories are the
-                // default locations in the manifest reference's "Standard
-                // layout" table.
+                // `commands/`, and `hooks/`." The eight directories are eight of
+                // the default locations in the manifest reference's "Standard
+                // layout" table, which also lists `bin/`, the manifest and
+                // the `.mcp.json` and `.lsp.json` files.
                 let disallowed = [
                     "commands",
                     "agents",
@@ -1761,13 +1762,14 @@ fn check_default_component_shadowing(
 
     let fs = config.fs();
     // Only replace-semantics fields can shadow their default folder. Per the
-    // "Path behavior rules" section of the plugins reference:
+    // "How each key combines with its default location" section of the
+    // plugins reference:
     //
-    // - Replaces the default: `commands`, `agents`, `workflows`, `outputStyles`,
+    // - Replaces the default: `commands`, `agents`, `outputStyles`, `workflows`,
     //   `experimental.themes`, `experimental.monitors`.
-    // - Adds to the default: `skills` - "The default `skills/` directory is
-    //   always scanned, and directories listed in `skills` are loaded alongside
-    //   it", so it can never shadow and must not be listed here.
+    // - Adds to the default: `skills` - "The `skills/` directory is still
+    //   scanned, and the listed directories load alongside it", so it can
+    //   never shadow and must not be listed here.
     // - Own merge rules: `hooks`, `mcpServers`, `lspServers` - combining is
     //   defined per-section, not as replacement, so they are excluded too.
     //

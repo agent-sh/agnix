@@ -131,7 +131,7 @@ Rules are active by default. Deprecated rules should include `status`, `deprecat
 
 <a id="as-003"></a>
 ### AS-003 [HIGH] Missing Required Field: description
-**Requirement**: `description` field REQUIRED in Agent Skills frontmatter ("Max 1024 characters. Non-empty. Describes what the skill does and when to use it."); Claude Code skills may omit it and use the first body paragraph
+**Requirement**: `description` field REQUIRED in Agent Skills frontmatter ("Max 1024 characters. Non-empty. Describes what the skill does and when to use it."); Claude Code skills may omit it ("If omitted, uses the first non-empty line of the markdown content.")
 **Detection**: For non-Claude skills, parse YAML and check for `description` key
 **Fix**: [AUTO-FIX] Add `description: "Use when..."`
 **Source**: agentskills.io/specification, code.claude.com/docs/en/skills
@@ -297,10 +297,10 @@ Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix r
 
 <a id="cc-sk-005"></a>
 ### CC-SK-005 [HIGH] Invalid Agent Type
-**Requirement**: agent MUST be: Explore, Plan, general-purpose, or custom kebab-case name (1-64 chars, pattern: `^[a-z0-9]+(-[a-z0-9]+)*$`)
-**Detection**: Check against built-in agents or validate kebab-case format
+**Requirement**: agent MUST be Explore, Plan, general-purpose, or a name a custom subagent can have: "Options include built-in agents (`Explore`, `Plan`, `general-purpose`) or any custom subagent from `.claude/agents/`." (skills, "Example: Research skill using Explore agent"). A subagent `name` is a "Unique identifier of at most 256 characters, such as `code-reviewer` or `reviewer-v2`", and Claude Code skips an agent file only for "A `name` that starts with `-`, contains `:`, or is longer than 256 characters" (sub-agents), so a name is not limited to kebab-case or 64 characters. A plugin's agents carry a scoped name such as `my-plugin:code-reviewer`, so a colon is accepted.
+**Detection**: Not a built-in agent, and a `:`-separated part of the value is empty, starts with `-` or is longer than 256 characters. Whether a subagent of that name exists is not checked.
 **Fix**: Auto-fix (unsafe) - replace invalid agent with 'general-purpose'
-**Source**: code.claude.com/docs/en/sub-agents
+**Source**: code.claude.com/docs/en/skills, code.claude.com/docs/en/sub-agents
 
 <a id="cc-sk-006"></a>
 ### CC-SK-006 [MEDIUM] Side-Effect Skill Without disable-model-invocation
@@ -311,7 +311,7 @@ Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix r
 
 <a id="cc-sk-007"></a>
 ### CC-SK-007 [MEDIUM] Unrestricted Bash
-**Requirement**: Bash in allowed-tools SHOULD be scoped. Vendor text: "Workspace trust doesn't gate this field. Claude Code applies a project skill's `allowed-tools` even in a `-p` run in a folder you've never trusted. A skill can grant itself broad tool access, so review the `allowed-tools` of skills checked into a repository before you run Claude Code there." (skills, "Pre-approve tools for a skill")
+**Requirement**: Bash in allowed-tools SHOULD be scoped. Vendor text: "Claude Code applies a project skill's `allowed-tools` even in a `-p` run in a folder you've never trusted. A skill can grant itself broad tool access, so review the `allowed-tools` of skills checked into a repository before you run Claude Code there." (skills, "Pre-approve tools for a skill")
 **Detection**: `allowed_tools.contains("Bash") && !allowed_tools.contains("Bash(")`
 **Fix**: [AUTO-FIX] (unsafe) Replace plain Bash with a scoped `Bash(git:*)`
 **Source**: code.claude.com/docs/en/skills
@@ -1141,12 +1141,13 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 **Source**: code.claude.com/docs/en/hooks, github.com/anthropics/claude-code/releases/tag/v2.1.219, github.com/anthropics/claude-code/releases/tag/v2.1.251, github.com/anthropics/claude-code/releases/tag/v2.1.332, github.com/anthropics/claude-code/releases/tag/v2.1.335
 
 <a id="cc-hk-002"></a>
-### CC-HK-002 [HIGH] Prompt or Agent Hook on Wrong Event
+### CC-HK-002 [HIGH] Hook Type on Unsupported Event
 **Requirement**: `type: "prompt"` and `type: "agent"` MUST only appear on events supported by that hook type, `type: "http"` MUST NOT appear on SessionStart or Setup, and `type: "mcp_tool"` MUST NOT appear on Setup. `PermissionRequest` permits prompt hooks but skips agent hooks.
 **Prompt-supported**: PreToolUse, PostToolUse, PostToolUseFailure, PostToolBatch, PermissionRequest, PermissionDenied, UserPromptSubmit, UserPromptExpansion, Stop, SubagentStop, TaskCreated, TaskCompleted, TeammateIdle
 **Agent-supported**: PreToolUse, PostToolUse, PostToolUseFailure, PostToolBatch, PermissionDenied, UserPromptSubmit, UserPromptExpansion, Stop, SubagentStop, TaskCreated, TaskCompleted, TeammateIdle
 **Vendor text**: "`Setup` supports only `command` hooks. `SessionStart` supports only `command` and `mcp_tool` hooks" (hooks, "Prompt-based hooks") and "Only `type: "command"` hooks run on `Setup`. A `type: "mcp_tool"` hook on `Setup` is always skipped" (hooks, "Setup")
 **Detection**: `hook.type == "prompt" && !PROMPT_EVENTS.contains(event)` OR `hook.type == "agent" && !AGENT_EVENTS.contains(event)` OR `hook.type == "http" && event in [SessionStart, Setup]` OR `hook.type == "mcp_tool" && event == Setup`. An `mcp_tool` hook on SessionStart is not reported: Claude Code skips it at launch, but "When `SessionStart` fires again later in the session, after `/clear` or a compaction, its `mcp_tool` hooks run."
+**Reach**: settings files, a plugin's `hooks/hooks.json`, and `hooks` in skill and subagent frontmatter, which is written "in the same configuration format as settings-based hooks". An inline `hooks` object in `plugin.json` gets no CC-HK checks.
 **Fix**: Change to `type: "command"` for unsupported events
 **Source**: code.claude.com/docs/en/hooks
 
@@ -1613,7 +1614,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cc-mem-010"></a>
 ### CC-MEM-010 [MEDIUM] README Duplication
-**Requirement**: Best practice: CLAUDE.md SHOULD NOT repeat the README. The best-practices Exclude column lists "Anything Claude can figure out by reading code", and the memory page says `/doctor` "cuts content Claude can derive from the codebase". The 40 percent word-overlap threshold is an agnix heuristic.
+**Requirement**: Best practice: CLAUDE.md SHOULD NOT repeat the README. Claude Code's best practices: "the file works best when it only holds what Claude couldn't work out from the code itself" and "Only write down what Claude can't find by reading the repo, or what it would otherwise spend time rediscovering every session."; the memory page says `/doctor` "cuts content Claude can derive from the codebase". The 40 percent word-overlap threshold is an agnix heuristic.
 **Detection**: Word-set Jaccard similarity between CLAUDE.md (or CLAUDE.local.md) and the project's README.md above 40 percent
 **Fix**: Remove duplicated sections
 **Source**: code.claude.com/docs/en/best-practices, code.claude.com/docs/en/memory
@@ -1634,7 +1635,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cc-mem-014"></a>
 ### CC-MEM-014 [MEDIUM] Instruction File Exceeds 200 Lines
-**Requirement**: Each instruction file SHOULD stay under 200 lines: "**Size**: target under 200 lines per CLAUDE.md file. Longer files consume more context and reduce adherence." The page counts more than CLAUDE.md: "Each CLAUDE.md, rules file, and `@path` import counts as a separate file." Splitting does not help on its own: "[Imports] help you organize a long file but don't reduce its context cost, because imported files also load at launch."
+**Requirement**: Each instruction file SHOULD stay under 200 lines: "**Size**: target under 200 lines per CLAUDE.md file. Longer files consume more context and reduce adherence." The page counts more than CLAUDE.md: "Each CLAUDE.md, rules file, and `@path` import counts as a separate file." Splitting does not help on its own: "Imports help you organize a long file but don't reduce its context cost, because imported files load together with the CLAUDE.md that imports them."
 **Detection**: Count all lines (blank lines included) of CLAUDE.md, `.claude/CLAUDE.md`, CLAUDE.local.md and `.claude/rules/**/*.md`, and of files a memory file imports with `@path`. Block-level HTML comments in CLAUDE.md ("stripped before the content is injected") and rule frontmatter ("Claude Code removes the frontmatter before loading the rule") are not counted. An oversized import is reported at its `@path` line.
 **Fix**: Manual - move part-of-codebase guidance into path-scoped `.claude/rules/` files and multi-step procedures into skills
 **Source**: code.claude.com/docs/en/memory
@@ -1655,9 +1656,9 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cc-mem-017"></a>
 ### CC-MEM-017 [LOW] Emphasis Overuse
-**Requirement**: Best practice: emphasize one instruction, not many. "If Claude keeps skipping one instruction, add emphasis such as "IMPORTANT" to that line alone. If you emphasize many lines, none of them stands out." Anthropic's prompting guide adds: "The fix is to dial back any aggressive language. Where you might have said "CRITICAL: You MUST use this tool when...", you can use more normal prompting like "Use this tool when..."." The threshold of more than 5 emphasized lines is an agnix heuristic.
+**Requirement**: Best practice: write instructions plainly instead of piling on emphasis. Claude Code's best practices list "Add IMPORTANT or ALL CAPS to instructions Claude keeps missing" as advice to stop following: "Older models sometimes needed the emphasis. Current ones follow a plainly worded line, and piling on emphasis mostly makes Claude over-apply the rule. If it's a rule that can't bend, turn it into a hook or a deny rule. If the line is getting lost in a long file, the file needs to be shorter." Anthropic's prompting guide adds: "The fix is to soften any aggressive language. Where you might have said "CRITICAL: You MUST use this tool when...," you can use more normal prompting such as "Use this tool when..." instead." The earlier advice to emphasize the one line Claude keeps skipping is on neither page any more. The threshold of more than 5 emphasized lines is an agnix heuristic for piling on; a file with a few emphasized lines is not reported.
 **Detection**: In CLAUDE.md, CLAUDE.local.md and `.claude/rules/**/*.md`, count lines outside code and HTML comments with an all-caps IMPORTANT, CRITICAL, MUST, NEVER, ALWAYS, MANDATORY or DO NOT. Documents that cite RFC 2119 or RFC 8174 are skipped.
-**Fix**: Manual - write the instructions plainly and give the reason; keep emphasis for the one line Claude keeps skipping
+**Fix**: Manual - write the instructions plainly; turn a rule that can't bend into a hook or a deny rule, and shorten a file in which lines get lost
 **Source**: code.claude.com/docs/en/best-practices, platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
 <a id="cc-mem-018"></a>
@@ -1745,7 +1746,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cc-pl-002"></a>
 ### CC-PL-002 [HIGH] Components in .claude-plugin/
-**Requirement**: No component directory may be inside `.claude-plugin/`: "Put every other plugin file at the plugin root, not inside `.claude-plugin/`. That includes `skills/`, `commands/`, and `hooks/`." The checked set is the default component directories of the "Standard layout" table: `commands/`, `agents/`, `skills/`, `workflows/`, `output-styles/`, `themes/`, `monitors/`, and `hooks/`.
+**Requirement**: No component directory may be inside `.claude-plugin/`: "Put every other plugin file at the plugin root, not inside `.claude-plugin/`. That includes `skills/`, `commands/`, and `hooks/`." The checked set is eight of the default locations in the "Standard layout" table, which also lists `bin/`, the manifest and the `.mcp.json` and `.lsp.json` files: `commands/`, `agents/`, `skills/`, `workflows/`, `output-styles/`, `themes/`, `monitors/`, and `hooks/`.
 **Detection**: Check for each of those eight directories under `.claude-plugin/`
 **Fix**: Move to plugin root
 **Source**: code.claude.com/docs/en/plugins/manifest-reference
@@ -1836,7 +1837,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cc-pl-015"></a>
 ### CC-PL-015 [MEDIUM] Default Component Folder Shadowed by Manifest
-**Requirement**: If a root default component folder for a **replace-semantics** field exists, `plugin.json` SHOULD include that folder in the matching manifest field or avoid overriding that field. Per the "Path behavior rules" section of the plugins reference, only `commands`, `agents`, `workflows`, `outputStyles`, `experimental.themes`, and `experimental.monitors` replace their default. `skills` **adds** to the default scan (the default `skills/` directory is always scanned), and `hooks`/`mcpServers`/`lspServers` have their own merge rules, so none of those can shadow and none are checked.
+**Requirement**: If a root default component folder for a **replace-semantics** field exists, `plugin.json` SHOULD include that folder in the matching manifest field or avoid overriding that field. Per the "How each key combines with its default location" section of the plugins reference, only `commands`, `agents`, `workflows`, `outputStyles`, `experimental.themes`, and `experimental.monitors` replace their default. `skills` **adds** to the default scan (the default `skills/` directory is always scanned), and `hooks`/`mcpServers`/`lspServers` have their own merge rules, so none of those can shadow and none are checked.
 **Detection**: Check `.claude-plugin/plugin.json` for a replace-semantics component field while the matching root folder exists and is not one of the configured paths. Folder names differ from manifest keys for `outputStyles` (`output-styles/`) and the `experimental.*` keys (`themes/`, `monitors/`).
 **Fix**: Manual - add `./<component>` to the manifest field, or move the files into a configured component path.
 **Source**: code.claude.com/docs/en/plugins/manifest-reference, github.com/anthropics/claude-code/releases/tag/v2.1.140
@@ -1853,7 +1854,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cc-pl-017"></a>
 ### CC-PL-017 [MEDIUM] Unknown Plugin Manifest Field
-**v2.1.323 refresh**: Accept the new `engines` top-level field: "Added `engines[\"claude-code\"]` to `plugin.json`: plugins outside their stated Claude Code version range are not installed, updated or loaded" (v2.1.323 release notes; the manifest reference table has not caught up yet).
+**v2.1.323 refresh**: Accept the new `engines` top-level field: "Added `engines[\"claude-code\"]` to `plugin.json`: plugins outside their stated Claude Code version range are not installed, updated or loaded" (v2.1.323 release notes; the manifest reference table now has an `engines` row: "Requires Claude Code v2.1.323 or later").
 **v2.1.331 refresh**: Accept the new `optionalDependencies` top-level field: "Added `optionalDependencies` to plugin manifests: plugins that install with the plugin listing them and can be disabled or uninstalled on their own" (v2.1.331 release notes; the manifest reference has not caught up yet).
 **v2.1.328 refresh (2026-12-02)**: Accept the `network` top-level field: "| `network` | Object | The hosts your plugin reaches, such as `"network": { "hosts": ["api.example.com"] }`, in `sandbox.network.allowedDomains` syntax. `claude plugin validate` lists them. The field doesn't allow or block any host. Requires Claude Code v2.1.328 or later |" (manifest reference, read 2026-12-02; the v2.1.328 release notes do not name it). Test `claude_code_021328_accepts_plugin_network_field`. The key also joins `CLAUDE_ONLY_FIELDS`, so a manifest outside `.claude-plugin/` whose only distinctive Claude Code field is `network` is classified as Claude Code's (the location check CC-PL-001 runs) - GitHub Copilot's plugin reference documents no `network` key.
 **Requirement**: Manifest keys SHOULD match the documented top-level fields. Claude Code strips unknown keys at load time.
@@ -1972,7 +1973,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 **Detection**:
   - marketplace `name`: control or bidirectional-formatting characters, non-ASCII ("any name containing a non-ASCII character"), spaces, `/`, `\`, `..` or `.`, other characters outside the id set, the `claudeai-` prefix, the official, community and directory names (unless the `owner` is Anthropic), another spelling of a reserved name (trailing dot, or a symbol other than `_` in place of `-`), `inline`, `builtin`, `skills-dir`, `synced`, `claude-plugin-test`, and JavaScript object member names. `npm`/`pip`/`uv`/`cargo`/`github`/`gh` were reserved before v2.1.323 and are no longer reported.
   - entry `name`: control characters, spaces, characters outside the id set, and the CC-PL-018 reserved-name table (error set as errors, warning set as warnings; skipped for an Anthropic owner or author)
-  - not covered: the open-ended "names that impersonate an official marketplace" heuristic beyond non-ASCII, and the `<owner>-<repo>` download-folder clash, which depends on what the user has registered
+  - not covered: the open-ended "Names that impersonate an official marketplace" heuristic beyond non-ASCII, and the `<owner>-<repo>` download-folder clash, which depends on what the user has registered
 **Fix**: Manual
 **Source**: code.claude.com/docs/en/plugins/marketplace-reference, code.claude.com/docs/en/plugins/manifest-reference, github.com/anthropics/claude-code/releases/tag/v2.1.323
 
@@ -1985,7 +1986,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cc-mp-004"></a>
 ### CC-MP-004 [HIGH] Marketplace Entry Fails to Load
-**Requirement**: Marketplace entries MUST NOT use field forms that fail at load time. Vendor text: "Write entry `hooks` as an inline object that maps hook event names to matcher arrays. If you write a file path or an array instead, `claude plugin validate` passes it. Those hooks never run" ("Hooks in an entry"); "`Plugin "x" sets headersHelper but is not "strict": false`" is an error ("Validation messages"); and with `strict: false`, plugin.json present and component fields on the entry, "the plugin fails to load with `Plugin <name> has conflicting manifests: both plugin.json and marketplace entry specify components`" ("Strict mode")
+**Requirement**: Marketplace entries MUST NOT use field forms that fail at load time. Vendor text: "Write the entry's `hooks` field as an inline object that maps hook event names to matcher arrays. If you write a file path or an array instead, Claude Code reports an error for the plugin, such as `not yet supported in a marketplace entry`. The `claude plugin validate` command still passes the entry." ("Hooks in an entry"); "`Plugin "x" sets headersHelper but is not "strict": false`" is an error ("Validation messages"); and with `strict: false`, plugin.json present and component fields on the entry, "The plugin fails to load with `Plugin <name> has conflicting manifests: both plugin.json and marketplace entry specify components`" ("Strict mode")
 **Detection**: entry `hooks` that is a string or array; `headersHelper` without `"strict": false`; `"strict": false` with `commands`, `agents`, `skills`, `hooks`, `outputStyles` or `themes` on a relative-path entry whose directory has `.claude-plugin/plugin.json`
 **Fix**: Manual
 **Source**: code.claude.com/docs/en/plugins/marketplace-reference, code.claude.com/docs/en/plugins/manifest-reference
@@ -5323,10 +5324,10 @@ Each rule runs only on files whose vendor documents its advice: CLAUDE.md and CL
 
 <a id="pe-002"></a>
 ### PE-002 [LOW] Chain-of-Thought on Simple Task
-**Requirement**: SHOULD NOT add "think step by step" to a simple operation. Anthropic: "**Prefer general instructions over prescriptive steps.** A prompt like "think thoroughly" often produces better reasoning than a hand-written step-by-step plan."
+**Requirement**: SHOULD NOT add "think step by step" to a simple operation. Anthropic: "**Prefer general instructions over prescriptive steps.** A prompt such as "think thoroughly" often produces better reasoning than a hand-written step-by-step plan." Claude Code's best practices add: "Phrases like `think step by step` or `be thorough` are ordinary prompt text rather than keywords. The main control for how hard Claude thinks is the effort level".
 **Detection**: A chain-of-thought phrase within 5 lines of a simple task (file reads, basic commands) in CLAUDE.md or CLAUDE.local.md
 **Fix**: Remove the step-by-step instruction
-**Source**: platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+**Source**: platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices, code.claude.com/docs/en/best-practices
 
 <a id="pe-004"></a>
 ### PE-004 [MEDIUM] Ambiguous Instructions
@@ -5337,10 +5338,10 @@ Each rule runs only on files whose vendor documents its advice: CLAUDE.md and CL
 
 <a id="pe-005"></a>
 ### PE-005 [MEDIUM] Redundant Generic Instructions
-**Requirement**: Instructions SHOULD NOT include generic directives. Claude Code's best practices exclude "Self-evident practices like "write clean code"". Windsurf: "There's no need to add generic rules (e.g. "write good code")". VS Code: "Avoid generic advice that applies to any project." Copilot code review: "Vague quality improvements" such as "Be more accurate" "add noise". Response-length instructions such as "be concise" are not flagged: Anthropic now says to "Prompt explicitly for conciseness" for Claude Opus 5.
+**Requirement**: Instructions SHOULD NOT include generic directives. Claude Code: "Write instructions that are concrete enough to verify" (memory page; its first example is "Use 2-space indentation" instead of "Format code properly"), and its best practices say "Only write down what Claude can't find by reading the repo, or what it would otherwise spend time rediscovering every session." Windsurf: "There's no need to add generic rules (e.g. "write good code")". VS Code: "Avoid generic advice that applies to any project." Copilot code review: "Vague quality improvements" such as "Be more accurate" "add noise". Response-length instructions such as "be concise" are not flagged: Anthropic now says to "Prompt explicitly for conciseness" for Claude Opus 5.
 **Detection**: Phrases like "be helpful", "be accurate", "follow instructions", "do your best", "write clean code", "write good code" outside code blocks, in CLAUDE.md, CLAUDE.local.md and AGENTS.md variants
 **Fix**: [AUTO-FIX, unsafe] Delete the line, offered only when the line holds nothing but generic phrases
-**Source**: code.claude.com/docs/en/best-practices, docs.devin.ai/desktop/cascade/memories, code.visualstudio.com/docs/agents/guides/customize-copilot-guide, docs.github.com/en/copilot/tutorials/customize-code-review
+**Source**: code.claude.com/docs/en/memory, code.claude.com/docs/en/best-practices, docs.devin.ai/desktop/cascade/memories, code.visualstudio.com/docs/agents/guides/customize-copilot-guide, docs.github.com/en/copilot/tutorials/customize-code-review
 
 <a id="pe-006"></a>
 ### PE-006 [MEDIUM] Negative-Only Instructions

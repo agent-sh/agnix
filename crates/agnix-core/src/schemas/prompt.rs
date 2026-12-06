@@ -43,7 +43,7 @@ pub struct CotOnSimpleTask {
 /// Find chain-of-thought phrases used on simple tasks
 ///
 /// Anthropic's prompting guide prefers general instructions over prescriptive
-/// reasoning steps ("A prompt like "think thoroughly" often produces better
+/// reasoning steps ("A prompt such as "think thoroughly" often produces better
 /// reasoning than a hand-written step-by-step plan") and treats manual
 /// chain-of-thought as a fallback; a step-by-step instruction attached to a
 /// single file operation adds tokens without a reasoning task to apply them to.
@@ -660,8 +660,9 @@ Never include sensitive data.
 
     #[test]
     fn test_find_write_clean_code() {
-        // best-practices Exclude column: "Self-evident practices like "write
-        // clean code""; Windsurf: "generic rules (e.g. "write good code")".
+        // Claude Code memory page: "Write instructions that are concrete
+        // enough to verify"; Windsurf: "generic rules such as "write good
+        // code"".
         for content in ["- Write clean code.", "Always write good code"] {
             let results = find_redundant_instructions(content);
             assert_eq!(results.len(), 1, "{content}");

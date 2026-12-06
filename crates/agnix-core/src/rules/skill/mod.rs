@@ -534,22 +534,23 @@ fn find_plain_bash_positions(content: &str, search_start: usize) -> Vec<(usize, 
 }
 
 /// Check if an agent name is valid for CC-SK-005.
-/// Valid agents are:
-/// - Built-in agents: Explore, Plan, general-purpose
-/// - Custom agents: kebab-case format, 1-64 characters
+///
+/// The skills page: "Options include built-in agents (`Explore`, `Plan`,
+/// `general-purpose`) or any custom subagent from `.claude/agents/`." A
+/// custom subagent's `name` is a "Unique identifier of at most 256
+/// characters, such as `code-reviewer` or `reviewer-v2`", and Claude Code
+/// skips an agent file only for "A `name` that starts with `-`, contains
+/// `:`, or is longer than 256 characters" (sub-agents page). So any other
+/// name can be a subagent's, kebab-case or not. A colon is accepted here
+/// because a plugin's agents carry a scoped name such as
+/// `my-plugin:code-reviewer`; each part gets the same check.
 fn is_valid_agent(agent: &str) -> bool {
-    // Built-in agents are always valid
     if BUILTIN_AGENTS.contains(&agent) {
         return true;
     }
-
-    // Custom agents must follow kebab-case format (1-64 chars)
-    if !(1..=64).contains(&agent.len()) {
-        return false;
-    }
-
-    // Reuse the same kebab-case regex used for skill names
-    name_format_regex().is_match(agent)
+    agent.split(':').all(|part| {
+        !part.trim().is_empty() && !part.starts_with('-') && part.chars().count() <= 256
+    })
 }
 
 /// Validation context holding shared state for skill validation.

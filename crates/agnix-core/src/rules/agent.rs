@@ -5719,6 +5719,27 @@ mod tests_claude_ext {
     }
 
     #[test]
+    fn frontmatter_hooks_get_the_event_support_check() {
+        // Frontmatter hooks use "the same configuration format as
+        // settings-based hooks": an agent hook on SubagentStart is
+        // unsupported, a prompt hook on Stop is fine.
+        let temp = TempDir::new().unwrap();
+        let path = write(
+            temp.path(),
+            ".claude/agents/a.md",
+            &agent(
+                "a",
+                "A",
+                "tools: Read\nhooks:\n  SubagentStart:\n    - hooks:\n        - type: agent\n          prompt: Verify the setup\n  Stop:\n    - hooks:\n        - type: prompt\n          prompt: Is the work done?\n",
+            ),
+        );
+        let diagnostics = check(&path);
+        assert_eq!(rules(&diagnostics, "CC-HK-002"), 1, "{diagnostics:?}");
+        let finding = diagnostics.iter().find(|d| d.rule == "CC-HK-002").unwrap();
+        assert!(finding.message.contains("SubagentStart"), "{finding:?}");
+    }
+
+    #[test]
     fn other_vendor_agent_dirs_are_skipped() {
         let temp = TempDir::new().unwrap();
         let bad = "---\ndescription: OpenCode agent\nmodel: anthropic/claude-sonnet-4-5\ntemperature: 0.1\n---\nBody\n";

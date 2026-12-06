@@ -943,7 +943,7 @@ fn test_fixture_invalid_event() {
     assert_eq!(cc_hk_001.len(), 2);
 }
 
-// ===== CC-HK-002 Tests: Prompt Hook on Wrong Event =====
+// ===== CC-HK-002 Tests: Hook Type on Unsupported Event =====
 
 #[test]
 fn test_cc_hk_002_prompt_on_pretooluse_ok() {

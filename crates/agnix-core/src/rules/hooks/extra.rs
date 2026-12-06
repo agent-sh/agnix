@@ -475,6 +475,41 @@ fn check_handler(
     let is_async = hook.get("async").and_then(Value::as_bool) == Some(true)
         || hook.get("asyncRewake").and_then(Value::as_bool) == Some(true);
 
+    // CC-HK-002 on skill and subagent frontmatter hooks, which are written
+    // "in the same configuration format as settings-based hooks", so each
+    // hook type is supported on the same events. Settings files and plugin
+    // hooks files get this check from HooksValidator. An unknown event is
+    // CC-SK-010's or CC-AG-011's finding.
+    if origin == HookOrigin::Frontmatter
+        && config.is_rule_enabled("CC-HK-002")
+        && HooksSchema::VALID_EVENTS.contains(&event)
+    {
+        let supported = match hook_type {
+            "prompt" => HooksSchema::is_prompt_event(event),
+            "agent" => HooksSchema::is_agent_event(event),
+            "http" => !matches!(event, "SessionStart" | "Setup"),
+            "mcp_tool" => event != "Setup",
+            _ => true,
+        };
+        if !supported {
+            findings.push(HookFinding {
+                rule: "CC-HK-002",
+                level: DiagnosticLevel::Error,
+                path: hook_path(event, matcher_idx, hook_idx, "type"),
+                on_key: false,
+                message: t!(
+                    "rules.cc_hk_002.message",
+                    location = loc.as_str(),
+                    event = event,
+                    hook_type = hook_type
+                )
+                .to_string(),
+                suggestion: t!("rules.cc_hk_002.suggestion", hook_type = hook_type).to_string(),
+                replacement: None,
+            });
+        }
+    }
+
     // CC-PL-025: "Files outside the plugin directory aren't copied, so when a
     // script inside a copied plugin reads a path above the plugin root, such
     // as `../shared`, it doesn't find them" (plugin loading reference), and

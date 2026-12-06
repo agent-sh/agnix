@@ -111,7 +111,7 @@ The `` !`command` `` syntax runs shell commands before skill content is sent. Cl
 | `PermissionRequest` | tool name | Yes | Yes | CC-HK-001 |
 | `PostToolUse` | tool name | No | Yes | CC-HK-001 |
 | `PostToolUseFailure` | tool name | No | Yes | CC-HK-001 |
-| `Notification` | `permission_prompt`, `idle_prompt`, `auth_success`, `elicitation_dialog` | No | No | CC-HK-001 |
+| `Notification` | `permission_prompt`, `idle_prompt`, `auth_success`, `auth_storage_failure`, `elicitation_dialog`, `elicitation_url_dialog`, `elicitation_complete`, `elicitation_response`, `agent_needs_input`, `agent_completed`, `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`, `plugin_notification` | No | No | CC-HK-001, CC-HK-025 |
 | `SubagentStart` | agent type name | No | No | CC-HK-001 |
 | `SubagentStop` | agent type name | Yes | Yes | CC-HK-001 |
 | `TeammateIdle` | (no matcher) | Yes (exit 2) | No | CC-HK-001 |

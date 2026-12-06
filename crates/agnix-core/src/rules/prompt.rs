@@ -8,8 +8,10 @@
 //!   AGENTS.md (also Codex: "a long file full of vague rules") and Cursor
 //!   rules ("Avoid vague guidance").
 //! - PE-005: redundant generic instructions (be helpful, write clean code).
-//!   Claude memory files (best-practices Exclude column) and AGENTS.md (also
-//!   Windsurf, VS Code and Copilot code review).
+//!   Claude memory files ("Write instructions that are concrete enough to
+//!   verify"; best practices: "Only write down what Claude can't find by
+//!   reading the repo") and AGENTS.md (also Windsurf, VS Code and Copilot
+//!   code review).
 //! - PE-006: negative-only instructions. Claude memory files and native
 //!   AGENTS.md when Claude Code is explicitly selected ("Tell Claude what to
 //!   do instead of what not to do"). Unscoped AGENTS.md and GEMINI.md are

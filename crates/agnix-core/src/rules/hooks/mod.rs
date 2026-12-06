@@ -234,7 +234,7 @@ fn validate_cc_hk_018_matcher_ignored(
     }
 }
 
-/// CC-HK-002: Prompt hook on wrong event
+/// CC-HK-002: a hook type on an event that does not support it
 fn validate_cc_hk_002_hook_event_type(
     event: &str,
     hook_type: &str,

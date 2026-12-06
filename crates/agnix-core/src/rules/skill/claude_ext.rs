@@ -1500,4 +1500,17 @@ mod validator_tests {
         // example, so the CC-HK-030 relative-path note is skipped there.
         assert_eq!(count(&diagnostics, "CC-HK-030"), 0, "{diagnostics:?}");
     }
+
+    #[test]
+    fn skill_frontmatter_hooks_get_the_event_support_check() {
+        // Frontmatter hooks use "the same configuration format as
+        // settings-based hooks": a prompt hook on Notification and an http
+        // hook on SessionStart are unsupported, a prompt hook on PreToolUse
+        // is fine.
+        let diagnostics = validate(
+            ".claude/skills/x/SKILL.md",
+            "---\nname: x\ndescription: Does x. Use when needed.\nhooks:\n  Notification:\n    - hooks:\n        - type: prompt\n          prompt: Summarize the notification\n  SessionStart:\n    - hooks:\n        - type: http\n          url: https://hooks.example.com/start\n  PreToolUse:\n    - matcher: Bash\n      hooks:\n        - type: prompt\n          prompt: Check $ARGUMENTS\n---\nGo.\n",
+        );
+        assert_eq!(count(&diagnostics, "CC-HK-002"), 2, "{diagnostics:?}");
+    }
 }

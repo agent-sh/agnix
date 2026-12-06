@@ -406,9 +406,9 @@ rules:
     message: 'El campo agent requiere ''context: fork'''
     suggestion: 'Agrega ''context: fork'' al frontmatter'
   cc_sk_005:
-    message: Tipo de agente invalido '%{agent}'. Debe ser Explore, Plan, general-purpose, o un nombre kebab-case personalizado
-      (1-64 caracteres)
-    suggestion: Usa un agente integrado (Explore, Plan, general-purpose) o un nombre kebab-case personalizado
+    message: Tipo de agente invalido '%{agent}'. Debe ser Explore, Plan, general-purpose, o el nombre de un subagente personalizado
+      (maximo 256 caracteres, sin '-' al inicio)
+    suggestion: Usa un agente integrado (Explore, Plan, general-purpose) o el nombre de un subagente de .claude/agents/
   cc_sk_007:
     message: Se detecto acceso irrestricto a Bash. Considera usar una version con alcance para mejor seguridad.
     suggestion: Usa Bash con alcance como 'Bash(git:*)' o 'Bash(npm:*)' en lugar de 'Bash' simple
