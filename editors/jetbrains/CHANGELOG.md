@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.64.1] - 2026-12-06
+
+### Changed
+
+- The plugin downloads agnix-lsp 0.64.1, which follows a review of six Claude Code documentation pages (hooks, memory, plugins reference, skills, sub-agents and best practices) on 2026-12-06.
+- Hooks in the frontmatter of a `SKILL.md` are checked for a hook type on an event that does not support it (CC-HK-002), and a `type: "mcp_tool"` hook on `Setup` in `.claude/settings.json` is reported.
+- The emphasis note on `CLAUDE.md` (CC-MEM-017) no longer advises keeping emphasis for one line.
+
+### Fixed
+
+- A skill whose `agent` names a custom subagent outside kebab-case, such as `CodeReviewer` or `my-plugin:code-reviewer`, is no longer reported (CC-SK-005).
+- The Notification hook matcher `auth_storage_failure` is no longer reported as unknown (CC-HK-025). With a `claude_code` version pinned below v2.1.288 it is still reported, and a pin below v2.1.234 now also reports the three `quota_auto_resume_*` values.
+
 ## [0.64.0] - 2026-12-06
 
 ### Changed

@@ -1,6 +1,6 @@
 {
   "name": "agnix",
-  "version": "0.64.0",
+  "version": "0.64.1",
   "description": "Lint agent configurations before they break your workflow. 786 rules for Skills, Hooks, MCP, Memory, Plugins.",
   "author": {
     "name": "Avi Fenesh",

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.64.1] - 2026-12-06
+
+A patch release with no new rules; the catalog stays at 786. It follows the review of spec drift #1963: five Claude Code documentation pages changed and the best-practices page was rewritten. It removes false positives on a skill's `agent` name and on a Notification hook matcher, and the emphasis note no longer gives advice that Claude Code's best practices retired. CC-HK-002 now also checks hooks in skill and subagent frontmatter and an `mcp_tool` hook on `Setup`, and Notification matcher values follow a pinned Claude Code version, so a configuration that was clean on 0.64.0 can get a new finding.
+
 ### Fixed
 - CC-HK-025 no longer reports the Notification matcher `auth_storage_failure`,
   which the hooks reference documents for Claude Code v2.1.288 and later. A
