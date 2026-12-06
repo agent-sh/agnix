@@ -571,7 +571,7 @@
       },
       "fix": {
         "autofix": true,
-        "fix_safety": "safe"
+        "fix_safety": "unsafe"
       },
       "good_example": "---\nname: deploy-app\ndescription: Use when deploying the application to production\n---\nRun the deploy script with the correct environment variables.",
       "bad_example": "No frontmatter here.\nJust plain markdown content without YAML delimiters."
@@ -600,7 +600,7 @@
       },
       "fix": {
         "autofix": true,
-        "fix_safety": "safe"
+        "fix_safety": "unsafe"
       },
       "good_example": "---\nname: lint-code\ndescription: Use when linting the codebase\n---\nRun eslint on all source files.",
       "bad_example": "---\ndescription: Use when linting the codebase\n---\nRun eslint on all source files."
@@ -629,7 +629,7 @@
       },
       "fix": {
         "autofix": true,
-        "fix_safety": "safe"
+        "fix_safety": "unsafe"
       },
       "good_example": "---\nname: lint-code\ndescription: Use when linting the codebase\n---\nRun eslint on all source files.",
       "bad_example": "---\nname: lint-code\n---\nRun eslint on all source files."
@@ -777,7 +777,7 @@
       },
       "fix": {
         "autofix": true,
-        "fix_safety": "safe"
+        "fix_safety": "unsafe"
       },
       "good_example": "---\nname: review-pr\ndescription: Use when reviewing a pull request for issues\n---\nCheck the PR for bugs.",
       "bad_example": "---\nname: review-pr\ndescription: Use when reviewing a <pull-request> for <issues>\n---\nCheck the PR for bugs."
@@ -1235,7 +1235,7 @@
       },
       "fix": {
         "autofix": true,
-        "fix_safety": "safe"
+        "fix_safety": "unsafe"
       },
       "good_example": "---\nname: code-reviewer\ndescription: Reviews pull requests for quality\n---\nReview code changes and provide feedback.",
       "bad_example": "---\nname: code-reviewer\n---\nReview code changes and provide feedback."
@@ -1943,8 +1943,7 @@
         }
       },
       "fix": {
-        "autofix": true,
-        "fix_safety": "safe"
+        "autofix": false
       },
       "good_example": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          { \"type\": \"command\", \"command\": \"echo done\", \"timeout\": 30 }\n        ]\n      }\n    ]\n  }\n}",
       "bad_example": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          { \"command\": \"echo missing type field\" }\n        ]\n      }\n    ]\n  }\n}"
@@ -2381,8 +2380,7 @@
         }
       },
       "fix": {
-        "autofix": true,
-        "fix_safety": "unsafe"
+        "autofix": false
       },
       "good_example": "{ \"type\": \"command\", \"command\": \"echo hi\", \"shell\": \"bash\" }",
       "bad_example": "{ \"type\": \"command\", \"command\": \"echo hi\", \"shell\": \"zsh\" }"
@@ -2445,8 +2443,7 @@
         }
       },
       "fix": {
-        "autofix": true,
-        "fix_safety": "safe"
+        "autofix": false
       },
       "good_example": "{ \"type\": \"http\", \"url\": \"https://ex.com\", \"headers\": { \"Authorization\": \"$TOKEN\" }, \"allowedEnvVars\": [\"TOKEN\"] }",
       "bad_example": "{ \"type\": \"http\", \"url\": \"https://ex.com\", \"headers\": { \"Authorization\": \"$TOKEN\" } }",
@@ -4371,8 +4368,7 @@
         }
       },
       "fix": {
-        "autofix": true,
-        "fix_safety": "unsafe"
+        "autofix": false
       },
       "good_example": "---\nname: my-skill\neffort: high\n---\nSkill instructions.",
       "bad_example": "---\nname: my-skill\neffort: maximum\n---\nSkill instructions."
@@ -5902,7 +5898,7 @@
       },
       "fix": {
         "autofix": true,
-        "fix_safety": "safe"
+        "fix_safety": "unsafe"
       },
       "good_example": "model = \"gpt-5\"\napproval_policy = \"on-request\"",
       "bad_example": "approvalMode = \"suggest\""
@@ -7541,8 +7537,7 @@
         }
       },
       "fix": {
-        "autofix": true,
-        "fix_safety": "unsafe"
+        "autofix": false
       },
       "good_example": "approvals_reviewer = \"auto_review\"\n\n[apps.browser]\napprovals_reviewer = \"user\"\n\n[apps._default]\napprovals_reviewer = \"guardian_subagent\"\n\n[apps.browser.tools.search]\napprovals_reviewer = \"user\"",
       "bad_example": "approvals_reviewer = \"approve\"\n\n[apps.browser]\napprovals_reviewer = 42\n\n[apps._default]\napprovals_reviewer = \"approve\"\n\n[apps.browser.tools.search]\napprovals_reviewer = \"approve\""
@@ -7570,8 +7565,7 @@
         }
       },
       "fix": {
-        "autofix": true,
-        "fix_safety": "unsafe"
+        "autofix": false
       },
       "good_example": "service_tier = \"default\"",
       "bad_example": "service_tier = \"ultra\""
@@ -7600,8 +7594,7 @@
         }
       },
       "fix": {
-        "autofix": true,
-        "fix_safety": "safe"
+        "autofix": false
       },
       "good_example": "[permissions.dev.network]\nenabled = true\n\n[permissions.dev.network.domains]\n\"api.openai.com\" = \"allow\"",
       "bad_example": "[permissions.dev.network]\nallowed_domains = [\"api.openai.com\"]"
@@ -7629,8 +7622,7 @@
         }
       },
       "fix": {
-        "autofix": true,
-        "fix_safety": "unsafe"
+        "autofix": false
       },
       "good_example": "[windows]\nsandbox = \"elevated\"",
       "bad_example": "[windows]\nsandbox = \"docker\""
@@ -10140,7 +10132,7 @@
       },
       "fix": {
         "autofix": true,
-        "fix_safety": "safe"
+        "fix_safety": "unsafe"
       },
       "good_example": "{\"version\":1,\"hooks\":{\"workspaceOpen\":[{\"type\":\"command\",\"command\":\"echo open\"}]}}",
       "bad_example": "{\"version\":1,\"hooks\":{\"unknownEvent\":[{\"type\":\"command\",\"command\":\"echo start\"}]}}"
@@ -10195,7 +10187,7 @@
       },
       "fix": {
         "autofix": true,
-        "fix_safety": "safe"
+        "fix_safety": "unsafe"
       },
       "good_example": "{\"version\":1,\"hooks\":{\"beforeShellExecution\":[{\"type\":\"prompt\",\"prompt\":\"Is this command safe?\"}]}}",
       "bad_example": "{\"version\":1,\"hooks\":{\"sessionStart\":[{\"type\":\"agent\",\"command\":\"echo start\"}]}}"

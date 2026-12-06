@@ -405,6 +405,10 @@ pub(crate) fn frontmatter_edit_sets_key(
     let Ok(mut expected) = serde_yaml::from_str::<serde_yaml::Value>(&parts.frontmatter) else {
         return false;
     };
+    // An empty block parses as null; a key can still be added to it.
+    if expected.is_null() {
+        expected = serde_yaml::Value::Mapping(serde_yaml::Mapping::new());
+    }
     let Some(mapping) = expected.as_mapping_mut() else {
         return false;
     };
@@ -419,6 +423,39 @@ pub(crate) fn frontmatter_edit_sets_key(
     }
     mapping.insert(key, value);
     kiro_steering::frontmatter_edit_yields(content, start, end, replacement, &expected)
+}
+
+/// The edit that adds `key: text` as the first line of the frontmatter: the
+/// offset to insert at and the line, indented like the first existing key
+/// (a frontmatter whose keys are all indented needs the same indentation on
+/// the new line, or the block no longer parses).
+///
+/// `None` unless re-parsing the edited file shows the original mapping with
+/// `key` holding `value` added and nothing else changed. So no line is
+/// offered for a key that is already there with an empty value (a second
+/// key of the same name is a YAML error), for a frontmatter in flow style,
+/// or for a `text` that YAML reads as something other than `value`.
+pub(crate) fn frontmatter_key_insertion(
+    content: &str,
+    key: &str,
+    text: &str,
+    value: serde_yaml::Value,
+) -> Option<(usize, String)> {
+    let parts = crate::parsers::frontmatter::split_frontmatter(content);
+    if !parts.has_frontmatter || !parts.has_closing {
+        return None;
+    }
+    let indent = parts
+        .frontmatter
+        .lines()
+        .find(|line| {
+            let text = line.trim_start();
+            !text.is_empty() && !text.starts_with('#')
+        })
+        .map_or("", |line| &line[..line.len() - line.trim_start().len()]);
+    let line = format!("{indent}{key}: {text}\n");
+    let at = parts.frontmatter_start;
+    frontmatter_edit_sets_key(content, at, at, &line, key, value).then_some((at, line))
 }
 
 /// Find the byte range of a YAML value for a given key in frontmatter.

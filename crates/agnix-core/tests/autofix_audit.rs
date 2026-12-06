@@ -689,3 +689,125 @@ fn cdx_cfg_035_still_replaces_the_profile() {
         Some("default_permissions = \":workspace\"\n")
     );
 }
+
+// ---------------------------------------------------------------------------
+// Inserts at the start of the frontmatter: AS-002, AS-003, CC-SK-006,
+// CC-AG-001, CC-AG-002
+// ---------------------------------------------------------------------------
+
+/// (rule, path, line the fix adds, frontmatter lines already there)
+const FRONTMATTER_INSERTS: &[(&str, &str, &str, &str)] = &[
+    (
+        "AS-002",
+        "SKILL.md",
+        "name: skill",
+        "description: Does things",
+    ),
+    (
+        "AS-003",
+        "SKILL.md",
+        "description: TODO - add skill description",
+        "name: my-skill",
+    ),
+    (
+        "CC-SK-006",
+        ".claude/skills/deploy-prod/SKILL.md",
+        "disable-model-invocation: true",
+        "name: deploy-prod\ndescription: Deploys to production",
+    ),
+    (
+        "CC-AG-001",
+        CLAUDE_AGENT,
+        "name: reviewer",
+        "description: Reviews code",
+    ),
+    (
+        "CC-AG-002",
+        CLAUDE_AGENT,
+        "description: TODO - add agent description",
+        "name: reviewer",
+    ),
+];
+
+fn frontmatter_file(lines: &[&str], indent: &str) -> String {
+    let block: String = lines
+        .iter()
+        .flat_map(|group| group.lines())
+        .map(|line| format!("{indent}{line}\n"))
+        .collect();
+    format!("---\n{block}---\nBody\n")
+}
+
+#[test]
+fn frontmatter_inserts_follow_the_indentation_of_the_existing_keys() {
+    // Before: the new line went in at column 0 above the indented keys, and
+    // the frontmatter no longer parsed.
+    for &(rule, path, added, existing) in FRONTMATTER_INSERTS {
+        let content = frontmatter_file(&[existing], "  ");
+        let fixed = fixed(path, &content, rule).unwrap_or_else(|| panic!("{rule}: no fix"));
+        assert_eq!(fixed, frontmatter_file(&[added, existing], "  "), "{rule}");
+        let block = fixed
+            .strip_prefix("---\n")
+            .and_then(|rest| rest.split("---\n").next())
+            .unwrap();
+        assert!(
+            serde_yaml::from_str::<serde_yaml::Value>(block).is_ok_and(|yaml| yaml.is_mapping()),
+            "{rule}: {fixed}"
+        );
+    }
+}
+
+#[test]
+fn frontmatter_inserts_do_not_add_a_second_key_of_the_same_name() {
+    // Before: the key was inserted above the one already there (empty, or
+    // false), and a repeated key is a YAML error.
+    for (rule, path, content) in [
+        (
+            "AS-002",
+            "SKILL.md",
+            "---\nname:\ndescription: Does things\n---\nBody\n",
+        ),
+        (
+            "AS-003",
+            "SKILL.md",
+            "---\nname: my-skill\ndescription:\n---\nBody\n",
+        ),
+        (
+            "CC-SK-006",
+            ".claude/skills/deploy-prod/SKILL.md",
+            "---\nname: deploy-prod\ndescription: Deploys to production\ndisable-model-invocation: false\n---\nBody\n",
+        ),
+        (
+            "CC-AG-001",
+            CLAUDE_AGENT,
+            "---\nname: \"\"\ndescription: Reviews code\n---\nBody\n",
+        ),
+        (
+            "CC-AG-002",
+            CLAUDE_AGENT,
+            "---\nname: reviewer\ndescription:\n---\nBody\n",
+        ),
+    ] {
+        assert_eq!(fixed(path, content, rule), None, "{rule}");
+    }
+}
+
+#[test]
+fn frontmatter_inserts_still_add_the_line_at_column_zero() {
+    for &(rule, path, added, existing) in FRONTMATTER_INSERTS {
+        let content = frontmatter_file(&[existing], "");
+        assert_eq!(
+            fixed(path, &content, rule),
+            Some(frontmatter_file(&[added, existing], "")),
+            "{rule}"
+        );
+    }
+}
+
+#[test]
+fn frontmatter_insert_still_fills_an_empty_block() {
+    assert_eq!(
+        fixed("SKILL.md", "---\n---\nBody\n", "AS-003").as_deref(),
+        Some("---\ndescription: TODO - add skill description\n---\nBody\n")
+    );
+}

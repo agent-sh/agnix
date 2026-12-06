@@ -517,14 +517,18 @@ impl Validator for AgentValidator {
                 .map(crate::rules::skill::convert_to_kebab_case)
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| "agent".to_string());
-            let parts_fm = split_frontmatter(content);
-            if parts_fm.has_frontmatter && parts_fm.has_closing {
-                // Insert after opening --- and its line ending
-                let insert_pos =
-                    crate::rules::frontmatter_content_offset(content, parts_fm.frontmatter_start);
+            // Insert after the opening --- line, only when re-parsing shows
+            // the frontmatter with `name` added: not next to an empty
+            // `name:` key.
+            if let Some((insert_pos, line)) = crate::rules::frontmatter_key_insertion(
+                content,
+                "name",
+                &derived_name,
+                serde_yaml::Value::String(derived_name.clone()),
+            ) {
                 diagnostic = diagnostic.with_fix(Fix::insert(
                     insert_pos,
-                    format!("name: {}\n", derived_name),
+                    line,
                     format!("Insert name: {}", derived_name),
                     false,
                 ));
@@ -570,13 +574,18 @@ impl Validator for AgentValidator {
             )
             .with_suggestion(t!("rules.cc_ag_002.suggestion"));
 
-            let parts_fm = split_frontmatter(content);
-            if parts_fm.has_frontmatter && parts_fm.has_closing {
-                let insert_pos =
-                    crate::rules::frontmatter_content_offset(content, parts_fm.frontmatter_start);
+            // Only when re-parsing shows the frontmatter with `description`
+            // added: not next to an empty `description:` key.
+            let placeholder = "TODO - add agent description";
+            if let Some((insert_pos, line)) = crate::rules::frontmatter_key_insertion(
+                content,
+                "description",
+                placeholder,
+                serde_yaml::Value::String(placeholder.to_string()),
+            ) {
                 diagnostic = diagnostic.with_fix(Fix::insert(
                     insert_pos,
-                    "description: TODO - add agent description\n".to_string(),
+                    line,
                     "Insert description placeholder",
                     false,
                 ));

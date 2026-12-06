@@ -73,6 +73,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as a list. Before, with `"commands": ["cmds/run.md"]` and another object
   holding `"commands": "legacy"`, `--fix` replaced `legacy` with
   `./cmds/run.md`.
+- AS-002, AS-003, CC-SK-006, CC-AG-001 and CC-AG-002: the fixes that add a
+  missing `name`, `description` or `disable-model-invocation` line to the
+  frontmatter now give the line the indentation of the keys already there,
+  and are offered only when re-parsing shows the frontmatter with that key
+  added. Before, in a frontmatter whose keys are all indented
+  (`  description: ...`), `--fix-unsafe` put the new line at column 0 and
+  the frontmatter no longer parsed; and next to a key that is there with no
+  value (`name:`, `description:`, `name: ""`) or a
+  `disable-model-invocation: false` it added a second key of the same name,
+  which is a YAML error.
+- Fix metadata of 16 rules now matches the fixes agnix creates. `rules.json`
+  and the rule pages listed the fixes of AS-001, AS-002, AS-003, AS-009,
+  CC-AG-002, CDX-004, CUR-011 and CUR-013 as safe; they are applied only with
+  `--fix-unsafe`. CC-HK-005, CC-HK-022, CC-HK-024, CC-SK-018 and CDX-CFG-024
+  to CDX-CFG-027 were listed with an automatic fix and have none. The count
+  of rules with an automatic fix goes from 125 to 117.
 - CDX-PL-003: the "Set plugin name" fix is now offered only for a top-level
   `name` that is an empty string. Before, in a Codex plugin manifest with
   no `name` and an `"author": { "name": "Jane Doe" }`, `--fix-unsafe`

@@ -802,14 +802,19 @@ impl<'a> ValidationContext<'a> {
                 .and_then(|s| s.to_str())
                 .map(convert_to_kebab_case)
                 .unwrap_or_default();
-            if !derived_name.is_empty() && self.parts.has_frontmatter && self.parts.has_closing {
-                let insert_pos = crate::rules::frontmatter_content_offset(
+            // Offered only when re-parsing shows the frontmatter with `name`
+            // added: not next to an empty `name:` key.
+            if !derived_name.is_empty()
+                && let Some((insert_pos, line)) = crate::rules::frontmatter_key_insertion(
                     self.content,
-                    self.parts.frontmatter_start,
-                );
+                    "name",
+                    &derived_name,
+                    serde_yaml::Value::String(derived_name.clone()),
+                )
+            {
                 diagnostic = diagnostic.with_fix(Fix::insert(
                     insert_pos,
-                    format!("name: {}\n", derived_name),
+                    line,
                     format!("Insert name: {}", derived_name),
                     false,
                 ));
@@ -829,14 +834,18 @@ impl<'a> ValidationContext<'a> {
             )
             .with_suggestion(t!("rules.as_003.suggestion"));
 
-            if self.parts.has_frontmatter && self.parts.has_closing {
-                let insert_pos = crate::rules::frontmatter_content_offset(
-                    self.content,
-                    self.parts.frontmatter_start,
-                );
+            // Offered only when re-parsing shows the frontmatter with
+            // `description` added: not next to an empty `description:` key.
+            let placeholder = "TODO - add skill description";
+            if let Some((insert_pos, line)) = crate::rules::frontmatter_key_insertion(
+                self.content,
+                "description",
+                placeholder,
+                serde_yaml::Value::String(placeholder.to_string()),
+            ) {
                 diagnostic = diagnostic.with_fix(Fix::insert(
                     insert_pos,
-                    "description: TODO - add skill description\n".to_string(),
+                    line,
                     "Insert description placeholder",
                     false,
                 ));
@@ -1701,15 +1710,18 @@ impl<'a> ValidationContext<'a> {
                 )
                 .with_suggestion(t!("rules.cc_sk_006.suggestion"));
 
-                // Insert disable-model-invocation: true in frontmatter
-                if self.parts.has_frontmatter && self.parts.has_closing {
-                    let insert_pos = crate::rules::frontmatter_content_offset(
-                        self.content,
-                        self.parts.frontmatter_start,
-                    );
+                // Insert disable-model-invocation: true in frontmatter, only
+                // when re-parsing shows the frontmatter with that key added
+                // (not next to a `disable-model-invocation: false`).
+                if let Some((insert_pos, line)) = crate::rules::frontmatter_key_insertion(
+                    self.content,
+                    "disable-model-invocation",
+                    "true",
+                    serde_yaml::Value::Bool(true),
+                ) {
                     diagnostic = diagnostic.with_fix(Fix::insert(
                         insert_pos,
-                        "disable-model-invocation: true\n".to_string(),
+                        line,
                         "Add disable-model-invocation: true",
                         false, // unsafe: changes runtime behavior by disabling model invocation
                     ));

@@ -329,17 +329,36 @@ Verdicts: **ok** (the range comes from the parser, or the edit is checked by re-
 | XML-001, XML-002 | `xml.rs` | Offsets from the tag scanner | ok | none |
 | AGM-001, GM-001 | `agents_md.rs`, `gemini_md.rs` | End of the file | ok | none |
 | AS-001, COP-002, CUR-002 | `skill/mod.rs`, `copilot.rs`, `cursor.rs` | Start of the file (after a BOM for CUR-002), only when there is no frontmatter | ok | none |
-| AS-002, AS-003, CC-SK-006, CC-AG-001, CC-AG-002 | `skill/mod.rs`, `agent.rs` | First byte after the opening `---` line, from `split_frontmatter` | ok for a block mapping at column 0; see below | none |
+| AS-002, AS-003, CC-SK-006, CC-AG-001, CC-AG-002 | `skill/mod.rs`, `agent.rs` | First byte after the opening `---` line, from `split_frontmatter`; an unindented line | Not A or B, but the result did not parse for indented keys or next to an empty key of the same name; see below | Second pass: `frontmatter_key_insertion` indents the line like the first key and checks the edit by re-parsing |
 
 ### Notes
 
 - **Text searches left in place.** The "ok, text" fixes search for `"key"`, a colon and the reported value, and give up unless that occurs exactly once (MCP-001 and CC-PL-005 search for the key alone; both report only when the top-level member exists, and CC-PL-005 only when it is a string). A unique match is the reported member unless that member is written so the search misses it (an escape in the key or the value, or for MCP-001 a `jsonrpc` that is an array or an object) while another object holds the same key in plain text. No input of that kind was found that a user would write, so they stay; moving them to document spans is the same change as for CUR-011 and can be done rule by rule.
-- **Inserts at the start of the frontmatter** (AS-002, AS-003, CC-SK-006, CC-AG-001, CC-AG-002) add an unindented `key: value` line. In a frontmatter whose keys are all indented (`  description: x`) the result does not parse. Neither class covers it and no file like that was seen; it is left open.
+- **Inserts at the start of the frontmatter** (AS-002, AS-003, CC-SK-006, CC-AG-001, CC-AG-002) added an unindented `key: value` line. In a frontmatter whose keys are all indented (`  description: x`) the result did not parse. Closed in the second pass below, which also found that the same inserts ran next to an empty key of the same name (`name:`, `description:`, `name: ""`, `disable-model-invocation: false`) and left two keys of one name.
 - **The line-scan locators stay** (`find_yaml_value_range`, `frontmatter_value_byte_range`); their fixes are now checked against the parser instead. A file with a decoy line gets no fix where a locator that reads the top-level entries could still offer one. That is the conservative side of the same trade as CDX-004.
 - **`find_unique_json_field_line`, `find_unique_json_matcher_line` and `find_event_key_span`** in `span_utils.rs` have no caller left outside tests and are compiled for tests only, like `find_event_key_position` before them.
 - **Two hook tests changed meaning.** `test_cc_hk_013_no_autofix_when_duplicate`, its CC-HK-015 twin and `test_cc_hk_018_no_autofix_when_duplicate_matcher` asserted that two hooks with the same field get no fix, which was the text search giving up. Each hook now gets a fix for its own member, and the tests apply both and parse the result.
-- **Metadata that does not match the code**, not changed here: `rules.json` gives `fix_safety: "safe"` for CDX-004 and CUR-011, whose fixes are created unsafe.
+- **Metadata that does not match the code**: `rules.json` gave `fix_safety: "safe"` for CDX-004 and CUR-011, whose fixes are created unsafe. Corrected in the second pass below, with the 14 other mismatches a full comparison found.
 
 Tests: `crates/agnix-core/tests/autofix_audit.rs` applies each changed fix through `apply_fixes_with_fs` on the damaging input and compares the text, and applies it on the plain input to show the fix is still offered. On the sources of 8e38fd40 the 27 damaging-input tests fail and the 20 plain-input tests pass; on this change all 47 pass.
 
 Verification, on Linux on the committed tree: `cargo fmt --all -- --check`, `bash scripts/preflight.sh --full`, `cargo test --locked --workspace --no-fail-fast` (6154 passed, 0 failed, 10 ignored), `node scripts/sync-rule-bookkeeping.js --validators=68 --check`, `python3 scripts/check-rule-counts.py` and `bash scripts/check-locale-sync.sh`. No locale string and no `rules.json` entry changed.
+
+### Second pass: frontmatter inserts and fix metadata
+
+**Inserts.** `frontmatter_key_insertion` (in `rules/mod.rs`) builds the line for AS-002, AS-003, CC-SK-006, CC-AG-001 and CC-AG-002: `key: value` with the leading whitespace of the first key line of the frontmatter, inserted after the opening `---`. The edit is offered only when re-parsing the edited file gives the original mapping plus that key with that value. Both were done, not one or the other: the indentation keeps the fix for an indented frontmatter, and the re-parse withholds it where no line can be right. That covers a key that is already there with an empty value (AS-002 and AS-003 report `name:` and `description:` with no value, CC-AG-001 and CC-AG-002 also an empty string, CC-SK-006 a `disable-model-invocation: false`; the insert made a second key of the same name, which is a YAML error), a frontmatter in flow style, and a derived name that YAML reads as a number or a boolean. An empty frontmatter block still gets its line. The other inserts were checked again: AS-001, COP-002 and CUR-002 add a whole block at the start of a file that has none, CC-SK-004 was already checked by re-parsing, and `frontmatter_content_offset` has no other caller that builds a fix (Grok and Antigravity use it for line numbers).
+
+**Fix metadata.** Every rule in `rules.json` was compared with the fixes the code creates (the 97 sites above, each traced to its rule ids and its `safe` argument; a rule that offers its fix only on some inputs counts as having one). 16 of 787 rules did not match. In all 16 the code is the side that is right, so the metadata changed and no code did:
+
+| Rule | `rules.json` before | Code | Now |
+|---|---|---|---|
+| AS-001, AS-002, AS-003, CC-AG-002 | autofix, safe | Unsafe: the fix writes a placeholder or a derived value into the file | autofix, unsafe |
+| AS-009 | autofix, safe | Unsafe: it rewrites the description text | autofix, unsafe |
+| CDX-004 | autofix, safe | Unsafe, as `VALIDATION-RULES.md` already said: it deletes a line the user wrote | autofix, unsafe |
+| CUR-011, CUR-013 | autofix, safe | Unsafe: the closest event or type is a guess | autofix, unsafe |
+| CC-HK-005 | autofix, safe | No fix, and the commit that added the rule had none; the hook type cannot be inferred | no autofix |
+| CC-HK-022, CC-HK-024, CC-SK-018, CDX-CFG-024, CDX-CFG-025, CDX-CFG-026, CDX-CFG-027 | autofix (safe for CC-HK-024 and CDX-CFG-026, unsafe for the rest) | No fix; `VALIDATION-RULES.md` already said "Manual" | no autofix |
+
+The count of rules with an automatic fix goes from 125 to 117. The `VALIDATION-RULES.md` lines of the eight unsafe rules now say "unsafe", and the CC-HK-005 line says "Manual". The mirror in `crates/agnix-rules`, the generated rule pages and the count tables follow in a separate commit made by `node scripts/sync-rule-bookkeeping.js --validators=68`.
+
+Tests: four more in `crates/agnix-core/tests/autofix_audit.rs` (51 in all), each over the five insert rules. On the sources of the first audit commit the two damaging-input tests fail (indented keys, an existing empty key) and the two plain-input tests pass (keys at column 0, an empty block); on this change all four pass.

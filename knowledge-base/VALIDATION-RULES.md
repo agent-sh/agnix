@@ -119,21 +119,21 @@ Rules are active by default. Deprecated rules should include `status`, `deprecat
 ### AS-001 [HIGH] Missing Frontmatter
 **Requirement**: SKILL.md MUST have YAML frontmatter between `---` delimiters ("The `SKILL.md` file must contain YAML frontmatter followed by Markdown content.")
 **Detection**: `!content.starts_with("---")` or no closing `---`
-**Fix**: [AUTO-FIX] Add template frontmatter
+**Fix**: [AUTO-FIX, unsafe] Add template frontmatter
 **Source**: agentskills.io/specification
 
 <a id="as-002"></a>
 ### AS-002 [HIGH] Missing Required Field: name
 **Requirement**: `name` field REQUIRED in Agent Skills frontmatter; Claude Code skills may omit it and derive the name from the skill location
 **Detection**: For non-Claude skills, parse YAML and check for `name` key
-**Fix**: [AUTO-FIX] Add `name: directory-name`
+**Fix**: [AUTO-FIX, unsafe] Add `name: directory-name` as the first line of the frontmatter. The line gets the indentation of the keys already there, and is offered only when re-parsing the edited frontmatter shows it with `name` added: not next to an empty `name:` key
 **Source**: agentskills.io/specification, code.claude.com/docs/en/skills
 
 <a id="as-003"></a>
 ### AS-003 [HIGH] Missing Required Field: description
 **Requirement**: `description` field REQUIRED in Agent Skills frontmatter ("Max 1024 characters. Non-empty. Describes what the skill does and when to use it."); Claude Code skills may omit it ("If omitted, uses the first non-empty line of the markdown content.")
 **Detection**: For non-Claude skills, parse YAML and check for `description` key
-**Fix**: [AUTO-FIX] Add `description: "Use when..."`
+**Fix**: [AUTO-FIX, unsafe] Add a `description: TODO - add skill description` placeholder as the first line of the frontmatter. The line gets the indentation of the keys already there, and is offered only when re-parsing the edited frontmatter shows it with `description` added: not next to an empty `description:` key
 **Source**: agentskills.io/specification, code.claude.com/docs/en/skills
 
 <a id="as-004"></a>
@@ -168,7 +168,7 @@ Rules are active by default. Deprecated rules should include `status`, `deprecat
 ### AS-009 [HIGH] Description Contains Angle Brackets (Codex)
 **Requirement**: Codex skill descriptions MUST NOT contain `<` or `>`. **Codex-only** - agentskills.io and Claude Code impose no such restriction, so this fires only for Codex skills (`.codex/skills/`, or `.agents/skills/` when Codex is the one selected tool that reads it).
 **Detection**: skill client is Codex AND `description` contains any `<` or `>` (matches Codex's `if "<" in description or ">" in description`)
-**Fix**: [AUTO-FIX] Strip all `<` and `>` characters. Offered only for a description the edit can rewrite whole, as re-parsing the edited frontmatter confirms: not for a block scalar (`|`, `>`), a value that continues on the next lines, or a quoted value with escapes
+**Fix**: [AUTO-FIX, unsafe] Strip all `<` and `>` characters. Offered only for a description the edit can rewrite whole, as re-parsing the edited frontmatter confirms: not for a block scalar (`|`, `>`), a value that continues on the next lines, or a quoted value with escapes
 **Source**: openai/codex codex-rs/skills/.../quick_validate.py
 
 <a id="as-011"></a>
@@ -306,7 +306,7 @@ Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix r
 ### CC-SK-006 [MEDIUM] Side-Effect Skill Without disable-model-invocation
 **Requirement**: Skills with side effects SHOULD set `disable-model-invocation: true`. Vendor text: "Use this for workflows with side effects or that you want to control timing, like `/commit`, `/deploy`, or `/send-slack-message`. You don't want Claude deciding to deploy because your code looks ready." (skills, "Control who invokes a skill")
 **Detection**: a segment of the skill name (split on non-alphanumeric characters) is `deploy`, `ship`, `publish`, `delete`, `release`, `push`, `commit` or `send`, no segment is a read-only qualifier (`style`, `guide`, `guidelines`, `conventions`, `format`, `triage`, `analysis`, `analyzer`, `summary`, `report`, `review`, `status`, `check`, `docs`, `notes`, `history`, `lookup`, `search`), and `disable-model-invocation` is not true. `commit` and `send` are the vendor's own examples; the other words and the qualifier list are agnix heuristics.
-**Fix**: [AUTO-FIX] (unsafe) Add `disable-model-invocation: true`
+**Fix**: [AUTO-FIX] (unsafe) Add `disable-model-invocation: true` as the first line of the frontmatter. The line gets the indentation of the keys already there, and is offered only when re-parsing the edited frontmatter shows it with `disable-model-invocation` added: not next to a `disable-model-invocation: false` (change that value by hand)
 **Source**: code.claude.com/docs/en/skills
 
 <a id="cc-sk-007"></a>
@@ -1162,7 +1162,7 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 ### CC-HK-005 [HIGH] Missing Type Field
 **Requirement**: Hook MUST declare `type`: `command`, `prompt`, `agent`, `http`, or `mcp_tool`
 **Detection**: `hook.type.is_none()`
-**Fix**: [AUTO-FIX] Add `"type": "command"`
+**Fix**: Manual - add `"type"` with the handler type the hook is meant to be; the type cannot be inferred, so no automatic edit is offered
 **Source**: code.claude.com/docs/en/hooks
 
 <a id="cc-hk-006"></a>
@@ -1389,14 +1389,14 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 ### CC-AG-001 [HIGH] Missing Name Field
 **Requirement**: Local agent frontmatter REQUIRES a `name` field. Vendor text: "No `name`: Claude Code treats the file as documentation kept beside your agents." (sub-agents, "Subagent files Claude Code skips"). A file with agent frontmatter but no `name` is therefore not loaded as a subagent.
 **Detection**: Parse frontmatter of a `.claude/agents/` file, check for `name`
-**Fix**: [AUTO-FIX] Add `name: agent-name`
+**Fix**: [AUTO-FIX, unsafe] Add `name: agent-name` (from the file name) as the first line of the frontmatter. The line gets the indentation of the keys already there, and is offered only when re-parsing the edited frontmatter shows it with `name` added: not next to an empty `name:` key
 **Source**: code.claude.com/docs/en/sub-agents
 
 <a id="cc-ag-002"></a>
 ### CC-AG-002 [HIGH] Missing Description Field
 **Requirement**: Agent frontmatter REQUIRES `description` field
 **Detection**: Parse frontmatter, check for `description`
-**Fix**: [AUTO-FIX] Add description
+**Fix**: [AUTO-FIX, unsafe] Add a `description: TODO - add agent description` placeholder as the first line of the frontmatter. The line gets the indentation of the keys already there, and is offered only when re-parsing the edited frontmatter shows it with `description` added: not next to an empty `description:` key
 **Source**: code.claude.com/docs/en/sub-agents
 
 <a id="cc-ag-003"></a>
@@ -2571,7 +2571,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 ### CUR-011 [MEDIUM] Unknown Cursor Hook Event Name
 **Requirement**: Hook event names in `.cursor/hooks.json` SHOULD use documented Cursor events, including `workspaceOpen`
 **Detection**: Validate each `hooks.<event>` key against allowlisted event names
-**Fix**: [AUTO-FIX] Rename event keys to supported Cursor hook events. The key renamed is the member of the top-level `hooks` object in the parsed file, not the first key of that name in the text; no edit for a key written with escapes
+**Fix**: [AUTO-FIX, unsafe] Rename event keys to supported Cursor hook events. The key renamed is the member of the top-level `hooks` object in the parsed file, not the first key of that name in the text; no edit for a key written with escapes
 **Source**: cursor.com/docs/hooks
 
 <a id="cur-012"></a>
@@ -2585,7 +2585,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 ### CUR-013 [HIGH] Invalid Cursor Hook Type Value
 **Requirement**: Hook `type` MUST be `command` or `prompt` when present
 **Detection**: Parse hook entries and validate `type` values
-**Fix**: [AUTO-FIX] Change invalid `type` values to supported values
+**Fix**: [AUTO-FIX, unsafe] Change invalid `type` values to supported values
 **Source**: cursor.com/docs/hooks
 
 <a id="cur-014"></a>
