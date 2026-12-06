@@ -90,7 +90,7 @@ const config = {
         sidebarPath: require.resolve('./sidebars.js'),
         editUrl: 'https://github.com/agent-sh/agnix/tree/main/website/',
         showLastUpdateTime: true,
-        lastVersion: '0.65.0',
+        lastVersion: '0.65.1',
         ...(includedDocVersions ? { onlyIncludeVersions: includedDocVersions } : {}),
         versions: {
           current: {
