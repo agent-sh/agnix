@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.65.1] - 2026-12-06
+
+A patch release with no new rules; the catalog stays at 787. It is about the automatic fixes. CDX-004 reported an unknown TOML table in `.codex/config.toml` on line 1, and `--fix-unsafe` then deleted line 1 of the file; the correction was contributed in #1970. An audit of every fix (97 sites) then changed the fixes of more than forty rules; 29 of them had the same two failure modes, a wrong target or a partial removal. Among them were a safe fix that could delete the opening `---` of a Cursor rule's frontmatter and hook fixes that left JSON that no longer parsed. Each fix now edits the reported entry in full, located from the parsed file, or is not offered. Apart from the line CDX-004 reports and the suggestion of KR-HK-005 when two keys lead to the same trigger, the findings, their messages and their levels are the same as in 0.65.0. `rules.json` described the fix of 16 rules wrongly (safe where the code creates an unsafe fix, or a fix that does not exist) and now matches the code, so the number of rules with an automatic fix is 117, not 125.
+
 ### Fixed
 - CDX-004 now reports an unknown `[table]` or `[[table]]` in
   `.codex/config.toml` (such as a mistyped `[mcp_server]`) on its header
@@ -34,7 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reported hook was written on one line the deleted line belonged to
   something else (a valid `"async": true` of a command hook, or the
   top-level `"model"` setting of `settings.json`). Two hooks with the same
-  field now each get their own fix; before, neither got one.
+  field now each get their own fix; before, neither got one. A removed
+  member no longer takes the blank line below it or the indentation of a
+  line it shares; the same holds for the AMP-004 fix, which uses the same
+  removal.
 - REF-003: the "Remove duplicate import" fix is now offered only when the
   line holds nothing but that import (alone, or behind a list, task or block
   quote marker). A list item is removed only when nothing after it can
@@ -72,13 +79,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   search started at the top of the frontmatter and `--fix-unsafe` rewrote
   the word "Bash" in the description; and for
   `allowed-tools: Bash(echo Bash), Bash` it rewrote the word inside
-  `echo Bash`.
+  `echo Bash`. The fix is offered when the value is written on the key's
+  line; for `allowed-tools` written as a YAML list it is not offered any
+  more.
 - CUR-011: the fix that renames an unknown Cursor hook event now renames the
   key under `hooks`. Before, it renamed the first key of that name in the
   file, which can be a key outside `hooks`.
 - CC-HK-001, CUR-011 and KR-HK-005: the fixes that rename a hook event or
   trigger key are no longer offered when the corrected name is already a key
-  of the same object, or when two unknown keys lead to the same name. Before,
+  of the same object (KR-HK-005 already checked that), or when two unknown
+  keys lead to the same name. Before,
   with `"pretooluse"` next to `"PreToolUse"` (or `"beforeShellExec"` next to
   `"beforeShellExecution"`), the fix left the object with that key twice,
   and a JSON reader keeps only one of the two hook lists.
@@ -121,7 +131,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CDX-CFG-035: the fix for an unknown built-in `default_permissions` now
   edits the top-level value. Before, with the top-level value in single
   quotes and a table holding the same key and value in double quotes,
-  `--fix-unsafe` rewrote the key of the table.
+  `--fix-unsafe` rewrote the value of that key in the table.
 
 ## [0.65.0] - 2026-12-06
 

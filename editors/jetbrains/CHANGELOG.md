@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.65.1] - 2026-12-06
+
+### Fixed
+
+- The plugin downloads agnix-lsp 0.65.1, whose quick fixes were audited. A fix that could edit another place than the one reported, or remove only the first line of an entry that spans several, now edits the reported entry in full or is not offered. This covers the fixes of more than thirty rules, for example unknown frontmatter keys in rule files, hook fields in `.claude/settings.json`, and names and paths in plugin manifests.
+- CDX-004 points at the header of an unknown table in `.codex/config.toml`, not at line 1, and offers its "remove" fix only for a single `key = value` line.
+
 ## [0.65.0] - 2026-12-06
 
 ### Changed
