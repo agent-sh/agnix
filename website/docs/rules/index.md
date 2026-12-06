@@ -1,7 +1,7 @@
 # Rules Reference
 
 This section contains all `787` validation rules generated from `knowledge-base/rules.json`.
-`125` rules have automatic fixes.
+`117` rules have automatic fixes.
 
 | Rule | Name | Severity | Category | Auto-Fix |
 |------|------|----------|----------|----------|
@@ -23,14 +23,14 @@ This section contains all `787` validation rules generated from `knowledge-base/
 | [AMP-SK-001](./generated/amp-sk-001.md) | Amp Skill Uses Unsupported Field | MEDIUM | Amp Skills | Yes (safe/unsafe) |
 | [AMP-SK-002](./generated/amp-sk-002.md) | Amp Skill Masked by an .agents/skills Copy | LOW | Amp Skills | No |
 | [AMP-SK-003](./generated/amp-sk-003.md) | Amp Skill Too Deep to Be Discovered | MEDIUM | Amp Skills | No |
-| [AS-001](./generated/as-001.md) | Missing Frontmatter | HIGH | Agent Skills | Yes (safe) |
-| [AS-002](./generated/as-002.md) | Missing Required Field: name | HIGH | Agent Skills | Yes (safe) |
-| [AS-003](./generated/as-003.md) | Missing Required Field: description | HIGH | Agent Skills | Yes (safe) |
+| [AS-001](./generated/as-001.md) | Missing Frontmatter | HIGH | Agent Skills | Yes (unsafe) |
+| [AS-002](./generated/as-002.md) | Missing Required Field: name | HIGH | Agent Skills | Yes (unsafe) |
+| [AS-003](./generated/as-003.md) | Missing Required Field: description | HIGH | Agent Skills | Yes (unsafe) |
 | [AS-004](./generated/as-004.md) | Invalid Name Format | HIGH | Agent Skills | Yes (safe/unsafe) |
 | [AS-005](./generated/as-005.md) | Name Starts/Ends with Hyphen | HIGH | Agent Skills | Yes (safe) |
 | [AS-006](./generated/as-006.md) | Consecutive Hyphens in Name | HIGH | Agent Skills | Yes (safe) |
 | [AS-008](./generated/as-008.md) | Description Too Short | HIGH | Agent Skills | No |
-| [AS-009](./generated/as-009.md) | Description Contains Angle Brackets (Codex) | HIGH | Agent Skills | Yes (safe) |
+| [AS-009](./generated/as-009.md) | Description Contains Angle Brackets (Codex) | HIGH | Agent Skills | Yes (unsafe) |
 | [AS-011](./generated/as-011.md) | Invalid Compatibility Length | HIGH | Agent Skills | No |
 | [AS-012](./generated/as-012.md) | Content Exceeds 500 Lines | MEDIUM | Agent Skills | No |
 | [AS-013](./generated/as-013.md) | Reference Chain Too Deep | MEDIUM | Agent Skills | No |
@@ -46,7 +46,7 @@ This section contains all `787` validation rules generated from `knowledge-base/
 | [AS-026](./generated/as-026.md) | Generic Reference Pointer Without Load Condition | LOW | Agent Skills | No |
 | [AS-027](./generated/as-027.md) | Unfinished TODO Scaffold Placeholder in Skill | MEDIUM | Agent Skills | No |
 | [CC-AG-001](./generated/cc-ag-001.md) | Missing Name Field | HIGH | Claude Agents | Yes (unsafe) |
-| [CC-AG-002](./generated/cc-ag-002.md) | Missing Description Field | HIGH | Claude Agents | Yes (safe) |
+| [CC-AG-002](./generated/cc-ag-002.md) | Missing Description Field | HIGH | Claude Agents | Yes (unsafe) |
 | [CC-AG-003](./generated/cc-ag-003.md) | Invalid Model Value | HIGH | Claude Agents | Yes (unsafe) |
 | [CC-AG-004](./generated/cc-ag-004.md) | Invalid Permission Mode | HIGH | Claude Agents | Yes (unsafe) |
 | [CC-AG-005](./generated/cc-ag-005.md) | Preloaded Skill Not Found or Not Preloadable | MEDIUM | Claude Agents | No |
@@ -69,7 +69,7 @@ This section contains all `787` validation rules generated from `knowledge-base/
 | [CC-HK-001](./generated/cc-hk-001.md) | Invalid Hook Event | HIGH | Claude Hooks | Yes (safe/unsafe) |
 | [CC-HK-002](./generated/cc-hk-002.md) | Hook Type on Unsupported Event | HIGH | Claude Hooks | No |
 | [CC-HK-003](./generated/cc-hk-003.md) | Matcher Hint for Tool Events | LOW | Claude Hooks | No |
-| [CC-HK-005](./generated/cc-hk-005.md) | Missing Type Field | HIGH | Claude Hooks | Yes (safe) |
+| [CC-HK-005](./generated/cc-hk-005.md) | Missing Type Field | HIGH | Claude Hooks | No |
 | [CC-HK-006](./generated/cc-hk-006.md) | Missing Command Field | HIGH | Claude Hooks | No |
 | [CC-HK-007](./generated/cc-hk-007.md) | Missing Prompt Field | HIGH | Claude Hooks | No |
 | [CC-HK-008](./generated/cc-hk-008.md) | Script File Not Found | HIGH | Claude Hooks | No |
@@ -84,9 +84,9 @@ This section contains all `787` validation rules generated from `knowledge-base/
 | [CC-HK-018](./generated/cc-hk-018.md) | Matcher on Ignored Event | LOW | Claude Hooks | Yes (safe) |
 | [CC-HK-020](./generated/cc-hk-020.md) | HTTP Hook Missing URL | HIGH | Claude Hooks | No |
 | [CC-HK-021](./generated/cc-hk-021.md) | Invalid If Field | HIGH | Claude Hooks | No |
-| [CC-HK-022](./generated/cc-hk-022.md) | Invalid Shell Value | MEDIUM | Claude Hooks | Yes (unsafe) |
+| [CC-HK-022](./generated/cc-hk-022.md) | Invalid Shell Value | MEDIUM | Claude Hooks | No |
 | [CC-HK-023](./generated/cc-hk-023.md) | Once Field Not Boolean | LOW | Claude Hooks | Yes (unsafe) |
-| [CC-HK-024](./generated/cc-hk-024.md) | Headers Missing AllowedEnvVars | MEDIUM | Claude Hooks | Yes (safe) |
+| [CC-HK-024](./generated/cc-hk-024.md) | Headers Missing AllowedEnvVars | MEDIUM | Claude Hooks | No |
 | [CC-HK-025](./generated/cc-hk-025.md) | Invalid Matcher Value | MEDIUM | Claude Hooks | No |
 | [CC-HK-026](./generated/cc-hk-026.md) | MCP Tool Hook Missing Server | HIGH | Claude Hooks | No |
 | [CC-HK-027](./generated/cc-hk-027.md) | MCP Tool Hook Missing Tool | HIGH | Claude Hooks | No |
@@ -148,7 +148,7 @@ This section contains all `787` validation rules generated from `knowledge-base/
 | [CC-SK-015](./generated/cc-sk-015.md) | Invalid user-invocable Type | HIGH | Claude Skills | No |
 | [CC-SK-016](./generated/cc-sk-016.md) | Indexed $ARGUMENTS Without argument-hint | LOW | Claude Skills | No |
 | [CC-SK-017](./generated/cc-sk-017.md) | Unknown Frontmatter Field | MEDIUM | Claude Skills | No |
-| [CC-SK-018](./generated/cc-sk-018.md) | Invalid Effort Value | MEDIUM | Claude Skills | Yes (unsafe) |
+| [CC-SK-018](./generated/cc-sk-018.md) | Invalid Effort Value | MEDIUM | Claude Skills | No |
 | [CC-SK-019](./generated/cc-sk-019.md) | Invalid Paths Format | LOW | Claude Skills | No |
 | [CC-SK-020](./generated/cc-sk-020.md) | Invalid Shell Value | MEDIUM | Claude Skills | No |
 | [CC-SK-021](./generated/cc-sk-021.md) | Hardcoded User Directory Path | MEDIUM | Claude Skills | No |
@@ -201,7 +201,7 @@ This section contains all `787` validation rules generated from `knowledge-base/
 | [CC-SET-040](./generated/cc-set-040.md) | Memory Path Setting Cannot Match | MEDIUM | Claude Settings | No |
 | [CC-SET-041](./generated/cc-set-041.md) | allowedAdminConsoleOrgUUIDs Ignored Beside forceLoginOrgUUID | MEDIUM | Claude Settings | No |
 | [CDX-000](./generated/cdx-000.md) | TOML Parse Error | HIGH | Codex CLI | No |
-| [CDX-004](./generated/cdx-004.md) | Unknown Config Key | MEDIUM | Codex CLI | Yes (safe) |
+| [CDX-004](./generated/cdx-004.md) | Unknown Config Key | MEDIUM | Codex CLI | Yes (unsafe) |
 | [CDX-005](./generated/cdx-005.md) | Invalid project_doc_max_bytes | HIGH | Codex CLI | No |
 | [CDX-006](./generated/cdx-006.md) | Invalid project_doc_fallback_filenames | HIGH | Codex CLI | No |
 | [CDX-CFG-001](./generated/cdx-cfg-001.md) | Invalid approval_policy Value | HIGH | Codex CLI | No |
@@ -256,10 +256,10 @@ This section contains all `787` validation rules generated from `knowledge-base/
 | [CDX-PL-018](./generated/cdx-pl-018.md) | Plugin Exceeds Public Submission Limits | LOW | Codex CLI | No |
 | [CDX-PL-019](./generated/cdx-pl-019.md) | Secret in Plugin MCP Configuration | HIGH | Codex CLI | No |
 | [CDX-CFG-023](./generated/cdx-cfg-023.md) | Invalid Approval Policy Sub-field | MEDIUM | Codex CLI | No |
-| [CDX-CFG-024](./generated/cdx-cfg-024.md) | Invalid Approvals Reviewer Value | MEDIUM | Codex CLI | Yes (unsafe) |
-| [CDX-CFG-025](./generated/cdx-cfg-025.md) | Invalid Service Tier Value | MEDIUM | Codex CLI | Yes (unsafe) |
-| [CDX-CFG-026](./generated/cdx-cfg-026.md) | Unknown Permission Profile Network Key | LOW | Codex CLI | Yes (safe) |
-| [CDX-CFG-027](./generated/cdx-cfg-027.md) | Invalid Windows Sandbox Value | LOW | Codex CLI | Yes (unsafe) |
+| [CDX-CFG-024](./generated/cdx-cfg-024.md) | Invalid Approvals Reviewer Value | MEDIUM | Codex CLI | No |
+| [CDX-CFG-025](./generated/cdx-cfg-025.md) | Invalid Service Tier Value | MEDIUM | Codex CLI | No |
+| [CDX-CFG-026](./generated/cdx-cfg-026.md) | Unknown Permission Profile Network Key | LOW | Codex CLI | No |
+| [CDX-CFG-027](./generated/cdx-cfg-027.md) | Invalid Windows Sandbox Value | LOW | Codex CLI | No |
 | [CDX-CFG-028](./generated/cdx-cfg-028.md) | Unsupported Inline MCP bearer_token Field | HIGH | Codex CLI | No |
 | [CDX-CFG-029](./generated/cdx-cfg-029.md) | Invalid Agent Concurrency Limit | HIGH | Codex CLI | No |
 | [CDX-CFG-030](./generated/cdx-cfg-030.md) | Invalid web_search Mode | MEDIUM | Codex CLI | No |
@@ -348,9 +348,9 @@ This section contains all `787` validation rules generated from `knowledge-base/
 | [CUR-008](./generated/cur-008.md) | Invalid alwaysApply Type | HIGH | Cursor | Yes (safe) |
 | [CUR-009](./generated/cur-009.md) | Rule Applied Only When Mentioned | MEDIUM | Cursor | No |
 | [CUR-010](./generated/cur-010.md) | Invalid Cursor Hooks Schema | HIGH | Cursor | No |
-| [CUR-011](./generated/cur-011.md) | Unknown Cursor Hook Event Name | MEDIUM | Cursor | Yes (safe) |
+| [CUR-011](./generated/cur-011.md) | Unknown Cursor Hook Event Name | MEDIUM | Cursor | Yes (unsafe) |
 | [CUR-012](./generated/cur-012.md) | Hook Entry Missing Required Command Field | HIGH | Cursor | No |
-| [CUR-013](./generated/cur-013.md) | Invalid Cursor Hook Type Value | HIGH | Cursor | Yes (safe) |
+| [CUR-013](./generated/cur-013.md) | Invalid Cursor Hook Type Value | HIGH | Cursor | Yes (unsafe) |
 | [CUR-014](./generated/cur-014.md) | Invalid Cursor Subagent Frontmatter | HIGH | Cursor | No |
 | [CUR-015](./generated/cur-015.md) | Empty Cursor Subagent Body | MEDIUM | Cursor | No |
 | [CUR-016](./generated/cur-016.md) | Invalid Cursor Environment Schema | HIGH | Cursor | No |

@@ -12,7 +12,7 @@ keywords: ["CDX-CFG-026", "unknown permission profile network key", "codex cli",
 - **Severity**: `LOW`
 - **Category**: `Codex CLI`
 - **Normative Level**: `SHOULD`
-- **Auto-Fix**: `Yes (safe)`
+- **Auto-Fix**: `No`
 - **Verified On**: `2026-12-05`
 
 ## Applicability

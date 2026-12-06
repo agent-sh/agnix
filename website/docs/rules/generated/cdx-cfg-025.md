@@ -12,7 +12,7 @@ keywords: ["CDX-CFG-025", "invalid service tier value", "codex cli", "validation
 - **Severity**: `MEDIUM`
 - **Category**: `Codex CLI`
 - **Normative Level**: `MUST`
-- **Auto-Fix**: `Yes (unsafe)`
+- **Auto-Fix**: `No`
 - **Verified On**: `2026-10-17`
 
 ## Applicability

@@ -12,7 +12,7 @@ keywords: ["CC-HK-022", "invalid shell value", "claude hooks", "validation", "ag
 - **Severity**: `MEDIUM`
 - **Category**: `Claude Hooks`
 - **Normative Level**: `MUST`
-- **Auto-Fix**: `Yes (unsafe)`
+- **Auto-Fix**: `No`
 - **Verified On**: `2026-12-06`
 
 ## Applicability

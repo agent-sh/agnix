@@ -12,7 +12,7 @@ keywords: ["CDX-CFG-027", "invalid windows sandbox value", "codex cli", "validat
 - **Severity**: `LOW`
 - **Category**: `Codex CLI`
 - **Normative Level**: `SHOULD`
-- **Auto-Fix**: `Yes (unsafe)`
+- **Auto-Fix**: `No`
 - **Verified On**: `2026-12-05`
 
 ## Applicability

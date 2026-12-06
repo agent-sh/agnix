@@ -5640,7 +5640,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Amp Checks | 9 | 4 | 4 | 1 | 3 |
 | Amp Skills | 3 | 0 | 2 | 1 | 1 |
 | Claude Agents | 21 | 10 | 10 | 1 | 7 |
-| Claude Hooks | 32 | 19 | 10 | 3 | 11 |
+| Claude Hooks | 32 | 19 | 10 | 3 | 8 |
 | Claude Memory | 15 | 4 | 6 | 5 | 1 |
 | Claude Output Styles | 6 | 2 | 3 | 1 | 2 |
 | Claude Plugins | 25 | 11 | 12 | 2 | 3 |
@@ -5648,10 +5648,10 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Claude Code Review | 4 | 0 | 3 | 1 | 0 |
 | Claude MCP | 5 | 2 | 2 | 1 | 1 |
 | Claude Settings | 36 | 2 | 33 | 1 | 12 |
-| Claude Skills | 29 | 10 | 9 | 10 | 7 |
+| Claude Skills | 29 | 10 | 9 | 10 | 6 |
 | Cline | 14 | 6 | 7 | 1 | 2 |
 | Cline Skills | 2 | 0 | 2 | 0 | 1 |
-| Codex CLI | 86 | 32 | 38 | 16 | 8 |
+| Codex CLI | 86 | 32 | 38 | 16 | 4 |
 | Codex Skills | 4 | 0 | 2 | 2 | 1 |
 | GitHub Copilot | 33 | 13 | 13 | 7 | 7 |
 | Copilot Skills | 2 | 0 | 2 | 0 | 1 |
@@ -5680,7 +5680,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Windsurf | 16 | 4 | 7 | 5 | 0 |
 | Windsurf Skills | 1 | 0 | 1 | 0 | 1 |
 | XML | 3 | 0 | 3 | 0 | 3 |
-| **TOTAL** | **787** | **297** | **346** | **144** | **125** |
+| **TOTAL** | **787** | **297** | **346** | **144** | **117** |
 
 
 ---
@@ -5712,7 +5712,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 
 **Knowledge Base**: 11,036 lines, 320KB, 75+ sources
 **Certainty**: 297 HIGH, 346 MEDIUM, 144 LOW
-**Auto-Fixable**: 125 rules (16%)
+**Auto-Fixable**: 117 rules (15%)
 
 ## Pi Native Configuration
 

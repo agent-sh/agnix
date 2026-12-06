@@ -12,7 +12,7 @@ keywords: ["CC-AG-002", "missing description field", "claude agents", "validatio
 - **Severity**: `HIGH`
 - **Category**: `Claude Agents`
 - **Normative Level**: `MUST`
-- **Auto-Fix**: `Yes (safe)`
+- **Auto-Fix**: `Yes (unsafe)`
 - **Verified On**: `2026-12-06`
 
 ## Applicability

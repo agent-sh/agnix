@@ -12,7 +12,7 @@ keywords: ["CDX-CFG-024", "invalid approvals reviewer value", "codex cli", "vali
 - **Severity**: `MEDIUM`
 - **Category**: `Codex CLI`
 - **Normative Level**: `MUST`
-- **Auto-Fix**: `Yes (unsafe)`
+- **Auto-Fix**: `No`
 - **Verified On**: `2026-11-25`
 
 ## Applicability
