@@ -13,7 +13,7 @@ keywords: ["CC-HK-030", "unquoted path placeholder in shell-form hook", "claude 
 - **Category**: `Claude Hooks`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

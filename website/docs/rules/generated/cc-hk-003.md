@@ -13,7 +13,7 @@ keywords: ["CC-HK-003", "matcher hint for tool events", "claude hooks", "validat
 - **Category**: `Claude Hooks`
 - **Normative Level**: `BEST_PRACTICE`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-25`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

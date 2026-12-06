@@ -13,7 +13,7 @@ keywords: ["CC-MEM-020", "personal claude file not gitignored", "claude memory",
 - **Category**: `Claude Memory`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

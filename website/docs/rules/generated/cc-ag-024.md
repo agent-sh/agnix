@@ -13,7 +13,7 @@ keywords: ["CC-AG-024", "disallowedtools specifier removes the whole tool", "cla
 - **Category**: `Claude Agents`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

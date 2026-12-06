@@ -13,7 +13,7 @@ keywords: ["CC-AG-006", "tool/disallowed conflict", "claude agents", "validation
 - **Category**: `Claude Agents`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-08`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

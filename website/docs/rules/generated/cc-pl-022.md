@@ -13,7 +13,7 @@ keywords: ["CC-PL-022", "monitor command references user_config", "claude plugin
 - **Category**: `Claude Plugins`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

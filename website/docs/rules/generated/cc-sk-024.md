@@ -13,7 +13,7 @@ keywords: ["CC-SK-024", "skill without description", "claude skills", "validatio
 - **Category**: `Claude Skills`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

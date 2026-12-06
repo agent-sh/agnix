@@ -13,7 +13,7 @@ keywords: ["CC-HK-001", "invalid hook event", "claude hooks", "validation", "agn
 - **Category**: `Claude Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `Yes (safe/unsafe)`
-- **Verified On**: `2026-12-05`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

@@ -13,7 +13,7 @@ keywords: ["CC-PL-023", "invalid key or value in strict manifest object", "claud
 - **Category**: `Claude Plugins`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

@@ -13,7 +13,7 @@ keywords: ["CC-HK-033", "mcp matcher without wildcard", "claude hooks", "validat
 - **Category**: `Claude Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `Yes (unsafe)`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

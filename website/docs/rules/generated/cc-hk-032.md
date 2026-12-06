@@ -13,7 +13,7 @@ keywords: ["CC-HK-032", "powershell hook placeholder not expanded", "claude hook
 - **Category**: `Claude Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

@@ -13,7 +13,7 @@ keywords: ["CC-PL-003", "invalid semver", "claude plugins", "validation", "agnix
 - **Category**: `Claude Plugins`
 - **Normative Level**: `BEST_PRACTICE`
 - **Auto-Fix**: `Yes (unsafe)`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

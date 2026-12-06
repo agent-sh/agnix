@@ -13,7 +13,7 @@ keywords: ["CC-MEM-019", "import path quoted or split by a space", "claude memor
 - **Category**: `Claude Memory`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

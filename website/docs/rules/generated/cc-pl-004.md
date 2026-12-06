@@ -13,7 +13,7 @@ keywords: ["CC-PL-004", "missing required/recommended plugin field", "claude plu
 - **Category**: `Claude Plugins`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-22`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

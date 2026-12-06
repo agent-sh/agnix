@@ -13,7 +13,7 @@ keywords: ["CC-AG-001", "missing name field", "claude agents", "validation", "ag
 - **Category**: `Claude Agents`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `Yes (unsafe)`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

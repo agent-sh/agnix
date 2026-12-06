@@ -13,7 +13,7 @@ keywords: ["CC-SK-028", "injected command not run", "claude skills", "validation
 - **Category**: `Claude Skills`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-28`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

@@ -13,7 +13,7 @@ keywords: ["CC-PL-021", "plugin settings key dropped", "claude plugins", "valida
 - **Category**: `Claude Plugins`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-15`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

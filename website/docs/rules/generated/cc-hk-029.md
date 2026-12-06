@@ -13,7 +13,7 @@ keywords: ["CC-HK-029", "invalid or ineffective onfailure", "claude hooks", "val
 - **Category**: `Claude Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-20`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

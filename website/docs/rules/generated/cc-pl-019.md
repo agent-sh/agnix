@@ -13,7 +13,7 @@ keywords: ["CC-PL-019", "invalid dependency version range", "claude plugins", "v
 - **Category**: `Claude Plugins`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-25`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

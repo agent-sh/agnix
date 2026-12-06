@@ -13,7 +13,7 @@ keywords: ["CC-SET-040", "memory path setting cannot match", "claude settings", 
 - **Category**: `Claude Settings`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

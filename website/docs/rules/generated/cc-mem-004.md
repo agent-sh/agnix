@@ -13,7 +13,7 @@ keywords: ["CC-MEM-004", "invalid command reference", "claude memory", "validati
 - **Category**: `Claude Memory`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

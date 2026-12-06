@@ -13,7 +13,7 @@ keywords: ["CC-AG-005", "preloaded skill not found or not preloadable", "claude 
 - **Category**: `Claude Agents`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

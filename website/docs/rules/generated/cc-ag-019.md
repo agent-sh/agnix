@@ -13,7 +13,7 @@ keywords: ["CC-AG-019", "unknown or ignored agent frontmatter field", "claude ag
 - **Category**: `Claude Agents`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-22`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

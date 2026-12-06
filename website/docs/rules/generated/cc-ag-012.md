@@ -13,7 +13,7 @@ keywords: ["CC-AG-012", "bypass permissions warning", "claude agents", "validati
 - **Category**: `Claude Agents`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-04`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

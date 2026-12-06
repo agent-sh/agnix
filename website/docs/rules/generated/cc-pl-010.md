@@ -13,7 +13,7 @@ keywords: ["CC-PL-010", "invalid homepage url", "claude plugins", "validation", 
 - **Category**: `Claude Plugins`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-18`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

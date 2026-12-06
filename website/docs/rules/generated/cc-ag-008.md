@@ -13,7 +13,7 @@ keywords: ["CC-AG-008", "invalid memory scope", "claude agents", "validation", "
 - **Category**: `Claude Agents`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `Yes (unsafe)`
-- **Verified On**: `2026-10-04`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

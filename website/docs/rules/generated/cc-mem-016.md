@@ -13,7 +13,7 @@ keywords: ["CC-MEM-016", "memory.md exceeds load limit", "claude memory", "valid
 - **Category**: `Claude Memory`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 
