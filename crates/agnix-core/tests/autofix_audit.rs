@@ -1524,6 +1524,10 @@ fn ref_003_keeps_a_list_item_that_something_after_it_can_belong_to() {
             "\n\tmore about the item\n",
         ),
         ("a fenced block", "~~~\ncode\n~~~\n"),
+        // Seven `#` are not a heading and ten digits are not a list marker,
+        // so both lines are paragraph text that continues the item.
+        ("seven hashes", "####### Read this first\n"),
+        ("a ten-digit number and a dot", "1234567890. next\n"),
     ] {
         let content = format!("@docs/setup.md\n\n  - @docs/setup.md\n{after}");
         assert_eq!(fixed("CLAUDE.md", &content, "REF-003"), None, "{what}");
@@ -1544,6 +1548,8 @@ fn ref_003_still_removes_a_list_item_that_stands_alone() {
         ("an item of the parent list", "- next\n"),
         ("an ordered item", "1. next\n"),
         ("a heading", "## Next\n"),
+        ("a six-hash heading", "###### Next\n"),
+        ("a nine-digit ordered item", "123456789. next\n"),
         ("a blank line and a paragraph", "\nNext paragraph.\n"),
         (
             "a blank line and text at the item's indentation",

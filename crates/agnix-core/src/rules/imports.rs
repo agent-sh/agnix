@@ -240,11 +240,18 @@ fn list_item_stands_alone(rest: &str, quote_depth: usize, indent: usize) -> bool
     }
     let text = next.trim_start();
     let digits = text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    // CommonMark: an ordered list marker has at most nine digits and a
+    // heading one to six `#`. Anything longer is paragraph text, which
+    // continues the item.
     let after_marker = if digits > 0 {
-        text[digits..].strip_prefix(['.', ')'])
+        (digits <= 9)
+            .then(|| text[digits..].strip_prefix(['.', ')']))
+            .flatten()
     } else {
-        text.strip_prefix(['-', '*', '+'])
-            .or_else(|| Some(text.trim_start_matches('#')).filter(|rest| rest.len() < text.len()))
+        text.strip_prefix(['-', '*', '+']).or_else(|| {
+            let rest = text.trim_start_matches('#');
+            (1..=6).contains(&(text.len() - rest.len())).then_some(rest)
+        })
     };
     after_marker.is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t']))
         && indent_columns(next) <= indent
