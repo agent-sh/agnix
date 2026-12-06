@@ -122,9 +122,15 @@ jobs:
 
       # Same packages and sysctl the action installs for itself when
       # allowed_non_write_users is set. The step fails when bubblewrap is not
-      # there afterwards, and the grant step reads that: without it the
-      # commands share a PID namespace with the session and can read the
-      # scrubbed credentials back from it.
+      # there afterwards or cannot create a user and PID namespace, and the
+      # grant step reads that: without it the commands share a PID namespace
+      # with the session and can read the scrubbed credentials back from it.
+      # What the step cannot show is what Claude Code does with bubblewrap. On
+      # Ubuntu 26.04 a namespace inside that namespace is still refused
+      # (the bwrap-userns-restrict AppArmor profile), so if Claude Code needs
+      # one, its commands run without the PID namespace and nothing in this
+      # job sees that. This layer only guards the scrubbed credentials; the
+      # workflow token is guarded by what the session is allowed to read.
       - name: Install subprocess isolation dependencies
         id: isolation
         continue-on-error: true
@@ -141,6 +147,12 @@ jobs:
           fi
           if ! command -v bwrap >/dev/null; then
             echo "::warning::bubblewrap is not installed, so Claude runs without commands."
+            exit 1
+          fi
+          # bwrap on PATH is not enough: AppArmor can still refuse the
+          # namespaces, so make one.
+          if ! bwrap --unshare-user --unshare-pid --dev-bind / / --proc /proc true; then
+            echo "::warning::bubblewrap cannot create a user and PID namespace on this runner, so Claude runs without commands."
             exit 1
           fi
 
