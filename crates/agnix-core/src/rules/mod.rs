@@ -425,6 +425,89 @@ pub(crate) fn frontmatter_edit_sets_key(
     kiro_steering::frontmatter_edit_yields(content, start, end, replacement, &expected)
 }
 
+/// The scalar value of the top-level frontmatter `key` as written on its key
+/// line, quotes included: its byte range in `content`. The key is taken
+/// from the top-level entries (also of a block whose keys are all indented
+/// alike), so a nested key of the same name or a line inside a block scalar
+/// is never it. `None` when the key is not there exactly once or its value
+/// is not one scalar on the key line.
+pub(crate) fn frontmatter_top_level_scalar(content: &str, key: &str) -> Option<(usize, usize)> {
+    let parts = crate::parsers::frontmatter::split_frontmatter(content);
+    if !parts.has_frontmatter || !parts.has_closing {
+        return None;
+    }
+    let entries = kiro_steering::yaml_top_level_entries_indented(&parts.frontmatter);
+    let mut matching = entries.iter().filter(|entry| entry.key == key);
+    let entry = matching.next()?;
+    if matching.next().is_some() {
+        return None;
+    }
+    let scalar = kiro_steering::single_line_scalar_text(&parts.frontmatter, entry)?;
+    let start = parts.frontmatter_start + entry.value_start;
+    Some((start, start + scalar.len()))
+}
+
+/// The line of the top-level frontmatter `key`: the offset of the start of
+/// the line in `content` and the indentation of the line. `None` when the
+/// key is not there exactly once.
+pub(crate) fn frontmatter_top_level_key_line(content: &str, key: &str) -> Option<(usize, String)> {
+    let parts = crate::parsers::frontmatter::split_frontmatter(content);
+    if !parts.has_frontmatter || !parts.has_closing {
+        return None;
+    }
+    let entries = kiro_steering::yaml_top_level_entries_indented(&parts.frontmatter);
+    let mut matching = entries.iter().filter(|entry| entry.key == key);
+    let entry = matching.next()?;
+    if matching.next().is_some() {
+        return None;
+    }
+    let line = parts.frontmatter.get(entry.start..entry.line_end)?;
+    let indent = &line[..line.len() - line.trim_start().len()];
+    Some((parts.frontmatter_start + entry.start, indent.to_string()))
+}
+
+/// The edit that sets the top-level frontmatter `key` to `value`, written
+/// as `text`: `(start, end, replacement)`. Every candidate is checked with
+/// [`frontmatter_edit_sets_key`], so the edit changes that key and nothing
+/// else.
+///
+/// `scanned` is the edit a line-scan locator proposes. It is used when the
+/// check accepts it, so a file the scan reads correctly gets the edit it
+/// always got. When the scan landed elsewhere (a nested key of the same
+/// name, text in a block scalar, the key's own letters), the value is
+/// located with [`frontmatter_top_level_scalar`] instead and replaced whole,
+/// in the quotes it had. A string that YAML would read as another type when
+/// unquoted (`123`, `true`) is written in double quotes.
+pub(crate) fn frontmatter_scalar_fix(
+    content: &str,
+    key: &str,
+    text: &str,
+    value: &serde_yaml::Value,
+    scanned: Option<(usize, usize, String)>,
+) -> Option<(usize, usize, String)> {
+    if let Some((start, end, replacement)) = scanned
+        && frontmatter_edit_sets_key(content, start, end, &replacement, key, value.clone())
+    {
+        return Some((start, end, replacement));
+    }
+    let (start, end) = frontmatter_top_level_scalar(content, key)?;
+    let candidates = if value.is_string() {
+        match content.get(start..end)?.chars().next() {
+            Some('"') => vec![format!("\"{text}\"")],
+            Some('\'') => vec![format!("'{text}'")],
+            _ => vec![text.to_string(), format!("\"{text}\"")],
+        }
+    } else {
+        vec![text.to_string()]
+    };
+    candidates
+        .into_iter()
+        .find(|replacement| {
+            frontmatter_edit_sets_key(content, start, end, replacement, key, value.clone())
+        })
+        .map(|replacement| (start, end, replacement))
+}
+
 /// The edit that adds `key: text` as the first line of the frontmatter: the
 /// offset to insert at and the line, indented like the first existing key
 /// (a frontmatter whose keys are all indented needs the same indentation on

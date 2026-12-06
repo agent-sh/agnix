@@ -2849,11 +2849,27 @@ impl Ctx<'_> {
             } else {
                 // Every member goes: also remove a trailing comma after the
                 // last one, which would otherwise be left between the braces.
+                // The comma can be on a later line or behind a comment (V3
+                // reads comments and trailing commas); what lies between the
+                // value and the comma goes with it.
                 let mut end = members[last].value.end;
                 let rest = self.doc.content.get(end..).unwrap_or_default();
-                let trimmed = rest.trim_start_matches([' ', '\t']);
-                if trimmed.starts_with(',') {
-                    end += rest.len() - trimmed.len() + 1;
+                let mut after = rest.trim_start();
+                loop {
+                    let skipped = if let Some(comment) = after.strip_prefix("//") {
+                        comment.find('\n').map(|at| &comment[at..])
+                    } else if let Some(comment) = after.strip_prefix("/*") {
+                        comment.find("*/").map(|at| &comment[at + 2..])
+                    } else {
+                        None
+                    };
+                    match skipped {
+                        Some(next) => after = next.trim_start(),
+                        None => break,
+                    }
+                }
+                if after.starts_with(',') {
+                    end += rest.len() - after.len() + 1;
                 }
                 (members[first].key_start, end)
             });

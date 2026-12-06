@@ -3,50 +3,80 @@
 //! wrong (class A) or where the edit covers only part of a construct
 //! (class B), and on the plain input where the fix must still be offered.
 //!
-//! A test names the rule, applies the rule's fixes (safe and unsafe) through
-//! the same code path as `agnix --fix-unsafe`, and compares the resulting text.
-//! `None` means the rule reported and offered no fix.
+//! A test names the rule and goes the way the CLI goes: the file is written
+//! to a temporary directory, validated with `validate_file` (which hands the
+//! validators the content with LF line endings, as for `agnix --fix`) and
+//! fixed with `apply_fixes_with_options`. The safe flag of every fix is
+//! asserted: a safe fix is applied in the mode of plain `--fix`; an unsafe
+//! fix is first shown not to apply in that mode and then applied in the mode
+//! of `--fix-unsafe`. The resulting text is compared. `None` means the rule
+//! reported and offered no fix.
 
 use agnix_core::{
-    Diagnostic, FileSystem, FileType, LintConfig, MockFileSystem, ValidatorRegistry,
-    apply_fixes_with_fs, detect_file_type,
+    Diagnostic, FixApplyMode, FixApplyOptions, LintConfig, apply_fixes_with_options, validate_file,
 };
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::fs;
+
+/// The rules of this file whose fix is safe, so plain `--fix` applies it.
+/// Every other fix here is unsafe.
+const SAFE_FIXES: &[&str] = &[
+    "AS-005",
+    "AS-006",
+    "CC-HK-013",
+    "CC-HK-015",
+    "CC-HK-018",
+    "CC-PL-007",
+    "CUR-007",
+    "CUR-008",
+];
 
 /// Apply every fix that `rule` offers on `content`. `None` when the rule
-/// reports without a fix; panics when the rule does not report at all.
+/// reports without a fix; panics when the rule does not report at all, or
+/// when a fix does not have the safe flag `SAFE_FIXES` gives its rule.
 fn fixed(path: &str, content: &str, rule: &str) -> Option<String> {
-    let file = Path::new(path);
-    let file_type = detect_file_type(file);
-    assert_ne!(file_type, FileType::Unknown, "{path} has no file type");
-    let config = LintConfig::default();
-    let registry = ValidatorRegistry::with_defaults();
-    let mut diagnostics: Vec<Diagnostic> = Vec::new();
-    for validator in registry.validators_for(file_type) {
-        diagnostics.extend(validator.validate(file, content, &config));
-    }
-    let reported: Vec<String> = diagnostics.iter().map(|d| d.rule.clone()).collect();
-    let diagnostics: Vec<Diagnostic> = diagnostics
-        .into_iter()
-        .filter(|d| d.rule == rule)
-        .map(|mut d| {
-            d.file = PathBuf::from(path);
-            d
-        })
-        .collect();
+    let dir = tempfile::tempdir().unwrap();
+    // A repository root, so nothing above the temporary directory is read.
+    fs::create_dir(dir.path().join(".git")).unwrap();
+    let file = dir.path().join(path);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, content).unwrap();
+    let all = validate_file(&file, &LintConfig::default())
+        .unwrap()
+        .into_diagnostics();
+    let diagnostics: Vec<Diagnostic> = all.iter().filter(|d| d.rule == rule).cloned().collect();
     assert!(
         !diagnostics.is_empty(),
-        "{rule} did not report on {path}; reported: {reported:?}\n{content}"
+        "{rule} did not report on {path}; reported: {:?}\n{content}",
+        all.iter().map(|d| d.rule.as_str()).collect::<Vec<_>>()
     );
-    if diagnostics.iter().all(|d| !d.has_fixes()) {
-        return None;
+    let safe = SAFE_FIXES.contains(&rule);
+    let mut fixes = diagnostics.iter().flat_map(|d| d.fixes.iter()).peekable();
+    fixes.peek()?;
+    for fix in fixes {
+        assert_eq!(
+            fix.is_safe(),
+            safe,
+            "{rule}: safe flag of the fix \"{}\"",
+            fix.description
+        );
     }
-    let fs = Arc::new(MockFileSystem::new());
-    fs.add_file(path, content);
-    let shared: Arc<dyn FileSystem> = Arc::clone(&fs) as Arc<dyn FileSystem>;
-    apply_fixes_with_fs(&diagnostics, false, false, Some(shared)).unwrap();
-    Some(fs.read_to_string(file).unwrap())
+    let apply = |mode: FixApplyMode| {
+        apply_fixes_with_options(&diagnostics, FixApplyOptions::new(false, mode)).unwrap()
+    };
+    let by_plain_fix = apply(FixApplyMode::SafeOnly);
+    if !safe {
+        assert!(
+            by_plain_fix.is_empty(),
+            "{rule}: --fix applied an unsafe fix"
+        );
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            content,
+            "{rule}: --fix changed the file"
+        );
+        apply(FixApplyMode::All);
+    }
+    Some(fs::read_to_string(&file).unwrap())
 }
 
 fn assert_json(text: &str) {
@@ -141,11 +171,16 @@ fn cur_007_still_removes_a_single_line_globs() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn cur_008_does_not_edit_text_inside_a_block_scalar() {
-    // Before: the quoted word in the description was unquoted and the real
-    // value stayed a string.
+fn cur_008_edits_the_key_not_text_inside_a_block_scalar() {
+    // Before the audit the quoted word in the description was unquoted and
+    // the real value stayed a string.
     let content = "---\ndescription: |\n  alwaysApply: \"true\" is what old rules had\nalwaysApply: \"true\"\n---\nBody\n";
-    assert_eq!(fixed(CURSOR_RULE, content, "CUR-008"), None);
+    assert_eq!(
+        fixed(CURSOR_RULE, content, "CUR-008").as_deref(),
+        Some(
+            "---\ndescription: |\n  alwaysApply: \"true\" is what old rules had\nalwaysApply: true\n---\nBody\n"
+        )
+    );
 }
 
 #[test]
@@ -316,6 +351,32 @@ fn ref_003_keeps_a_line_that_holds_other_text() {
 fn ref_003_keeps_a_list_item_that_has_nested_lines() {
     let content = "# Project\n\n@docs/setup.md\n\n- @docs/setup.md\n  - read this first\n";
     assert_eq!(fixed("CLAUDE.md", content, "REF-003"), None);
+    // A blank line does not end the item: the paragraph below is still its.
+    let content = "@docs/setup.md\n\n- @docs/setup.md\n\n    detail paragraph\n";
+    assert_eq!(fixed("CLAUDE.md", content, "REF-003"), None);
+}
+
+#[test]
+fn ref_003_removes_a_marked_line_that_holds_only_the_import() {
+    // An ordered item, a task item, a block quote and the punctuation the
+    // import scanner leaves out of the path: nothing else is on the line.
+    for line in [
+        "1. @docs/setup.md",
+        "2) @docs/setup.md",
+        "- [ ] @docs/setup.md",
+        "* [x] @docs/setup.md",
+        "> @docs/setup.md",
+        "> - @docs/setup.md",
+        "@docs/setup.md.",
+        "  + @docs/setup.md,",
+    ] {
+        let content = format!("# Project\n\n@docs/setup.md\n\n{line}\n\nMore text.\n");
+        assert_eq!(
+            fixed("CLAUDE.md", &content, "REF-003").as_deref(),
+            Some("# Project\n\n@docs/setup.md\n\n\nMore text.\n"),
+            "{line}"
+        );
+    }
 }
 
 #[test]
@@ -419,28 +480,47 @@ fn skill_with(key: &str, value: &str) -> String {
 }
 
 #[test]
-fn skill_scalar_fixes_do_not_edit_text_inside_a_block_scalar() {
-    // Before: the first line that reads `<key>: ...` was edited, which here is
-    // a line of the description; the reported value stayed as it was.
-    for &(rule, path, key, bad, _) in SKILL_SCALAR_FIXES {
+fn skill_scalar_fixes_edit_the_key_not_text_inside_a_block_scalar() {
+    // Before the audit the first line that reads `<key>: ...` was edited, which
+    // here is a line of the description, and the reported value stayed. The
+    // value is located from the top-level entries when the scan is off.
+    for &(rule, path, key, bad, good) in SKILL_SCALAR_FIXES {
         let name = if key == "name" {
             ""
         } else {
             "name: my-skill\n"
         };
-        let content = format!(
-            "---\n{name}description: |\n  Does things.\n  {key}: is explained in the docs\n{key}: {bad}\n---\nBody\n"
-        );
-        assert_eq!(fixed(path, &content, rule), None, "{rule}");
+        let file = |value: &str| {
+            format!(
+                "---\n{name}description: |\n  Does things.\n  {key}: is explained in the docs\n{key}: {value}\n---\nBody\n"
+            )
+        };
+        assert_eq!(fixed(path, &file(bad), rule), Some(file(good)), "{rule}");
     }
 }
 
 #[test]
-fn skill_scalar_fix_does_not_edit_a_nested_key_of_the_same_name() {
-    // Before: `metadata.model` became `sonnet` and the top-level `model`
-    // stayed `gpt-4`.
+fn skill_scalar_fix_edits_the_top_level_key_not_a_nested_one() {
+    // Before the audit `metadata.model` became `sonnet` and the top-level
+    // `model` stayed `gpt-4`.
     let content = "---\nname: my-skill\ndescription: Does things\nmetadata:\n  model: internal-v2\nmodel: gpt-4\n---\nBody\n";
-    assert_eq!(fixed(CLAUDE_SKILL, content, "CC-SK-001"), None);
+    assert_eq!(
+        fixed(CLAUDE_SKILL, content, "CC-SK-001").as_deref(),
+        Some(
+            "---\nname: my-skill\ndescription: Does things\nmetadata:\n  model: internal-v2\nmodel: sonnet\n---\nBody\n"
+        )
+    );
+}
+
+#[test]
+fn as_004_quotes_a_name_that_yaml_reads_as_a_number() {
+    // `name: 123` is an integer to YAML and the skill would not load; the
+    // re-parse check withheld the fix until the value was quoted.
+    let content = "---\nname: 1.2.3\ndescription: Does things\n---\nBody\n";
+    assert_eq!(
+        fixed("SKILL.md", content, "AS-004").as_deref(),
+        Some("---\nname: \"123\"\ndescription: Does things\n---\nBody\n")
+    );
 }
 
 #[test]
@@ -551,12 +631,18 @@ const AGENT_SCALAR_FIXES: &[(&str, &str, &str, &str)] = &[
 ];
 
 #[test]
-fn agent_scalar_fixes_do_not_edit_text_inside_a_block_scalar() {
-    for &(rule, key, bad, _) in AGENT_SCALAR_FIXES {
-        let content = format!(
-            "---\nname: reviewer\ndescription: |\n  Reviews code.\n  {key}: is explained in the docs\n{key}: {bad}\n---\nBody\n"
+fn agent_scalar_fixes_edit_the_key_not_text_inside_a_block_scalar() {
+    for &(rule, key, bad, good) in AGENT_SCALAR_FIXES {
+        let file = |value: &str| {
+            format!(
+                "---\nname: reviewer\ndescription: |\n  Reviews code.\n  {key}: is explained in the docs\n{key}: {value}\n---\nBody\n"
+            )
+        };
+        assert_eq!(
+            fixed(CLAUDE_AGENT, &file(bad), rule),
+            Some(file(good)),
+            "{rule}"
         );
-        assert_eq!(fixed(CLAUDE_AGENT, &content, rule), None, "{rule}");
     }
 }
 
@@ -579,11 +665,13 @@ fn agent_scalar_fixes_still_replace_the_value() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn cop_009_does_not_edit_text_inside_a_block_scalar() {
+fn cop_009_edits_the_key_not_text_inside_a_block_scalar() {
     let content = "---\ndescription: |\n  Reviews code.\n  target: is explained in the docs\ntarget: VSCode\n---\nBody\n";
     assert_eq!(
-        fixed(".github/agents/reviewer.agent.md", content, "COP-009"),
-        None
+        fixed(".github/agents/reviewer.agent.md", content, "COP-009").as_deref(),
+        Some(
+            "---\ndescription: |\n  Reviews code.\n  target: is explained in the docs\ntarget: vscode\n---\nBody\n"
+        )
     );
 }
 
@@ -597,15 +685,34 @@ fn cop_009_still_replaces_the_target() {
 }
 
 #[test]
-fn cop_005_does_not_edit_text_inside_a_block_scalar() {
+fn cop_005_edits_the_key_not_text_inside_a_block_scalar() {
     let content = "---\napplyTo: \"**/*.ts\"\ndescription: |\n  excludeAgent: is explained in the docs\nexcludeAgent: Code-Review\n---\nBody\n";
     assert_eq!(
         fixed(
             ".github/instructions/ts.instructions.md",
             content,
             "COP-005"
-        ),
-        None
+        )
+        .as_deref(),
+        Some(
+            "---\napplyTo: \"**/*.ts\"\ndescription: |\n  excludeAgent: is explained in the docs\nexcludeAgent: code-review\n---\nBody\n"
+        )
+    );
+}
+
+#[test]
+fn cop_005_edits_the_value_not_the_key_that_contains_it() {
+    // The line scan looks for the value from the start of the line and
+    // finds "Agent" inside `excludeAgent`.
+    let content = "---\napplyTo: \"**/*.ts\"\nexcludeAgent: Agent\n---\nBody\n";
+    assert_eq!(
+        fixed(
+            ".github/instructions/ts.instructions.md",
+            content,
+            "COP-005"
+        )
+        .as_deref(),
+        Some("---\napplyTo: \"**/*.ts\"\nexcludeAgent: cloud-agent\n---\nBody\n")
     );
 }
 
@@ -630,11 +737,41 @@ fn cop_005_still_replaces_the_agent() {
 const PLUGIN: &str = ".claude-plugin/plugin.json";
 
 #[test]
-fn cc_pl_007_does_not_edit_a_string_of_the_same_key_in_another_object() {
-    // Before: the list has no `"commands": "..."` text, so the only match was
-    // the nested string, which became "./cmds/run.md".
-    let content = "{\n  \"name\": \"demo\",\n  \"commands\": [\"cmds/run.md\"],\n  \"x-meta\": { \"commands\": \"legacy\" }\n}\n";
-    assert_eq!(fixed(PLUGIN, content, "CC-PL-007"), None);
+fn cc_pl_007_edits_the_reported_list_entry_not_another_object() {
+    // Before the audit the only `"commands": "..."` text was the nested
+    // string, which became "./cmds/run.md". Comparing the matched text with
+    // the path was not enough either: the nested string can hold the same
+    // path. The reported string is now located in the parsed manifest.
+    for other in ["legacy", "cmds/run.md"] {
+        let file = |entry: &str| {
+            format!(
+                "{{\n  \"name\": \"demo\",\n  \"commands\": [\"{entry}\"],\n  \"x-meta\": {{ \"commands\": \"{other}\" }}\n}}\n"
+            )
+        };
+        assert_eq!(
+            fixed(PLUGIN, &file("cmds/run.md"), "CC-PL-007"),
+            Some(file("./cmds/run.md")),
+            "{other}"
+        );
+    }
+    let content = "{\"name\":\"demo\",\"commands\":[\"cmds/run.md\"],\"x-meta\":{\"commands\":\"cmds/run.md\"}}";
+    assert_eq!(
+        fixed(PLUGIN, content, "CC-PL-007").as_deref(),
+        Some(
+            "{\"name\":\"demo\",\"commands\":[\"./cmds/run.md\"],\"x-meta\":{\"commands\":\"cmds/run.md\"}}"
+        )
+    );
+}
+
+#[test]
+fn cc_pl_007_fixes_each_entry_of_a_list() {
+    let content = "{\n  \"name\": \"demo\",\n  \"commands\": [\"cmds/a.md\", \"./cmds/ok.md\", \"cmds/b.md\"]\n}\n";
+    assert_eq!(
+        fixed(PLUGIN, content, "CC-PL-007").as_deref(),
+        Some(
+            "{\n  \"name\": \"demo\",\n  \"commands\": [\"./cmds/a.md\", \"./cmds/ok.md\", \"./cmds/b.md\"]\n}\n"
+        )
+    );
 }
 
 #[test]
@@ -674,11 +811,17 @@ fn cdx_pl_003_still_fills_an_empty_name() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn cdx_cfg_035_does_not_edit_the_key_of_a_table() {
-    // Before: the top-level value is a literal string, which the text search
-    // does not match, so the only match was the key in `[profiles.ci]`.
+fn cdx_cfg_035_edits_the_top_level_value_not_the_key_of_a_table() {
+    // Before the audit the top-level value, a literal string, was not
+    // matched by the text search, and the only match was the key in
+    // `[profiles.ci]`. The value is now taken from the parser's spans.
     let content = "default_permissions = ':Workspace'\n\n[profiles.ci]\ndefault_permissions = \":Workspace\"\n";
-    assert_eq!(fixed(".codex/config.toml", content, "CDX-CFG-035"), None);
+    assert_eq!(
+        fixed(".codex/config.toml", content, "CDX-CFG-035").as_deref(),
+        Some(
+            "default_permissions = ':workspace'\n\n[profiles.ci]\ndefault_permissions = \":Workspace\"\n"
+        )
+    );
 }
 
 #[test]
@@ -810,4 +953,455 @@ fn frontmatter_insert_still_fills_an_empty_block() {
         fixed("SKILL.md", "---\n---\nBody\n", "AS-003").as_deref(),
         Some("---\ndescription: TODO - add skill description\n---\nBody\n")
     );
+}
+
+// ---------------------------------------------------------------------------
+// Review follow-ups: the key-removal helper, member removal layout, KR-AG-015
+// ---------------------------------------------------------------------------
+
+#[test]
+fn key_removal_keeps_a_comment_line_after_the_entry() {
+    // The scanner counts every indented line as part of the entry, so the
+    // comment went with the key. It is about what follows, not part of the
+    // value, and re-parsing cannot tell: comments are not in the result.
+    let content = "---\ndescription: TS rules\nglobs: \"*.ts\"\n  # applies to the web app\nalwaysApply: true\n---\nBody\n";
+    assert_eq!(
+        fixed(CURSOR_RULE, content, "CUR-007").as_deref(),
+        Some(
+            "---\ndescription: TS rules\n  # applies to the web app\nalwaysApply: true\n---\nBody\n"
+        )
+    );
+    let content = "---\ndescription: TS rules\nglobs:\n  - \"*.ts\"\n  # applies to the web app\nalwaysApply: true\n---\nBody\n";
+    assert_eq!(
+        fixed(CURSOR_RULE, content, "CUR-007").as_deref(),
+        Some(
+            "---\ndescription: TS rules\n  # applies to the web app\nalwaysApply: true\n---\nBody\n"
+        )
+    );
+    let content = "---\nname: perf\nowner: alice\n  # the review team\ndescription: Performance review\n---\nCheck for slow loops.\n";
+    assert_eq!(
+        fixed(AMP_CHECK, content, "AMP-001").as_deref(),
+        Some(
+            "---\nname: perf\n  # the review team\ndescription: Performance review\n---\nCheck for slow loops.\n"
+        )
+    );
+}
+
+#[test]
+fn key_removal_takes_comment_like_lines_that_are_part_of_the_value() {
+    // Inside a block scalar a line that starts with `#` is text.
+    let content = "---\npaths: \"src/**\"\nnotes: |\n  first\n  # not a comment\n---\nBody\n";
+    assert_eq!(
+        fixed(CLAUDE_RULE, content, "CC-MEM-012").as_deref(),
+        Some("---\npaths: \"src/**\"\n---\nBody\n")
+    );
+}
+
+#[test]
+fn key_removal_finds_the_keys_of_an_indented_frontmatter() {
+    let content =
+        "---\n  description: TS rules\n  globs: \"*.ts\"\n  alwaysApply: true\n---\nBody\n";
+    assert_eq!(
+        fixed(CURSOR_RULE, content, "CUR-007").as_deref(),
+        Some("---\n  description: TS rules\n  alwaysApply: true\n---\nBody\n")
+    );
+}
+
+#[test]
+fn cc_sk_007_finds_allowed_tools_in_an_indented_frontmatter() {
+    let content =
+        "---\n  name: my-skill\n  description: Deploys\n  allowed-tools: Read, Bash\n---\nBody\n";
+    assert_eq!(
+        fixed(CLAUDE_SKILL, content, "CC-SK-007").as_deref(),
+        Some(
+            "---\n  name: my-skill\n  description: Deploys\n  allowed-tools: Read, Bash(git:*)\n---\nBody\n"
+        )
+    );
+}
+
+#[test]
+fn cc_sk_004_inserts_context_with_the_indentation_of_the_agent_line() {
+    let content =
+        "---\n  name: my-skill\n  description: Does things\n  agent: Explore\n---\nBody\n";
+    assert_eq!(
+        fixed(CLAUDE_SKILL, content, "CC-SK-004").as_deref(),
+        Some(
+            "---\n  name: my-skill\n  description: Does things\n  context: fork\n  agent: Explore\n---\nBody\n"
+        )
+    );
+}
+
+#[test]
+fn hook_member_removal_keeps_the_indentation_of_a_shared_line() {
+    // Before: the line's indentation went with the member, and "prompt"
+    // moved to column 0.
+    let content = stop_hooks(
+        "          {\n            \"type\": \"prompt\",\n            \"async\": true, \"prompt\": \"x\"\n          }",
+    );
+    let expected = stop_hooks(
+        "          {\n            \"type\": \"prompt\",\n            \"prompt\": \"x\"\n          }",
+    );
+    assert_eq!(
+        fixed(SETTINGS, &content, "CC-HK-013").as_deref(),
+        Some(expected.as_str())
+    );
+    let content = stop_hooks(
+        "          { \"async\": true,\n            \"type\": \"prompt\",\n            \"prompt\": \"x\"\n          }",
+    );
+    let expected =
+        stop_hooks("          { \"type\": \"prompt\",\n            \"prompt\": \"x\"\n          }");
+    assert_eq!(
+        fixed(SETTINGS, &content, "CC-HK-013").as_deref(),
+        Some(expected.as_str())
+    );
+}
+
+#[test]
+fn hook_member_removal_keeps_a_blank_line_below_the_member() {
+    // Before: the blank line between the two members went with the member.
+    let content = stop_hooks(
+        "          {\n            \"type\": \"prompt\",\n            \"async\": true,\n\n            \"prompt\": \"x\"\n          }",
+    );
+    let expected = stop_hooks(
+        "          {\n            \"type\": \"prompt\",\n\n            \"prompt\": \"x\"\n          }",
+    );
+    assert_eq!(
+        fixed(SETTINGS, &content, "CC-HK-013").as_deref(),
+        Some(expected.as_str())
+    );
+    let content = "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"matcher\": \"Bash\",\n\n        \"hooks\": [{ \"type\": \"command\", \"command\": \"echo done\" }]\n      }\n    ]\n  }\n}\n";
+    let expected = "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n\n        \"hooks\": [{ \"type\": \"command\", \"command\": \"echo done\" }]\n      }\n    ]\n  }\n}\n";
+    assert_eq!(
+        fixed(SETTINGS, content, "CC-HK-018").as_deref(),
+        Some(expected)
+    );
+}
+
+#[test]
+fn kr_ag_015_removes_a_trailing_comma_on_a_later_line_or_behind_a_comment() {
+    // Before: only spaces and tabs were skipped, so the comma stayed.
+    let content = "{\n  \"allowedTools\": []\n  ,\n}\n";
+    assert_eq!(
+        fixed(KIRO_AGENT, content, "KR-AG-015").as_deref(),
+        Some("{\n  \n}\n")
+    );
+    // Kiro CLI V3 reads comments; the comment between the value and its
+    // comma goes with them.
+    let content = "{\n  \"allowedTools\": [] // was the 2.x list\n  ,\n}\n";
+    assert_eq!(
+        fixed(KIRO_AGENT, content, "KR-AG-015").as_deref(),
+        Some("{\n  \n}\n")
+    );
+}
+
+#[test]
+fn key_removal_matches_a_key_that_yaml_reads_as_a_number_or_a_boolean() {
+    // The key was looked up as the string "123" in the parsed mapping,
+    // where it is the integer 123, so no fix was offered.
+    for key in ["123", "true"] {
+        let content = format!("---\npaths: \"src/**\"\n{key}: x\n---\nBody\n");
+        assert_eq!(
+            fixed(CLAUDE_RULE, &content, "CC-MEM-012").as_deref(),
+            Some("---\npaths: \"src/**\"\n---\nBody\n"),
+            "{key}"
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Every changed fix on CRLF line endings, behind a UTF-8 BOM and after
+// multi-byte text
+// ---------------------------------------------------------------------------
+
+/// How multi-byte text is put in front of the edited range.
+enum Shape {
+    /// A YAML comment line after the opening `---`.
+    Frontmatter,
+    /// A fix that inserts right after the opening `---`: nothing but
+    /// a BOM can come before the edit.
+    FrontmatterInsert,
+    /// A first line of text (Markdown) or a comment (TOML).
+    FirstLine(&'static str),
+    /// JSON has no comments: this text is replaced by one that holds
+    /// multi-byte characters, in the input and in the expected output.
+    Json(&'static str, &'static str),
+}
+
+struct Case {
+    rule: &'static str,
+    path: &'static str,
+    content: String,
+    expected: String,
+    shape: Shape,
+    /// Whether the file is still read when it starts with a UTF-8 BOM.
+    /// JSON is not, nor are `.claude/rules` and `.claude/agents` files
+    /// (the frontmatter is not seen, or CC-AG-007 reports a parse error).
+    bom: bool,
+}
+
+fn case(
+    rule: &'static str,
+    path: &'static str,
+    content: impl Into<String>,
+    expected: impl Into<String>,
+    shape: Shape,
+    bom: bool,
+) -> Case {
+    Case {
+        rule,
+        path,
+        content: content.into(),
+        expected: expected.into(),
+        shape,
+        bom,
+    }
+}
+
+const WITH_ENV: (&str, &str) = (
+    "{\n  \"hooks\": {",
+    "{\n  \"env\": { \"GREETING\": \"h\u{e9}llo \u{65e5}\u{672c}\u{8a9e}\" },\n  \"hooks\": {",
+);
+
+fn changed_fix_cases() -> Vec<Case> {
+    use Shape::{FirstLine, Frontmatter, FrontmatterInsert, Json};
+    let skill = |key: &str, value: &str| skill_with(key, value);
+    let agent = |key: &str, value: &str| {
+        format!("---\nname: reviewer\ndescription: Reviews code\n{key}: {value}\n---\nBody\n")
+    };
+    let prompt_hook = |lines: &str| stop_hooks(&format!("          {{\n{lines}\n          }}"));
+    let mut cases = vec![
+        case(
+            "CC-MEM-012",
+            CLAUDE_RULE,
+            "---\npaths: \"src/**\"\nauthor: me\n---\nBody\n",
+            "---\npaths: \"src/**\"\n---\nBody\n",
+            Frontmatter,
+            false,
+        ),
+        case(
+            "CUR-007",
+            CURSOR_RULE,
+            "---\ndescription: TS rules\nglobs:\n  - \"*.ts\"\nalwaysApply: true\n---\nBody\n",
+            "---\ndescription: TS rules\nalwaysApply: true\n---\nBody\n",
+            Frontmatter,
+            true,
+        ),
+        case(
+            "CUR-008",
+            CURSOR_RULE,
+            "---\ndescription: TS rules\nalwaysApply: 'true' # always\n---\nBody\n",
+            "---\ndescription: TS rules\nalwaysApply: true # always\n---\nBody\n",
+            Frontmatter,
+            true,
+        ),
+        case(
+            "AMP-001",
+            AMP_CHECK,
+            "---\nname: perf\nowners:\n- alice\n- bob\n---\nCheck for slow loops.\n",
+            "---\nname: perf\n---\nCheck for slow loops.\n",
+            Frontmatter,
+            true,
+        ),
+        case(
+            "AS-009",
+            ".codex/skills/my-skill/SKILL.md",
+            "---\nname: my-skill\ndescription: \"Use <this> skill to deploy\" # short\n---\nBody\n",
+            "---\nname: my-skill\ndescription: \"Use this skill to deploy\" # short\n---\nBody\n",
+            Frontmatter,
+            true,
+        ),
+        case(
+            "CC-SK-004",
+            CLAUDE_SKILL,
+            "---\nname: my-skill\ndescription: Does things\nagent: Explore\n---\nBody\n",
+            "---\nname: my-skill\ndescription: Does things\ncontext: fork\nagent: Explore\n---\nBody\n",
+            Frontmatter,
+            true,
+        ),
+        case(
+            "CC-SK-007",
+            CLAUDE_SKILL,
+            "---\nname: my-skill\ndescription: Deploys\nallowed-tools: Read, Bash # shell\n---\nBody\n",
+            "---\nname: my-skill\ndescription: Deploys\nallowed-tools: Read, Bash(git:*) # shell\n---\nBody\n",
+            Frontmatter,
+            true,
+        ),
+        case(
+            "COP-009",
+            ".github/agents/reviewer.agent.md",
+            "---\ndescription: Reviews code\ntarget: \"VSCode\" # editor\n---\nBody\n",
+            "---\ndescription: Reviews code\ntarget: \"vscode\" # editor\n---\nBody\n",
+            Frontmatter,
+            true,
+        ),
+        case(
+            "COP-005",
+            ".github/instructions/ts.instructions.md",
+            "---\napplyTo: \"**/*.ts\"\nexcludeAgent: 'Code-Review'\n---\nBody\n",
+            "---\napplyTo: \"**/*.ts\"\nexcludeAgent: 'code-review'\n---\nBody\n",
+            Frontmatter,
+            true,
+        ),
+        case(
+            "REF-003",
+            "CLAUDE.md",
+            "# Project\n\n@docs/setup.md\n- @docs/setup.md\n",
+            "# Project\n\n@docs/setup.md\n",
+            FirstLine("\u{dc}n\u{ef}c\u{f6}de \u{65e5}\u{672c}\u{8a9e}\n\n"),
+            true,
+        ),
+        case(
+            "CDX-CFG-035",
+            ".codex/config.toml",
+            "default_permissions = \":Workspace\" # profile\n",
+            "default_permissions = \":workspace\" # profile\n",
+            FirstLine("# h\u{e9}llo \u{65e5}\u{672c}\u{8a9e}\n"),
+            true,
+        ),
+        case(
+            "CC-HK-013",
+            SETTINGS,
+            prompt_hook(
+                "            \"type\": \"prompt\",\n            \"async\": true,\n            \"prompt\": \"Check the work\"",
+            ),
+            prompt_hook(
+                "            \"type\": \"prompt\",\n            \"prompt\": \"Check the work\"",
+            ),
+            Json(WITH_ENV.0, WITH_ENV.1),
+            false,
+        ),
+        case(
+            "CC-HK-015",
+            SETTINGS,
+            prompt_hook(
+                "            \"type\": \"command\",\n            \"command\": \"echo done\",\n            \"model\": \"haiku\"",
+            ),
+            prompt_hook(
+                "            \"type\": \"command\",\n            \"command\": \"echo done\"",
+            ),
+            Json(WITH_ENV.0, WITH_ENV.1),
+            false,
+        ),
+        case(
+            "CC-HK-018",
+            SETTINGS,
+            "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"matcher\": \"Bash\",\n        \"hooks\": [{ \"type\": \"command\", \"command\": \"echo done\" }]\n      }\n    ]\n  }\n}\n",
+            "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [{ \"type\": \"command\", \"command\": \"echo done\" }]\n      }\n    ]\n  }\n}\n",
+            Json(WITH_ENV.0, WITH_ENV.1),
+            false,
+        ),
+        case(
+            "CUR-011",
+            ".cursor/hooks.json",
+            "{\n  \"version\": 1,\n  \"hooks\": {\n    \"sessionStart\": [{ \"command\": \"./hello.sh\" }],\n    \"beforeShellExec\": [{ \"command\": \"./check.sh\" }]\n  }\n}\n",
+            "{\n  \"version\": 1,\n  \"hooks\": {\n    \"sessionStart\": [{ \"command\": \"./hello.sh\" }],\n    \"beforeShellExecution\": [{ \"command\": \"./check.sh\" }]\n  }\n}\n",
+            Json("./hello.sh", "./h\u{e9}llo \u{65e5}\u{672c}\u{8a9e}.sh"),
+            false,
+        ),
+        case(
+            "CC-PL-007",
+            PLUGIN,
+            "{\n  \"name\": \"demo\",\n  \"description\": \"A demo\",\n  \"commands\": [\"cmds/run.md\"]\n}\n",
+            "{\n  \"name\": \"demo\",\n  \"description\": \"A demo\",\n  \"commands\": [\"./cmds/run.md\"]\n}\n",
+            Json("A demo", "H\u{e9}llo \u{65e5}\u{672c}\u{8a9e}"),
+            false,
+        ),
+        case(
+            "CDX-PL-003",
+            CODEX_PLUGIN,
+            "{\n  \"description\": \"A demo\",\n  \"name\": \"\",\n  \"version\": \"1.0.0\"\n}\n",
+            "{\n  \"description\": \"A demo\",\n  \"name\": \"my-codex-plugin\",\n  \"version\": \"1.0.0\"\n}\n",
+            Json("A demo", "H\u{e9}llo \u{65e5}\u{672c}\u{8a9e}"),
+            false,
+        ),
+        case(
+            "KR-AG-015",
+            KIRO_AGENT,
+            "{\n  \"name\": \"dev\",\n  \"allowedTools\": []\n}\n",
+            "{\n  \"name\": \"dev\"\n}\n",
+            Json("\"dev\"", "\"d\u{e9}v \u{65e5}\u{672c}\u{8a9e}\""),
+            false,
+        ),
+    ];
+    for &(rule, path, key, bad, good) in SKILL_SCALAR_FIXES {
+        cases.push(case(
+            rule,
+            path,
+            skill(key, bad),
+            skill(key, good),
+            Frontmatter,
+            true,
+        ));
+    }
+    for &(rule, key, bad, good) in AGENT_SCALAR_FIXES {
+        cases.push(case(
+            rule,
+            CLAUDE_AGENT,
+            agent(key, bad),
+            agent(key, good),
+            Frontmatter,
+            false,
+        ));
+    }
+    for &(rule, path, added, existing) in FRONTMATTER_INSERTS {
+        cases.push(case(
+            rule,
+            path,
+            frontmatter_file(&[existing], ""),
+            frontmatter_file(&[added, existing], ""),
+            FrontmatterInsert,
+            path != CLAUDE_AGENT,
+        ));
+    }
+    cases
+}
+
+#[test]
+fn changed_fixes_hold_on_crlf_behind_a_bom_and_after_multi_byte_text() {
+    let run = |case: &Case, variant: &str, content: &str, expected: &str| {
+        assert_eq!(
+            fixed(case.path, content, case.rule).as_deref(),
+            Some(expected),
+            "{} ({variant})",
+            case.rule
+        );
+    };
+    let cases = changed_fix_cases();
+    // Each rule this audit changed has a row.
+    assert_eq!(cases.len(), 34);
+    for case in &cases {
+        run(case, "as written", &case.content, &case.expected);
+        // The pipeline hands the validators LF text and the fixed file is
+        // written with LF endings.
+        run(
+            case,
+            "CRLF",
+            &case.content.replace('\n', "\r\n"),
+            &case.expected,
+        );
+        if case.bom {
+            run(
+                case,
+                "BOM",
+                &format!("\u{feff}{}", case.content),
+                &format!("\u{feff}{}", case.expected),
+            );
+        }
+        let (find, replace) = match case.shape {
+            Shape::Frontmatter => (
+                "---\n",
+                "---\n# h\u{e9}llo w\u{f6}rld \u{65e5}\u{672c}\u{8a9e}\n",
+            ),
+            Shape::FrontmatterInsert => continue,
+            Shape::FirstLine(line) => ("", line),
+            Shape::Json(find, replace) => (find, replace),
+        };
+        assert!(case.content.contains(find) && case.expected.contains(find));
+        run(
+            case,
+            "multi-byte text first",
+            &case.content.replacen(find, replace, 1),
+            &case.expected.replacen(find, replace, 1),
+        );
+    }
 }

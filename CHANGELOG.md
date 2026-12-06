@@ -36,8 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   top-level `"model"` setting of `settings.json`). Two hooks with the same
   field now each get their own fix; before, neither got one.
 - REF-003: the "Remove duplicate import" fix is now offered only when the
-  line holds nothing but that import (alone, or as a list item with no
-  nested line). Before, `--fix-unsafe` deleted the whole line, so in
+  line holds nothing but that import (alone, or behind a list, task or block
+  quote marker; not a list item that has nested lines below it). Before,
+  `--fix-unsafe` deleted the whole line, so in
   `See @docs/setup.md and @docs/api.md for details.` the sentence and the
   import of `docs/api.md` went too.
 - AMP-001: the "Remove unknown key" fix of an Amp check now removes a list
@@ -50,15 +51,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   after the last one. Before, `{ "allowedTools": [], }` became `{ , }`.
 - The fixes that replace one frontmatter value (AS-004, AS-005, AS-006,
   AS-009, CC-SK-001, CC-SK-002, CC-SK-005, CC-AG-003, CC-AG-004, CC-AG-008,
-  CC-AG-014, CC-AG-015, COP-005, COP-009, CUR-008) are now offered only when
-  re-parsing the edited frontmatter shows that exactly that top-level value
-  changed. Before, the value was taken from the first line that reads
-  `key: ...`, so with a line such as `model: ...` inside a
-  `description: |` block, or a nested key of the same name above the real
-  one, the fix rewrote that line and left the reported value as it was. For
-  AS-009 a folded or continued description (`description: >`) got the
-  stripped text written over its first line and kept the old lines, so the
-  text was there twice.
+  CC-AG-014, CC-AG-015, COP-005, COP-009, CUR-008) now edit the top-level
+  value the parser sees, and are offered only when re-parsing the edited
+  frontmatter shows that exactly that value changed. Before, the value was
+  taken from the first line that reads `key: ...`, so with a line such as
+  `model: ...` inside a `description: |` block, or a nested key of the
+  same name above the real one, the fix rewrote that line and left the
+  reported value as it was; for `excludeAgent: Agent` it rewrote letters of
+  the key. For AS-009 a folded or continued description (`description: >`)
+  got the stripped text written over its first line and kept the old lines,
+  so the text was there twice. A fixed name that YAML would read as a number
+  (`name: 1.2.3`, fixed to `123`) is now written in quotes; before, the
+  skill had an integer for a name after the fix.
 - CC-SK-004: the "Add 'context: fork'" fix is no longer offered next to an
   empty `context:` key. Before, `--fix-unsafe` inserted a second `context`
   key and the frontmatter no longer parsed.
@@ -69,10 +73,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CUR-011: the fix that renames an unknown Cursor hook event now renames the
   key under `hooks`. Before, it renamed the first key of that name in the
   file, which can be a key outside `hooks`.
-- CC-PL-007: the "Prepend './'" fix is no longer offered for a field written
-  as a list. Before, with `"commands": ["cmds/run.md"]` and another object
-  holding `"commands": "legacy"`, `--fix` replaced `legacy` with
-  `./cmds/run.md`.
+- CC-PL-007: the "Prepend './'" fix now edits the reported path where the
+  parsed manifest has it, also when the field is a list. Before, for
+  `"commands": ["cmds/run.md"]` the entry of the list got no fix, and when
+  another object held a `"commands": "..."` string, `--fix` wrote
+  `./cmds/run.md` over that string.
+- The fixes that remove an unknown frontmatter key (COP-004, COP-008,
+  COP-014, CUR-005, CUR-007, CLN-003, CC-MEM-012, AMP-001) leave an indented
+  comment line that follows the removed value in place; before, the comment
+  was deleted with the key. Where the rule reports them, the fix is now also
+  offered for an unquoted key that YAML reads as a number or a boolean
+  (`123:`, `true:`) and in a frontmatter whose keys are all indented alike.
 - AS-002, AS-003, CC-SK-006, CC-AG-001 and CC-AG-002: the fixes that add a
   missing `name`, `description` or `disable-model-invocation` line to the
   frontmatter now give the line the indentation of the keys already there,
@@ -93,10 +104,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `name` that is an empty string. Before, in a Codex plugin manifest with
   no `name` and an `"author": { "name": "Jane Doe" }`, `--fix-unsafe`
   replaced the author's name with `my-codex-plugin`.
-- CDX-CFG-035: the fix for an unknown built-in `default_permissions` is now
-  offered only when it lands on the top-level value. Before, with the
-  top-level value in single quotes and a table holding the same key and
-  value in double quotes, `--fix-unsafe` rewrote the key of the table.
+- CDX-CFG-035: the fix for an unknown built-in `default_permissions` now
+  edits the top-level value. Before, with the top-level value in single
+  quotes and a table holding the same key and value in double quotes,
+  `--fix-unsafe` rewrote the key of the table.
 
 ## [0.65.0] - 2026-12-06
 

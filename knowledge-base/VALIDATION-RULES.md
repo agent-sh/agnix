@@ -140,21 +140,21 @@ Rules are active by default. Deprecated rules should include `status`, `deprecat
 ### AS-004 [HIGH] Invalid Name Format
 **Requirement**: name MUST be 1-64 characters of lowercase letters, digits and hyphens ("May only contain unicode lowercase alphanumeric characters (`a-z`, `0-9`) and hyphens (`-`)"). Claude Code is laxer and the rule follows it: Claude Code "refuses a command name or a frontmatter `name` that contains characters such as" zero-width or control characters, private-use characters, characters that change text direction, blanks other than one plain space between words, and `<` or `>` (an error); any other non-kebab name loads in Claude Code but is rejected by Claude API and claude.ai uploads ("lowercase letters/numbers/hyphens only"), a warning. The `<plugin>:<skill-name>` form is a Claude Code plugin convention, accepted only where the skill may be Claude Code's (Claude skills and unscoped skills).
 **Detection**: Other clients: `!is_valid_name_segment(name)` (regex `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 64 characters). Claude Code: refused characters, then the kebab-case check with the plugin form allowed. OpenCode skills with `[tool_versions] opencode` 2.x or later: warning, since OpenCode 2 takes the skill ID from the file path and "does not enforce this pattern".
-**Fix**: [AUTO-FIX] Convert each name segment to kebab-case (lowercase, replace `_` with `-`, remove invalid chars, collapse consecutive hyphens, truncate to 64 chars); safe only for case-only changes. A `plugin:skill` name outside Claude Code needs a manual rename. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `name` changed: not for a value on several lines, and not when the first `name:` line of the frontmatter is not the top-level key
+**Fix**: [AUTO-FIX] Convert each name segment to kebab-case (lowercase, replace `_` with `-`, remove invalid chars, collapse consecutive hyphens, truncate to 64 chars); safe only for case-only changes. A `plugin:skill` name outside Claude Code needs a manual rename. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `name` changed: not for a value on several lines. A nested `name` or a `name:` line inside a block scalar is not what gets edited. A result that YAML would read as a number or a boolean is written in quotes (`name: 1.2.3` becomes `name: "123"`)
 **Source**: agentskills.io/specification, code.claude.com/docs/en/skills, platform.claude.com/docs/en/build-with-claude/skills-guide, opencode.ai/v2/docs/skills
 
 <a id="as-005"></a>
 ### AS-005 [HIGH] Name Starts/Ends with Hyphen
 **Requirement**: name MUST NOT start or end with `-` ("Must not start or end with a hyphen (`-`)"). A warning for Claude Code skills, which load such names.
 **Detection**: `name.starts_with('-') || name.ends_with('-')`. Warning for Claude Code skills, and for OpenCode skills with OpenCode 2 pinned.
-**Fix**: Remove leading/trailing hyphens. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `name` changed: not for a value on several lines, and not when the first `name:` line of the frontmatter is not the top-level key
+**Fix**: Remove leading/trailing hyphens. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `name` changed: not for a value on several lines. A nested `name` or a `name:` line inside a block scalar is not what gets edited
 **Source**: agentskills.io/specification, opencode.ai/v2/docs/skills
 
 <a id="as-006"></a>
 ### AS-006 [HIGH] Consecutive Hyphens in Name
 **Requirement**: name MUST NOT contain `--` ("Must not contain consecutive hyphens (`--`)"). A warning for Claude Code skills, which load such names.
 **Detection**: `name.contains("--")`. Warning for Claude Code skills, and for OpenCode skills with OpenCode 2 pinned.
-**Fix**: Replace `--` with `-`. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `name` changed: not for a value on several lines, and not when the first `name:` line of the frontmatter is not the top-level key
+**Fix**: Replace `--` with `-`. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `name` changed: not for a value on several lines. A nested `name` or a `name:` line inside a block scalar is not what gets edited
 **Source**: agentskills.io/specification, opencode.ai/v2/docs/skills
 
 <a id="as-008"></a>
@@ -278,14 +278,14 @@ Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix r
 ### CC-SK-001 [HIGH] Invalid Model Value
 **Requirement**: model MUST be a documented Claude Code model alias, a full `claude-*` model ID, or `inherit`. The skill reference accepts the same values as `/model`: `default`, `best`, `fable`, `sonnet`, `opus`, `haiku`, `opusplan`, `sonnet[1m]`, `opus[1m]`.
 **Detection**: `!VALID_MODEL_ALIASES.contains(model) && !model.starts_with("claude-")`. Not shared with CC-AG-003; subagents use a shorter alias list.
-**Fix**: Replace with closest valid option. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `model` changed: not for a value on several lines, and not when the first `model:` line of the frontmatter is not the top-level key
+**Fix**: Replace with closest valid option. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `model` changed: not for a value on several lines. A nested `model` or a `model:` line inside a block scalar is not what gets edited
 **Source**: code.claude.com/docs/en/skills, code.claude.com/docs/en/model-config
 
 <a id="cc-sk-002"></a>
 ### CC-SK-002 [HIGH] Invalid Context Value
 **Requirement**: context MUST be "fork" or omitted
 **Detection**: `context.is_some() && context != "fork"`
-**Fix**: Change to "fork" or remove. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `context` changed: not for a value on several lines, and not when the first `context:` line of the frontmatter is not the top-level key
+**Fix**: Change to "fork" or remove. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `context` changed: not for a value on several lines. A nested `context` or a `context:` line inside a block scalar is not what gets edited
 **Source**: code.claude.com/docs/en/skills
 
 <a id="cc-sk-004"></a>
@@ -299,7 +299,7 @@ Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix r
 ### CC-SK-005 [HIGH] Invalid Agent Type
 **Requirement**: agent MUST be Explore, Plan, general-purpose, or a name a custom subagent can have: "Options include built-in agents (`Explore`, `Plan`, `general-purpose`) or any custom subagent from `.claude/agents/`." (skills, "Example: Research skill using Explore agent"). A subagent `name` is a "Unique identifier of at most 256 characters, such as `code-reviewer` or `reviewer-v2`", and Claude Code skips an agent file with "A `name` that starts with `-`, contains `:`, or is longer than 256 characters" (sub-agents), so a name is not limited to kebab-case or 64 characters. A plugin's agents carry a scoped name such as `my-plugin:code-reviewer`, so a colon is accepted.
 **Detection**: Not a built-in agent, and a `:`-separated part of the value is empty, starts with `-` or is longer than 256 characters. A value that differs from a built-in name only by letter case, or by `_` or a space in place of `-` (`EXPLORE`, `general_purpose`), is a warning, unless a subagent in a `.claude/agents/` directory between the skill and the repository root, or in the `agents/` directory of the skill's plugin or of the user-level `.claude` directory that holds it, declares exactly that name. The walk follows the sub-agents page ("every `.claude/agents/` between there and the repository root is scanned"): it stops at the first directory with a `.git` entry and reads nothing above the lint root. The warning is given only when absence of such a subagent was established: the skill is a project skill, the walk reached the repository root inside the lint root, and every `.claude/agents/` directory on the way was read in full (a missing directory counts as empty). It is not given when the lint root lies below the repository root (an editor workspace opened in a package); when no `.git` entry is found; when the file path is not under the lint root as written (a symlinked workspace); when the skill is in a plugin or in the user-level `.claude` directory, because Claude Code also resolves project and user subagents for it (its own `agents/` directory can only show that the name is there); when an agents directory or a file in it resolves outside the lint root through a symlink, which agnix does not follow; or when the search was incomplete: an unreadable directory or file, an agent file over 256 KiB, a subtree more than four levels deep, more than 100 directories, 2,000 entries or 500 agent files under one agents directory, or a `name` that is not a plain or quoted scalar on one line (the name is read from the `name:` line without parsing the YAML). Claude Code compares the value exactly: the 2.1.337 build looks the agent up with `e.find((n)=>n.agentType===t)??e.find((n)=>n.prefixedType===t)` and, when nothing matches, runs the skill on `general-purpose` and logs "agent '...' is not available as a fork base, running on '...'". User-level subagents are not visible to a project lint, which is why the variant is a warning. For any other value, whether a subagent of that name exists is not checked.
-**Fix**: Auto-fix (unsafe) - replace an invalid agent with 'general-purpose', or a variant of a built-in name with the built-in name. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `agent` changed: not for a value on several lines, and not when the first `agent:` line of the frontmatter is not the top-level key
+**Fix**: Auto-fix (unsafe) - replace an invalid agent with 'general-purpose', or a variant of a built-in name with the built-in name. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `agent` changed: not for a value on several lines. A nested `agent` or a `agent:` line inside a block scalar is not what gets edited
 **Source**: code.claude.com/docs/en/skills, code.claude.com/docs/en/sub-agents
 
 <a id="cc-sk-006"></a>
@@ -1069,7 +1069,7 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 ### AMP-001 [HIGH] Invalid Amp Check File
 **Requirement**: A check MUST have frontmatter and instructions: "Each check must have valid YAML frontmatter with a non-empty `name`, followed by non-empty check instructions" and "Existing checks under `.agents/checks/` continue to apply if they use the format below." (review, "Check File Format"; checks now run through the `@amp/review-checks` plugin, "`amp review` is deprecated")
 **Detection**: Error for a missing or unclosed frontmatter block, invalid YAML, frontmatter that is not a mapping, a missing, empty or non-string `name`, and no non-whitespace text after the frontmatter. Warning (at the key) for a key other than `name`, `description`, `severity-default` and `tools`, a non-string `description`, and a `tools` that is not a string or a list of strings. `tools` is not on the current page; whether the plugin still reads it is unverified, so it is accepted. Files: `.agents/checks/**/*.md` (any `.agents/checks/` in the tree) and the global `~/.config/agents/checks/` and `~/.config/amp/checks/` ("The plugin also finds global checks under `$XDG_CONFIG_HOME/agents/checks/` and `$XDG_CONFIG_HOME/amp/checks/`")
-**Fix**: [AUTO-FIX, unsafe] Remove an unknown key with its value lines, a list at the key's own indentation included (the plugin may read keys the page does not document). Offered only when re-parsing the edited frontmatter shows that nothing but this key is gone
+**Fix**: [AUTO-FIX, unsafe] Remove an unknown key with its value lines, a list at the key's own indentation included (the plugin may read keys the page does not document). Offered only when re-parsing the edited frontmatter shows that nothing but this key is gone. A comment line after the value stays
 **Source**: ampcode.com/docs/review ("Check File Format", "Migrating From `amp review`")
 
 <a id="amp-002"></a>
@@ -1403,14 +1403,14 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 ### CC-AG-003 [HIGH] Invalid Model Value
 **Requirement**: model MUST be `sonnet`, `opus`, `haiku`, `fable`, a full `claude-*` model ID, or `inherit`. The sub-agents reference no longer says this field accepts every `--model` alias. `default`, `best`, `opusplan`, `sonnet[1m]`, and `opus[1m]` stay valid on skills (CC-SK-001) and are rejected here.
 **Detection**: `!VALID_MODELS.contains(model) && !model.starts_with("claude-")`. The subagent list is separate from CC-SK-001.
-**Fix**: Replace with valid value. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `model` changed: not for a value on several lines, and not when the first `model:` line of the frontmatter is not the top-level key
+**Fix**: Replace with valid value. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `model` changed: not for a value on several lines. A nested `model` or a `model:` line inside a block scalar is not what gets edited
 **Source**: code.claude.com/docs/en/sub-agents, code.claude.com/docs/en/model-config
 
 <a id="cc-ag-004"></a>
 ### CC-AG-004 [HIGH] Invalid Permission Mode
 **Requirement**: permissionMode MUST be one of the six documented modes - `default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions` - or `manual`: the `permissionMode` row lists "`manual` as an alias for `default`", and the permission-modes page says "The CLI accepts `manual` as an alias for `default` wherever you type the value" (neither page gives a minimum version for the alias any more). `delegate` is not a documented mode and is rejected.
 **Detection**: `!VALID_PERMISSION_MODES.contains(permission_mode)`
-**Fix**: Replace with valid value. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `permissionMode` changed: not for a value on several lines, and not when the first `permissionMode:` line of the frontmatter is not the top-level key
+**Fix**: Replace with valid value. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `permissionMode` changed: not for a value on several lines. A nested `permissionMode` or a `permissionMode:` line inside a block scalar is not what gets edited
 **Source**: code.claude.com/docs/en/sub-agents, code.claude.com/docs/en/permission-modes
 
 <a id="cc-ag-005"></a>
@@ -1438,7 +1438,7 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 ### CC-AG-008 [HIGH] Invalid Memory Scope
 **Requirement**: `memory` field MUST be `user`, `project`, or `local`
 **Detection**: Check `memory` value against allowed list
-**Fix**: Auto-fix (unsafe) - replace with closest valid memory scope. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `memory` changed: not for a value on several lines, and not when the first `memory:` line of the frontmatter is not the top-level key
+**Fix**: Auto-fix (unsafe) - replace with closest valid memory scope. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `memory` changed: not for a value on several lines. A nested `memory` or a `memory:` line inside a block scalar is not what gets edited
 **Source**: code.claude.com/docs/en/sub-agents
 
 <a id="cc-ag-009"></a>
@@ -1473,14 +1473,14 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 ### CC-AG-014 [MEDIUM] Invalid Effort Value
 **Requirement**: effort SHOULD be low, medium, high, xhigh, or max
 **Detection**: Check effort field value
-**Fix**: Auto-fix (unsafe) - replace with the closest valid effort value. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `effort` changed: not for a value on several lines, and not when the first `effort:` line of the frontmatter is not the top-level key
+**Fix**: Auto-fix (unsafe) - replace with the closest valid effort value. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `effort` changed: not for a value on several lines. A nested `effort` or a `effort:` line inside a block scalar is not what gets edited
 **Source**: code.claude.com/docs/en/sub-agents
 
 <a id="cc-ag-015"></a>
 ### CC-AG-015 [MEDIUM] Invalid Isolation Value
 **Requirement**: isolation SHOULD be "worktree"
 **Detection**: Check isolation field value
-**Fix**: Auto-fix (unsafe) - replace with `worktree`. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `isolation` changed: not for a value on several lines, and not when the first `isolation:` line of the frontmatter is not the top-level key
+**Fix**: Auto-fix (unsafe) - replace with `worktree`. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `isolation` changed: not for a value on several lines. A nested `isolation` or a `isolation:` line inside a block scalar is not what gets edited
 **Source**: code.claude.com/docs/en/sub-agents
 
 <a id="cc-ag-017"></a>
@@ -1630,7 +1630,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 ### CC-MEM-012 [MEDIUM] Rules File Unknown Frontmatter Key
 **Requirement**: `.claude/rules/*.md` frontmatter SHOULD only contain known keys: "`paths` is the only field Claude Code reads from a rule; any other field is ignored without an error."
 **Detection**: Parse YAML frontmatter, flag keys not in known set
-**Fix**: Auto-fix (unsafe) - remove the unknown key with every line of its value (block scalar, nested map, list). Offered only when re-parsing the edited frontmatter shows that nothing but this key is gone; not for a repeated key
+**Fix**: Auto-fix (unsafe) - remove the unknown key with every line of its value (block scalar, nested map, list). Offered only when re-parsing the edited frontmatter shows that nothing but this key is gone; not for a repeated key. A comment line after the value stays
 **Source**: code.claude.com/docs/en/memory
 
 <a id="cc-mem-014"></a>
@@ -1783,7 +1783,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 ### CC-PL-007 [HIGH] Invalid Component Path
 **Requirement**: Paths in every documented path-bearing manifest field MUST be relative to the plugin root, start with `./`, stay inside the plugin root and exist. Vendor text: "Every component path in a manifest is relative to the plugin root and must start with `./`. A path such as `commands/foo.md` fails validation.", "`agents` entries must be `.md` files, and `skills` entries must be directories." and "Every component path must resolve inside the plugin root and must exist." (plugins manifest reference, "Path rules", "Path-only fields", "Containment and existence"). The full set is `commands`, `agents`, `skills`, `workflows`, `hooks`, `mcpServers`, `outputStyles`, `lspServers`, `experimental.themes`, and `experimental.monitors`. Claude Code 2.1.221+ explicitly accepts `skills: "."` for a root-level `SKILL.md`. `mcpServers` also accepts a valid HTTPS URL ending in `.mcpb` or `.dxt`. agnix conservatively limits its URL exception to this field and literal bundle endpoints without query or fragment suffixes; this scope does not establish whether upstream loads URLs with those suffixes.
 **Detection**: Check path fields for absolute paths (`/`, `C:\`), parent traversal (`..`), or a missing `./` prefix; exempt the documented `skills: "."` root path. For a manifest in `.claude-plugin/`, also report `agents` entries that are not `.md` paths (directories and inline objects), `skills` entries that name a `.md` file, and `./` paths that don't exist under the plugin root (paths with `$` placeholders are skipped).
-**Fix**: Prepend `./` to relative paths other than the root `skills: "."` form [safe autofix]. The edit is offered only when the field is written as one string and that is the only string of this key in the file: not for a list of paths
+**Fix**: Prepend `./` to relative paths other than the root `skills: "."` form [safe autofix]. The edit is made on the reported string where the parsed manifest has it: the value of the field, or the entry of a list. A string written with escapes gets no edit
 **Source**: code.claude.com/docs/en/plugins/manifest-reference, github.com/anthropics/claude-code/releases/tag/v2.1.221
 
 <a id="cc-pl-008"></a>
@@ -2293,7 +2293,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 ### COP-005 [HIGH] Invalid excludeAgent Value
 **Requirement**: The `excludeAgent` frontmatter field in scoped instruction files MUST be `"code-review"` or `"cloud-agent"` ("Use either `\"code-review\"` or `\"cloud-agent\"`"). `coding-agent`, which earlier agnix versions suggested, is accepted with a LOW note.
 **Detection**: Parse frontmatter, validate `excludeAgent` value against allowed set
-**Fix**: Auto-fix (unsafe) - replace with the closest documented value. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `excludeAgent` changed: not for a value on several lines, and not when the first `excludeAgent:` line of the frontmatter is not the top-level key
+**Fix**: Auto-fix (unsafe) - replace with the closest documented value. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `excludeAgent` changed: not for a value on several lines. A nested `excludeAgent` or a `excludeAgent:` line inside a block scalar is not what gets edited
 **Source**: docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions, docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions
 
 <a id="cop-006"></a>
@@ -2321,7 +2321,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 ### COP-009 [HIGH] Custom Agent Invalid Target
 **Requirement**: Custom agent `target` MUST be `vscode` or `github-copilot`
 **Detection**: Parse `target` and validate against allowed values
-**Fix**: [AUTO-FIX] Set `target` to `vscode` or `github-copilot`. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `target` changed: not for a value on several lines, and not when the first `target:` line of the frontmatter is not the top-level key
+**Fix**: [AUTO-FIX] Set `target` to `vscode` or `github-copilot`. The automatic edit is offered only when re-parsing the edited frontmatter shows that exactly the top-level `target` changed: not for a value on several lines. A nested `target` or a `target:` line inside a block scalar is not what gets edited
 **Source**: docs.github.com/en/copilot/reference/custom-agents-configuration, code.visualstudio.com/docs/agents/reference/custom-agent-file-reference
 
 <a id="cop-010"></a>
@@ -2543,7 +2543,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 ### CUR-007 [MEDIUM] alwaysApply with Redundant globs
 **Requirement**: When `alwaysApply: true`, the `globs` field SHOULD NOT be set (it is redundant)
 **Detection**: Frontmatter has both `alwaysApply: true` and a `globs` field
-**Fix**: [AUTO-FIX] Remove the `globs` field with every line of its value (safe). Offered only when re-parsing the edited frontmatter shows that nothing but `globs` is gone
+**Fix**: [AUTO-FIX] Remove the `globs` field with every line of its value (safe). Offered only when re-parsing the edited frontmatter shows that nothing but `globs` is gone. A comment line after the value stays
 **Source**: cursor.com/docs/rules
 
 <a id="cur-008"></a>
@@ -3930,7 +3930,7 @@ The 0.173.0 feature schema recognizes `daemon_updates` and retires `hosted_searc
 ### CDX-CFG-035 [HIGH] Invalid Permission Profile Inheritance
 **Requirement**: `extends` MUST name a profile Codex accepts: "A profile can extend `:read-only`, `:workspace`, or another named profile. It cannot extend `:danger-full-access`; Codex also rejects unknown parents and inheritance cycles." `default_permissions` "must match a profile under `[permissions]` or a built-in such as `:workspace`".
 **Detection**: Error at `permissions.<name>.extends` for `:danger-full-access`, an unknown `:`-prefixed built-in, or a cycle among the profiles in the file; error at `default_permissions` for an unknown `:`-prefixed built-in. Names without `:` may be defined in another config layer and are not reported as unknown.
-**Fix**: [AUTO-FIX, unsafe] Replace an unknown `default_permissions` built-in with the closest one (`:workspaces` to `:workspace`); unsafe because Codex then applies that profile. Offered only when the edit lands on the top-level value, written as a double-quoted string
+**Fix**: [AUTO-FIX, unsafe] Replace an unknown `default_permissions` built-in with the closest one (`:workspaces` to `:workspace`); unsafe because Codex then applies that profile. The edit is made on the top-level value where the TOML parser has it, when it is written as one quoted string
 **Source**: learn.chatgpt.com/docs/permissions
 
 <a id="cdx-cfg-036"></a>
@@ -5320,7 +5320,7 @@ Rules for `REVIEW_RULES.yaml`, the rule file of Kiro reviewer (Preview, Kiro CLI
 ### REF-003 [LOW] Duplicate Import
 **Requirement**: Each `@import` path SHOULD appear only once per file. An agnix tidiness heuristic: Claude Code loads each file once ("Claude Code skips an `AGENTS.md` it has already loaded"), so a duplicate import adds nothing.
 **Detection**: Extract @imports, normalize paths (strip `./` prefix), flag duplicates. Info level.
-**Fix**: [AUTO-FIX, unsafe] Remove the line of the duplicate @import. Offered only when the line holds nothing but that import: `@path` alone, or as the whole text of a `-`, `*` or `+` list item with no nested line below it
+**Fix**: [AUTO-FIX, unsafe] Remove the line of the duplicate @import. Offered only when the line holds nothing but that import: `@path` alone or behind block quote (`>`), list (`-`, `*`, `+`, `1.`, `1)`) and task (`[ ]`, `[x]`) markers, with nothing after it but the punctuation that is not part of the path. Not for a list item whose next non-blank line is indented deeper: that line belongs to the item
 **Source**: community heuristic; code.claude.com/docs/en/memory
 
 ---

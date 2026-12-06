@@ -211,6 +211,27 @@ fn top_level_key(line: &str) -> Option<(String, usize, usize)> {
 
 /// Locate the top-level entries of a YAML block mapping (frontmatter text).
 pub(crate) fn yaml_top_level_entries(text: &str) -> Vec<YamlTopLevelEntry> {
+    top_level_entries_at(text, 0)
+}
+
+/// [`yaml_top_level_entries`] for a block whose top-level keys may all carry
+/// the same indentation (`  name: x` on every key line): the indentation of
+/// the first key line is taken as column 0. `start` is still the start of
+/// the key line, so an edit from `start` takes the indentation with it.
+pub(crate) fn yaml_top_level_entries_indented(text: &str) -> Vec<YamlTopLevelEntry> {
+    let base = text
+        .lines()
+        .find(|line| {
+            let rest = line.trim_start();
+            !rest.is_empty() && !rest.starts_with('#')
+        })
+        .map_or(0, |line| line.len() - line.trim_start().len());
+    top_level_entries_at(text, base)
+}
+
+/// The entries of a block mapping whose keys start `base` bytes into their
+/// line.
+fn top_level_entries_at(text: &str, base: usize) -> Vec<YamlTopLevelEntry> {
     let mut entries = Vec::new();
     let mut current: Option<YamlTopLevelEntry> = None;
     let mut state = ScalarState::default();
@@ -232,12 +253,20 @@ pub(crate) fn yaml_top_level_entries(text: &str) -> Vec<YamlTopLevelEntry> {
             }
             continue;
         }
-        let trimmed = line.trim_start();
+        // The line as it reads from the column of the top-level keys.
+        let rel = match line.get(..base) {
+            Some(lead) if base > 0 && lead.bytes().all(|b| b == b' ' || b == b'\t') => {
+                &line[base..]
+            }
+            _ => line,
+        };
+        let shift = line.len() - rel.len();
+        let trimmed = rel.trim_start();
         if trimmed.is_empty() {
             continue;
         }
-        let indented = trimmed.len() != line.len();
-        let sequence_item = line == "-" || line.starts_with("- ") || line.starts_with("-\t");
+        let indented = trimmed.len() != rel.len();
+        let sequence_item = rel == "-" || rel.starts_with("- ") || rel.starts_with("-\t");
         if indented || sequence_item {
             if let Some(entry) = current.as_mut() {
                 entry.value_end = line_end;
@@ -245,24 +274,24 @@ pub(crate) fn yaml_top_level_entries(text: &str) -> Vec<YamlTopLevelEntry> {
             state.scan(line, true);
             continue;
         }
-        if line.starts_with('#') {
+        if rel.starts_with('#') {
             continue;
         }
-        if let Some((key, key_len, colon_end)) = top_level_key(line) {
+        if let Some((key, key_len, colon_end)) = top_level_key(rel) {
             if let Some(entry) = current.take() {
                 entries.push(entry);
             }
-            let after = &line[colon_end..];
+            let after = &rel[colon_end..];
             let after_trimmed = after.trim_start();
             let value_start = if after_trimmed.is_empty() || after_trimmed.starts_with('#') {
                 line_end
             } else {
-                line_start + colon_end + (after.len() - after_trimmed.len())
+                line_start + shift + colon_end + (after.len() - after_trimmed.len())
             };
             current = Some(YamlTopLevelEntry {
                 key,
                 start: line_start,
-                key_end: line_start + key_len,
+                key_end: line_start + shift + key_len,
                 value_start,
                 line_end,
                 value_end: line_end,

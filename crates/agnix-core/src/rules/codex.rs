@@ -2607,21 +2607,21 @@ fn validate_codex_config_rules(
             if is_toml
                 && let Some(closest) =
                     crate::rules::find_closest_value(selected, BUILTIN_PERMISSION_PROFILES)
-                && let Some((start, end)) = crate::span_utils::find_unique_toml_string_value(
-                    content,
-                    "default_permissions",
-                    selected,
-                )
-                // The text match must be the value the parser has for the
-                // top-level key: a table can hold a key of the same name.
-                && toml_spans
+                // The value of the top-level key as the parser located it (a
+                // table can hold a key of the same name), edited when it is
+                // one quoted string that reads the same between its quotes.
+                && let Some(span) = toml_spans
                     .as_ref()
                     .and_then(|spans| spans.value_span(&[Seg::Key("default_permissions")]))
-                    .is_some_and(|span| span.start + 1 == start && span.end == end + 1)
+                && let Some(written) = content.get(span.clone())
+                && written.len() >= 2
+                && (written.starts_with('"') && written.ends_with('"')
+                    || written.starts_with('\'') && written.ends_with('\''))
+                && written.get(1..written.len() - 1) == Some(selected)
             {
                 diagnostic = diagnostic.with_fix(Fix::replace(
-                    start,
-                    end,
+                    span.start + 1,
+                    span.end - 1,
                     closest,
                     t!("rules.cdx_cfg_035.fix", value = closest),
                     false,

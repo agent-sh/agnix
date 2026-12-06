@@ -438,6 +438,9 @@ fn validate_cursor_hooks_file(
         }
     };
 
+    // Parsed once, and only when an event needs its key located.
+    let locator =
+        std::cell::LazyCell::new(|| crate::rules::claude_json_spans::JsonLocator::new(content));
     for (event_name, hooks_value) in hooks {
         if config.is_rule_enabled("CUR-011") && !CURSOR_HOOK_EVENTS.contains(&event_name.as_str()) {
             let mut diagnostic = Diagnostic::warning(
@@ -456,13 +459,12 @@ fn validate_cursor_hooks_file(
                 // object, from the parsed document. The first `"<event>":`
                 // in the text can be another key of the same name.
                 let quoted = format!("\"{event_name}\"");
-                if let Some((start, end)) =
-                    crate::rules::claude_json_spans::JsonLocator::new(content)
-                        .key_span(&[
-                            crate::rules::claude_json_spans::Seg::Key("hooks"),
-                            crate::rules::claude_json_spans::Seg::Key(event_name.as_str()),
-                        ])
-                        .filter(|(start, end)| content.get(*start..*end) == Some(quoted.as_str()))
+                if let Some((start, end)) = locator
+                    .key_span(&[
+                        crate::rules::claude_json_spans::Seg::Key("hooks"),
+                        crate::rules::claude_json_spans::Seg::Key(event_name.as_str()),
+                    ])
+                    .filter(|(start, end)| content.get(*start..*end) == Some(quoted.as_str()))
                 {
                     diagnostic = diagnostic.with_fix(Fix::replace(
                         start,
@@ -2381,28 +2383,26 @@ impl Validator for CursorValidator {
                     let lower = s.to_lowercase();
                     if lower == "true" || lower == "false" {
                         let bool_str = if lower == "true" { "true" } else { "false" };
-                        // Find the quoted value in the raw frontmatter
-                        // The range comes from a line scan: offer the edit
-                        // only when re-parsing shows that it changes exactly
-                        // the top-level `alwaysApply`, to the boolean.
-                        if let Some((start, end)) =
-                            find_yaml_quoted_value_range(content, &parsed, "alwaysApply").filter(
-                                |(start, end)| {
-                                    crate::rules::frontmatter_edit_sets_key(
-                                        content,
-                                        *start,
-                                        *end,
-                                        bool_str,
-                                        "alwaysApply",
-                                        serde_yaml::Value::Bool(lower == "true"),
-                                    )
-                                },
+                        // The quoted value in the raw frontmatter. The range
+                        // of the line scan is used when re-parsing shows that
+                        // the edit changes exactly the top-level
+                        // `alwaysApply`, to the boolean; otherwise the value
+                        // is located from the top-level entries.
+                        let scanned = find_yaml_quoted_value_range(content, &parsed, "alwaysApply")
+                            .map(|(start, end)| (start, end, bool_str.to_string()));
+                        if let Some((start, end, replacement)) =
+                            crate::rules::frontmatter_scalar_fix(
+                                content,
+                                "alwaysApply",
+                                bool_str,
+                                &serde_yaml::Value::Bool(lower == "true"),
+                                scanned,
                             )
                         {
                             diagnostic = diagnostic.with_fix(Fix::replace(
                                 start,
                                 end,
-                                bool_str,
+                                replacement,
                                 t!("rules.cur_008.fix", value = s.as_str(), fixed = bool_str),
                                 true,
                             ));

@@ -649,9 +649,7 @@ impl<'a> ValidationContext<'a> {
 
     /// True when replacing `start..end` with `replacement` changes exactly
     /// the top-level frontmatter `key` to the string `value`, checked by
-    /// re-parsing the edited file. The ranges above come from a line scan,
-    /// which can land on a nested key of the same name, on text inside a
-    /// block scalar, or on the first line of a multi-line value.
+    /// re-parsing the edited file.
     fn edit_sets_frontmatter_string(
         &self,
         (start, end): (usize, usize),
@@ -669,11 +667,23 @@ impl<'a> ValidationContext<'a> {
         )
     }
 
-    /// [`Self::frontmatter_value_byte_range`] for a fix that sets `key` to
-    /// the string `value`; `None` when the edit would change anything else.
-    fn frontmatter_string_fix_range(&self, key: &str, value: &str) -> Option<(usize, usize)> {
-        self.frontmatter_value_byte_range(key)
-            .filter(|range| self.edit_sets_frontmatter_string(*range, value, key, value))
+    /// The edit that sets the top-level frontmatter `key` to the string
+    /// `value`: `(start, end, replacement)`. The range of the line scan
+    /// above is used when re-parsing confirms it; the scan can land on a
+    /// nested key of the same name, on text inside a block scalar, or on the
+    /// first line of a multi-line value, and then the value is located from
+    /// the top-level entries. `None` when no edit changes that key alone.
+    fn frontmatter_string_fix(&self, key: &str, value: &str) -> Option<(usize, usize, String)> {
+        let scanned = self
+            .frontmatter_value_byte_range(key)
+            .map(|(start, end)| (start, end, value.to_string()));
+        crate::rules::frontmatter_scalar_fix(
+            self.content,
+            key,
+            value,
+            &serde_yaml::Value::String(value.to_string()),
+            scanned,
+        )
     }
 
     fn parsed_frontmatter_yaml(&mut self) -> Option<&serde_yaml::Value> {
@@ -940,8 +950,8 @@ impl<'a> ValidationContext<'a> {
                     && !fixed_name.is_empty()
                     && is_valid_skill_name(&fixed_name)
                 {
-                    if let Some((start, end)) =
-                        self.frontmatter_string_fix_range("name", &fixed_name)
+                    if let Some((start, end, replacement)) =
+                        self.frontmatter_string_fix("name", &fixed_name)
                     {
                         // Determine if fix is safe: only case changes are safe
                         let has_structural_changes = name_trimmed.contains('_')
@@ -954,7 +964,7 @@ impl<'a> ValidationContext<'a> {
                         let fix = Fix::replace(
                             start,
                             end,
-                            &fixed_name,
+                            replacement,
                             t!("rules.as_004.fix", name = fixed_name.clone()),
                             is_case_only,
                         );
@@ -988,26 +998,20 @@ impl<'a> ValidationContext<'a> {
             .with_suggestion(t!("rules.as_005.suggestion"));
 
             // Safe auto-fix: trim leading/trailing hyphens.
-            if let Some((start, end)) = self.frontmatter_value_byte_range("name") {
-                let fixed_name = trim_skill_name_edge_hyphens(name_trimmed);
-                if !fixed_name.is_empty()
-                    && fixed_name != name_trimmed
-                    && is_valid_skill_name(&fixed_name)
-                    && self.edit_sets_frontmatter_string(
-                        (start, end),
-                        &fixed_name,
-                        "name",
-                        &fixed_name,
-                    )
-                {
-                    diagnostic = diagnostic.with_fix(Fix::replace(
-                        start,
-                        end,
-                        fixed_name,
-                        "Remove leading/trailing hyphens from skill name",
-                        true,
-                    ));
-                }
+            let fixed_name = trim_skill_name_edge_hyphens(name_trimmed);
+            if !fixed_name.is_empty()
+                && fixed_name != name_trimmed
+                && is_valid_skill_name(&fixed_name)
+                && let Some((start, end, replacement)) =
+                    self.frontmatter_string_fix("name", &fixed_name)
+            {
+                diagnostic = diagnostic.with_fix(Fix::replace(
+                    start,
+                    end,
+                    replacement,
+                    "Remove leading/trailing hyphens from skill name",
+                    true,
+                ));
             }
 
             self.diagnostics.push(diagnostic);
@@ -1026,26 +1030,20 @@ impl<'a> ValidationContext<'a> {
             .with_suggestion(t!("rules.as_006.suggestion"));
 
             // Safe auto-fix: collapse repeated hyphens.
-            if let Some((start, end)) = self.frontmatter_value_byte_range("name") {
-                let fixed_name = collapse_skill_name_hyphens(name_trimmed);
-                if !fixed_name.is_empty()
-                    && fixed_name != name_trimmed
-                    && is_valid_skill_name(&fixed_name)
-                    && self.edit_sets_frontmatter_string(
-                        (start, end),
-                        &fixed_name,
-                        "name",
-                        &fixed_name,
-                    )
-                {
-                    diagnostic = diagnostic.with_fix(Fix::replace(
-                        start,
-                        end,
-                        fixed_name,
-                        "Collapse consecutive hyphens in skill name",
-                        true,
-                    ));
-                }
+            let fixed_name = collapse_skill_name_hyphens(name_trimmed);
+            if !fixed_name.is_empty()
+                && fixed_name != name_trimmed
+                && is_valid_skill_name(&fixed_name)
+                && let Some((start, end, replacement)) =
+                    self.frontmatter_string_fix("name", &fixed_name)
+            {
+                diagnostic = diagnostic.with_fix(Fix::replace(
+                    start,
+                    end,
+                    replacement,
+                    "Collapse consecutive hyphens in skill name",
+                    true,
+                ));
             }
 
             self.diagnostics.push(diagnostic);
@@ -1221,13 +1219,13 @@ impl<'a> ValidationContext<'a> {
                 // Not offered for a description the edit cannot rewrite as
                 // a whole: a block scalar, a value that continues on the
                 // next lines, or a quoted value with escapes.
-                if let Some((start, end)) =
-                    self.frontmatter_string_fix_range("description", &stripped)
+                if let Some((start, end, replacement)) =
+                    self.frontmatter_string_fix("description", &stripped)
                 {
                     diagnostic = diagnostic.with_fix(Fix::replace(
                         start,
                         end,
-                        &stripped,
+                        replacement,
                         "Strip angle brackets from description",
                         false,
                     ));
@@ -1284,12 +1282,13 @@ impl<'a> ValidationContext<'a> {
                     .with_suggestion(t!("rules.cc_sk_001.suggestion", valid = VALID_MODELS_DESC));
 
                     // Unsafe auto-fix: default invalid model to sonnet.
-                    if let Some((start, end)) = self.frontmatter_string_fix_range("model", "sonnet")
+                    if let Some((start, end, replacement)) =
+                        self.frontmatter_string_fix("model", "sonnet")
                     {
                         diagnostic = diagnostic.with_fix(Fix::replace(
                             start,
                             end,
-                            "sonnet",
+                            replacement,
                             "Replace invalid model with 'sonnet'",
                             false,
                         ));
@@ -1314,12 +1313,13 @@ impl<'a> ValidationContext<'a> {
                     .with_suggestion(t!("rules.cc_sk_002.suggestion"));
 
                     // Unsafe auto-fix: normalize context to fork.
-                    if let Some((start, end)) = self.frontmatter_string_fix_range("context", "fork")
+                    if let Some((start, end, replacement)) =
+                        self.frontmatter_string_fix("context", "fork")
                     {
                         diagnostic = diagnostic.with_fix(Fix::replace(
                             start,
                             end,
-                            "fork",
+                            replacement,
                             "Replace invalid context with 'fork'",
                             false,
                         ));
@@ -1349,28 +1349,32 @@ impl<'a> ValidationContext<'a> {
             // - otherwise insert context before agent key
             // Either edit is offered only when re-parsing shows that it sets
             // the top-level `context` to `fork` and changes nothing else.
-            if let Some((start, end)) = self.frontmatter_string_fix_range("context", "fork") {
+            if let Some((start, end, replacement)) = self.frontmatter_string_fix("context", "fork")
+            {
                 diagnostic = diagnostic.with_fix(Fix::replace(
                     start,
                     end,
-                    "fork",
+                    replacement,
                     "Set context to 'fork' when agent is configured",
                     false,
                 ));
-            } else if let Some((agent_line_start, _)) = self
+            } else if let Some((at, line)) = self
+                // The first `agent:` line of the scan, then the line of the
+                // top-level `agent` entry with its indentation.
                 .frontmatter_key_line_byte_range("agent")
-                .filter(|(at, _)| {
-                    self.edit_sets_frontmatter_string(
-                        (*at, *at),
-                        "context: fork\n",
-                        "context",
-                        "fork",
-                    )
+                .map(|(at, _)| (at, "context: fork\n".to_string()))
+                .into_iter()
+                .chain(
+                    crate::rules::frontmatter_top_level_key_line(self.content, "agent")
+                        .map(|(at, indent)| (at, format!("{indent}context: fork\n"))),
+                )
+                .find(|(at, line)| {
+                    self.edit_sets_frontmatter_string((*at, *at), line, "context", "fork")
                 })
             {
                 diagnostic = diagnostic.with_fix(Fix::insert(
-                    agent_line_start,
-                    "context: fork\n",
+                    at,
+                    line,
                     "Add required 'context: fork' for agent usage",
                     false,
                 ));
@@ -1396,13 +1400,13 @@ impl<'a> ValidationContext<'a> {
                     .with_suggestion(t!("rules.cc_sk_005.suggestion"));
 
                     // Unsafe auto-fix: replace invalid agent with 'general-purpose'.
-                    if let Some((start, end)) =
-                        self.frontmatter_string_fix_range("agent", "general-purpose")
+                    if let Some((start, end, replacement)) =
+                        self.frontmatter_string_fix("agent", "general-purpose")
                     {
                         diagnostic = diagnostic.with_fix(Fix::replace(
                             start,
                             end,
-                            "general-purpose",
+                            replacement,
                             t!("rules.cc_sk_005.fix"),
                             false,
                         ));
@@ -1437,12 +1441,13 @@ impl<'a> ValidationContext<'a> {
                         ),
                     )
                     .with_suggestion(t!("rules.cc_sk_005.variant_suggestion", builtin = builtin));
-                    if let Some((start, end)) = self.frontmatter_string_fix_range("agent", builtin)
+                    if let Some((start, end, replacement)) =
+                        self.frontmatter_string_fix("agent", builtin)
                     {
                         diagnostic = diagnostic.with_fix(Fix::replace(
                             start,
                             end,
-                            builtin,
+                            replacement,
                             t!("rules.cc_sk_005.variant_fix", builtin = builtin),
                             false,
                         ));
@@ -1558,23 +1563,26 @@ impl<'a> ValidationContext<'a> {
         if self.config.is_rule_enabled("CC-SK-007") {
             if let Some(ref tools) = allowed_tool_list {
                 // Plain `Bash` tokens inside the top-level `allowed-tools`
-                // entry only. A search from the start of the frontmatter (when
-                // the key line is not found) or past the end of the entry
-                // finds "Bash" in other fields and in the body, so without
-                // the entry no fix is offered.
+                // entry only (also of a frontmatter whose keys are all
+                // indented alike). A search from the start of the frontmatter
+                // (when the key line is not found) or past the end of the
+                // entry finds "Bash" in other fields and in the body, so
+                // without the entry no fix is offered.
                 let bash_positions: Vec<(usize, usize)> =
-                    crate::rules::kiro_steering::yaml_top_level_entries(&self.parts.frontmatter)
-                        .into_iter()
-                        .find(|entry| entry.key == "allowed-tools")
-                        .map(|entry| {
-                            let entry_start = self.parts.frontmatter_start + entry.start;
-                            let entry_end = self.parts.frontmatter_start + entry.value_end;
-                            find_plain_bash_positions(self.content, entry_start)
-                                .into_iter()
-                                .filter(|(_, end)| *end <= entry_end)
-                                .collect()
-                        })
-                        .unwrap_or_default();
+                    crate::rules::kiro_steering::yaml_top_level_entries_indented(
+                        &self.parts.frontmatter,
+                    )
+                    .into_iter()
+                    .find(|entry| entry.key == "allowed-tools")
+                    .map(|entry| {
+                        let entry_start = self.parts.frontmatter_start + entry.start;
+                        let entry_end = self.parts.frontmatter_start + entry.value_end;
+                        find_plain_bash_positions(self.content, entry_start)
+                            .into_iter()
+                            .filter(|(_, end)| *end <= entry_end)
+                            .collect()
+                    })
+                    .unwrap_or_default();
 
                 let mut bash_pos_iter = bash_positions.iter();
 

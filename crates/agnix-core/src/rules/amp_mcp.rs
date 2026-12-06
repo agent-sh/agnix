@@ -383,9 +383,14 @@ fn check_id_token(
 
 /// Byte span that deletes `members[index]` from its object and leaves valid
 /// JSON: the member and the comma after it, or for the last member the comma
-/// before it. Whole lines are removed when the member sits alone on its line.
-/// `None` when the key repeats (deleting one occurrence would change which
-/// value wins).
+/// before it. `None` when the key repeats (deleting one occurrence would
+/// change which value wins).
+///
+/// The rest of the file keeps its layout. A member that has its line (or
+/// lines) to itself goes with that line and nothing after it, so a blank
+/// line below it stays. A member that shares a line goes from its key to the
+/// key of the next member, so the indentation in front of it stays for the
+/// member that moves up.
 pub(crate) fn member_deletion_span(
     content: &str,
     members: &[JsonMember],
@@ -403,9 +408,20 @@ pub(crate) fn member_deletion_span(
             .then_some(start)
     };
     if let Some(next) = members.get(index + 1) {
-        let start = line_start(member.key_start).unwrap_or(member.key_start);
-        let end = line_start(next.key_start).unwrap_or(next.key_start);
-        return Some((start, end));
+        // The member alone on its line: the comma follows the value and
+        // nothing but the line break follows the comma.
+        let after_value = content.get(member.value.end..next.key_start)?;
+        let own_line = line_start(member.key_start).and_then(|start| {
+            let rest = after_value
+                .trim_start_matches([' ', '\t'])
+                .strip_prefix(',')?;
+            let line_break = rest.find('\n')?;
+            rest[..line_break]
+                .trim()
+                .is_empty()
+                .then(|| (start, next.key_start - (rest.len() - line_break - 1)))
+        });
+        return Some(own_line.unwrap_or((member.key_start, next.key_start)));
     }
     if index > 0 {
         return Some((members[index - 1].value.end, member.value.end));

@@ -15,6 +15,7 @@
 /// Returns the first position that is not whitespace, or `content.len()`.
 /// Skip inline whitespace (space and tab only, not newlines).
 /// Used when scanning within a single line.
+#[cfg(test)]
 fn skip_inline_whitespace(bytes: &[u8], pos: usize) -> usize {
     let mut i = pos;
     while i < bytes.len() && matches!(bytes[i], b' ' | b'\t') {
@@ -437,6 +438,10 @@ pub(crate) fn find_unique_json_string_inner(
 /// Matches the regex: `(?:^|\n)\s*key\s*=\s*"(value)"`
 ///
 /// Replaces `find_toml_string_value_span` in rules/codex.rs.
+///
+/// No fix uses this: a table can hold the same key and value, so CDX-CFG-035
+/// takes the value from the TOML parser's spans.
+#[cfg(test)]
 pub(crate) fn find_unique_toml_string_value(
     content: &str,
     key: &str,

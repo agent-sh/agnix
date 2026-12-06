@@ -29,7 +29,9 @@ use crate::{
     rules::{
         Validator, ValidatorMetadata,
         config_json::{JsonCx, key_span, node_span},
-        kiro_steering::{frontmatter_edit_yields, yaml_top_level_entries},
+        kiro_steering::{
+            frontmatter_edit_yields, yaml_top_level_entries, yaml_top_level_entries_indented,
+        },
     },
     schemas::{
         copilot::{
@@ -182,22 +184,72 @@ fn line_of_offset(content: &str, offset: usize) -> usize {
         + 1
 }
 
+/// The edit that sets the top-level frontmatter `key` to the string `value`
+/// in the quotes the old value had: `(start, end, replacement)`. `scanned`
+/// is the range [`crate::rules::find_yaml_value_range`] found, quotes
+/// included. That line scan can land on a nested key of the same name, on
+/// text in a block scalar or, for a value that is part of the key
+/// (`excludeAgent: Agent`), inside the key; the edit is checked by
+/// re-parsing and the value is located from the top-level entries when the
+/// scan is off.
+fn closest_value_fix(
+    content: &str,
+    key: &str,
+    value: &str,
+    scanned: Option<(usize, usize)>,
+) -> Option<(usize, usize, String)> {
+    let scanned = scanned.map(|(start, end)| {
+        let slice = content.get(start..end).unwrap_or("");
+        let replacement = if slice.starts_with('"') {
+            format!("\"{value}\"")
+        } else if slice.starts_with('\'') {
+            format!("'{value}'")
+        } else {
+            value.to_string()
+        };
+        (start, end, replacement)
+    });
+    crate::rules::frontmatter_scalar_fix(
+        content,
+        key,
+        value,
+        &serde_yaml::Value::String(value.to_string()),
+        scanned,
+    )
+}
+
 /// Byte range that removes the top-level frontmatter entry `key` (key line,
 /// continuation lines and line break). The edit is applied to a copy and
 /// re-parsed: it is returned only when the frontmatter then parses to the
 /// original mapping without `key` and the body is unchanged, so multi-line
 /// values never leave orphaned lines behind. `None` for a repeated key or an
 /// entry that cannot be removed exactly.
+///
+/// `key` is the key as written. An unquoted key that YAML reads as a number
+/// or a boolean (`123:`, `true:`) is matched as that scalar. The keys of a
+/// frontmatter that is indented as a whole are found too. An indented comment
+/// line after the value is not part of the entry and stays (re-parsing does
+/// not see comments, so this is decided on the text: the lines stay only
+/// when the entry reads the same without them).
 pub(crate) fn frontmatter_key_removal(content: &str, key: &str) -> Option<(usize, usize)> {
     let parts = split_frontmatter(content);
     if !parts.has_frontmatter || !parts.has_closing {
         return None;
     }
     let yaml: serde_yaml::Value = serde_yaml::from_str(&parts.frontmatter).ok()?;
+    let mapping = yaml.as_mapping()?;
+    let yaml_key = [
+        Some(serde_yaml::Value::String(key.to_string())),
+        serde_yaml::from_str::<serde_yaml::Value>(key)
+            .ok()
+            .filter(|scalar| scalar.is_number() || scalar.is_bool() || scalar.is_null()),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|candidate| mapping.contains_key(candidate))?;
+    let value = mapping.get(&yaml_key)?;
     let mut expected = yaml.clone();
-    expected
-        .as_mapping_mut()?
-        .shift_remove(serde_yaml::Value::String(key.to_string()))?;
+    expected.as_mapping_mut()?.shift_remove(&yaml_key)?;
     // Removing the only key leaves an empty block, which parses as null.
     if expected
         .as_mapping()
@@ -205,14 +257,15 @@ pub(crate) fn frontmatter_key_removal(content: &str, key: &str) -> Option<(usize
     {
         expected = serde_yaml::Value::Null;
     }
-    let entries = yaml_top_level_entries(&parts.frontmatter);
+    let entries = yaml_top_level_entries_indented(&parts.frontmatter);
     let mut matching = entries.iter().filter(|entry| entry.key == key);
     let entry = matching.next()?;
     if matching.next().is_some() {
         return None;
     }
     let start = parts.frontmatter_start + entry.start;
-    let mut end = parts.frontmatter_start + entry.value_end;
+    let mut end =
+        parts.frontmatter_start + entry_removal_end(&parts.frontmatter, entry, &yaml_key, value);
     let rest = content.get(end..)?;
     if rest.starts_with("\r\n") {
         end += 2;
@@ -220,6 +273,43 @@ pub(crate) fn frontmatter_key_removal(content: &str, key: &str) -> Option<(usize
         end += 1;
     }
     frontmatter_edit_yields(content, start, end, "", &expected).then_some((start, end))
+}
+
+/// Where the text of `entry` ends for a removal: the end of its value,
+/// without the comment lines that follow the value at an indentation. The
+/// scanner counts every indented line as part of the entry; a trailing
+/// `# comment` line is one only inside a block scalar or a quoted string,
+/// so the lines are left out only when the entry parses to the same value
+/// without them.
+fn entry_removal_end(
+    frontmatter: &str,
+    entry: &super::kiro_steering::YamlTopLevelEntry,
+    key: &serde_yaml::Value,
+    value: &serde_yaml::Value,
+) -> usize {
+    let mut end = entry.value_end;
+    while end > entry.line_end {
+        let line_start = frontmatter[..end].rfind('\n').map_or(0, |i| i + 1);
+        if !frontmatter[line_start..end].trim_start().starts_with('#') {
+            break;
+        }
+        end = frontmatter[..line_start]
+            .trim_end_matches(['\n', '\r'])
+            .len()
+            .max(entry.line_end);
+    }
+    if end == entry.value_end {
+        return end;
+    }
+    let same_value = frontmatter
+        .get(entry.start..end)
+        .and_then(|text| serde_yaml::from_str::<serde_yaml::Value>(text).ok())
+        .is_some_and(|parsed| {
+            parsed
+                .as_mapping()
+                .is_some_and(|mapping| mapping.len() == 1 && mapping.get(key) == Some(value))
+        });
+    if same_value { end } else { entry.value_end }
 }
 
 /// True when the run explicitly targets Copilot (`tools = ["copilot"]` or
@@ -616,36 +706,19 @@ fn validate_custom_agent(
                 .with_suggestion("Set target to 'vscode' or 'github-copilot'.");
 
                 if let Some(suggested) = super::find_closest_value(target.as_str(), VALID_TARGETS) {
-                    if let Some((start, end)) =
-                        crate::rules::find_yaml_value_range(content, parsed, "target", true)
-                    {
-                        let slice = content.get(start..end).unwrap_or("");
-                        let replacement = if slice.starts_with('"') {
-                            format!("\"{}\"", suggested)
-                        } else if slice.starts_with('\'') {
-                            format!("'{}'", suggested)
-                        } else {
-                            suggested.to_string()
-                        };
-                        // The range comes from a line scan: offer the edit
-                        // only when re-parsing shows that it changes exactly
-                        // the top-level `target`.
-                        if crate::rules::frontmatter_edit_sets_key(
-                            content,
+                    if let Some((start, end, replacement)) = closest_value_fix(
+                        content,
+                        "target",
+                        suggested,
+                        crate::rules::find_yaml_value_range(content, parsed, "target", true),
+                    ) {
+                        diagnostic = diagnostic.with_fix(Fix::replace(
                             start,
                             end,
-                            &replacement,
-                            "target",
-                            serde_yaml::Value::String(suggested.to_string()),
-                        ) {
-                            diagnostic = diagnostic.with_fix(Fix::replace(
-                                start,
-                                end,
-                                replacement,
-                                format!("Replace target with '{}'", suggested),
-                                false,
-                            ));
-                        }
+                            replacement,
+                            format!("Replace target with '{}'", suggested),
+                            false,
+                        ));
                     }
                 }
 
@@ -2292,39 +2365,24 @@ impl Validator for CopilotValidator {
                         if let Some(closest) =
                             super::find_closest_value(agent_value.as_str(), DOCUMENTED_AGENTS)
                         {
-                            if let Some((start, end)) = crate::rules::find_yaml_value_range(
+                            if let Some((start, end, replacement)) = closest_value_fix(
                                 content,
-                                &parsed,
                                 "excludeAgent",
-                                true,
-                            ) {
-                                let slice = content.get(start..end).unwrap_or("");
-                                let replacement = if slice.starts_with('"') {
-                                    format!("\"{}\"", closest)
-                                } else if slice.starts_with('\'') {
-                                    format!("'{}'", closest)
-                                } else {
-                                    closest.to_string()
-                                };
-                                // The range comes from a line scan: offer the
-                                // edit only when re-parsing shows that it
-                                // changes exactly the top-level `excludeAgent`.
-                                if crate::rules::frontmatter_edit_sets_key(
+                                closest,
+                                crate::rules::find_yaml_value_range(
                                     content,
+                                    &parsed,
+                                    "excludeAgent",
+                                    true,
+                                ),
+                            ) {
+                                diagnostic = diagnostic.with_fix(Fix::replace(
                                     start,
                                     end,
-                                    &replacement,
-                                    "excludeAgent",
-                                    serde_yaml::Value::String(closest.to_string()),
-                                ) {
-                                    diagnostic = diagnostic.with_fix(Fix::replace(
-                                        start,
-                                        end,
-                                        replacement,
-                                        t!("rules.cop_005.fix", fixed = closest),
-                                        false,
-                                    ));
-                                }
+                                    replacement,
+                                    t!("rules.cop_005.fix", fixed = closest),
+                                    false,
+                                ));
                             }
                         }
 

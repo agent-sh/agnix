@@ -241,27 +241,28 @@ pub struct AgentValidator;
 /// Maximum directory traversal depth to prevent unbounded filesystem walking
 const MAX_TRAVERSAL_DEPTH: usize = 10;
 
-/// [`frontmatter_value_byte_range_from_parts`] for a fix that sets `key` to
-/// the string `value`. The range comes from a line scan, which can land on a
-/// nested key of the same name, on text inside a block scalar, or on the
-/// first line of a multi-line value, so it is returned only when re-parsing
-/// the edited file shows that exactly the top-level `key` changed to `value`.
-fn frontmatter_string_fix_range(
+/// The edit that sets the top-level frontmatter `key` to the string `value`:
+/// `(start, end, replacement)`. The range of
+/// [`frontmatter_value_byte_range_from_parts`] is used when re-parsing
+/// confirms it. That line scan can land on a nested key of the same name, on
+/// text inside a block scalar, or on the first line of a multi-line value;
+/// then the value is located from the top-level entries. `None` when no
+/// edit changes that key alone.
+fn frontmatter_string_fix(
     content: &str,
     parts: &FrontmatterParts,
     key: &str,
     value: &str,
-) -> Option<(usize, usize)> {
-    frontmatter_value_byte_range_from_parts(parts, key).filter(|(start, end)| {
-        crate::rules::frontmatter_edit_sets_key(
-            content,
-            *start,
-            *end,
-            value,
-            key,
-            serde_yaml::Value::String(value.to_string()),
-        )
-    })
+) -> Option<(usize, usize, String)> {
+    let scanned = frontmatter_value_byte_range_from_parts(parts, key)
+        .map(|(start, end)| (start, end, value.to_string()));
+    crate::rules::frontmatter_scalar_fix(
+        content,
+        key,
+        value,
+        &serde_yaml::Value::String(value.to_string()),
+        scanned,
+    )
 }
 
 /// Find the byte range of a scalar frontmatter value for a key, using
@@ -613,13 +614,13 @@ impl Validator for AgentValidator {
                     .with_suggestion(t!("rules.cc_ag_003.suggestion", valid = valid_display));
 
                     // Unsafe auto-fix: default invalid model to sonnet.
-                    if let Some((start, end)) =
-                        frontmatter_string_fix_range(content, &parts, "model", "sonnet")
+                    if let Some((start, end, replacement)) =
+                        frontmatter_string_fix(content, &parts, "model", "sonnet")
                     {
                         diagnostic = diagnostic.with_fix(Fix::replace(
                             start,
                             end,
-                            "sonnet",
+                            replacement,
                             "Replace invalid model with 'sonnet'",
                             false,
                         ));
@@ -651,13 +652,13 @@ impl Validator for AgentValidator {
                     ));
 
                     // Unsafe auto-fix: normalize invalid permission mode to default.
-                    if let Some((start, end)) =
-                        frontmatter_string_fix_range(content, &parts, "permissionMode", "default")
+                    if let Some((start, end, replacement)) =
+                        frontmatter_string_fix(content, &parts, "permissionMode", "default")
                     {
                         diagnostic = diagnostic.with_fix(Fix::replace(
                             start,
                             end,
-                            "default",
+                            replacement,
                             "Replace invalid permissionMode with 'default'",
                             false,
                         ));
@@ -824,13 +825,13 @@ impl Validator for AgentValidator {
                     if let Some(closest) =
                         super::find_closest_value(memory.as_str(), VALID_MEMORY_SCOPES)
                     {
-                        if let Some((start, end)) =
-                            frontmatter_string_fix_range(content, &parts, "memory", closest)
+                        if let Some((start, end, replacement)) =
+                            frontmatter_string_fix(content, &parts, "memory", closest)
                         {
                             diagnostic = diagnostic.with_fix(Fix::replace(
                                 start,
                                 end,
-                                closest,
+                                replacement,
                                 t!("rules.cc_ag_008.fix", fixed = closest),
                                 false,
                             ));
@@ -1171,13 +1172,13 @@ impl Validator for AgentValidator {
                     if let Some(closest) =
                         super::find_closest_value(effort.as_str(), VALID_EFFORT_LEVELS)
                     {
-                        if let Some((start, end)) =
-                            frontmatter_string_fix_range(content, &parts, "effort", closest)
+                        if let Some((start, end, replacement)) =
+                            frontmatter_string_fix(content, &parts, "effort", closest)
                         {
                             diagnostic = diagnostic.with_fix(Fix::replace(
                                 start,
                                 end,
-                                closest,
+                                replacement,
                                 format!("Replace invalid effort with '{}'", closest),
                                 false,
                             ));
@@ -1207,13 +1208,13 @@ impl Validator for AgentValidator {
                     .with_suggestion(format!("Use a valid isolation value: {}", valid_display));
 
                     // Unsafe auto-fix: replace with 'worktree' (the only valid value)
-                    if let Some((start, end)) =
-                        frontmatter_string_fix_range(content, &parts, "isolation", "worktree")
+                    if let Some((start, end, replacement)) =
+                        frontmatter_string_fix(content, &parts, "isolation", "worktree")
                     {
                         diagnostic = diagnostic.with_fix(Fix::replace(
                             start,
                             end,
-                            "worktree",
+                            replacement,
                             "Replace invalid isolation with 'worktree'",
                             false,
                         ));

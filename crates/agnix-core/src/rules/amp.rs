@@ -264,14 +264,17 @@ fn check_check_key(sink: &mut Sink<'_, '_>, content: &str, fm: &Range<usize>, me
     if !VALID_CHECK_KEYS.contains(&key) {
         // Unsafe: the plugin may read keys the page does not document. Only
         // offered when the key was located in the text (block style) and
-        // re-parsing shows that nothing but this key is gone. A value the
-        // indentation scan cuts short (a list at the key's own indentation)
-        // is removed through the top-level entries instead.
+        // re-parsing shows that nothing but this key is gone. The entry is
+        // taken from the top-level entries, which reads a list at the key's
+        // own indentation as part of it and leaves a comment line after the
+        // value in place; the indentation scan is the fallback.
         let fix = (span.1 > span.0)
             .then(|| {
-                Some(frontmatter_entry_span(content, fm, member.key_start))
-                    .filter(|(start, end)| deletion_removes_only_key(content, *start, *end, key))
-                    .or_else(|| super::copilot::frontmatter_key_removal(content, key))
+                super::copilot::frontmatter_key_removal(content, key).or_else(|| {
+                    Some(frontmatter_entry_span(content, fm, member.key_start)).filter(
+                        |(start, end)| deletion_removes_only_key(content, *start, *end, key),
+                    )
+                })
             })
             .flatten()
             .map(|(start, end)| {

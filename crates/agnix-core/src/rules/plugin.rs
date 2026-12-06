@@ -1860,7 +1860,19 @@ fn check_component_paths(
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     if let Some(val) = manifest_field(raw_value, field) {
-        for p in extract_paths(val) {
+        // Parsed once per field, and only when a path needs its string located.
+        let locator = std::cell::LazyCell::new(|| JsonLocator::new(content));
+        // Each path with its index when the field is a list.
+        let paths: Vec<(Option<usize>, String)> = match val {
+            serde_json::Value::String(s) => vec![(None, s.clone())],
+            serde_json::Value::Array(items) => items
+                .iter()
+                .enumerate()
+                .filter_map(|(index, item)| item.as_str().map(|s| (Some(index), s.to_string())))
+                .collect(),
+            _ => Vec::new(),
+        };
+        for (index, p) in paths {
             if field == "mcpServers" && is_https_mcp_bundle_url(&p) {
                 continue;
             }
@@ -1887,16 +1899,27 @@ fn check_component_paths(
                 )
                 .with_suggestion(t!("rules.cc_pl_007.suggestion"));
 
-                // The unique `"field": "..."` in the text must hold this
-                // path: when the field is a list or a nested object, the only
-                // string of that key can belong to another object.
-                if let Some((start, end, _)) = find_unique_json_string_value_range(content, field)
-                    .filter(|(_, _, written)| *written == p)
+                // The reported string itself, located in the parsed manifest:
+                // the value of the field, or its entry when the field is a
+                // list. A text search for `"field": "..."` can find the same
+                // key, even with the same path, in another object. Edited
+                // only when the string is written without escapes, so the
+                // text between the quotes is the path.
+                let mut segs: Vec<Seg<'_>> = match field.split_once('.') {
+                    Some((parent, child)) => vec![Seg::Key(parent), Seg::Key(child)],
+                    None => vec![Seg::Key(field)],
+                };
+                if let Some(index) = index {
+                    segs.push(Seg::Index(index));
+                }
+                if let Some((start, end)) = locator.value_span(&segs)
+                    && end >= start + 2
+                    && content.get(start + 1..end - 1) == Some(p.as_str())
                 {
                     let fixed = format!("./{}", p.trim());
                     diagnostic = diagnostic.with_fix(Fix::replace(
-                        start,
-                        end,
+                        start + 1,
+                        end - 1,
                         &fixed,
                         format!("Prepend './' to path: '{}'", p.trim()),
                         true,

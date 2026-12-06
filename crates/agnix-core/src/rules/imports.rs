@@ -14,7 +14,7 @@ use crate::{
     fs::FileSystem,
     parsers::markdown::{extract_imports, extract_markdown_links},
     parsers::{Import, ImportCache},
-    rules::{Validator, ValidatorMetadata, line_byte_range},
+    rules::{Validator, ValidatorMetadata},
 };
 use rust_i18n::t;
 use std::collections::{HashMap, HashSet};
@@ -146,30 +146,88 @@ fn expand_link_variables(url: &str, base_dir: &Path, fs: &dyn FileSystem) -> Opt
 }
 
 /// Byte range of the line of `import` (line break included) when the line
-/// holds nothing but that import: `@path` alone, or as the whole text of a
-/// `-`, `*` or `+` list item with no nested line below it. `None` for a
-/// line with other text, where deleting the line would delete that text too.
+/// holds nothing but that import, so deleting the line deletes nothing else.
+///
+/// Before the import the line may have indentation, block quote markers
+/// (`>`), one list marker (`-`, `*`, `+`, `1.`, `1)`) and a task box
+/// (`[ ]`, `[x]`); after it only the punctuation the import scanner leaves
+/// out of the path (`.`, `,`, `;`, `:`). A list item whose next non-blank
+/// line is indented deeper is kept: that line belongs to the item and would
+/// lose its parent. `None` for any other line.
 fn import_only_line(content: &str, import: &Import) -> Option<(usize, usize)> {
-    let (start, end) = line_byte_range(content, import.line)?;
-    let text = content.get(start..end)?.trim_end_matches(['\n', '\r']);
-    let indent = text.len() - text.trim_start().len();
-    let item = text.trim();
-    let (is_list_item, reference) = match item.strip_prefix(['-', '*', '+']) {
-        Some(rest) if rest.starts_with([' ', '\t']) => (true, rest.trim_start()),
-        _ => (false, item),
+    // The offsets are checked against the text: they come from a sanitized
+    // copy of the content, which differs in length when it has a lone CR.
+    let written = content.get(import.start_byte..import.end_byte)?;
+    if written.strip_prefix('@')?.replace("\\ ", " ") != import.path {
+        return None;
+    }
+    let start = content[..import.start_byte]
+        .rfind('\n')
+        .map_or(0, |at| at + 1);
+    let end = content[import.end_byte..]
+        .find('\n')
+        .map_or(content.len(), |at| import.end_byte + at + 1);
+    let after = content[import.end_byte..end].trim();
+    if !after.chars().all(|c| matches!(c, '.' | ',' | ';' | ':')) {
+        return None;
+    }
+    let (quote_depth, lead) = strip_quote_markers(&content[start..import.start_byte]);
+    let indent = lead.len() - lead.trim_start().len();
+    let mut marker = lead.trim_start();
+    let mut is_list_item = false;
+    let digits = marker.len()
+        - marker
+            .trim_start_matches(|c: char| c.is_ascii_digit())
+            .len();
+    let bullet = if digits > 0 {
+        marker[digits..].strip_prefix(['.', ')'])
+    } else {
+        marker.strip_prefix(['-', '*', '+'])
     };
-    if reference.strip_prefix('@')?.replace("\\ ", " ") != import.path {
+    if let Some(rest) = bullet
+        && rest.starts_with([' ', '\t'])
+    {
+        is_list_item = true;
+        marker = rest.trim_start();
+        for task_box in ["[ ]", "[x]", "[X]"] {
+            if let Some(rest) = marker.strip_prefix(task_box)
+                && rest.starts_with([' ', '\t'])
+            {
+                marker = rest.trim_start();
+                break;
+            }
+        }
+    }
+    if !marker.is_empty() {
         return None;
     }
     if is_list_item {
-        // A nested line would be left without its parent item.
-        let next = content.get(end..)?.lines().next().unwrap_or("");
-        let next_indent = next.len() - next.trim_start().len();
-        if !next.trim().is_empty() && next_indent > indent {
+        // The next line with text, blank lines skipped, read at the same
+        // block quote depth.
+        let nested = content[end..]
+            .lines()
+            .map(strip_quote_markers)
+            .find(|(_, line)| !line.trim().is_empty())
+            .is_some_and(|(depth, line)| {
+                depth == quote_depth && line.len() - line.trim_start().len() > indent
+            });
+        if nested {
             return None;
         }
     }
     Some((start, end))
+}
+
+/// `line` without its leading block quote markers (`>`, each with the
+/// spaces before it and one space after it), and how many there were.
+fn strip_quote_markers(line: &str) -> (usize, &str) {
+    let mut depth = 0;
+    let mut rest = line;
+    while let Some(after) = rest.trim_start_matches(' ').strip_prefix('>') {
+        depth += 1;
+        rest = after.strip_prefix(' ').unwrap_or(after);
+    }
+    (depth, rest)
 }
 
 impl Validator for ImportsValidator {
