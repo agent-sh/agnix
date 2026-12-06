@@ -1,0 +1,4 @@
+# KR-RV-007: Kiro reviewer does not read this copy below the repository root.
+custom-rules:
+  - id: api-no-console-log
+    rule: Use the logger instead of console.log.

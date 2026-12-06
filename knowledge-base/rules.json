@@ -16149,6 +16149,36 @@
       "bad_example": "default-rule:\n  confidence-threshold: 0.8"
     },
     {
+      "id": "KR-RV-007",
+      "name": "REVIEW_RULES.yaml Below The Repository Root",
+      "severity": "LOW",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/src/collect/git.ts",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
+        ],
+        "verified_on": "2026-12-06",
+        "applies_to": {
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "REVIEW_RULES.yaml (repository root):\ncustom-rules:\n  - id: api-input-validation\n    rule: Every API handler validates its request body.\n    file-patterns: ['packages/api/**/*.ts']",
+      "bad_example": "packages/api/REVIEW_RULES.yaml:\ncustom-rules:\n  - id: api-input-validation\n    rule: Every API handler validates its request body."
+    },
+    {
       "id": "MCP-001",
       "name": "Invalid JSON-RPC Version",
       "severity": "HIGH",
@@ -21585,9 +21615,10 @@
         "source_urls": [
           "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/mcp.md",
           "https://github.com/earendil-works/pi/blob/v1.8.0/packages/mcp/src/transports/stdio.ts",
+          "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/src/extensions/mcp/runtime.ts",
           "https://github.com/earendil-works/pi/releases/tag/v1.8.0"
         ],
-        "verified_on": "2026-12-05",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "tool": "pi",
           "version_range": ">=1.4.0"

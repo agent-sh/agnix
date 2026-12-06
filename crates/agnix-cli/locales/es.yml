@@ -1117,6 +1117,9 @@ rules:
   kr_rv_006:
     message: "confidence-threshold %{value} queda fuera de la escala de confianza de 1 a 10 de los hallazgos de Kiro reviewer"
     suggestion: "Usa un número del 1 al 10; los hallazgos por debajo del umbral se descartan y el valor predeterminado es 8"
+  kr_rv_007:
+    message: "Kiro reviewer solo lee REVIEW_RULES.yaml en la raíz del repositorio; esta copia en '%{folder}' no se lee"
+    suggestion: "Pasa sus reglas al REVIEW_RULES.yaml de la raíz del repositorio y limítalas a esta carpeta con file-patterns"
 
   cc_pl_024:
     message: "El plugin tiene archivos en su carpeta bin/ de nivel superior (%{file}): claude.ai y Cowork no instalan un plugin con esta carpeta, aunque Claude Code lo carga"

@@ -168,8 +168,8 @@ Two independent reviews of this work found more than was fixed. Left as they are
 
 - Closed on 2026-12-06: CUR-039 now reports a project `.cursor/cli.json` whose `permissions` lacks `allow` or `deny`, one error per missing list, and stays quiet for `cli-config.json`, where the CLI fills a missing list from its defaults. See the 2026-12-06 review, "Follow-up: gaps closed (Grok and Cursor)".
 - Closed on 2026-12-06: in GRK-WF-001 a warning about the shape of the comment no longer ends the check. After a `#!` line below line 1, an opening that is not exactly `/**`, a line without the ` *` prefix or a close that is not bare, the keys are still checked wherever the two `---` lines can be read. See the same section.
-- PI-MCP-006 reports `"command": "my tools/server"` (a relative path whose first directory has a space) when it cannot look the path up: when the server sets `cwd` or no project root is known.
-- A `REVIEW_RULES.yaml` at the root of a monorepo whose only `.kiro/` sits in a package directory is not checked unless `kiro` is in `tools` or a workflow runs the reviewer action.
+- Closed on 2026-12-06: PI-MCP-006 no longer reports `"command": "my tools/server"` (a relative path whose first directory has a space) where it cannot look the path up. With a `cwd` inside the project the folder is looked for in that directory; where the server's directory is not known, a command of the shape `name word/...` is reported only when a later word can only be an argument. See the 2026-12-06 review, "Follow-up: gaps closed (Kiro reviewer and Pi)".
+- Closed on 2026-12-06: a `REVIEW_RULES.yaml` (and a `REVIEW.md`) at the root of a monorepo whose only `.kiro/` sits in a package directory is now checked, since Kiro reviewer reads both from the repository root; a `REVIEW_RULES.yaml` below the root, which it does not read, gets the new KR-RV-007. See the 2026-12-06 review, "Follow-up: gaps closed (Kiro reviewer and Pi)".
 
 ### Not done: the Zed upstream pull request
 

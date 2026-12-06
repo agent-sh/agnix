@@ -3319,6 +3319,9 @@ rules:
   kr_rv_006:
     message: "confidence-threshold %{value} is outside the 1-10 confidence scale of Kiro reviewer findings"
     suggestion: "Use a number from 1 to 10; findings below the threshold are dropped, and the default is 8"
+  kr_rv_007:
+    message: "Kiro reviewer reads REVIEW_RULES.yaml only at the repository root; this copy in '%{folder}' is not read"
+    suggestion: "Move its rules to the REVIEW_RULES.yaml at the repository root and limit them to this folder with file-patterns"
   cc_set_001:
     type_error: prUrlTemplate must be a string
     empty: prUrlTemplate is set but empty - Claude Code will render no PR badge

@@ -1081,6 +1081,9 @@ rules:
   kr_rv_006:
     message: "confidence-threshold %{value} 超出了 Kiro reviewer 评审结果的 1-10 置信度范围"
     suggestion: "请使用 1 到 10 之间的数字；低于阈值的结果会被丢弃，默认值为 8"
+  kr_rv_007:
+    message: "Kiro reviewer 只读取仓库根目录下的 REVIEW_RULES.yaml；'%{folder}' 中的这份副本不会被读取"
+    suggestion: "请把其中的规则移到仓库根目录的 REVIEW_RULES.yaml，并用 file-patterns 将它们限定到此文件夹"
 
   cc_pl_024:
     message: "该插件的顶层 bin/ 文件夹中有文件（%{file}）：claude.ai 和 Cowork 不会安装带有此文件夹的插件，但 Claude Code 可以加载它"

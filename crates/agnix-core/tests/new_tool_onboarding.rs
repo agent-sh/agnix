@@ -2143,6 +2143,157 @@ fn pi_mcp_command_check_does_not_look_outside_the_project_root() {
     assert!(pi_command_diagnostics(server, &["/project/bin/server"], None).is_empty());
 }
 
+/// Whether PI-MCP-006 reports `server` in the Pi file at `path`, in a run
+/// rooted at `root` (if any) with these folders present.
+fn pi_server_reported(
+    path: &str,
+    root: Option<&str>,
+    server: serde_json::Value,
+    folders: &[&str],
+) -> bool {
+    let fs = std::sync::Arc::new(agnix_core::fs::MockFileSystem::new());
+    for folder in folders {
+        fs.add_dir(folder);
+    }
+    let mut config = LintConfig::default();
+    config.set_fs(fs);
+    if let Some(root) = root {
+        config.set_root_dir(root.into());
+    }
+    let content = serde_json::json!({"mcpServers": {"tools": server}}).to_string();
+    validate_content(
+        Path::new(path),
+        &content,
+        &config,
+        &ValidatorRegistry::with_defaults(),
+    )
+    .iter()
+    .any(|diagnostic| diagnostic.rule == "PI-MCP-006")
+}
+
+#[test]
+fn pi_mcp_relative_command_with_a_space_follows_the_server_directory() {
+    // The shipped transport (pi-mcp 1.8.0) starts "my tools/server" when that
+    // file is in the server's cwd, and fails for "node dist/index.js" although
+    // dist/index.js exists: a command with a separator is a path there.
+    let project = "/project/.pi/mcp.json";
+    let command = |command: &str| serde_json::json!({"command": command});
+    let in_cwd = |command: &str, cwd: &str| serde_json::json!({"command": command, "cwd": cwd});
+
+    // The folder with the space exists in the session directory: a path, even
+    // when the file in it is not there yet.
+    assert!(!pi_server_reported(
+        project,
+        Some("/project"),
+        command("my tools/server"),
+        &["/project/my tools"],
+    ));
+    // No such folder: a program with a path argument.
+    for text in [
+        "my tools/server",
+        "node dist/index.js",
+        "python scripts/run.py",
+    ] {
+        assert!(
+            pi_server_reported(project, Some("/project"), command(text), &["/project/dist"]),
+            "{text}"
+        );
+    }
+
+    // With cwd inside the project, the folder is looked for there.
+    assert!(!pi_server_reported(
+        project,
+        Some("/project"),
+        in_cwd("my tools/server", "tools"),
+        &["/project/tools/my tools"],
+    ));
+    assert!(!pi_server_reported(
+        project,
+        Some("/project"),
+        in_cwd("my tools/server", "/project/tools"),
+        &["/project/tools/my tools"],
+    ));
+    assert!(pi_server_reported(
+        project,
+        Some("/project"),
+        in_cwd("my tools/server", "tools"),
+        &["/project/my tools"],
+    ));
+
+    // A project file below the root of the run: its session directory is the
+    // folder that holds .pi, not the root.
+    let nested = "/project/apps/web/.pi/mcp.json";
+    assert!(!pi_server_reported(
+        nested,
+        Some("/project"),
+        command("my tools/server"),
+        &["/project/apps/web/my tools"],
+    ));
+    assert!(pi_server_reported(
+        nested,
+        Some("/project"),
+        command("my tools/server"),
+        &["/project/my tools"],
+    ));
+}
+
+#[test]
+fn pi_mcp_relative_command_with_a_space_is_left_alone_where_it_cannot_be_looked_up() {
+    let command = |command: &str| serde_json::json!({"command": command});
+    // No project root, a cwd outside the project, the user-level file (every
+    // session has its own directory) and a path with "..".
+    let server = |text: &str, cwd: Option<&str>| match cwd {
+        Some(cwd) => serde_json::json!({"command": text, "cwd": cwd}),
+        None => serde_json::json!({"command": text}),
+    };
+    // (file, project root, the server's cwd)
+    let unknown = [
+        (".pi/mcp.json", None, None),
+        ("/project/.pi/mcp.json", Some("/project"), Some("/opt/acme")),
+        ("/project/.pi/mcp.json", Some("/project"), Some("~/servers")),
+        ("/project/.pi/mcp.json", Some("/project"), Some("../shared")),
+        ("/project/.pi/agent/mcp.json", Some("/project"), None),
+        ("/home/me/.pi/agent/mcp.json", Some("/home/me"), None),
+    ];
+    for (path, root, cwd) in unknown {
+        // A relative path whose first folder has a space, or a program with a
+        // relative path argument: the wording does not tell them apart.
+        for text in ["my tools/server", "node dist/index.js"] {
+            assert!(
+                !pi_server_reported(path, root, server(text, cwd), &["/project/my tools"]),
+                "{path} {text}"
+            );
+        }
+        // A later word that can only be an argument still settles it.
+        for text in [
+            "npx -y @modelcontextprotocol/server-filesystem",
+            "node ./dist/index.js",
+            "node ../shared/server.js",
+            "node /srv/mcp/server.js",
+            "node ~/mcp/server.js",
+            "node.exe C:\\srv\\server.js",
+            "uvx mcp-server-git --repository path/to/repo",
+        ] {
+            assert!(
+                pi_server_reported(path, root, server(text, cwd), &[]),
+                "{path} {text}"
+            );
+        }
+        // A program name with arguments and no path at all is always reported.
+        assert!(
+            pi_server_reported(path, root, server("npx -y example-mcp", cwd), &[]),
+            "{path}"
+        );
+    }
+    // A path with ".." is not followed, in a project either.
+    assert!(!pi_server_reported(
+        "/project/.pi/mcp.json",
+        Some("/project"),
+        command("my tools/../bin/server"),
+        &[],
+    ));
+}
+
 #[test]
 fn pi_mcp_command_with_arguments_is_a_warning_for_a_pin_before_1_8_0() {
     // v1.8.0 notes: on Windows such a command "is now quoted as one command

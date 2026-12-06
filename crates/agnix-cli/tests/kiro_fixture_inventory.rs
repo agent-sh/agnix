@@ -605,10 +605,16 @@ fn kiro_review_fixtures_report_exactly_the_expected_findings() {
     // each fixture is a project of its own: its `.agnix.toml` marks the root
     // the way it does for users, and each project is linted on its own.
     let mut found: Vec<(String, String, u64)> = Vec::new();
-    for project in ["invalid", "invalid-yaml", "valid"] {
+    // Files checked: REVIEW_RULES.yaml and the steering file that marks a
+    // Kiro project; the monorepo also has a copy in packages/api.
+    for (project, files_checked) in [
+        ("invalid", 2),
+        ("invalid-yaml", 2),
+        ("monorepo", 3),
+        ("valid", 2),
+    ] {
         let output = run_agnix_json(&family.join(project));
-        // REVIEW_RULES.yaml and the steering file that marks a Kiro project.
-        assert_eq!(output["files_checked"], 2, "{project}");
+        assert_eq!(output["files_checked"], files_checked, "{project}");
         found.extend(
             output["diagnostics"]
                 .as_array()
@@ -640,6 +646,10 @@ fn kiro_review_fixtures_report_exactly_the_expected_findings() {
         ("invalid/REVIEW_RULES.yaml", "KR-RV-005", 25),
         // confidence-threshold: 0.8.
         ("invalid/REVIEW_RULES.yaml", "KR-RV-006", 3),
+        // The only .kiro is in packages/api, and the root file is still the
+        // one Kiro reviewer reads; the copy next to that .kiro is not read.
+        ("monorepo/REVIEW_RULES.yaml", "KR-RV-006", 3),
+        ("monorepo/packages/api/REVIEW_RULES.yaml", "KR-RV-007", 1),
     ]
     .into_iter()
     .map(|(file, rule, line)| (file.to_string(), rule.to_string(), line))
@@ -648,9 +658,10 @@ fn kiro_review_fixtures_report_exactly_the_expected_findings() {
     assert_eq!(found, expected);
 
     // Linted from the directory above, no file is at the root of the run, so
-    // none of them is a file Kiro reviewer reads.
+    // none of them is a file Kiro reviewer reads, and copies in a fixtures
+    // directory are not reported as unread either.
     let from_above = run_agnix_json(&family);
-    assert_eq!(from_above["files_checked"], 6);
+    assert_eq!(from_above["files_checked"], 9);
     assert_eq!(from_above["diagnostics"].as_array().unwrap().len(), 0);
 }
 

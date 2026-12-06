@@ -73,3 +73,69 @@ Two items from "Known gaps left for later" of the 2026-12-05 review. The evidenc
 Not verified: whether Grok Build reads a key line that lacks the ` *` prefix or continues after a `#!` line below line 1. The program was not run, and the binary's strings do not show the loader's control flow. This does not affect the findings, which are reported for the file as written.
 
 `verified_on` moves to 2026-12-06 for CUR-039 and GRK-WF-001, whose evidence URLs were all fetched. WS-008 is assigned to another review and was not touched.
+
+## Follow-up: gaps closed (Kiro reviewer and Pi)
+
+The December 5 review listed two gaps under "Known gaps left for later" for these two tools. Both are closed here. All evidence below was fetched or run again on 2026-12-06; Pi's latest release is still v1.8.0 and the latest Kiro CLI is still 3.8.1.
+
+### PI-MCP-006 and a relative path with a space
+
+The gap: `"command": "my tools/server"` was reported whenever agnix could not look the path up (the server sets `cwd`, or no project root is known).
+
+Evidence:
+
+- Pi docs, `packages/coding-agent/docs/mcp.md` at v1.8.0: "`command` is one executable and `args` contains its arguments. It is not a shell command string." and "Stdio servers use `command`, `args`, `env`, and `cwd`. Relative `cwd` values resolve against the session directory. A leading `~/` in `command`, an argument, or `cwd` names the home directory."
+- `packages/coding-agent/src/extensions/mcp/runtime.ts` at v1.8.0, lines 133 and 135: `command: expandHome(config.command),` and `cwd: resolve(cwd, expandHome(config.cwd ?? ".")),`.
+- `packages/coding-agent/src/extensions/mcp/config.ts` at v1.8.0, line 141: `const projectConfig = options.projectTrusted ? join(options.cwd, CONFIG_DIR_NAME, "mcp.json") : undefined;`. For a project file the session directory is the folder that holds `.pi`.
+- `packages/mcp/src/transports/stdio.ts` at v1.8.0: `crossSpawn(this.options.command, this.options.args ?? [], {` with `cwd: this.options.cwd`, and no shell.
+- The shipped transport, run on Linux (`@earendil-works/pi-mcp` 1.8.0, cross-spawn 7.1.2, Node 26.12.0), with `new StdioTransport({command, cwd}).start()`:
+
+| `command` | `cwd` | Result |
+|-----------|-------|--------|
+| `my tools/server` | the folder that holds `my tools/` | started |
+| `my tools/server` | a subfolder that holds `my tools/` | started |
+| `my tools/server` | a folder without it | `spawn my tools/server ENOENT` |
+| `node dist/index.js` | a folder where `dist/index.js` exists | `ENOENT` |
+| `npx -y example-mcp` | any | `ENOENT` |
+| `bin/server --stdio` | a folder where `bin/server` exists | `ENOENT` |
+| `bin/server` | the same folder | started |
+
+So a command with a path separator is one path, resolved in the server's working directory and never split at a space.
+
+What changed:
+
+- For a project `.pi/mcp.json` inside the lint root, agnix now resolves a relative command in the server's directory: the folder that holds `.pi`, or the server's `cwd` when it stays inside the project. Before, it resolved in the lint root and did not look at all when `cwd` was set.
+- A command of the shape `name word/...` is a path when a folder up to some separator exists there (`my tools/`), and is reported when none does (`node dist/index.js`).
+- Where the directory is not known (the user-level file, a `cwd` outside the project or under `~`, a path with `..`, no project root), a command of that shape is no longer reported, unless a later word can only be an argument: an option, or a path that starts at a root, at `~`, at `./` or `../`, or at a Windows drive. `npx -y @scope/pkg` and `node /srv/server.js` are still reported everywhere.
+- A command with no separator in any later word (`npx -y foo`) and a leading part that is an existing file (`bin/server --stdio`) are reported as before. The messages and the pin gate are unchanged.
+
+Left as it is, with the reason:
+
+- `node dist/index.js` is not reported where the server's directory is not known. It fails in Pi, but there it cannot be told apart from `my tools/server`, and a wrong error on a working file is worse than a missed one.
+- Windows was not probed. The release notes say such a command "is now quoted as one command and fails, as it already did on Linux"; only the Linux transport was run.
+- Only the transport class of the shipped package was run, not a whole Pi session with a trusted project.
+
+### REVIEW_RULES.yaml in a monorepo
+
+The gap: a `REVIEW_RULES.yaml` at the root of a monorepo whose only `.kiro/` sits in a package directory was not checked unless `kiro` was in `tools` or a workflow ran the reviewer action.
+
+Evidence:
+
+- kiro-reviewer-action README (main is still 38343df463d6795ee92c5dd62e5be6299b925e33): "For rules Kiro must enforce, add a `REVIEW_RULES.yaml` file at the repository root. Like `REVIEW.md`, it is read from the common ancestor, redacted before it is sent, and limited to 128 KB."
+- The same README, "Review one service in a monorepo": "Add `paths` to the existing `pull_request` trigger." and "A matching PR is reviewed in full, not just the files under `services/payments/`." It names no per-project rule file. A rule is limited to a project in the root file: "A rule with `file-patterns` applies only when the PR touches a matching file".
+- `src/collect/git.ts` at that commit: `throw new ToolError('NOT_A_GIT_REPO', 'repoPath must be the repository root (git rev-parse --show-toplevel).')`, and both files are read with `git show <merge-base>:<name>` at that root (`showRuleFile(top, mergeBase, 'REVIEW_RULES.yaml', ...)` and `showRuleFile(top, mergeBase, 'REVIEW.md', ...)`).
+- Kiro CLI changelog, "Introducing Kiro reviewer (preview)": "Add a `REVIEW.md` file at the root of your repository with guidance in your own words, and a `REVIEW_RULES.yaml` file for specific checks. Kiro reads both from the point where your branch split off from its base, so changes to these files apply after they merge."
+
+So in a repository with several projects the reviewer reads one `REVIEW_RULES.yaml` and one `REVIEW.md`, at the repository root, and nothing below it.
+
+What changed:
+
+- A `.kiro/` directory in a project below the root now shows Kiro use for the root files, so KR-RV-001 to KR-RV-006 check the root `REVIEW.md` and `REVIEW_RULES.yaml` of such a monorepo. The search goes four levels below the root (`services/payments/api/.kiro`), reads at most 2,000 directories, and does not enter hidden directories, symbolic links or directories of test data, examples and other people's code, so a fixture's `.kiro/` does not count. A selected tool other than Kiro still turns the rules off.
+- New rule KR-RV-007 (LOW, info): a `REVIEW_RULES.yaml` below the root of a repository that uses Kiro is not read. The message names the folder and the suggestion says to move the rules to the root file and limit them with `file-patterns`. It is not reported in a directory of test data, examples or other people's code, or in a folder that is another repository (it, or a folder above it below the root, has a `.git` entry). The content rules do not run on such a copy.
+- The gate is shared with KR-RV-001, so the root `REVIEW.md` of such a monorepo is now typed as review instructions. A `REVIEW.md` below the root stays generic Markdown when only Kiro is in use, as before.
+
+Left as it is, with the reason:
+
+- What `/review` in the Kiro CLI reads when it is started in a subdirectory was not run. The changelog sentence above and the action's code are the evidence; kiro.dev has no reviewer page besides the changelog entry.
+- A `.kiro/` deeper than four levels, or behind a directory name on the skipped list, does not show Kiro use. `tools = ["kiro"]` or a reviewer workflow does.
+- `verified_on` moved to 2026-12-06 for PI-MCP-006 and the new KR-RV-007 only. The other KR-RV rules did not change and their limits were not read again today, so their dates stay.

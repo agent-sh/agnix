@@ -1,0 +1,10 @@
+# KR-RV-006: the confidence scale is 1-10.
+default-rule:
+  confidence-threshold: 0.8
+
+custom-rules:
+  # Limited to one project of the monorepo with file-patterns.
+  - id: api-input-validation
+    rule: Every API handler validates its request body before using it.
+    blocking: true
+    file-patterns: ['packages/api/**/*.ts']

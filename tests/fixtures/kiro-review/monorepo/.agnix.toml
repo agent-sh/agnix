@@ -1,0 +1,4 @@
+# A monorepo: Kiro works in packages/api, and Kiro reviewer reads
+# REVIEW_RULES.yaml only at the repository root. This file marks that root.
+[rules]
+disabled_rules = ["VER-001"]

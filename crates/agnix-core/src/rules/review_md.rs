@@ -70,6 +70,11 @@ const KIRO_REVIEW_MD_MAX_BYTES: u64 = 131_072;
 const KIRO_REVIEWER_ACTION: &str = "kirodotdev/kiro-reviewer-action";
 /// Workflow files larger than this are not read when looking for the action.
 const WORKFLOW_READ_LIMIT_BYTES: u64 = 262_144;
+/// How many levels below the repository root a project's `.kiro` directory
+/// is looked for (`services/payments/api/.kiro` is the fourth), and how many
+/// directories are read at most while looking.
+const KIRO_PROJECT_SEARCH_DEPTH: usize = 4;
+const KIRO_PROJECT_SEARCH_DIRECTORIES: usize = 2_000;
 
 /// "If a `REVIEW.md` is in or below a subdirectory named in this list, Code
 /// Review skips it. Each name matches a whole subdirectory name at any depth,
@@ -183,8 +188,9 @@ fn absolute(path: &Path) -> std::borrow::Cow<'_, Path> {
 /// above the file that holds `.git`. A tool is in use when it is a selected
 /// tool, or nothing is selected and the repository shows it between the file
 /// and the root: `.claude/` or `CLAUDE.md` for Claude Code; `.kiro/`, or a
-/// workflow that runs kiro-reviewer-action, for Kiro. This mirrors how the
-/// Kiro and Windsurf AGENTS.md checks decide.
+/// workflow that runs kiro-reviewer-action, for Kiro. For Kiro a `.kiro/` in
+/// a project below the root counts as well (see `has_kiro_project_below`).
+/// This mirrors how the Kiro and Windsurf AGENTS.md checks decide.
 pub(crate) fn review_context(
     path: &Path,
     config: &LintConfig,
@@ -220,14 +226,54 @@ pub(crate) fn is_review_instructions(
         .is_some_and(|context| context.claude || (context.kiro && context.is_root_file(path)))
 }
 
-/// Whether Kiro reviewer reads the file at `path`: it sits in the repository
-/// root of a project that uses Kiro, and the pinned Kiro CLI, if any, has the
-/// reviewer. Shared by KR-RV-001 (`REVIEW.md`) and KR-RV-002 to KR-RV-006
-/// (`REVIEW_RULES.yaml`), so the whole family decides the same way.
-pub(crate) fn kiro_reviewer_reads(path: &Path, config: &LintConfig) -> bool {
+/// Where a Kiro reviewer file sits in a repository that uses Kiro.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum KiroReviewerPlacement {
+    /// Directly in the repository root, where Kiro reviewer reads it.
+    Root,
+    /// In this folder below the root (relative to it), where Kiro reviewer
+    /// does not read it.
+    BelowRoot(PathBuf),
+}
+
+/// Where the Kiro reviewer file at `path` sits, or `None` when the
+/// repository root is unknown, Kiro is not in use there or the pinned Kiro
+/// CLI has no reviewer. Shared by the KR-RV rules for `REVIEW_RULES.yaml`,
+/// which decide with [`review_context`] like KR-RV-001 (`REVIEW.md`).
+///
+/// Kiro reviewer reads its files from the repository root only: the action
+/// requires "the repository root (git rev-parse --show-toplevel)" and runs
+/// `git show <merge-base>:REVIEW_RULES.yaml` there
+/// (kiro-reviewer-action `src/collect/git.ts` at 38343df). A copy below the
+/// root is reported as unread unless the folder is another repository (it or
+/// a folder above it, below the root, has a `.git` entry) or holds test
+/// data, examples or other people's code, where it is rarely this
+/// repository's rule file.
+pub(crate) fn kiro_reviewer_placement(
+    path: &Path,
+    config: &LintConfig,
+) -> Option<KiroReviewerPlacement> {
     let project_root = config.root_dir().map(PathBuf::as_path);
-    review_context(path, config, project_root)
-        .is_some_and(|context| context.kiro && context.is_root_file(path))
+    let context = review_context(path, config, project_root).filter(|context| context.kiro)?;
+    if context.is_root_file(path) {
+        return Some(KiroReviewerPlacement::Root);
+    }
+    let path = absolute(path);
+    let folder = path.parent()?.strip_prefix(&context.root).ok()?;
+    let fs = config.fs().as_ref();
+    let mut dir = context.root.clone();
+    for part in folder.components() {
+        dir.push(part);
+        let skipped = part.as_os_str().to_str().is_some_and(|name| {
+            SKIPPED_DIRECTORIES
+                .iter()
+                .any(|skip| skip.eq_ignore_ascii_case(name))
+        });
+        if skipped || fs.exists(&dir.join(".git")) {
+            return None;
+        }
+    }
+    Some(KiroReviewerPlacement::BelowRoot(folder.to_path_buf()))
 }
 
 /// Whether `path` is a directory itself, not a symbolic link to one.
@@ -277,7 +323,60 @@ fn review_tools(path: &Path, root: &Path, config: &LintConfig) -> (bool, bool) {
             break;
         }
     }
-    (claude, kiro || runs_kiro_reviewer_action(root, fs))
+    (
+        claude,
+        kiro || runs_kiro_reviewer_action(root, fs) || has_kiro_project_below(root, fs),
+    )
+}
+
+/// Whether a project below the repository root has a `.kiro` directory, as in
+/// a monorepo where Kiro works in `packages/api`. Kiro reviewer still reads
+/// `REVIEW.md` and `REVIEW_RULES.yaml` from the repository root there ("add a
+/// `REVIEW_RULES.yaml` file at the repository root"; a matching pull request
+/// "is reviewed in full, not just the files under `services/payments/`"), so
+/// such a project shows Kiro use for the root files.
+///
+/// The search is bounded: [`KIRO_PROJECT_SEARCH_DEPTH`] levels and
+/// [`KIRO_PROJECT_SEARCH_DIRECTORIES`] directories. Hidden directories,
+/// symbolic links and the directories that hold test data, examples and other
+/// people's code ([`SKIPPED_DIRECTORIES`]) are not entered, so a fixture's
+/// `.kiro` does not count.
+fn has_kiro_project_below(root: &Path, fs: &dyn FileSystem) -> bool {
+    let mut level = vec![root.to_path_buf()];
+    let mut read = 0usize;
+    for _ in 0..KIRO_PROJECT_SEARCH_DEPTH {
+        let mut next = Vec::new();
+        for dir in &level {
+            if read == KIRO_PROJECT_SEARCH_DIRECTORIES {
+                return false;
+            }
+            read += 1;
+            let Ok(mut entries) = fs.read_dir(dir) else {
+                continue;
+            };
+            entries.sort_by(|a, b| a.path.cmp(&b.path));
+            for entry in entries {
+                if !entry.metadata.is_dir || fs.is_symlink(&entry.path) {
+                    continue;
+                }
+                let Some(name) = entry.path.file_name().and_then(|name| name.to_str()) else {
+                    continue;
+                };
+                if name == ".kiro" {
+                    return true;
+                }
+                let skipped = name.starts_with('.')
+                    || SKIPPED_DIRECTORIES
+                        .iter()
+                        .any(|skip| skip.eq_ignore_ascii_case(name));
+                if !skipped {
+                    next.push(entry.path);
+                }
+            }
+        }
+        level = next;
+    }
+    false
 }
 
 /// Whether a workflow under `.github/workflows/` names kiro-reviewer-action.

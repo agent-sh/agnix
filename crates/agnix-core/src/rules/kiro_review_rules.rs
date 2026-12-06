@@ -1,4 +1,4 @@
-//! Kiro reviewer rule files (KR-RV-002 to KR-RV-006).
+//! Kiro reviewer rule files (KR-RV-002 to KR-RV-007).
 //!
 //! Kiro reviewer (Preview, Kiro CLI 3.8.1) reads `REVIEW_RULES.yaml` at the
 //! repository root: "Add a `REVIEW.md` file at the root of your repository
@@ -20,6 +20,14 @@
 //!
 //! Only what those sentences state is checked. Field types, the other
 //! sections of the file and the number of rules are left alone.
+//!
+//! The file is read from the repository root only ("add a
+//! `REVIEW_RULES.yaml` file at the repository root"; the action runs
+//! `git show <merge-base>:REVIEW_RULES.yaml` at the top level,
+//! `src/collect/git.ts`). KR-RV-002 to KR-RV-006 check the root file;
+//! KR-RV-007 reports a copy below the root, which is not read. In a monorepo a
+//! rule is limited to one project with `file-patterns` ("A rule with
+//! `file-patterns` applies only when the PR touches a matching file").
 
 use crate::{
     config::PerFileLintConfig,
@@ -27,6 +35,7 @@ use crate::{
     rules::{
         Validator, ValidatorMetadata,
         config_span::{Seg, YamlSpans},
+        review_md::{KiroReviewerPlacement, kiro_reviewer_placement},
     },
 };
 use rust_i18n::t;
@@ -39,6 +48,7 @@ const RULE_IDS: &[&str] = &[
     "KR-RV-004",
     "KR-RV-005",
     "KR-RV-006",
+    "KR-RV-007",
 ];
 
 /// "at most 64 characters"
@@ -69,8 +79,27 @@ impl Validator for KiroReviewRulesValidator {
         content: &str,
         config: &PerFileLintConfig<'_>,
     ) -> Vec<Diagnostic> {
-        if !kiro_reads(path, config) {
-            return Vec::new();
+        match kiro_reviewer_placement(path, config) {
+            Some(KiroReviewerPlacement::Root) => {}
+            // KR-RV-007: Kiro reviewer reads the file from the repository
+            // root only, so the rules of this copy are not applied.
+            Some(KiroReviewerPlacement::BelowRoot(folder)) => {
+                if !config.is_rule_enabled("KR-RV-007") {
+                    return Vec::new();
+                }
+                let folder = folder.to_string_lossy().replace('\\', "/");
+                return vec![
+                    Diagnostic::info(
+                        path.to_path_buf(),
+                        1,
+                        1,
+                        "KR-RV-007",
+                        t!("rules.kr_rv_007.message", folder = folder),
+                    )
+                    .with_suggestion(t!("rules.kr_rv_007.suggestion")),
+                ];
+            }
+            None => return Vec::new(),
         }
         let mut checker = Checker {
             path,
@@ -82,19 +111,6 @@ impl Validator for KiroReviewRulesValidator {
         checker.run();
         checker.diagnostics
     }
-}
-
-/// Whether Kiro reviewer reads this file: it sits at the repository root of a
-/// project that uses Kiro, and the pinned Kiro CLI, if any, has the reviewer.
-///
-/// Decided by the helper KR-RV-001 (`REVIEW.md`) uses, so the family agrees:
-/// the repository root is the project root of the run, or else the nearest
-/// directory above the file with a `.git` entry; Kiro is in use when it is
-/// the selected tool, or nothing is selected and the repository has a `.kiro`
-/// directory between the file and the root or a workflow that names
-/// `kirodotdev/kiro-reviewer-action`.
-fn kiro_reads(path: &Path, config: &PerFileLintConfig<'_>) -> bool {
-    super::review_md::kiro_reviewer_reads(path, config)
 }
 
 /// Most nodes a document may have, with every alias counted as a copy of its
@@ -445,6 +461,33 @@ mod tests {
         validate_in("/project/REVIEW_RULES.yaml", content, &kiro_project())
     }
 
+    fn rules_in(path: &str, content: &str, config: &LintConfig) -> Vec<String> {
+        validate_in(path, content, config)
+            .into_iter()
+            .map(|diagnostic| diagnostic.rule)
+            .collect()
+    }
+
+    /// A repository rooted at `root` with these directories, each added with
+    /// the directories above it, as the mock file system lists only what it
+    /// was given.
+    fn repository(root: &str, directories: &[&str]) -> (Arc<MockFileSystem>, LintConfig) {
+        let fs = Arc::new(MockFileSystem::new());
+        fs.add_dir(root);
+        fs.add_dir(format!("{root}/.git"));
+        for directory in directories {
+            let mut path = root.to_string();
+            for part in directory.split('/') {
+                path = format!("{path}/{part}");
+                fs.add_dir(&path);
+            }
+        }
+        let mut config = LintConfig::default();
+        config.set_fs(fs.clone());
+        config.set_root_dir(root.into());
+        (fs, config)
+    }
+
     fn found(content: &str) -> Vec<(&'static str, usize)> {
         validate(content)
             .iter()
@@ -749,8 +792,12 @@ file-exclusions:
     fn only_the_repository_root_of_a_kiro_project_is_checked() {
         let config = kiro_project();
         assert!(!validate_in("/project/REVIEW_RULES.yaml", BROKEN, &config).is_empty());
-        // Kiro reads the file at the repository root only.
-        assert!(validate_in("/project/docs/REVIEW_RULES.yaml", BROKEN, &config).is_empty());
+        // Kiro reads the file at the repository root only: a copy below it
+        // gets KR-RV-007 and none of the content rules.
+        assert_eq!(
+            rules_in("/project/docs/REVIEW_RULES.yaml", BROKEN, &config),
+            ["KR-RV-007"]
+        );
 
         // No .kiro directory and no tool selection: not a Kiro project.
         let fs = Arc::new(MockFileSystem::new());
@@ -775,7 +822,10 @@ file-exclusions:
         assert!(validate_in("/work/app/REVIEW_RULES.yaml", BROKEN, &bare).is_empty());
         fs.add_dir("/work/app/.git");
         assert!(!validate_in("/work/app/REVIEW_RULES.yaml", BROKEN, &bare).is_empty());
-        assert!(validate_in("/work/app/src/REVIEW_RULES.yaml", BROKEN, &bare).is_empty());
+        assert_eq!(
+            rules_in("/work/app/src/REVIEW_RULES.yaml", BROKEN, &bare),
+            ["KR-RV-007"]
+        );
 
         // A workflow that runs the reviewer action shows Kiro use, as it does
         // for REVIEW.md (KR-RV-001); another workflow does not.
@@ -793,6 +843,102 @@ file-exclusions:
             "steps:\n  - uses: kirodotdev/kiro-reviewer-action@v0.0.2\n",
         );
         assert!(!validate_in("/ci/REVIEW_RULES.yaml", BROKEN, &action).is_empty());
+    }
+
+    #[test]
+    fn a_kiro_project_below_the_root_shows_kiro_use_for_the_root_file() {
+        // A monorepo where Kiro works in packages/api: the reviewer still
+        // reads REVIEW_RULES.yaml from the repository root.
+        let (_, mono) = repository("/mono", &["packages/api/.kiro", "packages/web/src"]);
+        assert_eq!(
+            rules_in("/mono/REVIEW_RULES.yaml", BROKEN, &mono),
+            ["KR-RV-006", "KR-RV-003", "KR-RV-003"]
+        );
+        assert!(validate_in("/mono/REVIEW_RULES.yaml", README_EXAMPLE, &mono).is_empty());
+        // The fourth level below the root is searched, the fifth is not.
+        let (_, fourth) = repository("/deep", &["services/payments/api/.kiro"]);
+        assert!(!validate_in("/deep/REVIEW_RULES.yaml", BROKEN, &fourth).is_empty());
+        let (_, fifth) = repository("/deeper", &["org/services/payments/api/.kiro"]);
+        assert!(validate_in("/deeper/REVIEW_RULES.yaml", BROKEN, &fifth).is_empty());
+        // A fixture's or a vendored project's .kiro is not this repository's,
+        // and hidden directories are not entered.
+        for directory in [
+            "tests/fixtures/app/.kiro",
+            "examples/demo/.kiro",
+            "vendor/tool/.kiro",
+            "node_modules/pkg/.kiro",
+            ".cache/app/.kiro",
+        ] {
+            let (_, config) = repository("/other", &[directory]);
+            assert!(
+                validate_in("/other/REVIEW_RULES.yaml", BROKEN, &config).is_empty(),
+                "{directory}"
+            );
+        }
+        // A symbolic link to a project is not followed.
+        let (fs, linked) = repository("/linked", &["packages"]);
+        fs.add_dir("/elsewhere/app");
+        fs.add_dir("/elsewhere/app/.kiro");
+        fs.add_symlink("/linked/packages/app", "/elsewhere/app");
+        assert!(validate_in("/linked/REVIEW_RULES.yaml", BROKEN, &linked).is_empty());
+        // Another selected tool rules Kiro out, as it does for a root .kiro.
+        let (_, mut other) = repository("/mono", &["packages/api/.kiro"]);
+        other.set_tools(vec!["claude-code".to_string()]);
+        assert!(validate_in("/mono/REVIEW_RULES.yaml", BROKEN, &other).is_empty());
+    }
+
+    #[test]
+    fn kr_rv_007_copy_below_the_repository_root() {
+        let (fs, mono) = repository("/mono", &["packages/api/.kiro", "packages/web"]);
+        // In the Kiro project and in a sibling project alike: neither is read.
+        for folder in ["packages/api", "packages/web", "docs"] {
+            let path = format!("/mono/{folder}/REVIEW_RULES.yaml");
+            let diagnostics = validate_in(&path, BROKEN, &mono);
+            assert_eq!(diagnostics.len(), 1, "{folder}: {diagnostics:?}");
+            assert_eq!(diagnostics[0].rule, "KR-RV-007");
+            assert_eq!(diagnostics[0].level, DiagnosticLevel::Info);
+            assert_eq!((diagnostics[0].line, diagnostics[0].column), (1, 1));
+            assert!(
+                diagnostics[0].message.contains(folder),
+                "{}",
+                diagnostics[0].message
+            );
+        }
+        // The root file is the one Kiro reads: no KR-RV-007 there.
+        assert!(!rules_in("/mono/REVIEW_RULES.yaml", BROKEN, &mono).contains(&"KR-RV-007".into()));
+        // Test data, examples and other people's code are left alone.
+        for folder in [
+            "tests/fixtures/review",
+            "packages/api/__fixtures__",
+            "examples/basic",
+            "vendor/tool",
+            "third_party/lib",
+        ] {
+            let path = format!("/mono/{folder}/REVIEW_RULES.yaml");
+            assert!(validate_in(&path, BROKEN, &mono).is_empty(), "{folder}");
+        }
+        // A folder with its own .git entry is another repository, with its
+        // own root: nothing is said about its files from here.
+        fs.add_dir("/mono/libs/tool/.git");
+        for path in [
+            "/mono/libs/tool/REVIEW_RULES.yaml",
+            "/mono/libs/tool/sub/REVIEW_RULES.yaml",
+        ] {
+            assert!(validate_in(path, BROKEN, &mono).is_empty(), "{path}");
+        }
+        // No Kiro in the repository, another selected tool, a Kiro CLI
+        // without the reviewer, or the rule turned off: no finding.
+        let (_, plain) = repository("/plain", &["packages/api"]);
+        assert!(validate_in("/plain/packages/api/REVIEW_RULES.yaml", BROKEN, &plain).is_empty());
+        let (_, mut config) = repository("/mono", &["packages/api/.kiro"]);
+        config.set_tools(vec!["claude-code".to_string()]);
+        assert!(validate_in("/mono/packages/api/REVIEW_RULES.yaml", BROKEN, &config).is_empty());
+        let (_, mut config) = repository("/mono", &["packages/api/.kiro"]);
+        config.tool_versions_mut().kiro = Some("3.8.0".to_string());
+        assert!(validate_in("/mono/packages/api/REVIEW_RULES.yaml", BROKEN, &config).is_empty());
+        let (_, mut config) = repository("/mono", &["packages/api/.kiro"]);
+        config.rules_mut().disabled_rules = vec!["KR-RV-007".to_string()];
+        assert!(validate_in("/mono/packages/api/REVIEW_RULES.yaml", BROKEN, &config).is_empty());
     }
 
     #[test]

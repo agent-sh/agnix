@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- KR-RV-007 (LOW) notes a `REVIEW_RULES.yaml` below the root of a repository
+  that uses Kiro. Kiro reviewer reads the file only at the repository root, so
+  the copy is never applied; a rule is limited to one project with
+  `file-patterns` in the root file. Not reported in a directory that holds
+  test data, examples or other people's code, or in a folder that is another
+  repository (it has a `.git` entry). The content rules KR-RV-002 to
+  KR-RV-006 do not run on such a copy, as before.
+
 ### Fixed
 - CUR-039 now reports a project `.cursor/cli.json` whose `permissions`
   object has no `allow` or no `deny` list, one error per missing list. The
@@ -22,11 +31,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   GRK-WF-004 findings show in the same run. Each shape problem is reported
   once per file, and a comment with no close is reported on the line where it
   breaks off.
+- KR-RV-001 to KR-RV-006 now check the root `REVIEW.md` and
+  `REVIEW_RULES.yaml` of a monorepo whose only `.kiro/` directory sits in a
+  project below the root, such as `packages/api/.kiro/`. Kiro reviewer reads
+  both files from the repository root, wherever Kiro is set up. Before, the
+  root files were checked only when `kiro` was in `tools`, the root had a
+  `.kiro/` directory or a workflow ran `kirodotdev/kiro-reviewer-action`.
+  The search goes four levels below the root, reads at most 2,000 directories
+  and does not enter hidden directories, symbolic links or directories of test
+  data, examples and other people's code. In such a monorepo the root
+  `REVIEW.md` now shows only the CC-RV and KR-RV rules, like any other
+  review instructions file.
+- PI-MCP-006 no longer reports a relative `command` whose folder name has a
+  space, such as `"my tools/server"`, where agnix cannot look the path up. Pi
+  runs a command with a path separator as a path in the server's working
+  directory. For a project `.pi/mcp.json` agnix now looks in that directory
+  (the folder that holds `.pi`, or the server's `cwd` inside the project)
+  and reports the command when no such folder exists there. Before, it looked
+  in the lint root and did not look at all when the server set `cwd`. Where
+  the directory is not known (the user-level file, a `cwd` outside the
+  project or under `~`, no project root), a command of the shape
+  `name word/...` is reported only when a later word can only be an
+  argument: an option, or a path that starts at a root, at `~`, at `./` or
+  `../`, or at a Windows drive. `node dist/index.js` is therefore not
+  reported there.
 
 ### Changed
 - CUR-039 and GRK-WF-001 rule texts say what the new checks rest on, and
   their evidence was read again on 2026-12-06 (Cursor CLI 2026.12.04-3564be9,
   Grok Build 2.0.13, the Grok workflows guide and changelog).
+- The rule texts of PI-MCP-006 and of the KR-RV gate in
+  `knowledge-base/VALIDATION-RULES.md` say which commands are reported and
+  which are not, where Kiro reviewer reads its files from, and how a Kiro
+  project below the root is found.
+
 
 ## [0.64.1] - 2026-12-06
 

@@ -289,51 +289,142 @@ fn unknown_fields(
 /// arguments. It is not a shell command string.", docs/mcp.md), so
 /// `"npx -y foo"` names a program that does not exist.
 ///
-/// A space can also belong to a path (`C:\Program Files\nodejs\node.exe`),
-/// so the check is lexical: a first word without a path separator, followed
-/// by whitespace, is a program name looked up on PATH with arguments after
-/// it. A command whose first word is a path is reported only when the file
-/// system settles it, and only inside the configured project root: a leading
-/// part, up to some space, is an existing file there while the whole string
-/// is not. Nothing outside the project root is looked at, as in the other
-/// validators (GM-023 compares paths with the extension root and stats only
-/// below it).
+/// A space can also belong to a path (`C:\Program Files\nodejs\node.exe`,
+/// `my tools/server`), and Pi runs such a path: a command with a path
+/// separator is resolved against the server's working directory, not looked
+/// up on PATH. The shipped transport (pi-mcp 1.8.0 on Linux) starts
+/// `"my tools/server"` when that file exists in its `cwd` and fails with
+/// ENOENT for `"node dist/index.js"` although `dist/index.js` exists.
 ///
-/// `relative_to_cwd`: the server sets `cwd`, so a relative path does not
-/// resolve against the project root.
-fn embedded_arguments(cx: &JsonCx<'_>, command: &str, relative_to_cwd: bool) -> bool {
+/// So the file system decides where it can be looked at, and the wording of
+/// the command decides elsewhere:
+///
+/// - The whole string names a file or folder: one path, not reported.
+/// - A leading part, up to some space, names a file: a path followed by
+///   arguments, reported.
+/// - The first word is a path (`/opt/my tools/server`) or starts with `~`:
+///   not reported, since a space may belong to it.
+/// - The first word is a bare name and no later word has a path separator
+///   (`npx -y foo`): a program looked up on PATH with arguments, reported.
+/// - The first word is a bare name and a later word can only be an argument
+///   (an option, an absolute or `./` path): reported.
+/// - Otherwise the command has the shape `name word/...`, which is a
+///   relative path whose first folder has a space or a program with a path
+///   argument. Where the server's directory is known, it is a path when the
+///   folder up to some separator exists and is reported when it does not.
+///   Where it is not known, the command is left alone.
+///
+/// Files are looked at only inside the configured project root, as in the
+/// other validators (GM-023 compares paths with the extension root and stats
+/// only below it).
+fn embedded_arguments(cx: &JsonCx<'_>, command: &str, cwd: Option<&Value>, project: bool) -> bool {
+    const SEPARATORS: [char; 2] = ['/', '\\'];
     let command = command.trim();
-    let Some((program, _)) = command.split_once(char::is_whitespace) else {
+    let Some((program, rest)) = command.split_once(char::is_whitespace) else {
         return false;
     };
     let fs = cx.config.fs();
-    // The path `text` names inside the project root, if it names one.
-    let in_project = |text: &str| -> Option<std::path::PathBuf> {
+    let directory = server_directory(cx, cwd, project);
+    // The path `text` names inside the project root, if it can be looked up:
+    // an absolute path there, or a relative one in the server's directory.
+    let inside = |text: &str| -> Option<std::path::PathBuf> {
         let root = cx.config.root_dir()?;
         let candidate = Path::new(text);
         if candidate
             .components()
             .any(|part| matches!(part, std::path::Component::ParentDir))
-            || (relative_to_cwd && candidate.is_relative())
         {
             return None;
         }
-        let path = root.join(candidate);
+        let path = if candidate.is_absolute() {
+            candidate.to_path_buf()
+        } else {
+            directory.as_ref()?.join(candidate)
+        };
         path.starts_with(root).then_some(path)
     };
-    if !program.contains(['/', '\\']) {
-        // A relative path whose first folder has a space (`my tools/server`)
-        // starts the same way.
-        return !in_project(command).is_some_and(|path| fs.exists(&path));
-    }
-    // Pi expands a leading `~` to the home directory, outside the project.
-    if program.starts_with('~') {
+    if inside(command).is_some_and(|path| fs.exists(&path)) {
         return false;
     }
-    !in_project(command).is_some_and(|path| fs.exists(&path))
-        && command
-            .match_indices(char::is_whitespace)
-            .any(|(index, _)| in_project(&command[..index]).is_some_and(|path| fs.is_file(&path)))
+    if command
+        .match_indices(char::is_whitespace)
+        .any(|(index, _)| inside(&command[..index]).is_some_and(|path| fs.is_file(&path)))
+    {
+        return true;
+    }
+    if program.contains(SEPARATORS) || program.starts_with('~') {
+        return false;
+    }
+    if !rest.contains(SEPARATORS) || rest.split_whitespace().any(only_an_argument) {
+        return true;
+    }
+    // A path with `..` is not followed out of the project and back.
+    let followed = directory.is_some()
+        && !Path::new(command)
+            .components()
+            .any(|part| matches!(part, std::path::Component::ParentDir));
+    followed
+        && !command.match_indices(SEPARATORS).any(|(index, _)| {
+            index > program.len() && inside(&command[..index]).is_some_and(|path| fs.is_dir(&path))
+        })
+}
+
+/// Whether a word after the program name can only be an argument, never the
+/// rest of a folder name: an option (`-y`), or a path that starts at a root,
+/// at `~`, at `./` or `../`, or at a Windows drive.
+fn only_an_argument(word: &str) -> bool {
+    let drive = {
+        let bytes = word.as_bytes();
+        bytes.len() > 2
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'/' | b'\\')
+    };
+    drive
+        || word.starts_with(['-', '/', '\\', '~'])
+        || ["./", "../", ".\\", "..\\"]
+            .iter()
+            .any(|prefix| word.starts_with(prefix))
+}
+
+/// The directory a relative `command` of this server resolves against, when
+/// it is known and inside the configured project root.
+///
+/// Pi starts the server in `resolve(cwd, expandHome(config.cwd ?? "."))`,
+/// where the first `cwd` is the session directory ("Relative `cwd` values
+/// resolve against the session directory."), and reads a project file from
+/// `join(options.cwd, CONFIG_DIR_NAME, "mcp.json")`. For a project file the
+/// session directory is therefore the folder that holds `.pi`. The user-level
+/// file serves every session, so its relative paths have no one directory.
+fn server_directory(
+    cx: &JsonCx<'_>,
+    cwd: Option<&Value>,
+    project: bool,
+) -> Option<std::path::PathBuf> {
+    let root = cx.config.root_dir()?;
+    if !project {
+        return None;
+    }
+    let config_dir = cx.path.parent()?;
+    if config_dir.file_name().and_then(|name| name.to_str()) != Some(".pi") {
+        return None;
+    }
+    let session = config_dir.parent()?;
+    let directory = match cwd {
+        None => session.to_path_buf(),
+        Some(cwd) => {
+            let cwd = Path::new(cwd.as_str()?);
+            if cwd.starts_with("~")
+                || cwd
+                    .components()
+                    .any(|part| matches!(part, std::path::Component::ParentDir))
+            {
+                return None;
+            }
+            session.join(cwd)
+        }
+    };
+    directory.starts_with(root).then_some(directory)
 }
 
 /// Whether every release the `tool_versions.pi` pin can name is older than
@@ -563,7 +654,7 @@ fn mcp(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value, project: bool) {
             }
         } else if let Some(command) = local {
             unknown_fields(cx, root, &base, object, &MCP_FIELDS.stdio);
-            if embedded_arguments(cx, command, object.contains_key("cwd")) {
+            if embedded_arguments(cx, command, object.get("cwd"), project) {
                 // "On Windows, an MCP command with embedded arguments ... is
                 // now quoted as one command and fails, as it already did on
                 // Linux" (v1.8.0 notes): a pin below 1.8.0 may be a Windows

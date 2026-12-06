@@ -1041,3 +1041,43 @@ fn rules_can_be_disabled_by_id() {
     config.rules_mut().disabled_rules = vec!["CC-RV-001".to_string(), "CC-RV-003".to_string()];
     assert!(lint_with(temp.path(), &config).is_empty());
 }
+
+#[test]
+fn kr_rv_001_with_a_kiro_project_below_the_root() {
+    // A monorepo where Kiro works in packages/api: the reviewer still reads
+    // REVIEW.md from the repository root, so the root file is typed and its
+    // size is checked. A REVIEW.md in the package stays generic Markdown.
+    let body = "x".repeat(131_073);
+    let temp = repo(&[
+        ("packages/api/.kiro/steering/product.md", "# Product\n"),
+        ("packages/api/REVIEW.md", "# API\n"),
+        ("REVIEW.md", &body),
+    ]);
+    let config = LintConfig::default();
+    assert_eq!(
+        resolve_file_type(&temp.path().join("REVIEW.md"), &config),
+        FileType::ReviewMd
+    );
+    assert_eq!(
+        resolve_file_type(&temp.path().join("packages/api/REVIEW.md"), &config),
+        FileType::GenericMarkdown
+    );
+    assert_eq!(
+        found(temp.path(), &lint(temp.path())),
+        [hit("KR-RV-001", "REVIEW.md", 1)]
+    );
+    // A fixture's .kiro is not this repository's: the root file stays
+    // generic Markdown and nothing is reported.
+    let temp = repo(&[
+        (
+            "tests/fixtures/app/.kiro/steering/product.md",
+            "# Product\n",
+        ),
+        ("REVIEW.md", &body),
+    ]);
+    assert_eq!(
+        resolve_file_type(&temp.path().join("REVIEW.md"), &config),
+        FileType::GenericMarkdown
+    );
+    assert!(lint(temp.path()).is_empty());
+}
