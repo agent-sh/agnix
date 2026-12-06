@@ -1,7 +1,7 @@
 {
   "description": "Machine-readable source of truth for all validation rules. When adding a new rule, add it here AND in VALIDATION-RULES.md. CI parity tests enforce sync.",
   "version": "1.1.0",
-  "total_rules": 786,
+  "total_rules": 787,
   "last_updated": "2026-12-06",
   "schema": {
     "evidence": {
@@ -647,7 +647,7 @@
           "https://platform.claude.com/docs/en/build-with-claude/skills-guide",
           "https://opencode.ai/v2/docs/skills"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "spec_revision": "1.0"
         },
@@ -737,7 +737,7 @@
           "https://platform.claude.com/docs/en/build-with-claude/skills-guide",
           "https://opencode.ai/v2/docs/skills"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "spec_revision": "1.0"
         },
@@ -1659,7 +1659,29 @@
           "unit": true,
           "fixtures": false,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Claude Code 2.1.337 (the linux-x64 build of the npm package)",
+            "artifact": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.337.tgz",
+            "sha256": "707ad7e061a871d06bb8bc6ef2d0b8ea9b75402b106bfc31fae0b3e0806740e9",
+            "method": "Downloaded and unpacked on 2026-12-06; the program was searched as text and nothing was run. The agent loader in cli.js of @anthropic-ai/claude-code 2.1.100 reads no mode key either.",
+            "quotes": [
+              {
+                "file": "package/claude",
+                "text": "var me=new Map([[\"allowedtools\",\"tools\"],[\"whentouse\",\"description\"],[\"mode\",null]])"
+              },
+              {
+                "file": "package/claude",
+                "text": "has ${u.length===1?\"a frontmatter key\":\"frontmatter keys\"} Claude Code does not recognize or apply: ${A9r(g)}"
+              },
+              {
+                "file": "package/claude",
+                "text": "agent:f(()=>uRa().strict())"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
@@ -2461,7 +2483,41 @@
           "unit": true,
           "fixtures": false,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Claude Code 2.1.337 (the linux-x64 build of the npm package)",
+            "artifact": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.337.tgz",
+            "sha256": "707ad7e061a871d06bb8bc6ef2d0b8ea9b75402b106bfc31fae0b3e0806740e9",
+            "method": "Downloaded and unpacked on 2026-12-06; the program was searched as text and nothing was run. The same search over cli.js of @anthropic-ai/claude-code 2.1.78 and 2.1.100 and over the linux-x64 builds 2.1.110, 2.1.150, 2.1.170, 2.1.200, 2.1.220, 2.1.240, 2.1.250, 2.1.270, 2.1.300, 2.1.318 and 2.1.325 found no error:\"overloaded\" assignment in any of them.",
+            "quotes": [
+              {
+                "file": "package/claude",
+                "text": "JKe=\"Repeated 529 Overloaded errors\""
+              },
+              {
+                "file": "package/claude",
+                "text": "function Vro(e){return e instanceof Error&&e.message.includes(JKe)}"
+              },
+              {
+                "file": "package/claude",
+                "text": "Try again in a moment.${E}`,error:\"server_error\"});if(e instanceof Rt&&typeof e.status===\"number\"&&e.status>=500)"
+              },
+              {
+                "file": "package/claude",
+                "text": "g=e.error??\"unknown\",h={...d_(o.session,Zw(),void 0,o),hook_event_name:\"StopFailure\",error:g,error_details:e.errorDetails,last_assistant_message:s}"
+              },
+              {
+                "file": "package/claude",
+                "text": "matcherMetadata:{values:[\"rate_limit\",\"overloaded\",\"authentication_failed\",\"oauth_org_not_allowed\",...ACo()?[\"account_on_hold\"]:[],\"verification_required\",\"billing_error\",\"invalid_request\",\"model_not_found\",\"server_error\",\"max_output_tokens\",\"cloud_credential_error\",\"unknown\"]}"
+              },
+              {
+                "file": "package/claude",
+                "text": "Oi({error:\"verification_required\",content:"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
@@ -3893,7 +3949,33 @@
           "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Claude Code 2.1.337 (the linux-x64 build of the npm package)",
+            "artifact": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.337.tgz",
+            "sha256": "707ad7e061a871d06bb8bc6ef2d0b8ea9b75402b106bfc31fae0b3e0806740e9",
+            "method": "Downloaded and unpacked on 2026-12-06; the program was searched as text and nothing was run.",
+            "quotes": [
+              {
+                "file": "package/claude",
+                "text": "function bRt(e,t){return e.find((n)=>n.agentType===t)??e.find((n)=>n.prefixedType===t)}"
+              },
+              {
+                "file": "package/claude",
+                "text": "let E=e.agent??\"general-purpose\",R=Y8o(s.options.agentDefinitions.activeAgents)"
+              },
+              {
+                "file": "package/claude",
+                "text": "Wt=Z??R.find((Ut)=>Ut.agentType===\"general-purpose\")??R[0]"
+              },
+              {
+                "file": "package/claude",
+                "text": "if(Wt.agentType!==E)t(`Forked command ${e.name}: agent '${E}' is not available as a fork base, running on '${Wt.agentType}'`)"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": true,
@@ -4470,7 +4552,7 @@
           "https://platform.claude.com/docs/en/build-with-claude/skills-guide",
           "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -4497,7 +4579,7 @@
         "source_urls": [
           "https://platform.claude.com/docs/en/build-with-claude/skills-guide"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -10840,7 +10922,7 @@
           "https://web.archive.org/web/20261020102504/https://cursor.com/docs/cli/reference/permissions",
           "https://cursor.com/install"
         ],
-        "verified_on": "2026-12-05",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10852,10 +10934,10 @@
         },
         "binary_probes": [
           {
-            "build": "Cursor CLI 2026.12.04-3564be9 (the build https://cursor.com/install installs on 2026-12-05)",
+            "build": "Cursor CLI 2026.12.04-3564be9 (the build https://cursor.com/install installs on 2026-12-05 and on 2026-12-06)",
             "artifact": "https://downloads.cursor.com/lab/2026.12.04-3564be9/darwin/arm64/agent-cli-package.tar.gz",
             "sha256": "9a4e9409f1c7505827289229a8c8327c2ab5796226402f094e1a8cc8e9c5d91d",
-            "method": "Downloaded and unpacked on 2026-12-05; the JavaScript was read as text and nothing was run.",
+            "method": "Downloaded and unpacked on 2026-12-05 and again on 2026-12-06 (same digest); the JavaScript was read as text and nothing was run.",
             "quotes": [
               {
                 "file": "dist-package/index.js",
@@ -10864,6 +10946,42 @@
               {
                 "file": "dist-package/index.js",
                 "text": "const t=await(0,i.readFile)(o,\"utf8\"),e=JSON.parse(t)"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "const t=await(0,i.readFile)(o,\"utf8\"),e=JSON.parse(t),a=l.r0.partial().safeParse(e);if(!a.success){const t=`Invalid project config at ${o}: schema validation failed. ${String(a.error)}`;if(!r?.onError)throw new Error(t);r.onError(1,t)}"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "c=i.Ikc({allow:i.YOg(i.YjP()),deny:i.YOg(i.YjP())})"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "E=i.Ikc({permissions:c})"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "J=i.rej(E.shape)"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "r0:()=>J"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "onError:(t,e)=>{(0,J.p2)(e),process.exit(t)}"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "n=l.Kr.safeParse(r.config);if(n.success)return{config:n.data,repaired:r.repaired};const s=g(d,r.config),o=l.Kr.strip().safeParse(s)"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "function g(t,e){if(null==e)throw new TypeError(\"Cannot merge null or undefined config overrides\");const r={...t};for(const[t,n]of Object.entries(e)){const e=r[t];r[t]=h(n)&&h(e)?g(e,n):n}return r}"
+              },
+              {
+                "file": "dist-package/index.js",
+                "text": "permissions:{allow:[\"Shell(ls)\"],deny:[]}"
               },
               {
                 "file": "dist-package/index.js",
@@ -16113,6 +16231,36 @@
       "bad_example": "default-rule:\n  confidence-threshold: 0.8"
     },
     {
+      "id": "KR-RV-007",
+      "name": "REVIEW_RULES.yaml Below The Repository Root",
+      "severity": "LOW",
+      "category": "kiro-review",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/README.md",
+          "https://github.com/kirodotdev/kiro-reviewer-action/blob/38343df463d6795ee92c5dd62e5be6299b925e33/src/collect/git.ts",
+          "https://kiro.dev/changelog/cli/introducing-kiro-reviewer-preview-cli/"
+        ],
+        "verified_on": "2026-12-06",
+        "applies_to": {
+          "tool": "kiro",
+          "version_range": ">=3.8.1"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "REVIEW_RULES.yaml (repository root):\ncustom-rules:\n  - id: api-input-validation\n    rule: Every API handler validates its request body.\n    file-patterns: ['packages/api/**/*.ts']",
+      "bad_example": "packages/api/REVIEW_RULES.yaml:\ncustom-rules:\n  - id: api-input-validation\n    rule: Every API handler validates its request body."
+    },
+    {
       "id": "MCP-001",
       "name": "Invalid JSON-RPC Version",
       "severity": "HIGH",
@@ -17532,11 +17680,11 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory",
           "https://code.claude.com/docs/en/best-practices",
-          "https://docs.devin.ai/desktop/cascade/memories",
+          "https://docs.devin.ai/desktop/devin-local/customizations",
           "https://code.visualstudio.com/docs/agents/guides/customize-copilot-guide",
           "https://docs.github.com/en/copilot/tutorials/customize-code-review"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {},
         "normative_level": "SHOULD",
         "tests": {
@@ -17594,7 +17742,7 @@
           "https://ampcode.com/docs/customize/agents-md",
           "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {},
         "normative_level": "MUST",
         "tests": {
@@ -17887,10 +18035,10 @@
       "evidence": {
         "source_type": "vendor_docs",
         "source_urls": [
-          "https://docs.devin.ai/desktop/cascade/memories",
-          "https://docs.devin.ai/desktop/cascade/agents-md"
+          "https://docs.devin.ai/desktop/devin-local/customizations",
+          "https://docs.devin.ai/cli/extensibility/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "tool": "windsurf"
         },
@@ -18343,7 +18491,7 @@
           "https://code.visualstudio.com/docs/agent-customization/custom-instructions",
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {},
         "normative_level": "SHOULD",
         "tests": {
@@ -18398,7 +18546,7 @@
           "https://cursor.com/docs/rules",
           "https://learn.chatgpt.com/docs/agent-configuration/agents-md"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {},
         "normative_level": "BEST_PRACTICE",
         "tests": {
@@ -21549,9 +21697,10 @@
         "source_urls": [
           "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/mcp.md",
           "https://github.com/earendil-works/pi/blob/v1.8.0/packages/mcp/src/transports/stdio.ts",
+          "https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/src/extensions/mcp/runtime.ts",
           "https://github.com/earendil-works/pi/releases/tag/v1.8.0"
         ],
-        "verified_on": "2026-12-05",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "tool": "pi",
           "version_range": ">=1.4.0"
@@ -22871,7 +23020,7 @@
           "https://docs.grok.com/build/features/workflows",
           "https://grok.com/product/build/changelog"
         ],
-        "verified_on": "2026-12-05",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "tool": "grok-code",
           "version_range": ">=2.0.5"
@@ -22884,11 +23033,15 @@
         },
         "binary_probes": [
           {
-            "build": "Grok Build CLI 2.0.13 (https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/latest answers 2.0.13 on 2026-12-05)",
+            "build": "Grok Build CLI 2.0.13 (https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/latest answers 2.0.13 on 2026-12-05 and on 2026-12-06)",
             "artifact": "https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/agent-host-2.0.13-macos-aarch64",
             "sha256": "f32e573dfcc432013d72bfba2f185999040760ca2a1609bbae72a63f599921aa",
-            "method": "Downloaded on 2026-12-05, digest equal to the published .sha256; read with strings -a and never run. The quotes are lines of the workflows guide bundled in the binary and message strings of its workflow loader.",
+            "method": "Downloaded on 2026-12-05 and again on 2026-12-06 (same digest, equal to the published .sha256); read with strings -a and never run. The quotes are lines of the workflows guide bundled in the binary and message strings of its workflow loader.",
             "quotes": [
+              {
+                "file": "agent-host-2.0.13-macos-aarch64",
+                "text": "the workflow must start with a front-matter comment"
+              },
               {
                 "file": "agent-host-2.0.13-macos-aarch64",
                 "text": "The first line is exactly `/**`, with no spaces around it and no byte-order mark before it (only blank lines and a `#!` first line may come before it), every line up to the closing ` */` starts with ` *`, and the keys sit between two `---` lines."
@@ -23306,7 +23459,7 @@
     },
     "kiro-review": {
       "prefix": "KR-RV",
-      "count": 6,
+      "count": 7,
       "description": "Kiro Reviewer files (REVIEW.md and REVIEW_RULES.yaml) rules"
     },
     "claude-settings": {

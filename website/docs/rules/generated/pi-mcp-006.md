@@ -13,7 +13,7 @@ keywords: ["PI-MCP-006", "pi mcp command with embedded arguments", "pi", "valida
 - **Category**: `pi`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-05`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 
@@ -25,6 +25,7 @@ keywords: ["PI-MCP-006", "pi mcp command with embedded arguments", "pi", "valida
 
 - https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/docs/mcp.md
 - https://github.com/earendil-works/pi/blob/v1.8.0/packages/mcp/src/transports/stdio.ts
+- https://github.com/earendil-works/pi/blob/v1.8.0/packages/coding-agent/src/extensions/mcp/runtime.ts
 - https://github.com/earendil-works/pi/releases/tag/v1.8.0
 
 ## Test Coverage Metadata

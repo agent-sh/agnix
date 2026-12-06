@@ -1,6 +1,6 @@
 # Rules Reference
 
-This section contains all `786` validation rules generated from `knowledge-base/rules.json`.
+This section contains all `787` validation rules generated from `knowledge-base/rules.json`.
 `125` rules have automatic fixes.
 
 | Rule | Name | Severity | Category | Auto-Fix |
@@ -555,6 +555,7 @@ This section contains all `786` validation rules generated from `knowledge-base/
 | [KR-RV-004](./generated/kr-rv-004.md) | Kiro Review Rules Limit Exceeded | MEDIUM | Kiro Reviewer | No |
 | [KR-RV-005](./generated/kr-rv-005.md) | Unknown Kiro Review Rule Field | LOW | Kiro Reviewer | No |
 | [KR-RV-006](./generated/kr-rv-006.md) | Kiro Review Confidence Threshold Out Of Range | MEDIUM | Kiro Reviewer | No |
+| [KR-RV-007](./generated/kr-rv-007.md) | REVIEW_RULES.yaml Below The Repository Root | LOW | Kiro Reviewer | No |
 | [MCP-001](./generated/mcp-001.md) | Invalid JSON-RPC Version | HIGH | MCP | Yes (safe) |
 | [MCP-002](./generated/mcp-002.md) | Missing Required Tool Field | HIGH | MCP | No |
 | [MCP-003](./generated/mcp-003.md) | Invalid JSON Schema | HIGH | MCP | No |

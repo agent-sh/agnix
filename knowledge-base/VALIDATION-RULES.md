@@ -5668,7 +5668,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Kiro Settings | 13 | 1 | 9 | 3 | 4 |
 | Kiro Workflows | 9 | 7 | 2 | 0 | 0 |
 | Kiro Ignore | 1 | 0 | 1 | 0 | 0 |
-| Kiro Reviewer | 6 | 0 | 5 | 1 | 0 |
+| Kiro Reviewer | 7 | 0 | 5 | 2 | 0 |
 | Kiro Skills | 2 | 0 | 1 | 1 | 1 |
 | Kiro Steering | 16 | 4 | 10 | 2 | 1 |
 | MCP | 30 | 14 | 12 | 4 | 7 |
@@ -5680,7 +5680,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Windsurf | 16 | 4 | 7 | 5 | 0 |
 | Windsurf Skills | 1 | 0 | 1 | 0 | 1 |
 | XML | 3 | 0 | 3 | 0 | 3 |
-| **TOTAL** | **786** | **297** | **346** | **143** | **125** |
+| **TOTAL** | **787** | **297** | **346** | **144** | **125** |
 
 
 ---
@@ -5708,10 +5708,10 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 
 ---
 
-**Total Coverage**: 786 validation rules across 48 categories
+**Total Coverage**: 787 validation rules across 48 categories
 
 **Knowledge Base**: 11,036 lines, 320KB, 75+ sources
-**Certainty**: 297 HIGH, 346 MEDIUM, 143 LOW
+**Certainty**: 297 HIGH, 346 MEDIUM, 144 LOW
 **Auto-Fixable**: 125 rules (16%)
 
 ## Pi Native Configuration

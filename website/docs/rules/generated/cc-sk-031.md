@@ -13,7 +13,7 @@ keywords: ["CC-SK-031", "xml tag in skill name or description", "claude skills",
 - **Category**: `Claude Skills`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

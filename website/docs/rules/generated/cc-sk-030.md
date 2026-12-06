@@ -13,7 +13,7 @@ keywords: ["CC-SK-030", "skill name uses a reserved word", "claude skills", "val
 - **Category**: `Claude Skills`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

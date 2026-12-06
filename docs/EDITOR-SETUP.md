@@ -320,6 +320,6 @@ Every integration keeps common names narrow: `settings.json` is sent in `.claude
 - Real-time diagnostics as you type
 - Quick-fix code actions for auto-fixable issues
 - Hover documentation for frontmatter fields
-- 786 validation rules
+- 787 validation rules
 - Status bar indicator (VS Code)
 - Syntax highlighting for SKILL.md (VS Code)

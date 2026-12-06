@@ -13,7 +13,7 @@ keywords: ["GRK-WF-001", "grok workflow front-matter comment does not load", "gr
 - **Category**: `grok`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-05`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 
