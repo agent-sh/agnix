@@ -647,7 +647,7 @@
           "https://platform.claude.com/docs/en/build-with-claude/skills-guide",
           "https://opencode.ai/v2/docs/skills"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "spec_revision": "1.0"
         },
@@ -737,7 +737,7 @@
           "https://platform.claude.com/docs/en/build-with-claude/skills-guide",
           "https://opencode.ai/v2/docs/skills"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "spec_revision": "1.0"
         },
@@ -1659,7 +1659,29 @@
           "unit": true,
           "fixtures": false,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Claude Code 2.1.337 (the linux-x64 build of the npm package)",
+            "artifact": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.337.tgz",
+            "sha256": "707ad7e061a871d06bb8bc6ef2d0b8ea9b75402b106bfc31fae0b3e0806740e9",
+            "method": "Downloaded and unpacked on 2026-12-06; the program was searched as text and nothing was run. The agent loader in cli.js of @anthropic-ai/claude-code 2.1.100 reads no mode key either.",
+            "quotes": [
+              {
+                "file": "package/claude",
+                "text": "var me=new Map([[\"allowedtools\",\"tools\"],[\"whentouse\",\"description\"],[\"mode\",null]])"
+              },
+              {
+                "file": "package/claude",
+                "text": "has ${u.length===1?\"a frontmatter key\":\"frontmatter keys\"} Claude Code does not recognize or apply: ${A9r(g)}"
+              },
+              {
+                "file": "package/claude",
+                "text": "agent:f(()=>uRa().strict())"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
@@ -2461,7 +2483,41 @@
           "unit": true,
           "fixtures": false,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Claude Code 2.1.337 (the linux-x64 build of the npm package)",
+            "artifact": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.337.tgz",
+            "sha256": "707ad7e061a871d06bb8bc6ef2d0b8ea9b75402b106bfc31fae0b3e0806740e9",
+            "method": "Downloaded and unpacked on 2026-12-06; the program was searched as text and nothing was run. The same search over cli.js of @anthropic-ai/claude-code 2.1.78 and 2.1.100 and over the linux-x64 builds 2.1.110, 2.1.150, 2.1.170, 2.1.200, 2.1.220, 2.1.240, 2.1.250, 2.1.270, 2.1.300, 2.1.318 and 2.1.325 found no error:\"overloaded\" assignment in any of them.",
+            "quotes": [
+              {
+                "file": "package/claude",
+                "text": "JKe=\"Repeated 529 Overloaded errors\""
+              },
+              {
+                "file": "package/claude",
+                "text": "function Vro(e){return e instanceof Error&&e.message.includes(JKe)}"
+              },
+              {
+                "file": "package/claude",
+                "text": "Try again in a moment.${E}`,error:\"server_error\"});if(e instanceof Rt&&typeof e.status===\"number\"&&e.status>=500)"
+              },
+              {
+                "file": "package/claude",
+                "text": "g=e.error??\"unknown\",h={...d_(o.session,Zw(),void 0,o),hook_event_name:\"StopFailure\",error:g,error_details:e.errorDetails,last_assistant_message:s}"
+              },
+              {
+                "file": "package/claude",
+                "text": "matcherMetadata:{values:[\"rate_limit\",\"overloaded\",\"authentication_failed\",\"oauth_org_not_allowed\",...ACo()?[\"account_on_hold\"]:[],\"verification_required\",\"billing_error\",\"invalid_request\",\"model_not_found\",\"server_error\",\"max_output_tokens\",\"cloud_credential_error\",\"unknown\"]}"
+              },
+              {
+                "file": "package/claude",
+                "text": "Oi({error:\"verification_required\",content:"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": false
@@ -3893,7 +3949,33 @@
           "unit": true,
           "fixtures": true,
           "e2e": false
-        }
+        },
+        "binary_probes": [
+          {
+            "build": "Claude Code 2.1.337 (the linux-x64 build of the npm package)",
+            "artifact": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.337.tgz",
+            "sha256": "707ad7e061a871d06bb8bc6ef2d0b8ea9b75402b106bfc31fae0b3e0806740e9",
+            "method": "Downloaded and unpacked on 2026-12-06; the program was searched as text and nothing was run.",
+            "quotes": [
+              {
+                "file": "package/claude",
+                "text": "function bRt(e,t){return e.find((n)=>n.agentType===t)??e.find((n)=>n.prefixedType===t)}"
+              },
+              {
+                "file": "package/claude",
+                "text": "let E=e.agent??\"general-purpose\",R=Y8o(s.options.agentDefinitions.activeAgents)"
+              },
+              {
+                "file": "package/claude",
+                "text": "Wt=Z??R.find((Ut)=>Ut.agentType===\"general-purpose\")??R[0]"
+              },
+              {
+                "file": "package/claude",
+                "text": "if(Wt.agentType!==E)t(`Forked command ${e.name}: agent '${E}' is not available as a fork base, running on '${Wt.agentType}'`)"
+              }
+            ]
+          }
+        ]
       },
       "fix": {
         "autofix": true,
@@ -4470,7 +4552,7 @@
           "https://platform.claude.com/docs/en/build-with-claude/skills-guide",
           "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -4497,7 +4579,7 @@
         "source_urls": [
           "https://platform.claude.com/docs/en/build-with-claude/skills-guide"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -17598,11 +17680,11 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory",
           "https://code.claude.com/docs/en/best-practices",
-          "https://docs.devin.ai/desktop/cascade/memories",
+          "https://docs.devin.ai/desktop/devin-local/customizations",
           "https://code.visualstudio.com/docs/agents/guides/customize-copilot-guide",
           "https://docs.github.com/en/copilot/tutorials/customize-code-review"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {},
         "normative_level": "SHOULD",
         "tests": {
@@ -17660,7 +17742,7 @@
           "https://ampcode.com/docs/customize/agents-md",
           "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {},
         "normative_level": "MUST",
         "tests": {
@@ -17953,10 +18035,10 @@
       "evidence": {
         "source_type": "vendor_docs",
         "source_urls": [
-          "https://docs.devin.ai/desktop/cascade/memories",
-          "https://docs.devin.ai/desktop/cascade/agents-md"
+          "https://docs.devin.ai/desktop/devin-local/customizations",
+          "https://docs.devin.ai/cli/extensibility/rules"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {
           "tool": "windsurf"
         },
@@ -18409,7 +18491,7 @@
           "https://code.visualstudio.com/docs/agent-customization/custom-instructions",
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {},
         "normative_level": "SHOULD",
         "tests": {
@@ -18464,7 +18546,7 @@
           "https://cursor.com/docs/rules",
           "https://learn.chatgpt.com/docs/agent-configuration/agents-md"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-06",
         "applies_to": {},
         "normative_level": "BEST_PRACTICE",
         "tests": {

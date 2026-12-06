@@ -369,9 +369,9 @@ fn visit_imports(
     // Determine file type for current file to route its own diagnostics
     let filename = file_path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     let is_claude_md = matches!(filename, "CLAUDE.md" | "CLAUDE.local.md");
-    // Gemini CLI imports "support both relative and absolute paths", and its
-    // own example is `@../shared/style-guide.md` from a GEMINI.md that may sit
-    // at the repository root; the memport loader limits imports to its
+    // Gemini CLI: "The import processor supports both relative and absolute
+    // paths", and its path formats include `@../file.md` from a GEMINI.md
+    // that may sit at the repository root; the memport loader limits imports to its
     // allowed directories, not to the repository. So, as for CLAUDE.md, a path
     // outside the project is checked for existence only.
     let is_gemini_md = matches!(filename, "GEMINI.md" | "GEMINI.local.md");

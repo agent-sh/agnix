@@ -105,21 +105,42 @@ The `` !`command` `` syntax runs shell commands before skill content is sent. Cl
 
 | Event | Matcher Input | Can Block? | Supports Prompt? | agnix Rule |
 |-------|--------------|------------|------------------|------------|
-| `SessionStart` | `startup`, `resume`, `clear`, `compact` | No | No | CC-HK-001 |
-| `UserPromptSubmit` | (no matcher) | Yes (exit 2) | Yes | CC-HK-001 |
+| `SessionStart` | `startup`, `resume`, `clear`, `compact`, `fork` | No | No | CC-HK-001, CC-HK-025 |
+| `Setup` | `init`, `maintenance` | No | No | CC-HK-001, CC-HK-025 |
+| `InstructionsLoaded` | `session_start`, `nested_traversal`, `path_glob_match`, `include`, `compact` | No | No | CC-HK-001, CC-HK-025 |
+| `UserPromptSubmit` | no matcher support | Yes | Yes | CC-HK-001, CC-HK-018 |
+| `UserPromptExpansion` | command name | Yes | Yes | CC-HK-001 |
+| `PreSkillShellCommand` | `Bash`, `PowerShell` | Yes | No | CC-HK-001, CC-HK-003 |
+| `MessageDisplay` | no matcher support | No | No | CC-HK-001, CC-HK-018 |
 | `PreToolUse` | tool name | Yes | Yes | CC-HK-001, CC-HK-003 |
-| `PermissionRequest` | tool name | Yes | Yes | CC-HK-001 |
-| `PostToolUse` | tool name | No | Yes | CC-HK-001 |
-| `PostToolUseFailure` | tool name | No | Yes | CC-HK-001 |
+| `PermissionRequest` | tool name | No (deny through the `decision` object) | Yes (prompt, not agent) | CC-HK-001, CC-HK-035 |
+| `PostToolUse` | tool name | No | Yes | CC-HK-001, CC-HK-003 |
+| `PostToolUseFailure` | tool name | No | Yes | CC-HK-001, CC-HK-003 |
+| `PostToolBatch` | no matcher support | Yes | Yes | CC-HK-001, CC-HK-018 |
+| `PermissionDenied` | tool name | No | Yes | CC-HK-001, CC-HK-003 |
 | `Notification` | `permission_prompt`, `idle_prompt`, `auth_success`, `auth_storage_failure`, `elicitation_dialog`, `elicitation_url_dialog`, `elicitation_complete`, `elicitation_response`, `agent_needs_input`, `agent_completed`, `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`, `plugin_notification` | No | No | CC-HK-001, CC-HK-025 |
-| `SubagentStart` | agent type name | No | No | CC-HK-001 |
-| `SubagentStop` | agent type name | Yes | Yes | CC-HK-001 |
-| `TeammateIdle` | (no matcher) | Yes (exit 2) | No | CC-HK-001 |
-| `TaskCompleted` | (no matcher) | Yes (exit 2) | Yes | CC-HK-001 |
-| `Stop` | (no matcher) | Yes | Yes | CC-HK-001, CC-HK-002 |
-| `PreCompact` | `manual`, `auto` | No | No | CC-HK-001 |
-| `SessionEnd` | `clear`, `logout`, `prompt_input_exit`, `bypass_permissions_disabled`, `other` | No | No | CC-HK-001 |
-| `Setup` | (documented in code) | No | No | CC-HK-001 |
+| `SubagentStart` | agent type | No | No | CC-HK-001 |
+| `SubagentStop` | agent type | Yes | Yes | CC-HK-001 |
+| `TaskCreated` | no matcher support | Yes | Yes | CC-HK-001, CC-HK-018 |
+| `TaskCompleted` | no matcher support | Yes | Yes | CC-HK-001, CC-HK-018 |
+| `Stop` | no matcher support | Yes | Yes | CC-HK-001, CC-HK-018 |
+| `StopFailure` | `rate_limit`, `authentication_failed`, `oauth_org_not_allowed`, `account_on_hold`, `billing_error`, `invalid_request`, `model_not_found`, `server_error`, `max_output_tokens`, `cloud_credential_error`, `unknown` | No | No | CC-HK-001, CC-HK-025 |
+| `TeammateIdle` | no matcher support | Yes | Yes | CC-HK-001, CC-HK-018 |
+| `ConfigChange` | `user_settings`, `project_settings`, `local_settings`, `policy_settings`, `skills` | Yes (except `policy_settings`) | No | CC-HK-001, CC-HK-025 |
+| `CwdChanged` | no matcher support | No | No | CC-HK-001, CC-HK-018 |
+| `DirectoryAdded` | `slash_command`, `register_repo_root` | No | No | CC-HK-001, CC-HK-025 |
+| `FileChanged` | literal filenames to watch | No | No | CC-HK-001 |
+| `WorktreeCreate` | no matcher support | Yes (any non-zero exit code) | No | CC-HK-001, CC-HK-018 |
+| `WorktreeRemove` | no matcher support | Yes (any non-zero exit code) | No | CC-HK-001, CC-HK-018 |
+| `PreCompact` | `manual`, `auto` | Yes | No | CC-HK-001, CC-HK-025 |
+| `PostCompact` | `manual`, `auto` | No | No | CC-HK-001, CC-HK-025 |
+| `PreModelSwitch` | canonical name of the model the session switches to | Yes | No | CC-HK-001 |
+| `PostModelSwitch` | canonical name of the model the session switches to | No | No | CC-HK-001 |
+| `SessionEnd` | `clear`, `resume`, `logout`, `prompt_input_exit`, `other` | No | No | CC-HK-001, CC-HK-025 |
+| `Elicitation` | MCP server name | Yes | No | CC-HK-001 |
+| `ElicitationResult` | MCP server name | Yes | No | CC-HK-001 |
+
+Read from the hooks reference on 2026-12-06: the matcher table under "Matcher patterns", the "Exit code 2 behavior per event" table (Can Block?) and the event lists under "Prompt-based hooks" (Supports Prompt?). The page does not have the `Interrupt` event (Claude Code v2.1.335; matcher values `user`, `session`, `system`), which agnix knows from the release notes and the shipped program, or the StopFailure value `verification_required`, which the shipped program assigns and agnix accepts.
 
 ### Complete Hook Handler Fields
 

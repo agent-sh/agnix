@@ -55,6 +55,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   argument: an option, or a path that starts at a root, at `~`, at `./` or
   `../`, or at a Windows drive. `node dist/index.js` is therefore not
   reported there.
+- CC-HK-025 now reports a StopFailure matcher `overloaded`. Claude Code
+  reports an HTTP 529 as `server_error`, and no released build produces
+  `overloaded`, so such a hook never ran. The message names `server_error`.
+  The value `verification_required`, which Claude Code 2.1.270 and later
+  produce and the hooks reference does not list, is accepted.
+- The CC-HK rules now run on inline hooks in a Claude Code plugin manifest
+  (`hooks` written as an object, or objects inside a `hooks` array, in
+  `.claude-plugin/plugin.json`), as they do on the plugin's
+  `hooks/hooks.json`. Such hooks were not checked before.
+- CC-SK-005 now warns about a skill `agent` that differs from a built-in
+  agent name only by letter case or separator, such as `EXPLORE` or
+  `general_purpose`. Claude Code matches the name exactly and otherwise runs
+  the skill on `general-purpose`. A project or plugin subagent with exactly
+  that name turns the warning off.
+- CC-AG-019 now reports `mode` in subagent frontmatter. Claude Code does not
+  read the key; agnix had accepted it.
 
 ### Changed
 - CUR-039 and GRK-WF-001 rule texts say what the new checks rest on, and
@@ -64,6 +80,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `knowledge-base/VALIDATION-RULES.md` say which commands are reported and
   which are not, where Kiro reviewer reads its files from, and how a Kiro
   project below the root is found.
+- The WS-008 message and text follow the Devin Local customizations page,
+  which replaced the Cascade memories and AGENTS.md pages. PE-005, REF-001,
+  XP-004, XP-006, AS-004, AS-008, CC-SK-030 and CC-SK-031 quote the current
+  wording of the VS Code, Gemini CLI and Claude API pages.
+- The hook event table in `knowledge-base/agent-config-optional-fields.md`
+  follows the live hooks reference. See the follow-up section of the
+  [December 6 review](knowledge-base/reviews/2026-12-06-release-triage.md).
 
 
 ## [0.64.1] - 2026-12-06

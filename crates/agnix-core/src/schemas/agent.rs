@@ -131,10 +131,6 @@ pub struct AgentSchema {
     #[serde(skip_serializing_if = "Option::is_none", rename = "mcpServers")]
     pub mcp_servers: Option<Value>,
 
-    /// Optional: agent mode (e.g. "plan")
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mode: Option<String>,
-
     /// Optional: display color in task list and transcript
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,

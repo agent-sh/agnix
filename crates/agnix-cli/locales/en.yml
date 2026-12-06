@@ -503,6 +503,9 @@ rules:
     message: Invalid agent type '%{agent}'. Must be Explore, Plan, general-purpose, or the name of a custom subagent (at most 256 characters, not starting with '-')
     suggestion: Use a built-in agent (Explore, Plan, general-purpose) or the name of a subagent in .claude/agents/
     fix: Replace invalid agent with 'general-purpose'
+    variant_message: "agent '%{agent}' matches no built-in agent: Claude Code compares the name exactly, and the built-in is '%{builtin}'. Unless a custom subagent is named '%{agent}', the skill runs on general-purpose"
+    variant_suggestion: "Write the agent as '%{builtin}'"
+    variant_fix: "Replace with the built-in agent '%{builtin}'"
   cc_sk_006:
     message: 'Skill ''%{name}'' looks like a workflow with side effects, but Claude may invoke it on its own; set ''disable-model-invocation: true'' to run it only when you type /%{name}'
     suggestion: 'Add ''disable-model-invocation: true'' to the frontmatter'
@@ -1966,7 +1969,7 @@ rules:
     message: 'Legacy location %{legacy}: Devin Desktop prefers %{preferred}, which takes precedence, and keeps .windsurf/ as a fallback for backward compatibility'
     suggestion: 'Move the files to %{preferred} when everyone on the project uses a release that reads it; .windsurf/ still works'
   ws_008:
-    message: "Generic instruction '%{phrase}': Devin Desktop says generic rules are not needed, as they are already baked into Cascade's training data"
+    message: "Generic instruction '%{phrase}': the Devin Local docs say to skip generic rules such as 'write good code'"
     suggestion: Remove it, or replace it with an instruction specific to this project (a command, a path, a convention)
   ws_009:
     message: 'Workflows run only in the legacy Cascade agent; the Devin Local agent, the default for new tabs, does not support them'
@@ -3109,6 +3112,8 @@ rules:
   cc_hk_025:
     case_message: Matcher '%{matcher}' at %{location} matches no tool because matchers are case-sensitive; the tool is '%{tool}'
     case_suggestion: Write the tool name as '%{tool}'
+    overloaded_message: "Matcher 'overloaded' at %{location} never fires: Claude Code reports an HTTP 529 overloaded response to StopFailure hooks as 'server_error'"
+    overloaded_suggestion: "Match 'server_error' instead"
   cc_hk_029:
     invalid: 'Hook at %{location} has onFailure ''%{value}''; it accepts only "continue" or "block"'
     invalid_suggestion: Set onFailure to "block" to block the action when the hook fails, or "continue" to let it go ahead

@@ -271,16 +271,29 @@ const CONFIG_CHANGE_MATCHERS: &[&str] = &[
     "skills",
 ];
 const DIRECTORY_ADDED_MATCHERS: &[&str] = &["slash_command", "register_repo_root"];
-// The hooks reference listed `overloaded` until November 2026. It now lists
-// the other eleven values and says "For an HTTP `529` overloaded response,
-// the value is `server_error`", without a version. The old value stays
-// accepted, so a hook written against the earlier page is not reported.
+// The values Claude Code can put in the StopFailure `error` field.
+//
+// `overloaded` is not one of them, although the hooks reference listed it
+// until November 2026 and the `/hooks` menu still does. The reference now
+// says "For an HTTP `529` overloaded response, the value is `server_error`",
+// and the shipped program agrees in every build read on 2026-12-06 (2.1.78,
+// where the event arrived, 2.1.100, 2.1.110, 2.1.150, 2.1.170, 2.1.200,
+// 2.1.220, 2.1.240, 2.1.250, 2.1.270, 2.1.300, 2.1.318, 2.1.325 and
+// 2.1.337): no build assigns `error:"overloaded"` to the message StopFailure
+// reads, and from 2.1.150 on the repeated-529 message is built with
+// `error:"server_error"`. A matcher `overloaded` therefore never fires, on
+// any release, and is reported.
+//
+// `verification_required` is not on the hooks reference. The 2.1.270 and
+// 2.1.337 builds assign it and list it in the `/hooks` menu, and the type of
+// `StopFailureHookInput.error` in `mods/types/claude-code.d.ts` at v2.1.337
+// has it, so it is accepted.
 const STOP_FAILURE_MATCHERS: &[&str] = &[
     "rate_limit",
-    "overloaded",
     "authentication_failed",
     "oauth_org_not_allowed",
     "account_on_hold",
+    "verification_required",
     "billing_error",
     "invalid_request",
     "model_not_found",
@@ -361,6 +374,50 @@ fn known_matcher_values(
         "InstructionsLoaded" => Some(INSTRUCTIONS_LOADED_MATCHERS),
         _ => None,
     }
+}
+
+/// The CC-HK-025 diagnostic for a matcher that names a value the event never
+/// has. A StopFailure matcher with `overloaded` gets its own text: the value
+/// was documented, so the user needs to know what to match instead.
+fn unknown_matcher_value_diagnostic(
+    path: &Path,
+    event: &str,
+    matcher_val: &str,
+    location: &str,
+    valid_values: &[&str],
+) -> Diagnostic {
+    if event == "StopFailure"
+        && matcher_val
+            .split('|')
+            .any(|value| value.trim() == "overloaded")
+    {
+        return Diagnostic::warning(
+            path.to_path_buf(),
+            1,
+            0,
+            "CC-HK-025",
+            t!("rules.cc_hk_025.overloaded_message", location = location),
+        )
+        .with_suggestion(t!("rules.cc_hk_025.overloaded_suggestion"));
+    }
+    Diagnostic::warning(
+        path.to_path_buf(),
+        1,
+        0,
+        "CC-HK-025",
+        format!(
+            "Matcher '{}' at {} is not a known value for event '{}'; expected one of: {}",
+            matcher_val,
+            location,
+            event,
+            valid_values.join(", ")
+        ),
+    )
+    .with_suggestion(format!(
+        "Use one of the known matcher values for '{}': {}.",
+        event,
+        valid_values.join(", ")
+    ))
 }
 
 /// Check only the exact-string/list matcher path documented by Claude Code.
@@ -1344,26 +1401,13 @@ pub(super) fn validate_all_raw_hooks(
                         if let Some(matcher_val) = matcher.get("matcher").and_then(|m| m.as_str()) {
                             if has_unknown_exact_matcher(event, matcher_val, valid_values) {
                                 let location = format!("hooks.{}[{}]", event, matcher_idx);
-                                conditional_diags.push(
-                                    Diagnostic::warning(
-                                        path.to_path_buf(),
-                                        1,
-                                        0,
-                                        "CC-HK-025",
-                                        format!(
-                                            "Matcher '{}' at {} is not a known value for event '{}'; expected one of: {}",
-                                            matcher_val,
-                                            location,
-                                            event,
-                                            valid_values.join(", ")
-                                        ),
-                                    )
-                                    .with_suggestion(format!(
-                                        "Use one of the known matcher values for '{}': {}.",
-                                        event,
-                                        valid_values.join(", ")
-                                    )),
-                                );
+                                conditional_diags.push(unknown_matcher_value_diagnostic(
+                                    path,
+                                    event,
+                                    matcher_val,
+                                    &location,
+                                    valid_values,
+                                ));
                             }
                         }
                     }
@@ -1851,26 +1895,13 @@ pub(super) fn validate_cc_hk_025_invalid_matcher_value(
                     if let Some(matcher_val) = matcher.get("matcher").and_then(|m| m.as_str()) {
                         if has_unknown_exact_matcher(event, matcher_val, valid_values) {
                             let location = format!("hooks.{}[{}]", event, matcher_idx);
-                            diagnostics.push(
-                                Diagnostic::warning(
-                                    path.to_path_buf(),
-                                    1,
-                                    0,
-                                    "CC-HK-025",
-                                    format!(
-                                        "Matcher '{}' at {} is not a known value for event '{}'; expected one of: {}",
-                                        matcher_val,
-                                        location,
-                                        event,
-                                        valid_values.join(", ")
-                                    ),
-                                )
-                                .with_suggestion(format!(
-                                    "Use one of the known matcher values for '{}': {}.",
-                                    event,
-                                    valid_values.join(", ")
-                                )),
-                            );
+                            diagnostics.push(unknown_matcher_value_diagnostic(
+                                path,
+                                event,
+                                matcher_val,
+                                &location,
+                                valid_values,
+                            ));
                         }
                     }
                 }
@@ -2164,15 +2195,18 @@ mod tests {
     fn test_cc_hk_025_valid_stop_failure_matchers() {
         let valid_matchers = [
             "rate_limit",
-            "overloaded",
             "authentication_failed",
             "oauth_org_not_allowed",
+            "account_on_hold",
+            "verification_required",
             "billing_error",
             "invalid_request",
             "model_not_found",
             "server_error",
             "max_output_tokens",
+            "cloud_credential_error",
             "unknown",
+            "rate_limit|server_error",
         ];
         for matcher in valid_matchers {
             let content = format!(
@@ -2198,6 +2232,41 @@ mod tests {
                 diagnostics.is_empty(),
                 "Matcher '{}' should be valid for StopFailure",
                 matcher
+            );
+        }
+    }
+
+    #[test]
+    fn test_cc_hk_025_stop_failure_overloaded_never_fires() {
+        // The hooks reference: "For an HTTP `529` overloaded response, the
+        // value is `server_error`". No shipped build assigns `overloaded`,
+        // so the matcher is reported with or without a version pin.
+        for matcher in ["overloaded", "rate_limit|overloaded"] {
+            let content = format!(
+                r#"{{
+  "hooks": {{
+    "StopFailure": [
+      {{
+        "matcher": "{}",
+        "hooks": [{{ "type": "command", "command": "echo err" }}]
+      }}
+    ]
+  }}
+}}"#,
+                matcher
+            );
+            let raw_value: serde_json::Value = serde_json::from_str(&content).unwrap();
+            let path = Path::new(".claude/settings.json");
+            let mut diagnostics = Vec::new();
+
+            validate_cc_hk_025_invalid_matcher_value(&raw_value, path, &mut diagnostics);
+
+            assert_eq!(diagnostics.len(), 1, "{matcher}: {diagnostics:?}");
+            assert_eq!(diagnostics[0].rule, "CC-HK-025");
+            assert!(
+                diagnostics[0].message.contains("server_error"),
+                "{}",
+                diagnostics[0].message
             );
         }
     }

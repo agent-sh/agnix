@@ -96,7 +96,15 @@ const VALID_MEMORY_SCOPES: &[&str] = &["user", "project", "local"];
 /// Valid isolation values per CC-AG-015
 const VALID_ISOLATION_VALUES: &[&str] = &["worktree"];
 
-/// Known agent frontmatter fields per CC-AG-019
+/// Known agent frontmatter fields per CC-AG-019: the rows of the sub-agents
+/// "Frontmatter reference" table.
+///
+/// `mode` is not among them, and Claude Code does not read it. The 2.1.337
+/// build (read 2026-12-06) checks agent frontmatter against a strict schema
+/// without a `mode` key and names `mode` in the table of keys it reports as
+/// "frontmatter keys Claude Code does not recognize or apply"
+/// (`["mode",null]`: reported, with no suggested spelling). The 2.1.100
+/// loader read no `mode` key either.
 const KNOWN_AGENT_FIELDS: &[&str] = &[
     "name",
     "description",
@@ -116,7 +124,6 @@ const KNOWN_AGENT_FIELDS: &[&str] = &[
     "memory",
     "skills",
     "hooks",
-    "mode",
     "color",
 ];
 
@@ -5364,8 +5371,10 @@ Agent instructions"#;
     }
 
     #[test]
-    fn test_cc_ag_019_no_warning_for_mode_field() {
-        // 'mode' is a known field per the spec
+    fn test_cc_ag_019_mode_field_is_not_read() {
+        // The sub-agents frontmatter table has no `mode` row, and Claude Code
+        // 2.1.337 lists `mode` among the keys it "does not recognize or
+        // apply". `permissionMode` is the field that sets the mode.
         let content = r#"---
 name: my-agent
 description: A test agent
@@ -5378,7 +5387,8 @@ Agent instructions"#;
             .iter()
             .filter(|d| d.rule == "CC-AG-019")
             .collect();
-        assert_eq!(cc_ag_019.len(), 0);
+        assert_eq!(cc_ag_019.len(), 1, "{diagnostics:?}");
+        assert!(cc_ag_019[0].message.contains("mode"));
     }
 
     #[test]

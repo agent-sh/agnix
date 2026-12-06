@@ -4997,7 +4997,10 @@ fn test_cc_hk_025_current_literal_values_and_matcher_semantics() {
         ("Notification", "permission_prompt|idle_prompt", false),
         ("Notification", "^agent_", false),
         ("Notification", "(?<=agent_)completed", false),
-        ("StopFailure", "rate_limit|overloaded", false),
+        ("StopFailure", "rate_limit|server_error", false),
+        ("StopFailure", "verification_required", false),
+        // A 529 is reported as server_error, so `overloaded` never fires.
+        ("StopFailure", "rate_limit|overloaded", true),
         // Spaces and commas select JavaScript regex for StopFailure, even
         // though other lifecycle events interpret them as exact lists.
         ("StopFailure", "rate_limit, overloaded", false),

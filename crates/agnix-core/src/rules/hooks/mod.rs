@@ -505,52 +505,7 @@ impl Validator for HooksValidator {
             return diagnostics;
         }
 
-        // Raw JSON validation: CC-HK-005, 011, 013, 014, 016, 020-025.
-        // Single consolidated traversal (2 passes max instead of 11).
-        if !validate_all_raw_hooks(
-            &raw_value,
-            path,
-            content,
-            &locator,
-            config,
-            &mut diagnostics,
-        ) {
-            return diagnostics;
-        }
-
-        // CC-HK-010 and CC-HK-029..035: per-handler and per-matcher checks
-        // shared with skill and agent frontmatter hooks.
-        if let Some(events) = raw_value.get("hooks").and_then(|v| v.as_object()) {
-            let plugin = plugin_servers_for_hooks_file(path, config);
-            let origin = if plugin.is_some() {
-                HookOrigin::PluginHooksFile
-            } else {
-                HookOrigin::Settings
-            };
-            for finding in check_hooks(events, origin, plugin.as_ref(), config) {
-                diagnostics.push(finding_to_diagnostic(path, content, &locator, finding));
-            }
-        }
-
-        let settings: SettingsSchema = match serde_json::from_value(raw_value) {
-            Ok(s) => s,
-            Err(e) => {
-                if config.is_rule_enabled("CC-HK-012") {
-                    diagnostics.push(
-                        Diagnostic::error(
-                            path.to_path_buf(),
-                            1,
-                            0,
-                            "CC-HK-012",
-                            t!("rules.cc_hk_012.message", error = e.to_string()),
-                        )
-                        .with_suggestion(t!("rules.cc_hk_012.suggestion")),
-                    );
-                }
-                return diagnostics;
-            }
-        };
-
+        let plugin = plugin_servers_for_hooks_file(path, config);
         let project_dir = path
             .parent()
             .and_then(|p| {
@@ -561,221 +516,346 @@ impl Validator for HooksValidator {
                 }
             })
             .unwrap_or_else(|| Path::new("."));
+        validate_hooks_document(
+            raw_value,
+            path,
+            content,
+            &locator,
+            config,
+            plugin,
+            project_dir,
+            &mut diagnostics,
+        );
 
-        for (event, matchers) in &settings.hooks {
-            // --- Event-level validation ---
-            // CC-HK-001: Invalid event name
-            if config.is_rule_enabled("CC-HK-001") {
-                if !validate_cc_hk_001_event_name(event, path, content, config, &mut diagnostics) {
-                    continue;
-                }
-            } else if !event_known_to_pin(config, event.as_str()) {
-                // Skip invalid events, and events the pinned release does
-                // not run, even if the rule is disabled.
+        diagnostics
+    }
+}
+
+/// Every CC-HK check on one hooks document: `raw_value` holds the event map
+/// under a top-level `hooks` key, as a settings file and a plugin's
+/// `hooks/hooks.json` do. `plugin` is set for hooks a plugin provides, and
+/// `project_dir` is where relative script paths are looked up.
+#[allow(clippy::too_many_arguments)]
+fn validate_hooks_document(
+    raw_value: serde_json::Value,
+    path: &Path,
+    content: &str,
+    locator: &JsonLocator<'_>,
+    config: &PerFileLintConfig<'_>,
+    plugin: Option<PluginServers>,
+    project_dir: &Path,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    // Raw JSON validation: CC-HK-005, 011, 013, 014, 016, 020-025.
+    // Single consolidated traversal (2 passes max instead of 11).
+    if !validate_all_raw_hooks(&raw_value, path, content, locator, config, diagnostics) {
+        return;
+    }
+
+    // CC-HK-010 and CC-HK-029..035: per-handler and per-matcher checks
+    // shared with skill and agent frontmatter hooks.
+    if let Some(events) = raw_value.get("hooks").and_then(|v| v.as_object()) {
+        let origin = if plugin.is_some() {
+            HookOrigin::PluginHooksFile
+        } else {
+            HookOrigin::Settings
+        };
+        for finding in check_hooks(events, origin, plugin.as_ref(), config) {
+            diagnostics.push(finding_to_diagnostic(path, content, locator, finding));
+        }
+    }
+
+    let settings: SettingsSchema = match serde_json::from_value(raw_value) {
+        Ok(s) => s,
+        Err(e) => {
+            if config.is_rule_enabled("CC-HK-012") {
+                diagnostics.push(
+                    Diagnostic::error(
+                        path.to_path_buf(),
+                        1,
+                        0,
+                        "CC-HK-012",
+                        t!("rules.cc_hk_012.message", error = e.to_string()),
+                    )
+                    .with_suggestion(t!("rules.cc_hk_012.suggestion")),
+                );
+            }
+            return;
+        }
+    };
+
+    for (event, matchers) in &settings.hooks {
+        // --- Event-level validation ---
+        // CC-HK-001: Invalid event name
+        if config.is_rule_enabled("CC-HK-001") {
+            if !validate_cc_hk_001_event_name(event, path, content, config, diagnostics) {
                 continue;
             }
+        } else if !event_known_to_pin(config, event.as_str()) {
+            // Skip invalid events, and events the pinned release does
+            // not run, even if the rule is disabled.
+            continue;
+        }
 
-            for (matcher_idx, matcher) in matchers.iter().enumerate() {
-                // --- Matcher-level validation ---
-                // CC-HK-003: Matcher hint for tool events. A PermissionRequest
-                // group without a matcher is reported by CC-HK-035 instead.
-                if config.is_rule_enabled("CC-HK-003")
-                    && !(event == "PermissionRequest" && config.is_rule_enabled("CC-HK-035"))
-                {
-                    validate_cc_hk_003_matcher_hint(
-                        event,
-                        &matcher.matcher,
-                        matcher_idx,
-                        path,
-                        &mut diagnostics,
-                    );
-                }
+        for (matcher_idx, matcher) in matchers.iter().enumerate() {
+            // --- Matcher-level validation ---
+            // CC-HK-003: Matcher hint for tool events. A PermissionRequest
+            // group without a matcher is reported by CC-HK-035 instead.
+            if config.is_rule_enabled("CC-HK-003")
+                && !(event == "PermissionRequest" && config.is_rule_enabled("CC-HK-035"))
+            {
+                validate_cc_hk_003_matcher_hint(
+                    event,
+                    &matcher.matcher,
+                    matcher_idx,
+                    path,
+                    diagnostics,
+                );
+            }
 
-                // CC-HK-018: Matcher on UserPromptSubmit/Stop
-                if config.is_rule_enabled("CC-HK-018") {
-                    validate_cc_hk_018_matcher_ignored(
-                        event,
-                        &matcher.matcher,
-                        matcher_idx,
-                        path,
-                        content,
-                        &mut diagnostics,
-                    );
-                }
+            // CC-HK-018: Matcher on UserPromptSubmit/Stop
+            if config.is_rule_enabled("CC-HK-018") {
+                validate_cc_hk_018_matcher_ignored(
+                    event,
+                    &matcher.matcher,
+                    matcher_idx,
+                    path,
+                    content,
+                    diagnostics,
+                );
+            }
 
-                // --- Hook-level validation ---
-                for (hook_idx, hook) in matcher.hooks.iter().enumerate() {
-                    let hook_location = format!(
-                        "hooks.{}{}.hooks[{}]",
-                        event,
-                        matcher
-                            .matcher
-                            .as_ref()
-                            .map(|m| format!("[matcher={}]", m))
-                            .unwrap_or_else(|| format!("[{}]", matcher_idx)),
-                        hook_idx
-                    );
+            // --- Hook-level validation ---
+            for (hook_idx, hook) in matcher.hooks.iter().enumerate() {
+                let hook_location = format!(
+                    "hooks.{}{}.hooks[{}]",
+                    event,
+                    matcher
+                        .matcher
+                        .as_ref()
+                        .map(|m| format!("[matcher={}]", m))
+                        .unwrap_or_else(|| format!("[{}]", matcher_idx)),
+                    hook_idx
+                );
 
-                    match hook {
-                        Hook::Command {
-                            command,
-                            args,
-                            model,
-                            ..
-                        } => {
-                            // CC-HK-006: Missing command field
-                            if config.is_rule_enabled("CC-HK-006") {
-                                validate_cc_hk_006_command_field(
-                                    command,
-                                    &hook_location,
-                                    path,
-                                    &mut diagnostics,
-                                );
-                            }
-
-                            // CC-HK-015: Model on command hook
-                            if config.is_rule_enabled("CC-HK-015") && model.is_some() {
-                                validate_cc_hk_015_model_on_command(
-                                    &hook_location,
-                                    path,
-                                    content,
-                                    &mut diagnostics,
-                                );
-                            }
-
-                            if let Some(cmd) = command {
-                                // CC-HK-008: Script file not found
-                                if config.is_rule_enabled("CC-HK-008") {
-                                    validate_cc_hk_008_script_exists(
-                                        cmd,
-                                        args.as_ref(),
-                                        project_dir,
-                                        config,
-                                        path,
-                                        &mut diagnostics,
-                                    );
-                                }
-
-                                // CC-HK-009: Dangerous command patterns
-                                if config.is_rule_enabled("CC-HK-009") {
-                                    let pos = locator.value_pos(&[
-                                        Seg::Key("hooks"),
-                                        Seg::Key(event.as_str()),
-                                        Seg::Index(matcher_idx),
-                                        Seg::Key("hooks"),
-                                        Seg::Index(hook_idx),
-                                        Seg::Key("command"),
-                                    ]);
-                                    validate_cc_hk_009_dangerous_patterns(
-                                        cmd,
-                                        path,
-                                        pos,
-                                        &mut diagnostics,
-                                    );
-                                }
-
-                                // CC-HK-028: ${user_config.*} interpolation rejected at load time
-                                if config.is_rule_enabled("CC-HK-028") {
-                                    validate_cc_hk_028_user_config_interpolation(
-                                        cmd,
-                                        args.is_some(),
-                                        &hook_location,
-                                        path,
-                                        &mut diagnostics,
-                                    );
-                                }
-                            }
+                match hook {
+                    Hook::Command {
+                        command,
+                        args,
+                        model,
+                        ..
+                    } => {
+                        // CC-HK-006: Missing command field
+                        if config.is_rule_enabled("CC-HK-006") {
+                            validate_cc_hk_006_command_field(
+                                command,
+                                &hook_location,
+                                path,
+                                diagnostics,
+                            );
                         }
-                        Hook::Prompt { prompt, .. } => {
-                            // CC-HK-002: Prompt on wrong event
-                            if config.is_rule_enabled("CC-HK-002") {
-                                validate_cc_hk_002_hook_event_type(
-                                    event,
-                                    "prompt",
-                                    HooksSchema::is_prompt_event(event),
-                                    &hook_location,
+
+                        // CC-HK-015: Model on command hook
+                        if config.is_rule_enabled("CC-HK-015") && model.is_some() {
+                            validate_cc_hk_015_model_on_command(
+                                &hook_location,
+                                path,
+                                content,
+                                diagnostics,
+                            );
+                        }
+
+                        if let Some(cmd) = command {
+                            // CC-HK-008: Script file not found
+                            if config.is_rule_enabled("CC-HK-008") {
+                                validate_cc_hk_008_script_exists(
+                                    cmd,
+                                    args.as_ref(),
+                                    project_dir,
+                                    config,
                                     path,
-                                    &mut diagnostics,
+                                    diagnostics,
                                 );
                             }
 
-                            // CC-HK-007: Missing prompt field
-                            if config.is_rule_enabled("CC-HK-007") {
-                                validate_cc_hk_007_prompt_field(
-                                    prompt,
+                            // CC-HK-009: Dangerous command patterns
+                            if config.is_rule_enabled("CC-HK-009") {
+                                let pos = locator.value_pos(&[
+                                    Seg::Key("hooks"),
+                                    Seg::Key(event.as_str()),
+                                    Seg::Index(matcher_idx),
+                                    Seg::Key("hooks"),
+                                    Seg::Index(hook_idx),
+                                    Seg::Key("command"),
+                                ]);
+                                validate_cc_hk_009_dangerous_patterns(cmd, path, pos, diagnostics);
+                            }
+
+                            // CC-HK-028: ${user_config.*} interpolation rejected at load time
+                            if config.is_rule_enabled("CC-HK-028") {
+                                validate_cc_hk_028_user_config_interpolation(
+                                    cmd,
+                                    args.is_some(),
                                     &hook_location,
                                     path,
-                                    &mut diagnostics,
+                                    diagnostics,
                                 );
                             }
                         }
-                        Hook::Agent { prompt, .. } => {
-                            // CC-HK-002: Agent hook on wrong event.
-                            if config.is_rule_enabled("CC-HK-002") {
-                                validate_cc_hk_002_hook_event_type(
-                                    event,
-                                    "agent",
-                                    HooksSchema::is_agent_event(event),
-                                    &hook_location,
-                                    path,
-                                    &mut diagnostics,
-                                );
-                            }
+                    }
+                    Hook::Prompt { prompt, .. } => {
+                        // CC-HK-002: Prompt on wrong event
+                        if config.is_rule_enabled("CC-HK-002") {
+                            validate_cc_hk_002_hook_event_type(
+                                event,
+                                "prompt",
+                                HooksSchema::is_prompt_event(event),
+                                &hook_location,
+                                path,
+                                diagnostics,
+                            );
+                        }
 
-                            // CC-HK-007: Missing prompt field
-                            if config.is_rule_enabled("CC-HK-007") {
-                                validate_cc_hk_007_prompt_field(
-                                    prompt,
-                                    &hook_location,
-                                    path,
-                                    &mut diagnostics,
-                                );
-                            }
+                        // CC-HK-007: Missing prompt field
+                        if config.is_rule_enabled("CC-HK-007") {
+                            validate_cc_hk_007_prompt_field(
+                                prompt,
+                                &hook_location,
+                                path,
+                                diagnostics,
+                            );
                         }
-                        Hook::Http { .. } => {
-                            // Other HTTP checks run on the raw JSON (CC-HK-005,
-                            // CC-HK-011, CC-HK-016, CC-HK-020, CC-HK-024).
-                            // CC-HK-002: "`Setup` supports only `command`
-                            // hooks. `SessionStart` supports only `command`
-                            // and `mcp_tool` hooks".
-                            if config.is_rule_enabled("CC-HK-002") {
-                                validate_cc_hk_002_hook_event_type(
-                                    event,
-                                    "http",
-                                    HooksSchema::is_http_event(event),
-                                    &hook_location,
-                                    path,
-                                    &mut diagnostics,
-                                );
-                            }
+                    }
+                    Hook::Agent { prompt, .. } => {
+                        // CC-HK-002: Agent hook on wrong event.
+                        if config.is_rule_enabled("CC-HK-002") {
+                            validate_cc_hk_002_hook_event_type(
+                                event,
+                                "agent",
+                                HooksSchema::is_agent_event(event),
+                                &hook_location,
+                                path,
+                                diagnostics,
+                            );
                         }
-                        Hook::McpTool { .. } => {
-                            // The type and the required `server` and `tool`
-                            // fields are checked on the raw JSON (CC-HK-016,
-                            // CC-HK-026, CC-HK-027).
-                            // CC-HK-002: "Only `type: "command"` hooks run on
-                            // `Setup`. A `type: "mcp_tool"` hook on `Setup` is
-                            // always skipped". On `SessionStart` the hook is
-                            // skipped at launch but runs after `/clear` or a
-                            // compaction, so it is not reported there.
-                            if config.is_rule_enabled("CC-HK-002") {
-                                validate_cc_hk_002_hook_event_type(
-                                    event,
-                                    "mcp_tool",
-                                    HooksSchema::is_mcp_tool_event(event),
-                                    &hook_location,
-                                    path,
-                                    &mut diagnostics,
-                                );
-                            }
+
+                        // CC-HK-007: Missing prompt field
+                        if config.is_rule_enabled("CC-HK-007") {
+                            validate_cc_hk_007_prompt_field(
+                                prompt,
+                                &hook_location,
+                                path,
+                                diagnostics,
+                            );
+                        }
+                    }
+                    Hook::Http { .. } => {
+                        // Other HTTP checks run on the raw JSON (CC-HK-005,
+                        // CC-HK-011, CC-HK-016, CC-HK-020, CC-HK-024).
+                        // CC-HK-002: "`Setup` supports only `command`
+                        // hooks. `SessionStart` supports only `command`
+                        // and `mcp_tool` hooks".
+                        if config.is_rule_enabled("CC-HK-002") {
+                            validate_cc_hk_002_hook_event_type(
+                                event,
+                                "http",
+                                HooksSchema::is_http_event(event),
+                                &hook_location,
+                                path,
+                                diagnostics,
+                            );
+                        }
+                    }
+                    Hook::McpTool { .. } => {
+                        // The type and the required `server` and `tool`
+                        // fields are checked on the raw JSON (CC-HK-016,
+                        // CC-HK-026, CC-HK-027).
+                        // CC-HK-002: "Only `type: "command"` hooks run on
+                        // `Setup`. A `type: "mcp_tool"` hook on `Setup` is
+                        // always skipped". On `SessionStart` the hook is
+                        // skipped at launch but runs after `/clear` or a
+                        // compaction, so it is not reported there.
+                        if config.is_rule_enabled("CC-HK-002") {
+                            validate_cc_hk_002_hook_event_type(
+                                event,
+                                "mcp_tool",
+                                HooksSchema::is_mcp_tool_event(event),
+                                &hook_location,
+                                path,
+                                diagnostics,
+                            );
                         }
                     }
                 }
             }
         }
-
-        diagnostics
     }
+}
+
+/// CC-HK checks on the inline hooks of a Claude Code plugin manifest.
+///
+/// The manifest reference: "`hooks` takes a `.json` file path, an inline hooks
+/// object in the same shape as `hooks` in `settings.json`, or an array mixing
+/// both", and "An inline object is the event map itself, with no wrapper."
+/// The hooks belong to the plugin, so they are checked like the plugin's
+/// `hooks/hooks.json`. A finding in an inline object written directly as
+/// `hooks` points at its own line. An object inside an array is not at
+/// `hooks.<event>` in the file, so its findings point at the array element
+/// and carry no fix.
+pub(crate) fn validate_plugin_manifest_hooks(
+    manifest: &serde_json::Value,
+    path: &Path,
+    content: &str,
+    locator: &JsonLocator<'_>,
+    config: &PerFileLintConfig<'_>,
+    plugin_root: &Path,
+) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    if !config.rules().hooks {
+        return diagnostics;
+    }
+    let plugin = crate::rules::plugin::plugin_mcp_servers(plugin_root, config.fs().as_ref());
+    match manifest.get("hooks") {
+        Some(serde_json::Value::Object(events)) => {
+            validate_hooks_document(
+                serde_json::json!({ "hooks": events }),
+                path,
+                content,
+                locator,
+                config,
+                Some(plugin),
+                plugin_root,
+                &mut diagnostics,
+            );
+        }
+        Some(serde_json::Value::Array(items)) => {
+            for (index, item) in items.iter().enumerate() {
+                let Some(events) = item.as_object() else {
+                    continue;
+                };
+                let mut found = Vec::new();
+                validate_hooks_document(
+                    serde_json::json!({ "hooks": events }),
+                    path,
+                    content,
+                    locator,
+                    config,
+                    Some(plugin.clone()),
+                    plugin_root,
+                    &mut found,
+                );
+                let (line, column) = locator.value_pos(&[Seg::Key("hooks"), Seg::Index(index)]);
+                for mut diagnostic in found {
+                    diagnostic.line = line;
+                    diagnostic.column = column;
+                    diagnostic.fixes.clear();
+                    diagnostics.push(diagnostic);
+                }
+            }
+        }
+        _ => {}
+    }
+    diagnostics
 }
 
 #[cfg(test)]

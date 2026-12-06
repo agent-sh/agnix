@@ -409,6 +409,15 @@ rules:
     message: Tipo de agente invalido '%{agent}'. Debe ser Explore, Plan, general-purpose, o el nombre de un subagente personalizado
       (maximo 256 caracteres, sin '-' al inicio)
     suggestion: Usa un agente integrado (Explore, Plan, general-purpose) o el nombre de un subagente de .claude/agents/
+    variant_message: "El agente '%{agent}' no coincide con ningun agente integrado: Claude Code compara el nombre exactamente, y el integrado es '%{builtin}'. Salvo que un subagente personalizado se llame '%{agent}', la skill se ejecuta en general-purpose"
+    variant_suggestion: "Escribe el agente como '%{builtin}'"
+    variant_fix: "Reemplazar por el agente integrado '%{builtin}'"
+  cc_hk_025:
+    overloaded_message: "El matcher 'overloaded' en %{location} nunca se activa: Claude Code informa una respuesta HTTP 529 de sobrecarga a los hooks StopFailure como 'server_error'"
+    overloaded_suggestion: "Usa 'server_error' en su lugar"
+  ws_008:
+    message: "Instruccion generica '%{phrase}': la documentacion de Devin Local indica omitir reglas genericas como 'write good code'"
+    suggestion: "Eliminala, o reemplazala por una instruccion especifica de este proyecto (un comando, una ruta, una convencion)"
   cc_sk_007:
     message: Se detecto acceso irrestricto a Bash. Considera usar una version con alcance para mejor seguridad.
     suggestion: Usa Bash con alcance como 'Bash(git:*)' o 'Bash(npm:*)' en lugar de 'Bash' simple

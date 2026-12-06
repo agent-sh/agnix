@@ -33,6 +33,74 @@ const SKILL_LISTING_ENTRY_CAP: usize = 1_536;
 /// the check quiet.
 const REFERENCE_TOC_LINES: usize = 300;
 const MAX_LISTED_SKILLS: usize = 1000;
+/// Bounds for the search of agent files in `custom_agent_named`.
+const MAX_AGENT_FILES: usize = 500;
+const MAX_AGENT_DEPTH: usize = 4;
+const MAX_AGENT_FILE_BYTES: u64 = 262_144;
+
+/// Whether a custom subagent the skill can reach declares exactly `name`:
+/// one in a `.claude/agents/` directory at or above the skill, or in the
+/// `agents/` directory of the plugin that ships the skill. User-level agents
+/// (`~/.claude/agents/`) are outside the project and are not seen.
+pub(super) fn custom_agent_named(
+    skill_path: &Path,
+    name: &str,
+    fs: &dyn crate::fs::FileSystem,
+) -> bool {
+    let mut roots: Vec<PathBuf> = Vec::new();
+    for dir in skill_path.ancestors().skip(1).take(8) {
+        roots.push(dir.join(".claude").join("agents"));
+        if dir.file_name().is_some_and(|n| n == ".claude") {
+            roots.push(dir.join("agents"));
+        }
+        if fs.exists(&dir.join(".claude-plugin")) {
+            roots.push(dir.join("agents"));
+        }
+    }
+    let mut seen = 0usize;
+    let mut stack: Vec<(PathBuf, usize)> = roots.into_iter().map(|root| (root, 0)).collect();
+    while let Some((dir, depth)) = stack.pop() {
+        let Ok(entries) = fs.read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries {
+            if entry.metadata.is_symlink {
+                continue;
+            }
+            if entry.metadata.is_dir {
+                if depth < MAX_AGENT_DEPTH {
+                    stack.push((entry.path, depth + 1));
+                }
+                continue;
+            }
+            if !entry.metadata.is_file
+                || entry.metadata.len > MAX_AGENT_FILE_BYTES
+                || entry.path.extension().is_none_or(|ext| ext != "md")
+            {
+                continue;
+            }
+            seen += 1;
+            if seen > MAX_AGENT_FILES {
+                return false;
+            }
+            let Ok(text) = fs.read_to_string(&entry.path) else {
+                continue;
+            };
+            let parts = split_frontmatter(&text);
+            let declared = serde_yaml::from_str::<serde_yaml::Value>(&parts.frontmatter)
+                .ok()
+                .and_then(|yaml| {
+                    yaml.get("name")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_string)
+                });
+            if declared.as_deref() == Some(name) {
+                return true;
+            }
+        }
+    }
+    false
+}
 
 /// Vague names from the platform best practices "Naming conventions".
 const VAGUE_SKILL_NAMES: &[&str] = &[

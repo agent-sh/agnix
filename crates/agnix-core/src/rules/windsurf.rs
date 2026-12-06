@@ -599,10 +599,13 @@ fn check_legacy_directory(
 // WS-008: generic instructions
 // ---------------------------------------------------------------------------
 
-/// Devin Desktop's own examples of generic rules: "write good code"
-/// (memories, "Best Practices") and the "Less Effective Example" list of the
-/// AGENTS.md page ("Write good code", "Be careful with errors", "Use best
-/// practices").
+/// Generic rules. "write good code" is the vendor's own example ("Skip
+/// generic rules such as "write good code"", Devin Local customizations,
+/// "Best practices", read 2026-12-06). The others come from the "Less
+/// Effective Example" of the earlier AGENTS.md page ("Write good code", "Be
+/// careful with errors", "Use best practices"), which now redirects to the
+/// customizations page and is no longer published; they stay as an agnix
+/// heuristic.
 const VENDOR_GENERIC_PHRASES: &[&str] = &[
     "write good code",
     "write clean code",

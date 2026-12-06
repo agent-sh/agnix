@@ -407,6 +407,15 @@ rules:
   cc_sk_005:
     message: 无效的代理类型 '%{agent}'。必须是 Explore、Plan、general-purpose 或自定义子代理的名称（最多 256 个字符，不能以 '-' 开头）
     suggestion: 使用内置代理（Explore、Plan、general-purpose）或 .claude/agents/ 中子代理的名称
+    variant_message: "代理 '%{agent}' 与任何内置代理都不匹配：Claude Code 按名称精确比较，内置代理是 '%{builtin}'。除非有自定义子代理名为 '%{agent}'，否则该技能在 general-purpose 上运行"
+    variant_suggestion: "将代理写为 '%{builtin}'"
+    variant_fix: "替换为内置代理 '%{builtin}'"
+  cc_hk_025:
+    overloaded_message: "%{location} 处的匹配器 'overloaded' 永远不会触发：Claude Code 向 StopFailure 钩子报告 HTTP 529 过载响应时使用 'server_error'"
+    overloaded_suggestion: "改为匹配 'server_error'"
+  ws_008:
+    message: "通用指令 '%{phrase}'：Devin Local 文档建议省略诸如 'write good code' 之类的通用规则"
+    suggestion: "删除它，或替换为针对本项目的具体指令（命令、路径或约定）"
   cc_sk_007:
     message: 检测到不受限制的 Bash 访问。考虑使用范围限定版本以提高安全性。
     suggestion: 使用范围限定的 Bash，如 'Bash(git:*)' 或 'Bash(npm:*)'，而不是普通 'Bash'

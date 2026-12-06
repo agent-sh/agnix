@@ -1538,6 +1538,73 @@ fn test_cc_sk_005_fixture_valid_custom_agent() {
     );
 }
 
+#[test]
+fn test_cc_sk_005_builtin_name_variants_do_not_resolve() {
+    // Claude Code 2.1.337 looks the agent up with
+    // `e.find((n)=>n.agentType===t)`, so a case or separator variant of a
+    // built-in name selects nothing and the skill runs on general-purpose.
+    for (agent, builtin) in [
+        ("EXPLORE", "Explore"),
+        ("explore", "Explore"),
+        ("plan", "Plan"),
+        ("General-Purpose", "general-purpose"),
+        ("general_purpose", "general-purpose"),
+    ] {
+        let content = format!(
+            "---\nname: test-skill\ndescription: Use when testing\ncontext: fork\nagent: {agent}\n---\nBody"
+        );
+        let validator = SkillValidator;
+        let diagnostics =
+            validator.validate(Path::new("test.md"), &content, &LintConfig::default());
+        let cc_sk_005: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.rule == "CC-SK-005")
+            .collect();
+        assert_eq!(cc_sk_005.len(), 1, "{agent}: {diagnostics:?}");
+        assert_eq!(
+            cc_sk_005[0].level,
+            crate::diagnostics::DiagnosticLevel::Warning
+        );
+        assert!(cc_sk_005[0].message.contains(builtin), "{agent}");
+        assert_eq!(cc_sk_005[0].fixes[0].replacement, builtin);
+        assert!(!cc_sk_005[0].fixes[0].safe);
+    }
+}
+
+#[test]
+fn test_cc_sk_005_custom_agent_with_the_variant_name_resolves() {
+    // A project subagent named exactly `plan` is what `agent: plan` selects.
+    let temp = tempfile::tempdir().unwrap();
+    let agents = temp.path().join(".claude").join("agents").join("planning");
+    std::fs::create_dir_all(&agents).unwrap();
+    std::fs::write(
+        agents.join("plan.md"),
+        "---\nname: plan\ndescription: Plans the work\n---\nPlan.\n",
+    )
+    .unwrap();
+    let skill_dir = temp.path().join(".claude").join("skills").join("x");
+    std::fs::create_dir_all(&skill_dir).unwrap();
+    let skill = skill_dir.join("SKILL.md");
+    let content =
+        "---\nname: x\ndescription: Use when testing\ncontext: fork\nagent: plan\n---\nBody";
+    std::fs::write(&skill, content).unwrap();
+
+    let diagnostics = SkillValidator.validate(&skill, content, &LintConfig::default());
+    assert!(
+        diagnostics.iter().all(|d| d.rule != "CC-SK-005"),
+        "{diagnostics:?}"
+    );
+
+    // Without that subagent the same value is reported.
+    std::fs::remove_file(agents.join("plan.md")).unwrap();
+    let diagnostics = SkillValidator.validate(&skill, content, &LintConfig::default());
+    assert_eq!(
+        diagnostics.iter().filter(|d| d.rule == "CC-SK-005").count(),
+        1,
+        "{diagnostics:?}"
+    );
+}
+
 // ===== CC-SK-008: Unknown Tool Name =====
 
 #[test]

@@ -838,6 +838,19 @@ impl Validator for PluginValidator {
                 config,
                 &mut diagnostics,
             );
+
+            // CC-HK rules on inline hooks. The manifest `hooks` key "takes a
+            // `.json` file path, an inline hooks object in the same shape as
+            // `hooks` in `settings.json`, or an array mixing both". Path
+            // entries stay with CC-PL-007.
+            diagnostics.extend(crate::rules::hooks::validate_plugin_manifest_hooks(
+                &raw_value,
+                path,
+                content,
+                &locator,
+                config,
+                plugin_root,
+            ));
         }
 
         diagnostics
@@ -4167,6 +4180,144 @@ mod tests {
         let plugin_path = temp.path().join(".claude-plugin").join("plugin.json");
         write_plugin(&plugin_path, content);
         PluginValidator.validate(&plugin_path, content, &LintConfig::default())
+    }
+
+    fn hook_rule_count(diagnostics: &[Diagnostic], rule: &str) -> usize {
+        diagnostics.iter().filter(|d| d.rule == rule).count()
+    }
+
+    #[test]
+    fn inline_hooks_object_gets_the_hook_rules() {
+        // The manifest reference: `hooks` takes "an inline hooks object in
+        // the same shape as `hooks` in `settings.json`".
+        let content = r#"{
+  "name": "deploy-tools",
+  "version": "1.0.0",
+  "description": "Deploy helpers",
+  "hooks": {
+    "Setup": [
+      { "hooks": [{ "type": "mcp_tool", "server": "db", "tool": "migrate" }] }
+    ],
+    "PreToolUse": [
+      { "matcher": "mcp__memory", "hooks": [{ "type": "command" }] }
+    ],
+    "OnBeforeTool": [
+      { "hooks": [{ "type": "command", "command": "echo hi" }] }
+    ]
+  }
+}"#;
+        let diagnostics = validate_manifest(content);
+        // mcp_tool on Setup, a command hook without a command, an unknown
+        // event, and an MCP matcher without a tool segment.
+        assert_eq!(
+            hook_rule_count(&diagnostics, "CC-HK-002"),
+            1,
+            "{diagnostics:?}"
+        );
+        assert_eq!(
+            hook_rule_count(&diagnostics, "CC-HK-006"),
+            1,
+            "{diagnostics:?}"
+        );
+        assert_eq!(
+            hook_rule_count(&diagnostics, "CC-HK-001"),
+            1,
+            "{diagnostics:?}"
+        );
+        assert_eq!(
+            hook_rule_count(&diagnostics, "CC-HK-033"),
+            1,
+            "{diagnostics:?}"
+        );
+        let matcher = diagnostics.iter().find(|d| d.rule == "CC-HK-033").unwrap();
+        assert_eq!(matcher.line, 10, "reported at the matcher in plugin.json");
+    }
+
+    #[test]
+    fn inline_hooks_in_an_array_are_reported_at_the_element() {
+        // "or an array mixing both": the path entry is CC-PL-007's, the
+        // inline object gets the hook rules.
+        let content = r#"{
+  "name": "deploy-tools",
+  "version": "1.0.0",
+  "description": "Deploy helpers",
+  "hooks": [
+    "./hooks/extra.json",
+    {
+      "Notification": [
+        { "hooks": [{ "type": "prompt", "prompt": "Summarize the notification" }] }
+      ]
+    }
+  ]
+}"#;
+        let diagnostics = validate_manifest(content);
+        assert_eq!(
+            hook_rule_count(&diagnostics, "CC-HK-002"),
+            1,
+            "{diagnostics:?}"
+        );
+        let finding = diagnostics.iter().find(|d| d.rule == "CC-HK-002").unwrap();
+        assert_eq!(finding.line, 7, "reported at the array element");
+        assert!(finding.fixes.is_empty());
+    }
+
+    #[test]
+    fn hooks_file_path_in_the_manifest_gets_no_hook_rules() {
+        let content = r#"{"name":"deploy-tools","version":"1.0.0","description":"Deploy helpers","hooks":"./hooks/hooks.json"}"#;
+        let diagnostics = validate_manifest(content);
+        assert!(
+            diagnostics.iter().all(|d| !d.rule.starts_with("CC-HK-")),
+            "{diagnostics:?}"
+        );
+    }
+
+    #[test]
+    fn inline_hooks_are_plugin_hooks_and_reported_once() {
+        // A hook that reaches above the plugin root is CC-PL-025's finding,
+        // as in the plugin's hooks/hooks.json, and is reported once. Valid
+        // inline hooks get nothing.
+        let escaping = r#"{
+  "name": "deploy-tools",
+  "version": "1.0.0",
+  "description": "Deploy helpers",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/../shared/run.sh" }
+        ]
+      }
+    ]
+  }
+}"#;
+        let diagnostics = validate_manifest(escaping);
+        assert_eq!(
+            hook_rule_count(&diagnostics, "CC-PL-025"),
+            1,
+            "{diagnostics:?}"
+        );
+
+        let valid = r#"{
+  "name": "deploy-tools",
+  "version": "1.0.0",
+  "description": "Deploy helpers",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "echo formatted" }]
+      }
+    ]
+  }
+}"#;
+        let diagnostics = validate_manifest(valid);
+        assert!(
+            diagnostics
+                .iter()
+                .all(|d| !d.rule.starts_with("CC-HK-") && d.rule != "CC-PL-025"),
+            "{diagnostics:?}"
+        );
     }
 
     #[test]

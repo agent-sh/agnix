@@ -556,6 +556,28 @@ fn is_valid_agent(agent: &str) -> bool {
     })
 }
 
+/// The built-in agent that `agent` differs from only by letter case, or by
+/// `_` or a space where the name has `-` (`EXPLORE`, `general_purpose`).
+///
+/// Claude Code compares the value exactly. The 2.1.337 build (read
+/// 2026-12-06) looks the agent up with
+/// `e.find((n)=>n.agentType===t)??e.find((n)=>n.prefixedType===t)`, and when
+/// nothing matches it runs the skill on
+/// `R.find((Ut)=>Ut.agentType==="general-purpose")??R[0]`, logging "agent
+/// '...' is not available as a fork base, running on '...'". So such a
+/// spelling does not select the built-in agent.
+fn builtin_agent_variant(agent: &str) -> Option<&'static str> {
+    if BUILTIN_AGENTS.contains(&agent) {
+        return None;
+    }
+    let fold = |name: &str| name.trim().to_ascii_lowercase().replace(['_', ' '], "-");
+    let folded = fold(agent);
+    BUILTIN_AGENTS
+        .iter()
+        .copied()
+        .find(|builtin| fold(builtin) == folded)
+}
+
 /// Validation context holding shared state for skill validation.
 /// Groups related validation methods and avoids passing many parameters.
 struct ValidationContext<'a> {
@@ -1315,6 +1337,36 @@ impl<'a> ValidationContext<'a> {
                         ));
                     }
 
+                    self.diagnostics.push(diagnostic);
+                } else if let Some(builtin) = builtin_agent_variant(agent)
+                    && !claude_ext::custom_agent_named(self.path, agent, self.config.fs().as_ref())
+                {
+                    // A custom subagent with exactly this name would be
+                    // selected, so the finding is skipped when the project
+                    // or the plugin has one. User-level agents can't be
+                    // seen, which is why this is a warning.
+                    let (agent_line, agent_col) = self.frontmatter_key_line_col("agent");
+                    let mut diagnostic = Diagnostic::warning(
+                        self.path.to_path_buf(),
+                        agent_line,
+                        agent_col,
+                        "CC-SK-005",
+                        t!(
+                            "rules.cc_sk_005.variant_message",
+                            agent = agent.as_str(),
+                            builtin = builtin
+                        ),
+                    )
+                    .with_suggestion(t!("rules.cc_sk_005.variant_suggestion", builtin = builtin));
+                    if let Some((start, end)) = self.frontmatter_value_byte_range("agent") {
+                        diagnostic = diagnostic.with_fix(Fix::replace(
+                            start,
+                            end,
+                            builtin,
+                            t!("rules.cc_sk_005.variant_fix", builtin = builtin),
+                            false,
+                        ));
+                    }
                     self.diagnostics.push(diagnostic);
                 }
             }
