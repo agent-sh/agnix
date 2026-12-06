@@ -1665,11 +1665,19 @@
             "build": "Claude Code 2.1.337 (the linux-x64 build of the npm package)",
             "artifact": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.337.tgz",
             "sha256": "707ad7e061a871d06bb8bc6ef2d0b8ea9b75402b106bfc31fae0b3e0806740e9",
-            "method": "Downloaded and unpacked on 2026-12-06; the program was searched as text and nothing was run. The agent loader in cli.js of @anthropic-ai/claude-code 2.1.100 reads no mode key either.",
+            "method": "Downloaded and unpacked on 2026-12-06; the program was searched as text and nothing was run. The quotes follow the code: the set l of the keys the agent schema knows; the keys u of the file that are not in that set, with their display form g, for which each key is looked up in the map me ([\"mode\",null] there means reported, with no suggested spelling); the message built from u and g; and the strict schema, which has no mode key. The agent loader in cli.js of @anthropic-ai/claude-code 2.1.100 reads no mode key either.",
             "quotes": [
               {
                 "file": "package/claude",
                 "text": "var me=new Map([[\"allowedtools\",\"tools\"],[\"whentouse\",\"description\"],[\"mode\",null]])"
+              },
+              {
+                "file": "package/claude",
+                "text": "let s=Object.keys(uRa().shape),S=r===\"Plugin agent file\"?[...s,...ue]:s,l=new Set(S)"
+              },
+              {
+                "file": "package/claude",
+                "text": "u=Object.keys(o).filter((d)=>!l.has(d)),g=u.map((d)=>{let M=me.get(uee(d)),y=M!==void 0?M??void 0:c.find((k)=>uee(k)===uee(d))??jOe(d,c,1)[0];return y!==void 0&&c.includes(y)?`${Pco(d)} (did you mean \"${y}\"?)`:Pco(d)})"
               },
               {
                 "file": "package/claude",
@@ -2489,7 +2497,7 @@
             "build": "Claude Code 2.1.337 (the linux-x64 build of the npm package)",
             "artifact": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.337.tgz",
             "sha256": "707ad7e061a871d06bb8bc6ef2d0b8ea9b75402b106bfc31fae0b3e0806740e9",
-            "method": "Downloaded and unpacked on 2026-12-06; the program was searched as text and nothing was run. The same search over cli.js of @anthropic-ai/claude-code 2.1.78 and 2.1.100 and over the linux-x64 builds 2.1.110, 2.1.150, 2.1.170, 2.1.200, 2.1.220, 2.1.240, 2.1.250, 2.1.270, 2.1.300, 2.1.318 and 2.1.325 found no error:\"overloaded\" assignment in any of them.",
+            "method": "Downloaded and unpacked on 2026-12-06; the program was searched as text and nothing was run. Every occurrence of the word overloaded was listed and classified (141, any letter case): 46 inside a longer string or identifier, 24 in the API error type name overloaded_error, 32 capitalized (identifiers and message text), 3 in other prose, 9 as a list member (the /hooks menu values, schema enums, the set [\"rate_limit\",\"overloaded\",\"server_error\"], fallback trigger arguments), 20 comparisons (8 case\"overloaded\", 12 ===\"overloaded\") and 7 places that produce the value: return\"overloaded\" twice (the retry classifier IMn and the stream failure cause V4s), a default parameter (the fallback trigger reason), two call arguments (fast mode cooldown, telemetry) and two property or ternary values (cooldown reason, an outcome field). None of the seven writes the error of an assistant message. The StopFailure value was then traced backwards. The dispatcher AYi, reached only through pGt, reads error from the message it is given. pGt has seven calls, all in the query loop, each with a message made by the creator Oi: directly, through hwa, or as the API error message that the model call yielded. Oi has 119 calls with an object literal argument (115 distinct, counting the spread and conditional forms), and each passes error as a string literal (account_on_hold 1, authentication_failed 16, billing_error 1, cloud_credential_error 1, invalid_request 46, max_output_tokens 3, model_not_found 4, oauth_org_not_allowed 1, rate_limit 11, server_error 9, unknown 10, verification_required 1) or leaves it out (11). The 171 other calls of a function named Oi were read and belong to other functions that share the minified name. IMn has three calls: retry progress, the api_retry system message and the retry delay. Limits: this is a reading of minified code, not a run. The program compares a message error with overloaded in one place (LCt, quoted), which reads the field. Messages converted from a remote session copy error from the remote side and are not given to the dispatcher. Searched forms and their counts: error:\"overloaded\" 0, return\"overloaded\" 2, error:IMn( 1, isApiErrorMessage: 9, hook_event_name:\"StopFailure\" 1, and every .error= assignment (no right-hand side is \"overloaded\" or a call of IMn). The 2.1.250 and 2.1.78 builds were traced the same way (next entries). cli.js of 2.1.100 and the linux-x64 builds 2.1.110, 2.1.150, 2.1.170, 2.1.200, 2.1.220, 2.1.240, 2.1.270, 2.1.300, 2.1.318 and 2.1.325 were searched only for the assignment error:\"overloaded\" (0 in each) and for the repeated-529 message: for them the record is a negative search, not a trace.",
             "quotes": [
               {
                 "file": "package/claude",
@@ -2514,6 +2522,82 @@
               {
                 "file": "package/claude",
                 "text": "Oi({error:\"verification_required\",content:"
+              },
+              {
+                "file": "package/claude",
+                "text": "function Oi({content:e,apiError:o,apiErrorParams:s,apiErrorIsTransient:g,quotaLimits:h,error:y,errorDetails:E,refusedToolUseIds:R,truncatedAfterOutput:U,now:z,uuid:Z}){let te=EKe(e),_e=bsr({content:[{type:\"text\",text:te===\"\"?Pf:te}],isApiErrorMessage:!0,apiError:o,apiErrorParams:s,apiErrorIsTransient:g,quotaLimits:h,error:y,errorDetails:E,truncatedAfterOutput:U,now:z,uuid:Z})"
+              },
+              {
+                "file": "package/claude",
+                "text": "function hwa(e,o,s){return{...Oi({content:o,error:\"invalid_request\",apiError:e.apiError,apiErrorParams:e.apiErrorParams,errorDetails:e.errorDetails,now:s.now,uuid:s.uuid})"
+              },
+              {
+                "file": "package/claude",
+                "text": "function pGt(...e){return AYi(...e).catch(Vre)}"
+              },
+              {
+                "file": "package/claude",
+                "text": "if(pGt(lt??D,R),at!==void 0)"
+              },
+              {
+                "file": "package/claude",
+                "text": "function IMn(e){if(e.status===529||e.message?.includes('\"type\":\"overloaded_error\"'))return\"overloaded\";if(e.status===429)return\"rate_limit\";"
+              },
+              {
+                "file": "package/claude",
+                "text": "error_status:h.error.status??null,error:IMn(h.error)"
+              },
+              {
+                "file": "package/claude",
+                "text": "function LCt(e){return e.apiErrorIsTransient===!0||e.error===\"overloaded\"||e.error===\"server_error\"}"
+              }
+            ]
+          },
+          {
+            "build": "Claude Code 2.1.250 (the linux-x64 build of the npm package)",
+            "artifact": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.250.tgz",
+            "sha256": "a17a63df5de33b974745b4237ba8e9693525ecfd0f19c54c8187b8209be9db8e",
+            "method": "Downloaded and unpacked on 2026-12-06; the program was searched as text and nothing was run. The same trace as for 2.1.337. 61 occurrences of overloaded: 18 inside a longer string or identifier, 18 overloaded_error, 4 capitalized, 2 in other prose, 7 list members, 8 comparisons and 4 places that produce the value (the retry classifier Txe, the fallback trigger default, a fast mode cooldown reason and an outcome field). The dispatcher iIe has four calls, all in the query loop, each with a message made by the creator Lo: directly, through Wde, or as the API error message that the model call yielded. Lo has 77 calls with an object literal argument (73 distinct), each with error as a string literal (account_on_hold 1, authentication_failed 9, billing_error 1, invalid_request 31, max_output_tokens 2, model_not_found 2, oauth_org_not_allowed 1, rate_limit 10, server_error 7, unknown 3) or without it (6). error:\"overloaded\" occurs 0 times.",
+            "quotes": [
+              {
+                "file": "package/claude",
+                "text": "u=e.error??\"unknown\",p={...ka(t.session,te(),void 0,t),hook_event_name:\"StopFailure\",error:u,error_details:e.errorDetails,last_assistant_message:o}"
+              },
+              {
+                "file": "package/claude",
+                "text": "function Lo({content:e,apiError:t,apiErrorIsTransient:r,quotaLimits:o,error:u,errorDetails:p,truncatedAfterOutput:g,now:E,uuid:C}){let A=SNt({content:[{type:\"text\",text:e===\"\"?Lp:e}],isApiErrorMessage:!0,apiError:t,apiErrorIsTransient:r,quotaLimits:o,error:u,errorDetails:p,truncatedAfterOutput:g,now:E,uuid:C})"
+              },
+              {
+                "file": "package/claude",
+                "text": "Try again in a moment.${u}`,error:\"server_error\"});if(e instanceof Bt&&typeof e.status===\"number\"&&e.status>=500)"
+              },
+              {
+                "file": "package/claude",
+                "text": "function Txe(e){if(e.status===529||e.message?.includes('\"type\":\"overloaded_error\"'))return\"overloaded\";if(e.status===429)return\"rate_limit\";"
+              }
+            ]
+          },
+          {
+            "build": "Claude Code 2.1.78 (cli.js of the npm package), the release where StopFailure arrived",
+            "artifact": "https://registry.npmjs.org/@anthropic-ai/claude-code/-/claude-code-2.1.78.tgz",
+            "sha256": "b95b3e9b5f7fd46db2d94d20e731e8915419ccec779d4e9d1aead37f77a98d38",
+            "method": "Downloaded on 2026-12-06; cli.js was searched as text and nothing was run. 15 occurrences of overloaded: 6 overloaded_error, 4 inside a longer string, 2 capitalized, and the quoted string \"overloaded\" three times, all for fast mode (the cooldown reason, quoted, and two comparisons of it). The API error classifier of this build returns server_overload for a 529 (quoted), and no assistant message is built with error:\"server_error\" yet. The dispatcher Jy1 has two calls, both with the assistant message of the turn; the creator k9 has 33 calls with an object literal argument, each with error as a string literal (authentication_failed 4, billing_error 1, invalid_request 14, max_output_tokens 2, rate_limit 4, unknown 4) or without it (4).",
+            "quotes": [
+              {
+                "file": "package/cli.js",
+                "text": "w=A.error??\"unknown\",O={...L2(void 0,void 0,q),hook_event_name:\"StopFailure\",error:w,error_details:A.errorDetails,last_assistant_message:_}"
+              },
+              {
+                "file": "package/cli.js",
+                "text": "function k9({content:A,apiError:q,error:K,errorDetails:Y}){return kfq({content:[{type:\"text\",text:A===\"\"?WE:A}],isApiErrorMessage:!0,apiError:q,error:K,errorDetails:Y})}"
+              },
+              {
+                "file": "package/cli.js",
+                "text": "Z=Mp6(j)?\"overloaded\":\"rate_limit\""
+              },
+              {
+                "file": "package/cli.js",
+                "text": "if(A instanceof Y4&&(A.status===529||A.message?.includes('\"type\":\"overloaded_error\"')))return\"server_overload\""
               }
             ]
           }
