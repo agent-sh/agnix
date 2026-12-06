@@ -1,6 +1,6 @@
 # agnix Technical Reference
 
-> Linter for agent configs. 786 rules across 48 categories.
+> Linter for agent configs. 787 rules across 48 categories.
 
 
 ## What agnix Validates

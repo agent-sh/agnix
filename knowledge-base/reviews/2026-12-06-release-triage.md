@@ -43,7 +43,7 @@ The previous content comes from Wayback Machine captures. The memory capture of 
 - **PE-002**: its suggestion recommended "a general instruction such as 'think thoroughly'". The page lists "`think hard`, `think harder`, `be thorough` in the prompt" as advice to stop following, and says "Phrases like `think step by step` or `be thorough` are ordinary prompt text rather than keywords. The main control for how hard Claude thinks is the effort level". The suggestion now points at the effort level, and the rule cites the page.
 - **Other rows of the table** (context window management, subagents to protect the context window or for a better answer, "keep going" prompts): no agnix rule for Claude Code files recommends any of them. "Describe your architecture and file layout in `CLAUDE.md`" agrees with CC-MEM-010 and CC-MEM-021.
 
-The page is now tracked as `claude-code-best-practices` in the S tier (hash 0882b3458385, computed with the sentinel's request), with the five rules that cite it. `verified_on` moves for CC-MEM-010, CC-MEM-017 and PE-002. PE-005 keeps its date: the VS Code sentence it quotes was not found on the fetched page.
+The page is now tracked as `claude-code-best-practices` in the S tier (hash 0882b3458385, computed with the sentinel's request), with the five rules that cite it. `verified_on` moves for CC-MEM-010, CC-MEM-017 and PE-002. PE-005 kept its date in this pass, because the VS Code sentence it quoted was not found on the fetched page; the follow-up above re-quoted it from the live page and moved the date.
 
 ## Follow-up: gaps closed (Claude Code and cross-vendor quotes)
 
@@ -94,7 +94,7 @@ Two items from "Known gaps left for later" of the 2026-12-05 review. The evidenc
 
 Not verified: whether Grok Build reads a key line that lacks the ` *` prefix or continues after a `#!` line below line 1. The program was not run, and the binary's strings do not show the loader's control flow. This does not affect the findings, which are reported for the file as written.
 
-`verified_on` moves to 2026-12-06 for CUR-039 and GRK-WF-001, whose evidence URLs were all fetched. WS-008 is assigned to another review and was not touched.
+`verified_on` moves to 2026-12-06 for CUR-039 and GRK-WF-001, whose evidence URLs were all fetched. WS-008 was re-quoted in the Claude Code and cross-vendor follow-up above.
 
 ## Follow-up: gaps closed (Kiro reviewer and Pi)
 
