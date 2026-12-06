@@ -13,7 +13,7 @@ keywords: ["CC-SK-015", "invalid user-invocable type", "claude skills", "validat
 - **Category**: `Claude Skills`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-07-26`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

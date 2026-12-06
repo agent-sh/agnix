@@ -13,7 +13,7 @@ keywords: ["CC-HK-026", "mcp tool hook missing server", "claude hooks", "validat
 - **Category**: `Claude Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-04-26`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

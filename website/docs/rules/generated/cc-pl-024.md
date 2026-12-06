@@ -13,7 +13,7 @@ keywords: ["CC-PL-024", "plugin ships a top-level bin folder", "claude plugins",
 - **Category**: `Claude Plugins`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-05`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

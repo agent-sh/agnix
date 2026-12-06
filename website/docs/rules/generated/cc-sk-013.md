@@ -13,7 +13,7 @@ keywords: ["CC-SK-013", "fork context without actionable instructions", "claude 
 - **Category**: `Claude Skills`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-02-07`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

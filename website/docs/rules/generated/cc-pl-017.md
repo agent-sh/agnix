@@ -13,7 +13,7 @@ keywords: ["CC-PL-017", "unknown plugin manifest field", "claude plugins", "vali
 - **Category**: `Claude Plugins`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-02`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

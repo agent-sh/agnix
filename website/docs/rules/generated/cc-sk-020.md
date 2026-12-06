@@ -13,7 +13,7 @@ keywords: ["CC-SK-020", "invalid shell value", "claude skills", "validation", "a
 - **Category**: `Claude Skills`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-03-28`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

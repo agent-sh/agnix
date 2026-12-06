@@ -13,7 +13,7 @@ keywords: ["CC-SK-021", "hardcoded user directory path", "claude skills", "valid
 - **Category**: `Claude Skills`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-04-26`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

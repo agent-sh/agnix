@@ -13,7 +13,7 @@ keywords: ["CC-SK-022", "reserved claude skill name", "claude skills", "validati
 - **Category**: `Claude Skills`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-09-27`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

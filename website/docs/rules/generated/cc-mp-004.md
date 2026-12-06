@@ -13,7 +13,7 @@ keywords: ["CC-MP-004", "marketplace entry fails to load", "claude marketplaces"
 - **Category**: `Claude Marketplaces`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

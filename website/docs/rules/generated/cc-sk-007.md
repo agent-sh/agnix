@@ -13,7 +13,7 @@ keywords: ["CC-SK-007", "unrestricted bash", "claude skills", "validation", "agn
 - **Category**: `Claude Skills`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `Yes (unsafe)`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

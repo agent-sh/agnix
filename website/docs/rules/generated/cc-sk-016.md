@@ -13,7 +13,7 @@ keywords: ["CC-SK-016", "indexed $arguments without argument-hint", "claude skil
 - **Category**: `Claude Skills`
 - **Normative Level**: `BEST_PRACTICE`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

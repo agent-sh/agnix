@@ -13,7 +13,7 @@ keywords: ["CC-HK-013", "async on non-command hook", "claude hooks", "validation
 - **Category**: `Claude Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `Yes (safe)`
-- **Verified On**: `2026-04-23`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

@@ -13,7 +13,7 @@ keywords: ["CC-HK-009", "dangerous command pattern", "claude hooks", "validation
 - **Category**: `Claude Hooks`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

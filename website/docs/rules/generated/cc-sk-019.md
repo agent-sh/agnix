@@ -13,7 +13,7 @@ keywords: ["CC-SK-019", "invalid paths format", "claude skills", "validation", "
 - **Category**: `Claude Skills`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-03-28`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

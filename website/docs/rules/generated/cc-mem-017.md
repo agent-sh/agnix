@@ -13,7 +13,7 @@ keywords: ["CC-MEM-017", "emphasis overuse", "claude memory", "validation", "agn
 - **Category**: `Claude Memory`
 - **Normative Level**: `BEST_PRACTICE`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 
@@ -53,5 +53,5 @@ The following examples demonstrate what triggers this rule and how to fix it.
 ```markdown
 # Rules
 - Run cargo test before committing; CI rejects untested changes.
-- IMPORTANT: never edit generated/ files by hand.
+- Never edit generated/ files by hand; the build overwrites them.
 ```

@@ -13,7 +13,7 @@ keywords: ["CC-SK-035", "injection example runs at skill load", "claude skills",
 - **Category**: `Claude Skills`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-04`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

@@ -13,7 +13,7 @@ keywords: ["CC-SK-005", "invalid agent type", "claude skills", "validation", "ag
 - **Category**: `Claude Skills`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `Yes (unsafe)`
-- **Verified On**: `2026-02-04`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 
@@ -23,6 +23,7 @@ keywords: ["CC-SK-005", "invalid agent type", "claude skills", "validation", "ag
 
 ## Evidence Sources
 
+- https://code.claude.com/docs/en/skills
 - https://code.claude.com/docs/en/sub-agents
 
 ## Test Coverage Metadata
@@ -42,7 +43,7 @@ The following examples demonstrate what triggers this rule and how to fix it.
 name: search-files
 description: Use when searching for files in the project
 context: fork
-agent: Invalid Agent!!
+agent: -explore
 ---
 Search the project for relevant files.
 ```

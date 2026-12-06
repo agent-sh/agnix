@@ -13,7 +13,7 @@ keywords: ["CC-PL-016", "plugin name not kebab-case", "claude plugins", "validat
 - **Category**: `Claude Plugins`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

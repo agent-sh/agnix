@@ -67,7 +67,7 @@ This section contains all `786` validation rules generated from `knowledge-base/
 | [CC-AG-023](./generated/cc-ag-023.md) | Duplicate Subagent Name | MEDIUM | Claude Agents | No |
 | [CC-AG-024](./generated/cc-ag-024.md) | disallowedTools Specifier Removes the Whole Tool | MEDIUM | Claude Agents | No |
 | [CC-HK-001](./generated/cc-hk-001.md) | Invalid Hook Event | HIGH | Claude Hooks | Yes (safe/unsafe) |
-| [CC-HK-002](./generated/cc-hk-002.md) | Prompt or Agent Hook on Wrong Event | HIGH | Claude Hooks | No |
+| [CC-HK-002](./generated/cc-hk-002.md) | Hook Type on Unsupported Event | HIGH | Claude Hooks | No |
 | [CC-HK-003](./generated/cc-hk-003.md) | Matcher Hint for Tool Events | LOW | Claude Hooks | No |
 | [CC-HK-005](./generated/cc-hk-005.md) | Missing Type Field | HIGH | Claude Hooks | Yes (safe) |
 | [CC-HK-006](./generated/cc-hk-006.md) | Missing Command Field | HIGH | Claude Hooks | No |

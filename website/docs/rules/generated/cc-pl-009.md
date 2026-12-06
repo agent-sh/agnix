@@ -13,7 +13,7 @@ keywords: ["CC-PL-009", "invalid author object", "claude plugins", "validation",
 - **Category**: `Claude Plugins`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

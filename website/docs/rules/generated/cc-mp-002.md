@@ -13,7 +13,7 @@ keywords: ["CC-MP-002", "invalid or reserved marketplace or plugin name", "claud
 - **Category**: `Claude Marketplaces`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-15`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

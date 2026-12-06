@@ -13,7 +13,7 @@ keywords: ["CC-HK-014", "once outside skill frontmatter", "claude hooks", "valid
 - **Category**: `Claude Hooks`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-04`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 

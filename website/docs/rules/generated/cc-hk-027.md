@@ -13,7 +13,7 @@ keywords: ["CC-HK-027", "mcp tool hook missing tool", "claude hooks", "validatio
 - **Category**: `Claude Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-04-26`
+- **Verified On**: `2026-12-06`
 
 ## Applicability
 
