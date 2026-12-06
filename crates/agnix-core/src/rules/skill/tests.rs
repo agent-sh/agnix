@@ -1337,7 +1337,7 @@ Body"#,
 #[test]
 fn test_cc_sk_005_valid_custom_agents() {
     // Any name a subagent can have is valid: the sub-agents page limits a
-    // `name` to 256 characters and skips only one that "starts with `-`,
+    // `name` to 256 characters and skips one that "starts with `-`,
     // contains `:`, or is longer than 256 characters". A plugin's agents
     // carry a scoped name.
     for agent in &[

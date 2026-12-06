@@ -164,7 +164,7 @@ knowledge-base/
 ### Surprising Discoveries
 
 1. **AGENTS.md is supported by multiple tools** - but not universal (XP-002)
-2. **Prompt hooks restricted** - Not supported on Setup, SessionStart, SessionEnd, Notification, SubagentStart, PreCompact, TeammateIdle (CC-HK-002)
+2. **Hook types restricted by event** - prompt, agent, http and mcp_tool hooks each run on a subset of events; `Setup` runs only command hooks (CC-HK-002)
 3. **Windows paths break skills** - Must use `/` even on Windows (AS-014)
 4. **No defense against prompt injection** - Unsolved problem (MCP security)
 
@@ -226,7 +226,7 @@ Skills Validation:
 
 Hooks Validation:
 - [x] CC-HK-001: Valid event name
-- [x] CC-HK-002: Prompt hook restriction
+- [x] CC-HK-002: Hook type on unsupported event
 - [x] CC-HK-003: Matcher required
 - [x] CC-HK-005: Type field exists
 - [x] CC-HK-006: Missing command field

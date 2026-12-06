@@ -1513,4 +1513,25 @@ mod validator_tests {
         );
         assert_eq!(count(&diagnostics, "CC-HK-002"), 2, "{diagnostics:?}");
     }
+
+    #[test]
+    fn skill_frontmatter_hooks_leave_an_event_newer_than_the_pin_to_cc_sk_010() {
+        // `Interrupt` arrived in v2.1.335 and does not support prompt hooks.
+        // Under an older pin the event itself is the finding (CC-SK-010), as
+        // CC-HK-001 is alone in a settings file.
+        let content = "---\nname: x\ndescription: Does x. Use when needed.\nhooks:\n  Interrupt:\n    - hooks:\n        - type: prompt\n          prompt: Summarize the interruption\n---\nBody\n";
+        let diagnostics = validate(".claude/skills/x/SKILL.md", content);
+        assert_eq!(count(&diagnostics, "CC-HK-002"), 1, "{diagnostics:?}");
+
+        let mut builder = LintConfig::builder();
+        builder.tool_versions(crate::config::ToolVersions {
+            claude_code: Some("2.1.330".to_string()),
+            ..Default::default()
+        });
+        let config = builder.build().unwrap();
+        let diagnostics =
+            SkillValidator.validate(Path::new(".claude/skills/x/SKILL.md"), content, &config);
+        assert_eq!(count(&diagnostics, "CC-HK-002"), 0, "{diagnostics:?}");
+        assert!(count(&diagnostics, "CC-SK-010") >= 1, "{diagnostics:?}");
+    }
 }

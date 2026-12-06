@@ -2,6 +2,8 @@
 //! settings files, plugin `hooks/hooks.json`, and skill or subagent
 //! frontmatter.
 //!
+//! - CC-HK-002 (frontmatter only; HooksValidator has its own call): a hook
+//!   type on an event that does not support it
 //! - CC-HK-010: SessionEnd timeout above the 60-second budget cap, or a plugin
 //!   SessionEnd timeout, which never raises the 1.5-second budget
 //! - CC-HK-029: `onFailure` value that is invalid or has no effect
@@ -478,17 +480,18 @@ fn check_handler(
     // CC-HK-002 on skill and subagent frontmatter hooks, which are written
     // "in the same configuration format as settings-based hooks", so each
     // hook type is supported on the same events. Settings files and plugin
-    // hooks files get this check from HooksValidator. An unknown event is
-    // CC-SK-010's or CC-AG-011's finding.
+    // hooks files get this check from HooksValidator. An event that is
+    // unknown, or newer than the pinned release, is CC-SK-010's or
+    // CC-AG-011's finding alone, as CC-HK-001 is in a settings file.
     if origin == HookOrigin::Frontmatter
         && config.is_rule_enabled("CC-HK-002")
-        && HooksSchema::VALID_EVENTS.contains(&event)
+        && super::helpers::event_known_to_pin(config, event)
     {
         let supported = match hook_type {
             "prompt" => HooksSchema::is_prompt_event(event),
             "agent" => HooksSchema::is_agent_event(event),
-            "http" => !matches!(event, "SessionStart" | "Setup"),
-            "mcp_tool" => event != "Setup",
+            "http" => HooksSchema::is_http_event(event),
+            "mcp_tool" => HooksSchema::is_mcp_tool_event(event),
             _ => true,
         };
         if !supported {

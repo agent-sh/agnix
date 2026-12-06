@@ -5,5 +5,5 @@ context: fork
 agent: my-custom-agent
 ---
 
-This skill uses a custom agent name in kebab-case format.
-Custom agent names must be 1-64 lowercase letters, digits, and hyphens.
+This skill uses the name of a custom subagent.
+A subagent name has at most 256 characters and does not start with a hyphen.

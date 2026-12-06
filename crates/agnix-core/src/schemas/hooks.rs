@@ -369,6 +369,19 @@ impl HooksSchema {
         Self::AGENT_EVENTS.contains(&event)
     }
 
+    /// Check if an event supports HTTP hooks: "`Setup` supports only
+    /// `command` hooks. `SessionStart` supports only `command` and
+    /// `mcp_tool` hooks".
+    pub fn is_http_event(event: &str) -> bool {
+        !matches!(event, "SessionStart" | "Setup")
+    }
+
+    /// Check if an event supports MCP tool hooks. "A `type: "mcp_tool"` hook
+    /// on `Setup` is always skipped".
+    pub fn is_mcp_tool_event(event: &str) -> bool {
+        event != "Setup"
+    }
+
     #[allow(dead_code)] // schema-level API; validation uses Validator trait
     pub fn from_json(content: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(content)

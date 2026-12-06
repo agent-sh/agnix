@@ -742,7 +742,7 @@ impl Validator for HooksValidator {
                                 validate_cc_hk_002_hook_event_type(
                                     event,
                                     "http",
-                                    !matches!(event.as_str(), "SessionStart" | "Setup"),
+                                    HooksSchema::is_http_event(event),
                                     &hook_location,
                                     path,
                                     &mut diagnostics,
@@ -762,7 +762,7 @@ impl Validator for HooksValidator {
                                 validate_cc_hk_002_hook_event_type(
                                     event,
                                     "mcp_tool",
-                                    event.as_str() != "Setup",
+                                    HooksSchema::is_mcp_tool_event(event),
                                     &hook_location,
                                     path,
                                     &mut diagnostics,

@@ -39,9 +39,8 @@ pub const MEMORY_INDEX_MAX_LINES: usize = 200;
 /// 1,024 bytes; the larger reading avoids false positives.
 pub const MEMORY_INDEX_MAX_BYTES: usize = 25 * 1024;
 
-/// CC-MEM-017: agnix heuristic. The best-practices page says to add emphasis
-/// "to that line alone" and that "If you emphasize many lines, none of them
-/// stands out"; it gives no count.
+/// CC-MEM-017: agnix heuristic. The best-practices page says "piling on
+/// emphasis mostly makes Claude over-apply the rule"; it gives no count.
 pub const EMPHASIS_LINE_LIMIT: usize = 5;
 
 /// CC-MEM-021: agnix heuristic for a directory tree long enough to be a

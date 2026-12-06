@@ -41,7 +41,7 @@
 | `model` | string | No | `sonnet`, `opus`, `haiku`, `inherit` | inherit | CC-SK-001 | No |
 | `context` | string | No | `fork` (only valid value) | none | CC-SK-002, CC-SK-003, CC-SK-004 | No |
 | `background` | boolean | No | same boolean aliases as other Claude Code frontmatter booleans | `true` for `context: fork` | recognized | No |
-| `agent` | string | No | `Explore`, `Plan`, `general-purpose`, or custom kebab-case name | `general-purpose` | CC-SK-005 | No |
+| `agent` | string | No | `Explore`, `Plan`, `general-purpose`, or the name of a custom subagent | `general-purpose` | CC-SK-005 | No |
 | `hooks` | object | No | Same format as settings.json hooks | none | (none) | YES |
 
 ### String Substitution Variables (in skill body content)

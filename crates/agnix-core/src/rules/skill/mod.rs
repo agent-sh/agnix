@@ -539,7 +539,7 @@ fn find_plain_bash_positions(content: &str, search_start: usize) -> Vec<(usize, 
 /// `general-purpose`) or any custom subagent from `.claude/agents/`." A
 /// custom subagent's `name` is a "Unique identifier of at most 256
 /// characters, such as `code-reviewer` or `reviewer-v2`", and Claude Code
-/// skips an agent file only for "A `name` that starts with `-`, contains
+/// skips an agent file with "A `name` that starts with `-`, contains
 /// `:`, or is longer than 256 characters" (sub-agents page). So any other
 /// name can be a subagent's, kebab-case or not. A colon is accepted here
 /// because a plugin's agents carry a scoped name such as
@@ -549,7 +549,8 @@ fn is_valid_agent(agent: &str) -> bool {
         return true;
     }
     agent.split(':').all(|part| {
-        !part.trim().is_empty() && !part.starts_with('-') && part.chars().count() <= 256
+        let part = part.trim();
+        !part.is_empty() && !part.starts_with('-') && part.chars().count() <= 256
     })
 }
 
