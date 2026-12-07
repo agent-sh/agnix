@@ -132,10 +132,22 @@ pub(super) fn frontmatter_key_line_col(
     key: &str,
     line_starts: &[usize],
 ) -> (usize, usize) {
-    let offset = frontmatter_key_offset(&parts.frontmatter, key)
+    let offset = top_level_key_offset(&parts.frontmatter, key)
+        .or_else(|| frontmatter_key_offset(&parts.frontmatter, key))
         .map(|local| parts.frontmatter_start + local)
         .unwrap_or(parts.frontmatter_start);
     line_col_at(offset, line_starts)
+}
+
+/// Offset of the top-level `key` in the frontmatter, so that a nested key of
+/// the same name (`metadata:` / `  name:`) or a `name:` line inside a block
+/// scalar is not taken for it.
+fn top_level_key_offset(frontmatter: &str, key: &str) -> Option<usize> {
+    let entry = crate::rules::kiro_steering::yaml_top_level_entries_indented(frontmatter)
+        .into_iter()
+        .find(|entry| entry.key == key)?;
+    let line = frontmatter.get(entry.start..entry.line_end)?;
+    Some(entry.start + line.len() - line.trim_start().len())
 }
 
 pub(super) fn frontmatter_key_offset(frontmatter: &str, key: &str) -> Option<usize> {
