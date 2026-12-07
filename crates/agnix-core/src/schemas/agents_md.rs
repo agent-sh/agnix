@@ -69,6 +69,7 @@ fn fence_marker(line: &str) -> Option<(u8, usize, &str)> {
 ///   no info string.
 /// - Malformed links ([text]( without closing)
 pub fn check_markdown_validity(content: &str) -> Vec<MarkdownValidityIssue> {
+    let content = content.strip_prefix('\u{FEFF}').unwrap_or(content);
     let mut results = Vec::new();
     let link_pattern = link_pattern();
 
@@ -173,6 +174,7 @@ pub struct SectionHeaderIssue {
 ///
 /// AGENTS.md should have clear section headers for organization
 pub fn check_section_headers(content: &str) -> Option<SectionHeaderIssue> {
+    let content = content.strip_prefix('\u{FEFF}').unwrap_or(content);
     let pattern = markdown_header_pattern();
 
     // Skip empty or whitespace-only content
@@ -230,6 +232,7 @@ pub struct MissingProjectContext {
 ///
 /// AGENTS.md should describe project purpose/stack
 pub fn check_project_context(content: &str) -> Option<MissingProjectContext> {
+    let content = content.strip_prefix('\u{FEFF}').unwrap_or(content);
     let pattern = project_context_pattern();
 
     // Skip empty content
@@ -383,6 +386,32 @@ print("hello")
         let results = check_markdown_validity(content);
         // No errors because the "malformed link" is inside a code block
         assert!(results.is_empty());
+    }
+
+    #[test]
+    fn test_closed_code_block_after_bom() {
+        let content = "\u{FEFF}```bash\nnpm test\n```\n\n# Project\n";
+        let results = check_markdown_validity(content);
+        assert!(results.is_empty(), "{results:?}");
+    }
+
+    #[test]
+    fn test_unclosed_code_block_after_bom() {
+        let content = "\u{FEFF}```bash\nnpm test\n";
+        let results = check_markdown_validity(content);
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].issue_type, MarkdownIssueType::UnclosedCodeBlock);
+        assert_eq!(results[0].line, 1);
+    }
+
+    #[test]
+    fn test_header_after_bom() {
+        assert!(check_section_headers("\u{FEFF}# Main Title\n\nSome content here.").is_none());
+    }
+
+    #[test]
+    fn test_project_context_header_after_bom() {
+        assert!(check_project_context("\u{FEFF}# Overview\n\nUse pnpm.").is_none());
     }
 
     // ===== AGM-002: Missing Section Headers =====
