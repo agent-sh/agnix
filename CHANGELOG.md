@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unclosed further down (AGM-001, GM-001), an unclosed one was missed, and a
   title such as `# Overview` on line 1 did not count as a heading or project
   context (AGM-002, AGM-004, GM-002, GM-003).
+- Skill rules (AS-004 and others that point at a frontmatter key) now report
+  the line of the top-level key. Before, the first indented line that starts
+  with the key won, so a `name:` under `metadata:` or a `name:` line in a
+  `description: |` block was reported instead of the skill's `name`.
 
 ## [0.65.1] - 2026-12-06
 

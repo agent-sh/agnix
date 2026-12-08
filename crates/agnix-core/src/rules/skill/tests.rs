@@ -2729,6 +2729,50 @@ Body"#;
 }
 
 #[test]
+fn test_as_004_reports_top_level_name_line() {
+    // A nested `name` and a `name:` line of block scalar text come before the
+    // top-level key; the diagnostic belongs on the top-level key.
+    for (content, line) in [
+        (
+            "---\nmetadata:\n  name: helper\nname: Test_Skill\ndescription: Use when testing\n---\nBody",
+            4,
+        ),
+        (
+            "---\ndescription: |\n  Use when testing.\n  name: text, not a key\nname: Test_Skill\n---\nBody",
+            5,
+        ),
+        // Quotes and flow openers in block scalar text are not YAML syntax.
+        (
+            "---\ndescription: |\n  \"Use when testing.\n  name: text, not a key\nname: Test_Skill\n---\nBody",
+            5,
+        ),
+        (
+            "---\ndescription: &text |\n  \"Use when testing.\n  name: text, not a key\nname: Test_Skill\n---\nBody",
+            5,
+        ),
+        (
+            "---\ndescription: !!str >-\n  \"Use when testing.\n  name: text, not a key\nname: Test_Skill\n---\nBody",
+            5,
+        ),
+        (
+            "---\ndescription: >-\n  Use when testing.\n  name: [example\nname: Test_Skill\n---\nBody",
+            5,
+        ),
+        (
+            "---\nmetadata:\n  notes: |\n    'Use when testing.\n    name: text\nname: Test_Skill\ndescription: Use when testing\n---\nBody",
+            6,
+        ),
+    ] {
+        let diagnostics =
+            SkillValidator.validate(Path::new("test.md"), content, &LintConfig::default());
+
+        let as_004: Vec<_> = diagnostics.iter().filter(|d| d.rule == "AS-004").collect();
+        assert_eq!(as_004.len(), 1, "{content}");
+        assert_eq!((as_004[0].line, as_004[0].column), (line, 1), "{content}");
+    }
+}
+
+#[test]
 fn test_as_004_non_ascii_name_has_no_lossy_fix() {
     let content = r#"---
 name: tëst_Skîll_😀_ทดสอบ
