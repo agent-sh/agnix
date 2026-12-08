@@ -2741,6 +2741,19 @@ fn test_as_004_reports_top_level_name_line() {
             "---\ndescription: |\n  Use when testing.\n  name: text, not a key\nname: Test_Skill\n---\nBody",
             5,
         ),
+        // Quotes and flow openers in block scalar text are not YAML syntax.
+        (
+            "---\ndescription: |\n  \"Use when testing.\n  name: text, not a key\nname: Test_Skill\n---\nBody",
+            5,
+        ),
+        (
+            "---\ndescription: >-\n  Use when testing.\n  name: [example\nname: Test_Skill\n---\nBody",
+            5,
+        ),
+        (
+            "---\nmetadata:\n  notes: |\n    'Use when testing.\n    name: text\nname: Test_Skill\ndescription: Use when testing\n---\nBody",
+            6,
+        ),
     ] {
         let diagnostics =
             SkillValidator.validate(Path::new("test.md"), content, &LintConfig::default());

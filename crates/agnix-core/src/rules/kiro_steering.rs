@@ -229,12 +229,46 @@ pub(crate) fn yaml_top_level_entries_indented(text: &str) -> Vec<YamlTopLevelEnt
     top_level_entries_at(text, base)
 }
 
+/// True when `value` (the text after `key:` or `- `) is a literal or folded
+/// block scalar header such as `|`, `>-` or `|2 # comment`.
+fn is_block_scalar_header(value: &str) -> bool {
+    let value = value.trim_start();
+    let header = value.find([' ', '\t']).map_or(value, |end| {
+        let rest = value[end..].trim_start();
+        if rest.is_empty() || rest.starts_with('#') {
+            &value[..end]
+        } else {
+            value
+        }
+    });
+    let mut chars = header.chars();
+    matches!(chars.next(), Some('|' | '>'))
+        && header.len() <= 3
+        && chars.all(|c| c == '+' || c == '-' || c.is_ascii_digit())
+}
+
+/// The value part of an indented line: the text after a `key: ` or `- `.
+fn indented_line_value(line: &str) -> Option<&str> {
+    let trimmed = line.trim_start();
+    if let Some(rest) = trimmed
+        .strip_prefix("- ")
+        .or_else(|| trimmed.strip_prefix("-\t"))
+    {
+        return Some(rest);
+    }
+    let colon = trimmed.find(": ").or_else(|| trimmed.find(":\t"))?;
+    Some(&trimmed[colon + 1..])
+}
+
 /// The entries of a block mapping whose keys start `base` bytes into their
 /// line.
 fn top_level_entries_at(text: &str, base: usize) -> Vec<YamlTopLevelEntry> {
     let mut entries = Vec::new();
     let mut current: Option<YamlTopLevelEntry> = None;
     let mut state = ScalarState::default();
+    // Indentation of the line that opened a literal or folded block scalar.
+    // Lines indented deeper than it are block content, not YAML syntax.
+    let mut block_indent: Option<usize> = None;
     let mut offset = 0;
     for raw_line in text.split_inclusive('\n') {
         let line_start = offset;
@@ -244,6 +278,19 @@ fn top_level_entries_at(text: &str, base: usize) -> Vec<YamlTopLevelEntry> {
             .unwrap_or(raw_line)
             .trim_end_matches('\r');
         let line_end = line_start + line.len();
+        let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
+        if let Some(parent) = block_indent {
+            if line.trim().is_empty() {
+                continue;
+            }
+            if indent > parent {
+                if let Some(entry) = current.as_mut() {
+                    entry.value_end = line_end;
+                }
+                continue;
+            }
+            block_indent = None;
+        }
         if state.open() {
             // Inside a flow collection every line starts at a token boundary.
             let at_token = state.flow_depth > 0 && !state.in_double && !state.in_single;
@@ -272,6 +319,9 @@ fn top_level_entries_at(text: &str, base: usize) -> Vec<YamlTopLevelEntry> {
                 entry.value_end = line_end;
             }
             state.scan(line, true);
+            if !state.open() && indented_line_value(line).is_some_and(is_block_scalar_header) {
+                block_indent = Some(indent);
+            }
             continue;
         }
         if rel.starts_with('#') {
@@ -297,6 +347,9 @@ fn top_level_entries_at(text: &str, base: usize) -> Vec<YamlTopLevelEntry> {
                 value_end: line_end,
             });
             state.scan(after, true);
+            if !state.open() && is_block_scalar_header(after) {
+                block_indent = Some(indent);
+            }
             continue;
         }
         // Column-0 text that is not a key continues the current value.
