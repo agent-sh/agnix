@@ -230,9 +230,15 @@ pub(crate) fn yaml_top_level_entries_indented(text: &str) -> Vec<YamlTopLevelEnt
 }
 
 /// True when `value` (the text after `key:` or `- `) is a literal or folded
-/// block scalar header such as `|`, `>-` or `|2 # comment`.
+/// block scalar header such as `|`, `>-`, `|2 # comment` or `&text |`.
 fn is_block_scalar_header(value: &str) -> bool {
-    let value = value.trim_start();
+    let mut value = value.trim_start();
+    while value.starts_with('&') || value.starts_with('!') {
+        let Some(end) = value.find([' ', '\t']) else {
+            return false;
+        };
+        value = value[end..].trim_start();
+    }
     let header = value.find([' ', '\t']).map_or(value, |end| {
         let rest = value[end..].trim_start();
         if rest.is_empty() || rest.starts_with('#') {

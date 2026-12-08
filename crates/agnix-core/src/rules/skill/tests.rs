@@ -2747,6 +2747,14 @@ fn test_as_004_reports_top_level_name_line() {
             5,
         ),
         (
+            "---\ndescription: &text |\n  \"Use when testing.\n  name: text, not a key\nname: Test_Skill\n---\nBody",
+            5,
+        ),
+        (
+            "---\ndescription: !!str >-\n  \"Use when testing.\n  name: text, not a key\nname: Test_Skill\n---\nBody",
+            5,
+        ),
+        (
             "---\ndescription: >-\n  Use when testing.\n  name: [example\nname: Test_Skill\n---\nBody",
             5,
         ),
