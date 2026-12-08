@@ -358,6 +358,12 @@ mod tests {
     }
 
     #[test]
+    fn test_agm_001_fence_on_the_first_line_after_a_bom() {
+        let content = "\u{FEFF}```bash\nnpm test\n```\n\n# Project\n";
+        assert!(rules(&validate(content), "AGM-001").is_empty());
+    }
+
+    #[test]
     fn test_agm_001_malformed_link_is_a_warning() {
         let content = "# P\n\nCheck [this link](http://example.com for more.\n";
         let diagnostics = validate(content);

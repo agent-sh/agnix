@@ -8,9 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- AGM-001, AGM-002 and AGM-004 for `AGENTS.md`, and GM-001 to GM-003 for
+  `GEMINI.md`, now read a file saved with a UTF-8 BOM. Before, the BOM hid a
+  code fence or heading on line 1: a closed fence there was reported as
+  unclosed further down (AGM-001, GM-001), an unclosed one was missed, and a
+  title such as `# Overview` on line 1 did not count as a heading or project
+  context (AGM-002, AGM-004, GM-002, GM-003).
 - CC-AG-019 accepts Cursor's `readonly` and `is_background` agent fields when
-  a shared plugin selects both Claude Code and Cursor, while still reporting
-  other unknown fields (#1976).
+  a shared plugin selects both Claude Code and Cursor, while CUR-014 checks
+  their boolean values and other unknown fields are still reported (#1976).
 - CC-PL-026 reports missing recommended plugin `description` and `version`
   fields separately from CC-PL-004's required `name` error, so optional-field
   warnings can be disabled without hiding a missing name (#1977).
