@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- AGM-001, AGM-002 and AGM-004 for `AGENTS.md`, and GM-001 to GM-003 for
+  `GEMINI.md`, now read a file saved with a UTF-8 BOM. Before, the BOM hid a
+  code fence or heading on line 1: a closed fence there was reported as
+  unclosed further down (AGM-001, GM-001), an unclosed one was missed, and a
+  title such as `# Overview` on line 1 did not count as a heading or project
+  context (AGM-002, AGM-004, GM-002, GM-003).
 - Skill rules (AS-004 and others that point at a frontmatter key) now report
   the line of the top-level key. Before, the first indented line that starts
   with the key won, so a `name:` under `metadata:` or a `name:` line in a
