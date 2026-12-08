@@ -80,7 +80,7 @@ impl Validator for GeminiMdValidator {
                     let prefix = if content.ends_with('\n') { "" } else { "\n" };
                     diagnostic = diagnostic.with_fix(Fix::insert(
                         insert_pos,
-                        format!("{}```\n", prefix),
+                        format!("{prefix}{}\n", issue.fence),
                         "Append closing code fence",
                         false,
                     ));
@@ -221,6 +221,22 @@ fn main() {}
             !validate(&fixed).iter().any(|d| d.rule == "GM-001"),
             "{fixed}"
         );
+    }
+
+    #[test]
+    fn test_gm_001_fix_matches_bom_prefixed_fence() {
+        for content in ["\u{FEFF}~~~~\ncode", "\u{FEFF}````rust\ncode"] {
+            let diagnostics = validate(content);
+            let gm_001: Vec<_> = diagnostics.iter().filter(|d| d.rule == "GM-001").collect();
+            assert_eq!(gm_001.len(), 1, "{diagnostics:?}");
+            let fix = &gm_001[0].fixes[0];
+            let mut fixed = content.to_string();
+            fixed.replace_range(fix.start_byte..fix.end_byte, &fix.replacement);
+            assert!(
+                !validate(&fixed).iter().any(|d| d.rule == "GM-001"),
+                "{content:?} -> {fixed:?}"
+            );
+        }
     }
 
     #[test]
