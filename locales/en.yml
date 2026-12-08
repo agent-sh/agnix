@@ -2221,7 +2221,7 @@ rules:
   cc_pl_004:
     message: 'Missing or invalid required field: %{field}'
     suggestion: Add '%{field}' field to plugin.json
-  cc_pl_004_recommended:
+  cc_pl_026:
     message: 'Missing or invalid recommended field: %{field}'
     suggestion: Consider adding '%{field}' field to plugin.json
   cc_pl_005:

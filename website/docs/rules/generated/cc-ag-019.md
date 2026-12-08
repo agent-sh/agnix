@@ -13,7 +13,7 @@ keywords: ["CC-AG-019", "unknown or ignored agent frontmatter field", "claude ag
 - **Category**: `Claude Agents`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-09`
 
 ## Applicability
 
@@ -24,6 +24,7 @@ keywords: ["CC-AG-019", "unknown or ignored agent frontmatter field", "claude ag
 ## Evidence Sources
 
 - https://code.claude.com/docs/en/sub-agents
+- https://cursor.com/docs/subagents
 
 ## Test Coverage Metadata
 

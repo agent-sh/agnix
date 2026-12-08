@@ -1259,7 +1259,20 @@ impl Validator for AgentValidator {
         if config.is_rule_enabled("CC-AG-019") {
             let mut keys: Vec<&String> = schema.extra.keys().collect();
             keys.sort();
+            let cursor_fields_in_scope = if config.tools().is_empty() {
+                config.target() == crate::config::TargetTool::Cursor
+            } else {
+                config.tools().iter().any(|tool| {
+                    tool.eq_ignore_ascii_case("cursor")
+                        || crate::config::LintConfig::is_tool_alias(tool, "cursor")
+                })
+            };
             for key_str in keys {
+                if cursor_fields_in_scope
+                    && matches!(key_str.as_str(), "readonly" | "is_background")
+                {
+                    continue;
+                }
                 let (line, col) = frontmatter_key_pos(content, &parts, key_str);
                 let suggestion = if key_str == "cacheTtl" {
                     t!("rules.cc_ag_019.cache_ttl_suggestion").to_string()
@@ -5355,6 +5368,39 @@ Agent instructions"#;
         assert_eq!(cc_ag_019[0].level, DiagnosticLevel::Warning);
         assert!(cc_ag_019[0].message.contains("unknownField"));
         assert!(cc_ag_019[0].message.contains("Unknown"));
+    }
+
+    #[test]
+    fn test_cc_ag_019_accepts_cursor_fields_when_cursor_is_selected() {
+        let content = r#"---
+name: my-agent
+description: A test agent
+readonly: true
+is_background: false
+unknownField: some value
+---
+Agent instructions"#;
+        let path = Path::new("my-plugin/agents/my-agent.md");
+        let validator = AgentValidator;
+        let mut shared = LintConfig::default();
+        shared.set_tools(vec!["claude-code".to_string(), "cursor".to_string()]);
+
+        let diagnostics = validator.validate(path, content, &shared);
+        let unknown: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.rule == "CC-AG-019")
+            .collect();
+        assert_eq!(unknown.len(), 1, "{diagnostics:?}");
+        assert!(unknown[0].message.contains("unknownField"));
+
+        let mut claude_only = LintConfig::default();
+        claude_only.set_tools(vec!["claude-code".to_string()]);
+        let diagnostics = validator.validate(path, content, &claude_only);
+        assert_eq!(
+            diagnostics.iter().filter(|d| d.rule == "CC-AG-019").count(),
+            3,
+            "{diagnostics:?}"
+        );
     }
 
     #[test]

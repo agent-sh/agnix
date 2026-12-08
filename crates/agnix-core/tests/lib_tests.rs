@@ -804,14 +804,15 @@ fn test_validate_project_files_checked_count() {
 #[test]
 fn test_validate_project_plugin_detection() {
     let temp = tempfile::TempDir::new().unwrap();
-    // A real `.claude-plugin/` directory: the content checks (CC-PL-004) no
-    // longer run on a plugin.json elsewhere (here `my-plugin.claude-plugin/`)
-    // with no Claude Code signal, because GitHub Copilot reads such a file
-    // under its own rules; that case gets only a CC-PL-001 warning.
+    // A real `.claude-plugin/` directory: the content checks (CC-PL-004 and
+    // CC-PL-026) no longer run on a plugin.json elsewhere (here
+    // `my-plugin.claude-plugin/`) with no Claude Code signal, because GitHub
+    // Copilot reads such a file under its own rules; that case gets only a
+    // CC-PL-001 warning.
     let plugin_dir = temp.path().join("my-plugin").join(".claude-plugin");
     std::fs::create_dir_all(&plugin_dir).unwrap();
 
-    // Create plugin.json with a validation issue (missing recommended description - CC-PL-004 warning)
+    // Create plugin.json with a validation issue (missing recommended description - CC-PL-026 warning)
     std::fs::write(
         plugin_dir.join("plugin.json"),
         r#"{"name": "test-plugin", "version": "1.0.0"}"#,
@@ -821,7 +822,7 @@ fn test_validate_project_plugin_detection() {
     let config = LintConfig::default();
     let result = validate_project(temp.path(), &config).unwrap();
 
-    // Should detect the plugin.json and report CC-PL-004 warning for missing description
+    // Should detect the plugin.json and report CC-PL-026 warning for missing description
     let plugin_diagnostics: Vec<_> = result
         .diagnostics
         .iter()
@@ -834,14 +835,14 @@ fn test_validate_project_plugin_detection() {
     );
 
     assert!(
-        plugin_diagnostics.iter().any(|d| d.rule == "CC-PL-004"),
-        "Should report CC-PL-004 for missing recommended description field"
+        plugin_diagnostics.iter().any(|d| d.rule == "CC-PL-026"),
+        "Should report CC-PL-026 for missing recommended description field"
     );
 
     assert!(
-        plugin_diagnostics.iter().any(|d| d.rule == "CC-PL-004"
+        plugin_diagnostics.iter().any(|d| d.rule == "CC-PL-026"
             && d.level == agnix_core::diagnostics::DiagnosticLevel::Warning),
-        "CC-PL-004 for missing description should be a warning, not an error"
+        "CC-PL-026 for missing description should be a warning, not an error"
     );
 }
 

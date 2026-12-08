@@ -1527,12 +1527,13 @@ fn validate_plugin_manifest(
     }
 
     // COP-020: field types. On `.claude-plugin/plugin.json`, Claude Code's
-    // rules already report a wrong `name`, `description` or `version`
-    // (CC-PL-004), `author` (CC-PL-009) and `homepage` (CC-PL-010).
+    // rules already report a wrong `name` (CC-PL-004), `description` or
+    // `version` (CC-PL-026), `author` (CC-PL-009) and `homepage` (CC-PL-010).
     if cx.enabled("COP-020") {
         for member in members {
             let claude_rule = match member.key.as_str() {
-                "name" | "description" | "version" => Some("CC-PL-004"),
+                "name" => Some("CC-PL-004"),
+                "description" | "version" => Some("CC-PL-026"),
                 "author" => Some("CC-PL-009"),
                 "homepage" => Some("CC-PL-010"),
                 _ => None,

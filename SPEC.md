@@ -15,7 +15,7 @@
 | Memory (Claude Code) | CLAUDE.md, CLAUDE.local.md, .claude/rules/*.md | 15 |
 | Instructions (Cross-Tool) | AGENTS.md, AGENTS.local.md, AGENTS.override.md | 6 |
 | Agents | agents/*.md | 21 |
-| Plugins | plugin.json | 25 |
+| Plugins | plugin.json | 26 |
 | Claude Marketplaces | .claude-plugin/marketplace.json | 5 |
 | Claude Code Review | REVIEW.md (repository root and subdirectories) | 4 |
 | Claude MCP | .mcp.json (project and plugin), MCP tool listings | 5 |

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- CC-AG-019 accepts Cursor's `readonly` and `is_background` agent fields when
+  a shared plugin selects both Claude Code and Cursor, while still reporting
+  other unknown fields (#1976).
+- CC-PL-026 reports missing recommended plugin `description` and `version`
+  fields separately from CC-PL-004's required `name` error, so optional-field
+  warnings can be disabled without hiding a missing name (#1977).
+
 ## [0.65.1] - 2026-12-06
 
 A patch release with no new rules; the catalog stays at 787. It is about the automatic fixes. CDX-004 reported an unknown TOML table in `.codex/config.toml` on line 1, and `--fix-unsafe` then deleted line 1 of the file; the correction was contributed in #1970. An audit of every fix (97 sites) then changed the fixes of more than forty rules; 29 of them had the same two failure modes, a wrong target or a partial removal. Among them were a safe fix that could delete the opening `---` of a Cursor rule's frontmatter and hook fixes that left JSON that no longer parsed. Each fix now edits the reported entry in full, located from the parsed file, or is not offered. Apart from the line CDX-004 reports and the suggestion of KR-HK-005 when two keys lead to the same trigger, the findings, their messages and their levels are the same as in 0.65.0. `rules.json` described the fix of 16 rules wrongly (safe where the code creates an unsafe fix, or a fix that does not exist) and now matches the code, so the number of rules with an automatic fix is 117, not 125.

@@ -1,8 +1,8 @@
 {
   "description": "Machine-readable source of truth for all validation rules. When adding a new rule, add it here AND in VALIDATION-RULES.md. CI parity tests enforce sync.",
   "version": "1.1.0",
-  "total_rules": 787,
-  "last_updated": "2026-12-06",
+  "total_rules": 788,
+  "last_updated": "2026-12-08",
   "schema": {
     "evidence": {
       "source_type": "spec|vendor_docs|vendor_code|paper|community",
@@ -1648,9 +1648,10 @@
       "evidence": {
         "source_type": "vendor_docs",
         "source_urls": [
-          "https://code.claude.com/docs/en/sub-agents"
+          "https://code.claude.com/docs/en/sub-agents",
+          "https://cursor.com/docs/subagents"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-09",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3568,7 +3569,7 @@
     },
     {
       "id": "CC-PL-004",
-      "name": "Missing Required/Recommended Plugin Field",
+      "name": "Missing Required Plugin Field",
       "severity": "HIGH",
       "category": "claude-plugins",
       "evidence": {
@@ -20827,6 +20828,33 @@
       "bad_example": "{\n  \"hooks\": {\n    \"PostToolUse\": [\n      { \"matcher\": \"Edit\", \"hooks\": [{ \"type\": \"command\", \"command\": \"\\\"${CLAUDE_PLUGIN_ROOT}\\\"/../shared/format.sh\" }] }\n    ]\n  }\n}"
     },
     {
+      "id": "CC-PL-026",
+      "name": "Missing Recommended Plugin Field",
+      "severity": "LOW",
+      "category": "claude-plugins",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/plugins/manifest-reference"
+        ],
+        "verified_on": "2026-12-09",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "BEST_PRACTICE",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "{\n  \"name\": \"my-plugin\",\n  \"description\": \"A useful plugin\",\n  \"version\": \"1.0.0\"\n}",
+      "bad_example": "{\n  \"name\": \"my-plugin\"\n}"
+    },
+    {
       "id": "CC-MP-001",
       "name": "Marketplace Parse Error or Missing Required Field",
       "severity": "HIGH",
@@ -23360,7 +23388,7 @@
     },
     "claude-plugins": {
       "prefix": "CC-PL",
-      "count": 25,
+      "count": 26,
       "description": "Claude Code Plugins rules"
     },
     "claude-marketplaces": {

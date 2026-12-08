@@ -907,7 +907,7 @@ rules:
   cc_pl_004:
     message: 'Falta o es invalido el campo requerido: %{field}'
     suggestion: Agrega el campo '%{field}' a plugin.json
-  cc_pl_004_recommended:
+  cc_pl_026:
     message: 'Falta o es invalido el campo recomendado: %{field}'
     suggestion: Considera agregar el campo '%{field}' a plugin.json
   cc_pl_005:
