@@ -44,7 +44,7 @@ The two tag tarballs were downloaded. `packages/core/src/config/**` and `package
 
 The full 1.5.26 notes were fetched fresh with `agy changelog`. They concern ACP MCP behavior, remote credentials and conversations, workflow result metadata, Remote Control and rendering. `mcpCapabilities.http` and the `_meta` eager-loading controls are ACP session inputs, not fields added to the static `mcp_config.json`, plugin or settings files validated by agnix. No AGY rule change follows from the release.
 
-The published plugin schema remains byte-identical (SHA-256 `0eea5e483af6f03fa099f32b065d2924a323f1a616ed0323cfa0b7a74ff9543c`). The settings schema has changed independently of the release: it adds documentation/default annotations, the already-supported `colorScheme: "adaptive"`, and `lightColorScheme`/`darkColorScheme` string enums. AGY-CFG-002 already handles adaptive with its 1.5.23 gate, and unknown top-level settings remain open-world, so this drift creates no current false positive. Re-vendoring those additional constraints belongs to the spec-drift track and is not silently claimed here.
+The published plugin schema remains byte-identical (SHA-256 `0eea5e483af6f03fa099f32b065d2924a323f1a616ed0323cfa0b7a74ff9543c`). The settings schema has changed independently of the release: it adds documentation/default annotations, the already-supported `colorScheme: "adaptive"`, and `lightColorScheme`/`darkColorScheme` string enums. AGY-CFG-002 already handles adaptive with its 1.5.23 gate, and unknown top-level settings remain open-world, so this drift creates no current false positive. Its sentinel review is included in #1988 below; no vendored-schema refresh is claimed.
 
 ## Grok Code: 2.0.9 to 2.0.13
 
@@ -57,6 +57,21 @@ A follow-up can make the existing CUR rule checks available for Grok-selected sh
 - Cursor's stable endpoint returns `3.33.34` (`https://downloads.cursor.com/production/da7d658efea8dca5259143d66fbb2bbf4d289fc2/darwin/x64/Cursor-darwin-x64.zip`). The prose changelog's multiplayer/cloud-agent changes do not alter a validated file schema. Baseline only.
 - Kimi Code 2.9.1 contains three tool-call/provider patches. It has no tool-specific agnix validator. Baseline only; the managed-policy and root-MCP notes from 2.9.0 remain the future-validator starting point.
 - Gemini CLI v0.72.0...v0.73.0 was compared at the tags. `settings.ts` adds the `GOOGLE_CLOUD_PROJECT_ID` fallback in process/`.env` handling; extension changes implement update consent and content summaries; policy changes inspect wrapped shell commands; MCP changes concern OAuth. No settings key, hook event, policy-file grammar, extension manifest field or agent/skill/command schema changes. Baseline only.
+
+## Spec drift #1988
+
+The four current hashes reproduce the issue under the workflow's exact fetch and CRLF-only normalization recipe:
+
+- Pi models `68c82dc30bc9450f1921e2df03c15c390c8a0e11a23fe63db8b47d980e797be2`.
+- Pi settings `fa6758876795d17a81c4803602e3eac77bbb1977c9ac66637deb0ce32de5e740`.
+- Antigravity rules `f535ad4a1305e7fbe2d022c7f5a71fe83bd78b52d7cb3330e1cbb35dc3c07a02`.
+- Antigravity settings `64814a20c5aa54d91e398b020122cf589cf98311ef46af04e7b7b0dd208cc9b9`.
+
+Pi `main` adds `$comment`, descriptions, examples, defaults and deprecation annotations. A recursive comparison that retained JSON Schema validation keywords plus `default` and `deprecated` found zero differences from the vendored v1.8.0 models and settings constraints. PI-CFG-001/002/003 and PI-MDL-001/002 therefore need no change, and the vendored release schemas stay pinned to v1.8.0.
+
+The live Antigravity rules page supports the same four trigger values, required `description` for `model_decision`, non-empty `globs` or `glob` for `glob`, the 24,000-byte post-include truncation limit, and the `inherits`/`entries` registry shape with `include_only` and `exclude`. AGY-RL-001 through AGY-RL-004 hold without edits.
+
+The Antigravity settings changes are described in the release section above. They add new constraints but do not make an existing valid setting fail. Re-vendoring the light/dark enums can improve type coverage later; it is not presented as completed in this baseline-only review. All four `last_checked` values and hashes advance in `.github/spec-baselines.json`.
 
 ## Baselines
 

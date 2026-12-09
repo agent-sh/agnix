@@ -353,23 +353,23 @@
       "pi-settings": {
         "url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/settings.schema.json",
         "content_url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/settings.schema.json",
-        "hash": "9884725fbd56119e020006571d37f251aca562ff4dbd702ceecfc4c06978ddf3",
+        "hash": "fa6758876795d17a81c4803602e3eac77bbb1977c9ac66637deb0ce32de5e740",
         "rules": [
           "PI-CFG-001",
           "PI-CFG-002",
           "PI-CFG-003"
         ],
-        "last_checked": "2026-11-26"
+        "last_checked": "2026-12-09"
       },
       "pi-models": {
         "url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/models.schema.json",
         "content_url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/models.schema.json",
-        "hash": "696139e125483aa795022710c1d894ec5e1faf884f5b71394d7db72954afa698",
+        "hash": "68c82dc30bc9450f1921e2df03c15c390c8a0e11a23fe63db8b47d980e797be2",
         "rules": [
           "PI-MDL-001",
           "PI-MDL-002"
         ],
-        "last_checked": "2026-11-29"
+        "last_checked": "2026-12-09"
       },
       "pi-keybindings": {
         "url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/keybindings.schema.json",
@@ -549,7 +549,7 @@
       "antigravity-settings": {
         "url": "https://antigravity.google/schemas/v1/settings.json",
         "content_url": "https://antigravity.google/schemas/v1/settings.json",
-        "hash": "11a23052cc008f385a428e2f168cf79ac6a502efac1b36f9e76790d1b83f22bf",
+        "hash": "64814a20c5aa54d91e398b020122cf589cf98311ef46af04e7b7b0dd208cc9b9",
         "rules": [
           "AGY-CFG-001",
           "AGY-CFG-002",
@@ -558,7 +558,7 @@
           "AGY-CFG-005",
           "AGY-KB-001"
         ],
-        "last_checked": "2026-12-02"
+        "last_checked": "2026-12-09"
       },
       "antigravity-plugin": {
         "url": "https://antigravity.google/schemas/v1/plugin.json",
@@ -573,14 +573,14 @@
       "antigravity-rules": {
         "url": "https://antigravity.google/docs/rules",
         "content_url": "https://antigravity.google/docs/rules.md",
-        "hash": "1cd9c50300b2c32d1050a29518dc0d213ae1a3fe383b64471f306500746449ef",
+        "hash": "f535ad4a1305e7fbe2d022c7f5a71fe83bd78b52d7cb3330e1cbb35dc3c07a02",
         "rules": [
           "AGY-RL-001",
           "AGY-RL-002",
           "AGY-RL-003",
           "AGY-RL-004"
         ],
-        "last_checked": "2026-11-26"
+        "last_checked": "2026-12-09"
       },
       "antigravity-discovery": {
         "url": "https://antigravity.google/docs/customization-discovery",

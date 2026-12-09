@@ -92,6 +92,7 @@ pub(crate) const KIRO_CLI_SETTING_KEYS: &[&str] = &[
     "chat.modelDefaults",
     "chat.modelPicker.lastUsed",
     "chat.modelPicker.sortBy",
+    "chat.mouseCapture",
     "chat.notificationMethod",
     "chat.notificationSound",
     "chat.outputStyle",
@@ -613,6 +614,21 @@ mod tests {
     }
 
     #[test]
+    fn mouse_capture_misplaced_settings_honors_version_pin() {
+        let path = Path::new(".kiro/settings.json");
+        for (version, known) in [(None, true), (Some("3.9.0"), false), (Some("3.10.0"), true)] {
+            let mut config = LintConfig::default();
+            config.tool_versions_mut().kiro = version.map(str::to_string);
+            let diagnostics = KiroNotLoadedValidator.validate_per_file(
+                path,
+                r#"{"chat.mouseCapture":"off"}"#,
+                &config.for_path(path),
+            );
+            assert_eq!(diagnostics.len(), usize::from(known), "{version:?}");
+        }
+    }
+
+    #[test]
     fn loaded_files_are_not_reported() {
         for path in [
             ".kiro/agents/reviewer.json",
@@ -651,8 +667,8 @@ mod tests {
         sorted.sort_unstable();
         sorted.dedup();
         assert_eq!(sorted, KIRO_CLI_SETTING_KEYS);
-        // 145: 144 with the Kiro 3.2.0 chat.keybindings.viewDiagram addition,
-        // plus chat.notificationSound from the 3.6.0 review.
-        assert_eq!(KIRO_CLI_SETTING_KEYS.len(), 145);
+        // 146: 144 with the Kiro 3.2.0 chat.keybindings.viewDiagram addition,
+        // chat.notificationSound from 3.6.0 and chat.mouseCapture from 3.10.0.
+        assert_eq!(KIRO_CLI_SETTING_KEYS.len(), 146);
     }
 }

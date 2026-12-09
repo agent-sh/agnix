@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   OpenCode 2 v2.4.6, Kiro CLI 3.10.0, Antigravity CLI 1.5.26, Grok Code
   2.0.13, Kimi Code 2.9.1, Cursor 3.33.34 and Gemini CLI v0.73.0. Details are
   in `knowledge-base/reviews/2026-12-09-release-triage.md`.
+- Reviewed Pi and Antigravity source drift and refreshed the four corresponding
+  spec hashes without changing the validated constraints (#1988).
 
 ## [0.65.1] - 2026-12-06
 
