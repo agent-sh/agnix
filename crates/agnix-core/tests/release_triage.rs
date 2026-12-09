@@ -1021,7 +1021,8 @@ fn opencode_policy_actions_follow_the_release_that_added_them() {
         .filter(|d| d.rule == "OC-POL-001")
         .collect::<Vec<_>>()
     };
-    // websearch.use decodes from 2.2.6; the two experimental actions from 2.4.4.
+    // websearch.use decodes from 2.2.6, the first two experimental actions
+    // from 2.4.4 and experimental.server.pair from 2.4.6.
     for (version, action, resource, accepted) in [
         (None, "websearch.use", "exa", true),
         (Some("2.2.6"), "websearch.use", "*", true),
@@ -1031,6 +1032,11 @@ fn opencode_policy_actions_follow_the_release_that_added_them() {
         (Some("1.19.6"), "websearch.use", "exa", false),
         (None, "experimental.tool.auto", "shell:*", true),
         (None, "experimental.permission.save", "*", true),
+        (None, "experimental.server.pair", "*", true),
+        (Some("2.4.6"), "experimental.server.pair", "*", true),
+        (Some("2.4.5"), "experimental.server.pair", "*", false),
+        (Some("2.4"), "experimental.server.pair", "*", true),
+        (Some("2.3"), "experimental.server.pair", "*", false),
         (
             Some("2.4.4"),
             "experimental.tool.auto",
@@ -1081,11 +1087,20 @@ fn opencode_policy_actions_follow_the_release_that_added_them() {
         }
     }
 
+    let found = pol_001(
+        Some("2.4.6"),
+        "policies",
+        "experimental.server.pair",
+        "server:*",
+    );
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].level, agnix_core::DiagnosticLevel::Warning);
+
     // The message lists the accepted actions in upstream schema order.
     for (version, listed) in [
         (
             None,
-            "provider.use, tool.use, experimental.tool.auto, experimental.permission.save, \
+            "provider.use, tool.use, experimental.tool.auto, experimental.permission.save, experimental.server.pair, \
              integration.connect, integration.use, mcp.use, skill.use, plugin.use, websearch.use",
         ),
         (
@@ -1102,7 +1117,7 @@ fn opencode_policy_actions_follow_the_release_that_added_them() {
         (Some("1.19.6"), "provider.use, tool.use, integration.use"),
         (
             Some("2"),
-            "provider.use, tool.use, experimental.tool.auto, experimental.permission.save, \
+            "provider.use, tool.use, experimental.tool.auto, experimental.permission.save, experimental.server.pair, \
              integration.connect, integration.use, mcp.use, skill.use, plugin.use, websearch.use",
         ),
         (

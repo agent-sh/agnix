@@ -24,6 +24,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CC-PL-026 reports missing recommended plugin `description` and `version`
   fields separately from CC-PL-004's required `name` error, so optional-field
   warnings can be disabled without hiding a missing name (#1977).
+- OC-POL-001 accepts OpenCode 2.4.6's `experimental.server.pair` policy
+  action, requires its resource to be `*`, and still rejects the action on an
+  older version pin (#1985).
+- KR-SET-005 and KR-SET-008 recognize and type-check Kiro CLI 3.10.0's
+  `chat.mouseCapture` string setting; older version pins still report it as
+  unknown (#1984).
+
+### Changed
+- Reviewed and advanced the release baselines for Claude Code v2.1.340,
+  OpenCode 2 v2.4.6, Kiro CLI 3.10.0, Antigravity CLI 1.5.26, Grok Code
+  2.0.13, Kimi Code 2.9.1, Cursor 3.33.34 and Gemini CLI v0.73.0. Details are
+  in `knowledge-base/reviews/2026-12-09-release-triage.md`.
 
 ## [0.65.1] - 2026-12-06
 

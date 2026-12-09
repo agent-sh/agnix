@@ -15611,9 +15611,10 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://kiro.dev/docs/reference/settings/",
-          "https://kiro.dev/changelog/cli/"
+          "https://kiro.dev/changelog/cli/",
+          "https://kiro.dev/changelog/cli/3-10/"
         ],
-        "verified_on": "2026-11-25",
+        "verified_on": "2026-12-09",
         "applies_to": {
           "tool": "kiro"
         },
@@ -20293,9 +20294,10 @@
           "https://opencode.ai/docs/config/",
           "https://github.com/anomalyco/opencode/blob/v2.2.3/packages/schema/src/config/policy.ts",
           "https://github.com/anomalyco/opencode/blob/v2.4.4/packages/schema/src/config/policy.ts",
+          "https://github.com/anomalyco/opencode/blob/v2.4.6/packages/schema/src/config/policy.ts",
           "https://opencode.ai/docs/enterprise/"
         ],
-        "verified_on": "2026-12-05",
+        "verified_on": "2026-12-09",
         "applies_to": {
           "tool": "opencode"
         },

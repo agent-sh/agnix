@@ -1216,6 +1216,7 @@ pub(crate) fn check_policies(
         ("tool.use", None),
         ("experimental.tool.auto", Some((2, 4, 4))),
         ("experimental.permission.save", Some((2, 4, 4))),
+        ("experimental.server.pair", Some((2, 4, 6))),
         ("integration.connect", Some((2, 2, 3))),
         ("integration.use", None),
         ("mcp.use", Some((2, 2, 3))),
@@ -1315,10 +1316,10 @@ pub(crate) fn check_policies(
             );
         }
         let shape_problem = match action {
-            // The two experimental actions take the `tool.use` resource form.
             "tool.use" | "experimental.tool.auto" | "experimental.permission.save" => {
                 (resource != "*" && !resource.contains(':')).then_some("<action>:<value>")
             }
+            "experimental.server.pair" => (resource != "*").then_some("*"),
             "integration.use" if !separate_actions => (resource != "*"
                 && !["mcp:", "skill:", "plugin:"]
                     .iter()
