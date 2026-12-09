@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-09
+
+### Changed
+
+- The plugin downloads agnix-lsp 0.66.0, which adds CC-PL-026 (a plugin manifest without the recommended `description` or `version`) and brings the catalog to 788 rules. A missing `name` stays an error under CC-PL-004.
+
+### Fixed
+
+- `AGENTS.md` and `GEMINI.md` saved with a UTF-8 BOM are read correctly: a fence or heading on line 1 is no longer missed.
+- Skill rules point at the top-level frontmatter key, not at an indented line that starts with the same name.
+- A plugin shared by Claude Code and Cursor no longer gets a finding for Cursor's `readonly` and `is_background` agent fields.
+
 ## [0.65.1] - 2026-12-06
 
 ### Fixed

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-09
+
+One new rule brings the catalog to 788: CC-PL-026 reports a Claude Code plugin manifest without the recommended `description` or `version` field at a low level, apart from CC-PL-004's error for a missing `name`, so those warnings can be turned off without hiding a missing name. The rest are fixes. AGENTS.md and GEMINI.md rules read a file saved with a UTF-8 BOM, skill rules report a frontmatter key on its top-level line, and a plugin shared by Claude Code and Cursor accepts Cursor's `readonly` and `is_background` agent fields. OpenCode 2.4.6 and Kiro CLI 3.10.0 settings are recognized, and the release baselines of eight tools were reviewed and advanced (details in `knowledge-base/reviews/2026-12-09-release-triage.md`).
+
 ### Fixed
 - AGM-001, AGM-002 and AGM-004 for `AGENTS.md`, and GM-001 to GM-003 for
   `GEMINI.md`, now read a file saved with a UTF-8 BOM. Before, the BOM hid a
