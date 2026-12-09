@@ -42,6 +42,7 @@ const RULE_IDS: &[&str] = &[
     "CC-PL-024",
     // CC-PL-025 is checked on a plugin's hooks/hooks.json (HooksValidator).
     "CC-PL-025",
+    "CC-PL-026",
 ];
 
 /// Whether a plugin `name` matches the documented kebab-case identifier form:
@@ -465,10 +466,12 @@ impl Validator for PluginValidator {
             .get("name")
             .and_then(|v| v.as_str())
             .is_some_and(|name| name.trim().is_empty());
-        if config.is_rule_enabled("CC-PL-004") {
-            if !(blank_name && config.is_rule_enabled("CC-PL-005")) {
-                check_required_field(&raw_value, "name", path, diagnostics.as_mut());
-            }
+        if config.is_rule_enabled("CC-PL-004")
+            && !(blank_name && config.is_rule_enabled("CC-PL-005"))
+        {
+            check_required_field(&raw_value, "name", path, diagnostics.as_mut());
+        }
+        if config.is_rule_enabled("CC-PL-026") {
             check_recommended_field(&raw_value, "description", path, diagnostics.as_mut());
             check_recommended_field(&raw_value, "version", path, diagnostics.as_mut());
         }
@@ -1645,10 +1648,10 @@ fn check_recommended_field(
                 path.to_path_buf(),
                 1,
                 0,
-                "CC-PL-004",
-                t!("rules.cc_pl_004_recommended.message", field = field),
+                "CC-PL-026",
+                t!("rules.cc_pl_026.message", field = field),
             )
-            .with_suggestion(t!("rules.cc_pl_004_recommended.suggestion", field = field)),
+            .with_suggestion(t!("rules.cc_pl_026.suggestion", field = field)),
         );
     }
 }
@@ -2091,7 +2094,7 @@ mod tests {
         assert_eq!(cc_pl_001_levels(&diagnostics), vec![DiagnosticLevel::Error]);
         // The other manifest checks still run on a misplaced Claude manifest.
         assert!(
-            diagnostics.iter().any(|d| d.rule == "CC-PL-004"),
+            diagnostics.iter().any(|d| d.rule == "CC-PL-026"),
             "{diagnostics:?}"
         );
 
@@ -2333,12 +2336,12 @@ mod tests {
             &LintConfig::default(),
         );
 
-        let pl_004 = diagnostics
+        let pl_026 = diagnostics
             .iter()
-            .find(|d| d.rule == "CC-PL-004")
-            .expect("CC-PL-004 should be reported for empty version");
+            .find(|d| d.rule == "CC-PL-026")
+            .expect("CC-PL-026 should be reported for empty version");
         assert_eq!(
-            pl_004.level,
+            pl_026.level,
             crate::diagnostics::DiagnosticLevel::Warning,
             "Empty version should be a warning, not an error"
         );
@@ -2346,7 +2349,7 @@ mod tests {
     }
 
     #[test]
-    fn test_cc_pl_004_missing_recommended_fields() {
+    fn test_cc_pl_026_missing_recommended_fields() {
         let temp = TempDir::new().unwrap();
         let plugin_path = temp.path().join(".claude-plugin").join("plugin.json");
         write_plugin(&plugin_path, r#"{"name":"test-plugin"}"#);
@@ -2358,22 +2361,40 @@ mod tests {
             &LintConfig::default(),
         );
 
-        let pl_004: Vec<_> = diagnostics
+        let pl_026: Vec<_> = diagnostics
             .iter()
-            .filter(|d| d.rule == "CC-PL-004")
+            .filter(|d| d.rule == "CC-PL-026")
             .collect();
         assert_eq!(
-            pl_004.len(),
+            pl_026.len(),
             2,
             "Should warn for missing description and version"
         );
-        for d in &pl_004 {
+        for d in &pl_026 {
             assert_eq!(
                 d.level,
                 crate::diagnostics::DiagnosticLevel::Warning,
                 "Missing description/version should be warnings, not errors"
             );
         }
+    }
+
+    #[test]
+    fn test_cc_pl_026_disable_does_not_hide_required_name() {
+        let temp = TempDir::new().unwrap();
+        let plugin_path = temp.path().join(".claude-plugin").join("plugin.json");
+        write_plugin(&plugin_path, r#"{"description":"desc","version":"1.0.0"}"#);
+
+        let mut config = LintConfig::default();
+        config.rules_mut().disabled_rules = vec!["CC-PL-026".to_string()];
+        let diagnostics = PluginValidator.validate(
+            &plugin_path,
+            &fs::read_to_string(&plugin_path).unwrap(),
+            &config,
+        );
+
+        assert!(diagnostics.iter().any(|d| d.rule == "CC-PL-004"));
+        assert!(diagnostics.iter().all(|d| d.rule != "CC-PL-026"));
     }
 
     #[test]
@@ -2606,7 +2627,7 @@ mod tests {
     }
 
     #[test]
-    fn test_cc_pl_004_empty_string_values() {
+    fn test_cc_pl_026_empty_string_values() {
         let temp = TempDir::new().unwrap();
         let plugin_path = temp.path().join(".claude-plugin").join("plugin.json");
         write_plugin(
@@ -2621,13 +2642,13 @@ mod tests {
             &LintConfig::default(),
         );
 
-        let pl_004_warnings: Vec<_> = diagnostics
+        let pl_026_warnings: Vec<_> = diagnostics
             .iter()
-            .filter(|d| d.rule == "CC-PL-004")
+            .filter(|d| d.rule == "CC-PL-026")
             .collect();
         // Both description and version are empty - reported as warnings
-        assert_eq!(pl_004_warnings.len(), 2);
-        for d in &pl_004_warnings {
+        assert_eq!(pl_026_warnings.len(), 2);
+        for d in &pl_026_warnings {
             assert_eq!(
                 d.level,
                 crate::diagnostics::DiagnosticLevel::Warning,
@@ -2686,7 +2707,7 @@ mod tests {
         let warnings: Vec<_> = diagnostics
             .iter()
             .filter(|d| {
-                d.rule == "CC-PL-004" && d.level == crate::diagnostics::DiagnosticLevel::Warning
+                d.rule == "CC-PL-026" && d.level == crate::diagnostics::DiagnosticLevel::Warning
             })
             .collect();
         assert_eq!(
@@ -2730,7 +2751,7 @@ mod tests {
     }
 
     #[test]
-    fn test_cc_pl_004_non_string_recommended_fields_are_warnings() {
+    fn test_cc_pl_026_non_string_recommended_fields_are_warnings() {
         let temp = TempDir::new().unwrap();
         let plugin_path = temp.path().join(".claude-plugin").join("plugin.json");
         write_plugin(
@@ -2748,7 +2769,7 @@ mod tests {
         let warnings: Vec<_> = diagnostics
             .iter()
             .filter(|d| {
-                d.rule == "CC-PL-004" && d.level == crate::diagnostics::DiagnosticLevel::Warning
+                d.rule == "CC-PL-026" && d.level == crate::diagnostics::DiagnosticLevel::Warning
             })
             .collect();
         assert_eq!(
@@ -2798,9 +2819,9 @@ mod tests {
             "CC-PL-003 should fire for invalid semver even with non-string description"
         );
         assert!(
-            diagnostics.iter().any(|d| d.rule == "CC-PL-004"
+            diagnostics.iter().any(|d| d.rule == "CC-PL-026"
                 && d.level == crate::diagnostics::DiagnosticLevel::Warning),
-            "CC-PL-004 warning should fire for non-string description"
+            "CC-PL-026 warning should fire for non-string description"
         );
     }
 
@@ -2858,7 +2879,7 @@ mod tests {
     }
 
     #[test]
-    fn test_cc_pl_004_whitespace_only_recommended_fields() {
+    fn test_cc_pl_026_whitespace_only_recommended_fields() {
         let temp = TempDir::new().unwrap();
         let plugin_path = temp.path().join(".claude-plugin").join("plugin.json");
         write_plugin(
@@ -2876,7 +2897,7 @@ mod tests {
         let warnings: Vec<_> = diagnostics
             .iter()
             .filter(|d| {
-                d.rule == "CC-PL-004" && d.level == crate::diagnostics::DiagnosticLevel::Warning
+                d.rule == "CC-PL-026" && d.level == crate::diagnostics::DiagnosticLevel::Warning
             })
             .collect();
         assert_eq!(

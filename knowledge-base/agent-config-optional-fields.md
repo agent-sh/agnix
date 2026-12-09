@@ -176,8 +176,8 @@ Read from the hooks reference on 2026-12-06: the matcher table under "Matcher pa
 | Field | Type | Required | Valid Values | Default | agnix Rule | Gap? |
 |-------|------|----------|-------------|---------|------------|------|
 | `name` | string | Yes (if manifest exists) | kebab-case, no spaces | directory name | CC-PL-004, CC-PL-005 | No |
-| `description` | string | No (recommended) | Free-form text | none | CC-PL-004 (warning) | No |
-| `version` | string | No (recommended) | Arbitrary version string; semver is optional interoperability advice (reviewed 2026-10-04) | none | CC-PL-003, CC-PL-004 (warning) | No |
+| `description` | string | No (recommended) | Free-form text | none | CC-PL-026 (warning) | No |
+| `version` | string | No (recommended) | Arbitrary version string; semver is optional interoperability advice (reviewed 2026-10-04) | none | CC-PL-003, CC-PL-026 (warning) | No |
 | `author` | object | No | `{ name, email?, url? }` | none | (none) | LOW |
 | `homepage` | string | No | URL | none | (none) | LOW |
 | `repository` | string | No | URL | none | (none) | LOW |

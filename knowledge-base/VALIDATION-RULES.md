@@ -1493,9 +1493,9 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 <a id="cc-ag-019"></a>
 ### CC-AG-019 [MEDIUM] Unknown or Ignored Agent Frontmatter Field
 **Requirement**: Agent frontmatter fields SHOULD be fields Claude Code reads, with values it accepts. Vendor text: "Multi-word field names use camelCase, such as `maxTurns` and `disallowedTools`, and must match the table exactly: Claude Code ignores a field it doesn't recognize without reporting an error." and, for `autoCompactWindow`, "set `autoCompactWindow` in its frontmatter to a token count of `100000` or more" and "Write the value as a plain integer such as `200000`, because in frontmatter Claude Code reads `200k` as 200, which is below the minimum. The subagent still loads and compacts as if the field were absent." (sub-agents, "Frontmatter reference", "Set the auto-compact window for one subagent")
-**Detection**: keys not in the known agent fields (with a specific hint for a top-level `cacheTtl`, which belongs inside `experimental`), and an `autoCompactWindow` that is not an integer of at least 100000 (no upper bound is documented; a string such as `200k` is reported as ignored, not as a parse error). `experimental.cacheTtl` recognizes `5m` and `1h`; Claude Code ignores other values, so those are accepted; a non-map `experimental` value is a CC-AG-007 parse error. `mode` is reported like any other unknown key: the frontmatter table has no such row, and the 2.1.337 build checks agent frontmatter against a strict schema without it and names it in the table of keys it reports as "frontmatter keys Claude Code does not recognize or apply" (`["mode",null]`: reported, with no suggested spelling). `permissionMode` is the field that sets the permission mode.
+**Detection**: keys not in the known agent fields (with a specific hint for a top-level `cacheTtl`, which belongs inside `experimental`), except that Cursor's documented `readonly` and `is_background` field names are accepted when Cursor is a selected tool, with their boolean values checked by CUR-014; an `autoCompactWindow` that is not an integer of at least 100000 (no upper bound is documented; a string such as `200k` is reported as ignored, not as a parse error). `experimental.cacheTtl` recognizes `5m` and `1h`; Claude Code ignores other values, so those are accepted; a non-map `experimental` value is a CC-AG-007 parse error. `mode` is reported like any other unknown key: the frontmatter table has no such row, and the 2.1.337 build checks agent frontmatter against a strict schema without it and names it in the table of keys it reports as "frontmatter keys Claude Code does not recognize or apply" (`["mode",null]`: reported, with no suggested spelling). `permissionMode` is the field that sets the permission mode.
 **Fix**: Manual - remove or fix typo; write `autoCompactWindow` as a plain integer
-**Source**: code.claude.com/docs/en/sub-agents
+**Source**: code.claude.com/docs/en/sub-agents, cursor.com/docs/subagents
 
 <a id="cc-ag-020"></a>
 ### CC-AG-020 [HIGH] Invalid Local Agent Name
@@ -1759,10 +1759,10 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 **Source**: code.claude.com/docs/en/plugins/manifest-reference#version, code.claude.com/docs/en/plugins/dependencies#tag-plugin-releases-for-version-resolution
 
 <a id="cc-pl-004"></a>
-### CC-PL-004 [HIGH] Missing Required/Recommended Plugin Field
-**Requirement**: plugin.json REQUIRES name ("`name` is the only required key."); flagging a missing description or version is an agnix heuristic Warning (the manifest reference no longer marks description/version as recommended)
-**Detection**: Parse JSON, check required fields (error for name, warning for description/version)
-**Fix**: Add missing fields
+### CC-PL-004 [HIGH] Missing Required Plugin Field
+**Requirement**: plugin.json REQUIRES name ("`name` is the only required key.")
+**Detection**: Parse JSON and report a missing, empty or non-string name as an error
+**Fix**: Add the name field
 **Source**: code.claude.com/docs/en/plugins/manifest-reference
 
 <a id="cc-pl-005"></a>
@@ -1918,6 +1918,13 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 **Detection**: in a Claude Code plugin's `hooks/hooks.json`, a hook `command` or `args` entry in which the plugin root (`${CLAUDE_PLUGIN_ROOT}` or `$CLAUDE_PLUGIN_ROOT`, optionally quoted) starts a path that climbs above the root once its `.` and `..` segments are resolved, such as `"${CLAUDE_PLUGIN_ROOT}"/../shared/run.sh` or `${CLAUDE_PLUGIN_ROOT}/scripts/../../shared/run.sh`. A `..` that stays inside the plugin (`${CLAUDE_PLUGIN_ROOT}/scripts/../run.sh`) is not reported, the words `CLAUDE_PLUGIN_ROOT` without the `$` are an ordinary directory name, and a relative `../` with no plugin root is not reported because it resolves against the session's working directory. CC-PL-007 covers `..` in manifest component paths; hook commands had no check.
 **Fix**: Manual - move the files inside the plugin directory. A symlink inside the plugin helps only for a target elsewhere in the same marketplace: "Elsewhere within the same marketplace: the symlink is dereferenced. The target's content is copied into the cache in its place ... Outside the marketplace: the symlink is skipped for security", and for a plugin installed from a local path Claude Code "preserves only symlinks that resolve within the plugin's own directory and skips all others" (host a marketplace, "Share files within a marketplace with symlinks")
 **Source**: code.claude.com/docs/en/plugins/loading, code.claude.com/docs/en/plugins/troubleshooting, code.claude.com/docs/en/plugins/host-marketplace, github.com/anthropics/claude-code/releases/tag/v2.1.335
+
+<a id="cc-pl-026"></a>
+### CC-PL-026 [LOW] Missing Recommended Plugin Field
+**Requirement**: `description` and `version` are optional manifest fields, but `claude plugin validate` warns when either is missing. These warnings are separate from the required `name` error so they can be disabled independently.
+**Detection**: Parse JSON and warn for each missing, empty or non-string `description` or `version`.
+**Fix**: Manual - add the missing fields
+**Source**: code.claude.com/docs/en/plugins/manifest-reference
 
 ---
 
@@ -2590,8 +2597,8 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 
 <a id="cur-014"></a>
 ### CUR-014 [HIGH] Invalid Cursor Subagent Frontmatter
-**Requirement**: `.cursor/agents/**/*.md` files MUST have valid YAML frontmatter. All fields are optional: `name` defaults to the filename and `model` defaults to `inherit`. Specific model IDs may append `[id=value]` parameter lists, including empty `[]`.
-**Detection**: Parse frontmatter and validate optional typed fields (`name`, `description`, `model`, `readonly`, `is_background`) when present
+**Requirement**: `.cursor/agents/**/*.md` files MUST have valid YAML frontmatter. All fields are optional: `name` defaults to the filename and `model` defaults to `inherit`. Specific model IDs may append `[id=value]` parameter lists, including empty `[]`. In a plugin agent shared by Cursor and Claude Code, Cursor's `readonly` and `is_background` fields MUST be booleans.
+**Detection**: Parse frontmatter and validate optional typed fields (`name`, `description`, `model`, `readonly`, `is_background`) when present. On a shared plugin agent, validate the two Cursor-specific boolean fields when Cursor is selected; CC-AG-019 accepts their names without weakening this type check.
 **Fix**: Correct frontmatter keys, naming format, and value types
 **Source**: cursor.com/docs/subagents
 
@@ -5643,7 +5650,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Claude Hooks | 32 | 19 | 10 | 3 | 8 |
 | Claude Memory | 15 | 4 | 6 | 5 | 1 |
 | Claude Output Styles | 6 | 2 | 3 | 1 | 2 |
-| Claude Plugins | 25 | 11 | 12 | 2 | 3 |
+| Claude Plugins | 26 | 11 | 12 | 3 | 3 |
 | Claude Marketplaces | 5 | 4 | 0 | 1 | 0 |
 | Claude Code Review | 4 | 0 | 3 | 1 | 0 |
 | Claude MCP | 5 | 2 | 2 | 1 | 1 |
@@ -5680,7 +5687,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Windsurf | 16 | 4 | 7 | 5 | 0 |
 | Windsurf Skills | 1 | 0 | 1 | 0 | 1 |
 | XML | 3 | 0 | 3 | 0 | 3 |
-| **TOTAL** | **787** | **297** | **346** | **144** | **117** |
+| **TOTAL** | **788** | **297** | **346** | **145** | **117** |
 
 
 ---
@@ -5708,10 +5715,10 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 
 ---
 
-**Total Coverage**: 787 validation rules across 48 categories
+**Total Coverage**: 788 validation rules across 48 categories
 
 **Knowledge Base**: 11,036 lines, 320KB, 75+ sources
-**Certainty**: 297 HIGH, 346 MEDIUM, 144 LOW
+**Certainty**: 297 HIGH, 346 MEDIUM, 145 LOW
 **Auto-Fixable**: 117 rules (15%)
 
 ## Pi Native Configuration

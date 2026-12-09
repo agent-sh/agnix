@@ -1,6 +1,6 @@
 # Rules Reference
 
-This section contains all `787` validation rules generated from `knowledge-base/rules.json`.
+This section contains all `788` validation rules generated from `knowledge-base/rules.json`.
 `117` rules have automatic fixes.
 
 | Rule | Name | Severity | Category | Auto-Fix |
@@ -122,7 +122,7 @@ This section contains all `787` validation rules generated from `knowledge-base/
 | [CC-PL-001](./generated/cc-pl-001.md) | Plugin Manifest Not in .claude-plugin/ | HIGH | Claude Plugins | No |
 | [CC-PL-002](./generated/cc-pl-002.md) | Components in .claude-plugin/ | HIGH | Claude Plugins | No |
 | [CC-PL-003](./generated/cc-pl-003.md) | Invalid Semver | LOW | Claude Plugins | Yes (unsafe) |
-| [CC-PL-004](./generated/cc-pl-004.md) | Missing Required/Recommended Plugin Field | HIGH | Claude Plugins | No |
+| [CC-PL-004](./generated/cc-pl-004.md) | Missing Required Plugin Field | HIGH | Claude Plugins | No |
 | [CC-PL-005](./generated/cc-pl-005.md) | Empty Plugin Name | HIGH | Claude Plugins | Yes (unsafe) |
 | [CC-PL-006](./generated/cc-pl-006.md) | Plugin Parse Error | HIGH | Claude Plugins | No |
 | [CC-PL-007](./generated/cc-pl-007.md) | Invalid Component Path | HIGH | Claude Plugins | Yes (safe) |
@@ -708,6 +708,7 @@ This section contains all `787` validation rules generated from `knowledge-base/
 | [CC-PL-023](./generated/cc-pl-023.md) | Invalid Key or Value in Strict Manifest Object | HIGH | Claude Plugins | No |
 | [CC-PL-024](./generated/cc-pl-024.md) | Plugin Ships a Top-Level bin Folder | LOW | Claude Plugins | No |
 | [CC-PL-025](./generated/cc-pl-025.md) | Plugin Hook Reaches Above the Plugin Root | MEDIUM | Claude Plugins | No |
+| [CC-PL-026](./generated/cc-pl-026.md) | Missing Recommended Plugin Field | LOW | Claude Plugins | No |
 | [CC-MP-001](./generated/cc-mp-001.md) | Marketplace Parse Error or Missing Required Field | HIGH | Claude Marketplaces | No |
 | [CC-MP-002](./generated/cc-mp-002.md) | Invalid or Reserved Marketplace or Plugin Name | HIGH | Claude Marketplaces | No |
 | [CC-MP-003](./generated/cc-mp-003.md) | Invalid Plugin Source, Duplicate Entry or Unresolved Rename | HIGH | Claude Marketplaces | No |

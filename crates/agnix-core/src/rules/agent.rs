@@ -234,6 +234,8 @@ const RULE_IDS: &[&str] = &[
     // Plugin agent fields Claude Code ignores; checked on the agent Markdown
     // file, which is where the plugins reference documents them.
     "CC-PL-014",
+    // CUR-014 stays owned by CursorValidator; AgentValidator checks its two
+    // Cursor-specific fields on shared plugin agents below.
 ];
 
 pub struct AgentValidator;
@@ -1253,6 +1255,32 @@ impl Validator for AgentValidator {
             }
         }
 
+        let cursor_fields_in_scope = if config.tools().is_empty() {
+            config.target() == crate::config::TargetTool::Cursor
+        } else {
+            config.tools().iter().any(|tool| {
+                tool.eq_ignore_ascii_case("cursor")
+                    || crate::config::LintConfig::is_tool_alias(tool, "cursor")
+            })
+        };
+        if cursor_fields_in_scope && config.is_rule_enabled("CUR-014") {
+            for field in ["readonly", "is_background"] {
+                if let Some(value) = schema.extra.get(field)
+                    && !matches!(value, serde_yaml::Value::Bool(_))
+                {
+                    let (line, col) = frontmatter_key_pos(content, &parts, field);
+                    let message = match field {
+                        "readonly" => t!("rules.cur_014.readonly_not_bool"),
+                        _ => t!("rules.cur_014.is_background_not_bool"),
+                    };
+                    diagnostics.push(
+                        Diagnostic::error(path.to_path_buf(), line, col, "CUR-014", message)
+                            .with_suggestion(t!("rules.cur_014.suggestion")),
+                    );
+                }
+            }
+        }
+
         // CC-AG-019: Unknown agent frontmatter field
         // Unknown keys are captured by serde(flatten) into schema.extra during
         // the initial parse, so no re-parsing is needed.
@@ -1260,6 +1288,11 @@ impl Validator for AgentValidator {
             let mut keys: Vec<&String> = schema.extra.keys().collect();
             keys.sort();
             for key_str in keys {
+                if cursor_fields_in_scope
+                    && matches!(key_str.as_str(), "readonly" | "is_background")
+                {
+                    continue;
+                }
                 let (line, col) = frontmatter_key_pos(content, &parts, key_str);
                 let suggestion = if key_str == "cacheTtl" {
                     t!("rules.cc_ag_019.cache_ttl_suggestion").to_string()
@@ -5355,6 +5388,58 @@ Agent instructions"#;
         assert_eq!(cc_ag_019[0].level, DiagnosticLevel::Warning);
         assert!(cc_ag_019[0].message.contains("unknownField"));
         assert!(cc_ag_019[0].message.contains("Unknown"));
+    }
+
+    #[test]
+    fn test_cc_ag_019_accepts_cursor_fields_when_cursor_is_selected() {
+        let content = r#"---
+name: my-agent
+description: A test agent
+readonly: true
+is_background: false
+unknownField: some value
+---
+Agent instructions"#;
+        let path = Path::new("my-plugin/agents/my-agent.md");
+        let validator = AgentValidator;
+        let mut shared = LintConfig::default();
+        shared.set_tools(vec!["claude-code".to_string(), "cursor".to_string()]);
+
+        let diagnostics = validator.validate(path, content, &shared);
+        let unknown: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.rule == "CC-AG-019")
+            .collect();
+        assert_eq!(unknown.len(), 1, "{diagnostics:?}");
+        assert!(unknown[0].message.contains("unknownField"));
+
+        let mut claude_only = LintConfig::default();
+        claude_only.set_tools(vec!["claude-code".to_string()]);
+        let diagnostics = validator.validate(path, content, &claude_only);
+        assert_eq!(
+            diagnostics.iter().filter(|d| d.rule == "CC-AG-019").count(),
+            3,
+            "{diagnostics:?}"
+        );
+    }
+
+    #[test]
+    fn test_cur_014_validates_shared_cursor_field_types() {
+        let path = Path::new("my-plugin/agents/my-agent.md");
+        let validator = AgentValidator;
+        let mut config = LintConfig::default();
+        config.set_tools(vec!["claude-code".to_string(), "cursor".to_string()]);
+        config.rules_mut().disabled_rules = vec!["CC-AG-019".to_string()];
+
+        for (field, value) in [("readonly", "\"true\""), ("is_background", "[]")] {
+            let content = format!(
+                "---\nname: my-agent\ndescription: A test agent\n{field}: {value}\n---\nAgent instructions"
+            );
+            let diagnostics = validator.validate(path, &content, &config);
+            let cursor: Vec<_> = diagnostics.iter().filter(|d| d.rule == "CUR-014").collect();
+            assert_eq!(cursor.len(), 1, "{field}: {diagnostics:?}");
+            assert_eq!(cursor[0].level, DiagnosticLevel::Error);
+        }
     }
 
     #[test]

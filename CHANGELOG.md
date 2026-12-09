@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the line of the top-level key. Before, the first indented line that starts
   with the key won, so a `name:` under `metadata:` or a `name:` line in a
   `description: |` block was reported instead of the skill's `name`.
+- CC-AG-019 accepts Cursor's `readonly` and `is_background` agent fields when
+  a shared plugin selects both Claude Code and Cursor, while CUR-014 checks
+  their boolean values and other unknown fields are still reported (#1976).
+- CC-PL-026 reports missing recommended plugin `description` and `version`
+  fields separately from CC-PL-004's required `name` error, so optional-field
+  warnings can be disabled without hiding a missing name (#1977).
 
 ## [0.65.1] - 2026-12-06
 
