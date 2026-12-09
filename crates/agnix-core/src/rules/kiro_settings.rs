@@ -157,6 +157,9 @@ const SETTINGS: &[SettingSpec] = &[
     // `chat.notificationSound`\" (CLI chat settings; \"Global only\" in the
     // settings reference).
     spec("chat.notificationSound", Bool, true, &[]),
+    // Kiro CLI 3.10.0: "Set `chat.mouseCapture` to `off`" to leave mouse
+    // handling to the terminal or tmux. The settings reference has no row yet.
+    spec("chat.mouseCapture", Str, false, &[]),
     spec("api.oidc.scopePrefix", Str, true, &[]),
     spec("api.codewhisperer.service", Str, true, &[]),
     spec("api.krs.service", Object, true, &[]),
@@ -352,9 +355,12 @@ const GLOBAL_STATE_KEYS: &[&str] = &[
 ];
 
 pub(super) fn available_on_pin(key: &str, config: &PerFileLintConfig<'_>) -> bool {
-    key != "chat.notificationSound"
-        || config.get_kiro_version().is_none()
-        || !super::kiro_engine::kiro_cli_below(config, (3, 6, 0))
+    let minimum = match key {
+        "chat.notificationSound" => (3, 6, 0),
+        "chat.mouseCapture" => (3, 10, 0),
+        _ => return true,
+    };
+    config.get_kiro_version().is_none() || !super::kiro_engine::kiro_cli_below(config, minimum)
 }
 
 fn setting(key: &str, config: &PerFileLintConfig<'_>) -> Option<&'static SettingSpec> {

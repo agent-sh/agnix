@@ -495,6 +495,26 @@ fn notification_sound_is_boolean() {
     }
 }
 
+#[test]
+fn mouse_capture_honors_version_pin_and_type() {
+    for (version, known) in [(None, true), (Some("3.9.0"), false), (Some("3.10.0"), true)] {
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().kiro = version.map(str::to_string);
+        let diagnostics = KiroSettingsValidator.validate(
+            Path::new(PATH),
+            r#"{"chat.mouseCapture":"off"}"#,
+            &config,
+        );
+        assert_eq!(
+            hits(&diagnostics, "KR-SET-005").len(),
+            usize::from(!known),
+            "{version:?}: {diagnostics:?}"
+        );
+    }
+    let diagnostics = validate(r#"{"chat.mouseCapture":true}"#);
+    assert_eq!(hits(&diagnostics, "KR-SET-008").len(), 1);
+}
+
 // ===== Toggles and metadata =====
 
 #[test]
@@ -525,11 +545,12 @@ fn test_does_not_panic_on_non_ascii_content() {
 
 #[test]
 fn test_settings_table_includes_kiro_234_workflow_launch() {
-    // 147 with the Kiro 3.2.0 chat.keybindings.viewDiagram addition, the
+    // 149 with the Kiro 3.2.0 chat.keybindings.viewDiagram addition, the
     // 3.3.0 review's compaction.autoCompactionThreshold and
     // chat.enableSessionRecap (3.1.0) additions, the 3.5.0 review's
-    // auth.portalUrl, and the 3.6.0 review's chat.notificationSound.
-    assert_eq!(SETTINGS.len(), 148);
+    // auth.portalUrl, the 3.6.0 review's chat.notificationSound and the
+    // 3.10.0 review's chat.mouseCapture.
+    assert_eq!(SETTINGS.len(), 149);
     let mut keys: Vec<_> = SETTINGS.iter().map(|s| s.key).collect();
     keys.sort_unstable();
     keys.dedup();

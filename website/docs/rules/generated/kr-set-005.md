@@ -13,7 +13,7 @@ keywords: ["KR-SET-005", "unknown kiro cli setting", "kiro settings", "validatio
 - **Category**: `Kiro Settings`
 - **Normative Level**: `BEST_PRACTICE`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-11-25`
+- **Verified On**: `2026-12-09`
 
 ## Applicability
 
@@ -25,6 +25,7 @@ keywords: ["KR-SET-005", "unknown kiro cli setting", "kiro settings", "validatio
 
 - https://kiro.dev/docs/reference/settings/
 - https://kiro.dev/changelog/cli/
+- https://kiro.dev/changelog/cli/3-10/
 
 ## Test Coverage Metadata
 
