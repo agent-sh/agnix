@@ -157,6 +157,9 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
     // "Claude Code ignores the key in project and local settings" (applies
     // "only from user, managed or `--settings` settings (since 2.1.305)")
     ("axScreenReader", KeyScope::UserOrManaged),
+    // v2.1.341: a command that adds HTTP headers to model requests. User or
+    // managed; a project or local file that sets it is ignored.
+    ("customHeadersHelper", KeyScope::UserOrManaged),
     ("desktopSessionCleanupPeriodDays", KeyScope::UserOrManaged),
     ("dialogExpiry", KeyScope::UserOrManaged),
     ("feedbackDrafts", KeyScope::UserOrManaged),
@@ -177,6 +180,8 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
         KeyScope::UserOrManaged,
     ),
     ("sandbox.credentials.awsPairs", KeyScope::UserOrManaged),
+    // v2.1.341: `standard` or `none`. User or managed.
+    ("sandbox.credentials.preset", KeyScope::UserOrManaged),
     ("sandbox.credentials.sigv4", KeyScope::UserOrManaged),
     ("sandbox.filesystem.disabled", KeyScope::UserOrManaged),
     ("sandbox.network.strictAllowlist", KeyScope::UserOrManaged),

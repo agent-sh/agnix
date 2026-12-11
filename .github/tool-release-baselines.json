@@ -22,7 +22,7 @@
         "review_md"
       ],
       "github_repo": "anthropics/claude-code",
-      "last_known_version": "v2.1.340",
+      "last_known_version": "v2.1.341",
       "tracked": true,
       "changes_of_interest": {
         "config_surfaces": [
@@ -81,7 +81,7 @@
         "mcp"
       ],
       "github_repo": "openai/codex",
-      "last_known_version": "rust-v0.174.0",
+      "last_known_version": "rust-v0.175.0",
       "tracked": true,
       "changes_of_interest": {
         "config_surfaces": [
@@ -180,7 +180,7 @@
       ],
       "github_repo": "anomalyco/opencode",
       "release_tag_regex": "^v2\\.[0-9]+\\.[0-9]+$",
-      "last_known_version": "v2.4.6",
+      "last_known_version": "v2.5.0",
       "tracked": true,
       "notes": "OpenCode 2 line (npm @opencode/cli, docs at https://opencode.ai/v2/docs/). Stable v2.X.Y GitHub releases are filtered separately from OpenCode 1, with matching tags as a fallback. v2.2.1 publishes full GitHub release notes. The tagged v2.2.0/v2.2.1 schema review found the new timezone root key and experimental image_generate/schedules fields; timezone is recognized as V2-only and the experimental additions are already accepted. Shares validators with opencode (OpenCode 1). Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. The v2.4.0/v2.4.1 review (2026-11-25) added the root `automations` boolean (v2.4.0) to the OC-004 allowlist; `experimental.schedules` and `experimental.automations` are removed upstream and `experimental.video_generate` is added (none of the three is allowlist-validated). v2.4.3 adds explicit Markdown agent names and four OAuth aliases on legacy MCP entries. See the 2026-11-30 entry in knowledge-base/RESEARCH-TRACKING.md. The v2.4.4/v2.4.5 review (2026-12-05) added the policy actions `experimental.tool.auto` and `experimental.permission.save` (v2.4.4) and the earlier `websearch.use` (v2.2.6) to OC-POL-001, and found that v2.3.1 restored the CLAUDE.md fallback, so OC-AGM-003 now applies only to pins below 2.3.1. The v2.4.6 review (2026-12-09) added `experimental.server.pair` with its `*`-only resource. Latest review: knowledge-base/reviews/2026-12-09-release-triage.md.",
       "changes_of_interest": {
@@ -234,7 +234,7 @@
       "github_repo": null,
       "html_url": "https://kiro.dev/changelog/cli/",
       "notes_extractor": "glm",
-      "last_known_version": "3.10.0",
+      "last_known_version": "3.10.2",
       "tracked": true,
       "notes": "Proprietary CLI. Extract the highest published CLI release or patch from canonical /changelog/cli/ release links. Ignore other products, prose and framework versions. Release-note bodies may be upgraded via GLM. The IDE has a separate changelog and is not tracked here.",
       "changes_of_interest": {
@@ -289,7 +289,7 @@
       ],
       "github_repo": "microsoft/vscode",
       "release_tag_regex": "^[0-9]+\\.[0-9]+(\\.0)?$",
-      "last_known_version": "1.149.0",
+      "last_known_version": "1.150.0",
       "tracked": true,
       "notes": "Tracks stable VS Code releases in microsoft/vscode. The Copilot Chat extension, the surface where new instruction-file features and schema changes land first, now lives in that repository (extensions/copilot, version 0.77.0 at tag 1.149.0). The earlier source, microsoft/vscode-copilot-chat, is archived: its README says the project 'has been moved into the main VS Code repository', and its last release is v0.43.0 from 2026-04-07. Because that source stopped in April 2026, the baseline starts at VS Code 1.149.0 (2026-12-02), the latest stable release on 2026-12-05; the releases between v0.43.0 and 1.149.0 were not reviewed one by one. The Copilot customization docs at https://docs.github.com/en/copilot/customizing-copilot are covered separately by the monthly spec-drift check (the github-copilot sentinel hash still matched on 2026-12-05). release_tag_regex keeps the entry on the first tag of each VS Code release, X.Y.0 or the bare X.Y that 1.110 used: it skips recovery builds (1.145.1 to 1.145.3, for example, share the 1.145 notes page) and the copilot/0.4x extension releases (tags v0.44.1, v0.44.2, v0.45.1) that the same repository published in April 2026. The body of a VS Code release is only the URL of its release-notes page (https://code.visualstudio.com/updates/v1_149 for 1.149.0), so the watcher opens the issue with that link and runs no LLM triage on it.",
       "changes_of_interest": {
@@ -376,9 +376,9 @@
       "github_repo": null,
       "html_url": "https://api2.cursor.sh/updates/api/update/darwin/cursor/0.0.1/stable",
       "version_regex": "[0-9]+\\.[0-9]+\\.[0-9]+",
-      "last_known_version": "3.33.34",
+      "last_known_version": "3.34.8",
       "tracked": true,
-      "notes": "Tracked via Cursor's stable update endpoint (the same one the desktop app polls). Returns JSON like {\"url\":\"...\",\"name\":\"3.1.17\"}. Channel is hardcoded to 'stable' for darwin; the version is platform-agnostic (same release ships across darwin/linux/win32). Prose changelog at https://cursor.com/changelog (readable in the HTML on 2026-10-22). Baseline 3.29.15 is the live stable marker reviewed on 2026-11-09. The Agent SDK (2026-10-20), cloud-agent canvases/environments (2026-10-16) and Origin app marketplace (2026-10-13) entries are covered by the 2026-11-09 triage. The endpoint provides no per-patch release notes. Baseline 3.33.23 was reviewed on 2026-12-05. Baseline 3.33.34 is the live stable marker reviewed on 2026-12-09; the newer multiplayer and voice-agent changelog entries change cloud collaboration and personal-resource loading, not a validated file schema.",
+      "notes": "Tracked via Cursor's stable update endpoint (the same one the desktop app polls). Returns JSON like {\"url\":\"...\",\"name\":\"3.1.17\"}. Channel is hardcoded to 'stable' for darwin; the version is platform-agnostic (same release ships across darwin/linux/win32). Prose changelog at https://cursor.com/changelog (readable in the HTML on 2026-10-22). The endpoint provides no per-patch release notes. Baseline 3.34.8 is the live stable marker reviewed on 2026-12-11; issue #1994 named 3.33.38, and the endpoint had already moved. No patch notes were published, so this is not a schema diff.",
       "changes_of_interest": {
         "config_surfaces": [
           ".cursor/rules/**/*.mdc",
@@ -504,7 +504,7 @@
       "validation_status": "implemented",
       "github_repo": "earendil-works/pi",
       "release_tag_regex": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
-      "last_known_version": "v1.8.0",
+      "last_known_version": "v1.9.0",
       "tracked": true,
       "notes": "Native static configuration validation. Research and qualified versions: knowledge-base/NATIVE-TOOL-CONTRACTS.md. No extension or command execution.",
       "changes_of_interest": {
@@ -541,7 +541,7 @@
         "mcp"
       ],
       "validation_status": "implemented",
-      "last_known_version": "1.5.26",
+      "last_known_version": "1.5.27",
       "tracked": true,
       "notes": "Native static configuration validation. Read official CLI release notes with agy changelog, documented at https://antigravity.google/docs/cli/commands/changelog, or in the tagged releases and CHANGELOG.md of https://github.com/google-antigravity/antigravity-cli; the old /docs/release-notes URL is unavailable. v1.4.10 has six runtime fixes and byte-identical published settings/plugin schemas. Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. No extension or command execution during validation. The 1.5.26 release is baseline-only for static files; its ACP MCP and remote-session controls are not static config fields. Latest review: knowledge-base/reviews/2026-12-09-release-triage.md.",
       "html_url": "https://antigravity.google/docs/cli/commands/changelog",

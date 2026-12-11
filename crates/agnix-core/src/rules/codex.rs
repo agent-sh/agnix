@@ -196,6 +196,12 @@ pub(super) fn codex_0174_or_unpinned(config: &PerFileLintConfig<'_>) -> bool {
     !codex_pinned_before(config, (0, 174, 0))
 }
 
+/// Whether what Codex rust-v0.175.0 added applies: no pin, or a pin that can
+/// name 0.175.0 or a later release.
+pub(super) fn codex_0175_or_unpinned(config: &PerFileLintConfig<'_>) -> bool {
+    !codex_pinned_before(config, (0, 175, 0))
+}
+
 fn known_feature(key: &str, config: &PerFileLintConfig<'_>) -> bool {
     match key {
         "daemon_updates" => !codex_pinned_before(config, (0, 173, 0)),
@@ -213,6 +219,8 @@ fn known_feature(key: &str, config: &PerFileLintConfig<'_>) -> bool {
         | "guardian_native_action_framing"
         | "statsig_gates"
         | "web_search_indexed_default" => codex_0174_or_unpinned(config),
+        // Added by the tagged rust-v0.175.0 configuration schema.
+        "mcp_refresh_reason_telemetry" | "pets" | "pets_creation" => codex_0175_or_unpinned(config),
         _ => KNOWN_FEATURE_KEYS.contains(&key),
     }
 }
@@ -223,6 +231,9 @@ fn known_tui_key(key: &str, config: &PerFileLintConfig<'_>) -> bool {
         // rust-v0.174.0: saved Cloud environment IDs per project (`Tui` in
         // codex-rs/config/src/types.rs).
         "default_cloud_environments" => codex_0174_or_unpinned(config),
+        // rust-v0.175.0: limit conversation and prompt width (`Tui` in
+        // codex-rs/config/src/types.rs, #65216).
+        "max_conversation_width" => codex_0175_or_unpinned(config),
         _ => KNOWN_TUI_KEYS.contains(&key),
     }
 }

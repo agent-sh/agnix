@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- CDX-CFG-006 and CDX-CFG-011 accept Codex rust-v0.175.0's
+  `features.pets`, `features.pets_creation`,
+  `features.mcp_refresh_reason_telemetry` and
+  `tui.max_conversation_width`. A pin below 0.175.0 still reports them.
+- CDX-REQ-001 accepts `allow_local` in `requirements.toml` from
+  rust-v0.175.0. An older pin still reports it.
+- CC-SET-034 reports `customHeadersHelper` and
+  `sandbox.credentials.preset` when a project or local Claude Code
+  settings file sets them. Both are user or managed settings in
+  v2.1.341.
+
+### Changed
+- Reviewed Claude Code v2.1.341, Codex CLI rust-v0.175.0, OpenCode 2
+  v2.5.0, Kiro CLI 3.10.1 and 3.10.2, Pi v1.9.0, Antigravity CLI
+  1.5.27, Cursor 3.34.8 (issue #1994 named 3.33.38; the endpoint had
+  moved) and GitHub Copilot 1.150.0. OpenCode, Pi, Kiro, Antigravity,
+  Cursor and Copilot have no new validation constraints. Details are
+  in `knowledge-base/reviews/2026-12-11-release-triage.md`.
+
 ## [0.66.0] - 2026-12-09
 
 One new rule brings the catalog to 788: CC-PL-026 reports a Claude Code plugin manifest without the recommended `description` or `version` field at a low level, apart from CC-PL-004's error for a missing `name`, so those warnings can be turned off without hiding a missing name. The rest are fixes. AGENTS.md and GEMINI.md rules read a file saved with a UTF-8 BOM, skill rules report a frontmatter key on its top-level line, and a plugin shared by Claude Code and Cursor accepts Cursor's `readonly` and `is_background` agent fields. OpenCode 2.4.6 and Kiro CLI 3.10.0 settings are recognized, and the release baselines of eight tools were reviewed and advanced (details in `knowledge-base/reviews/2026-12-09-release-triage.md`).

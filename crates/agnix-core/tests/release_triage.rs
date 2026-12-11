@@ -28,6 +28,14 @@ fn codex_features_follow_the_release_that_added_or_removed_them() {
         (None, "web_search_indexed_default", true),
         (Some("0.173.0"), "web_search_indexed_default", false),
         (Some("rust-v0.174.0"), "web_search_indexed_default", true),
+        // rust-v0.175.0 schema additions.
+        (None, "pets", true),
+        (Some("0.174.0"), "pets", false),
+        (Some("0.175.0"), "pets", true),
+        (Some("rust-v0.175.0"), "pets_creation", true),
+        (Some("0.174.0"), "pets_creation", false),
+        (None, "mcp_refresh_reason_telemetry", true),
+        (Some("0.174.0"), "mcp_refresh_reason_telemetry", false),
     ] {
         let mut config = LintConfig::default();
         config.tool_versions_mut().codex = version.map(str::to_owned);
@@ -106,6 +114,67 @@ fn codex_0174_accepts_tagged_schema_additions() {
             "{file}: {unknown:?}"
         );
     }
+}
+
+#[test]
+fn codex_0175_accepts_tagged_schema_additions() {
+    let registry = ValidatorRegistry::with_defaults();
+    let value = serde_json::json!({
+        "features": {"pets": false, "pets_creation": false, "mcp_refresh_reason_telemetry": false},
+        "tui": {"max_conversation_width": 100}
+    });
+    for (file, content) in [
+        (".codex/config.json", value.to_string()),
+        (".codex/config.yaml", serde_yaml::to_string(&value).unwrap()),
+        (".codex/config.toml", toml::to_string(&value).unwrap()),
+    ] {
+        for version in [None, Some("0.175.0"), Some("rust-v0.175.0")] {
+            let mut config = LintConfig::default();
+            config.tool_versions_mut().codex = version.map(str::to_owned);
+            let diagnostics = validate_content(Path::new(file), &content, &config, &registry);
+            assert!(
+                diagnostics.iter().all(|d| d.rule != "CDX-CFG-006"),
+                "{file} {version:?}: {diagnostics:?}"
+            );
+        }
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().codex = Some("0.174.0".to_owned());
+        let diagnostics = validate_content(Path::new(file), &content, &config, &registry);
+        let unknown: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.rule == "CDX-CFG-006")
+            .map(|d| d.message.as_str())
+            .collect();
+        assert_eq!(unknown.len(), 4, "{file}: {diagnostics:?}");
+    }
+
+    let requirements = "allow_local = true\n";
+    for version in [None, Some("0.175.0")] {
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().codex = version.map(str::to_owned);
+        let diagnostics = validate_content(
+            Path::new("/etc/codex/requirements.toml"),
+            requirements,
+            &config,
+            &registry,
+        );
+        assert!(
+            diagnostics.iter().all(|d| d.rule != "CDX-REQ-001"),
+            "{version:?}: {diagnostics:?}"
+        );
+    }
+    let mut old = LintConfig::default();
+    old.tool_versions_mut().codex = Some("0.174.0".to_owned());
+    let diagnostics = validate_content(
+        Path::new("/etc/codex/requirements.toml"),
+        requirements,
+        &old,
+        &registry,
+    );
+    assert!(
+        diagnostics.iter().any(|d| d.rule == "CDX-REQ-001"),
+        "{diagnostics:?}"
+    );
 }
 
 #[test]

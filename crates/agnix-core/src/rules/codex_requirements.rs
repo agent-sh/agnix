@@ -35,13 +35,14 @@ const RULE_IDS: &[&str] = &[
 /// (serde rename) and `feature_requirements` (serde alias) are accepted on
 /// disk. The network table is `network_proxy` (serde rename) with
 /// `experimental_network` kept as an alias; the bare `network` field name is
-/// not a valid TOML key. `gateway` is new in rust-v0.174.0 and gated in
-/// `known_requirements_keys`.
+/// not a valid TOML key. `gateway` is new in rust-v0.174.0 and `allow_local`
+/// is new in rust-v0.175.0; both are gated in `known_requirements_keys`.
 const KNOWN_REQUIREMENTS_KEYS: &[&str] = &[
     "additional_developer_instructions",
     "allow_appshots",
     "allow_browser_and_computer_use",
     "allow_login_shell",
+    "allow_local",
     "allow_managed_hooks_only",
     "allow_remote_control",
     "allowed_approval_policies",
@@ -94,14 +95,20 @@ const KNOWN_REQUIREMENTS_KEYS: &[&str] = &[
 const NETWORK_REQUIREMENTS_TABLES: &[&str] = &["network_proxy", "experimental_network"];
 
 /// `KNOWN_REQUIREMENTS_KEYS` for the pinned Codex release. `gateway` (local
-/// gateway enrollment) joined `ConfigRequirementsToml` in rust-v0.174.0, so an
-/// older pin still reports it.
+/// gateway enrollment) joined `ConfigRequirementsToml` in rust-v0.174.0, and
+/// `allow_local` joined it in rust-v0.175.0, so an older pin still reports
+/// the key that release does not read.
 fn known_requirements_keys(config: &PerFileLintConfig<'_>) -> Vec<&'static str> {
     let gateway = super::codex::codex_0174_or_unpinned(config);
+    let allow_local = super::codex::codex_0175_or_unpinned(config);
     KNOWN_REQUIREMENTS_KEYS
         .iter()
         .copied()
-        .filter(|key| gateway || *key != "gateway")
+        .filter(|key| match *key {
+            "gateway" => gateway,
+            "allow_local" => allow_local,
+            _ => true,
+        })
         .collect()
 }
 
