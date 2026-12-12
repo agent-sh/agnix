@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.66.1] - 2026-12-12
+
+### Changed
+
+- The plugin now downloads agnix-lsp 0.66.1.
+
+### Fixed
+
+- Codex CLI 0.175.0 configuration keys and `allow_local` in `requirements.toml` are recognized when the configured version supports them.
+- Claude Code settings diagnostics flag four more keys used outside their supported scopes.
+- Pi and Antigravity diagnostics check the new startup flag, color choices and usage indicators against the configured tool versions.
+
 ## [0.66.0] - 2026-12-09
 
 ### Changed

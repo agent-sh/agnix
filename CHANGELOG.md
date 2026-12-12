@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.66.1] - 2026-12-12
+
+Codex CLI 0.175.0 settings now pass validation when the version pin allows them. Claude Code diagnostics flag settings placed in files the CLI ignores. Pi and Antigravity checks now cover their latest settings, with older version pins respected. The catalog remains at 788 rules.
+
 ### Security
 - The website build now uses `css-what` 8.1.0 to address GHSA-4x64-245j-54h4,
   GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff. Building the site requires
