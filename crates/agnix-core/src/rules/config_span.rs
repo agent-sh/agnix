@@ -127,7 +127,7 @@ impl<'a> YamlSpans<'a> {
             !matches!(
                 item,
                 Ok((
-                    Event::Comment(..) | Event::StreamStart | Event::DocumentStart(..),
+                    Event::Comment { .. } | Event::StreamStart { .. } | Event::DocumentStart { .. },
                     _
                 ))
             )
@@ -147,14 +147,14 @@ impl<'a> YamlSpans<'a> {
             return None;
         }
         let children = match event {
-            Event::MappingStart(..) => {
+            Event::MappingStart { .. } => {
                 let mut entries = std::collections::HashMap::new();
                 loop {
                     let (key, key_span) = events.next()?.ok()?;
-                    if matches!(key, Event::MappingEnd) {
+                    if matches!(key, Event::MappingEnd { .. }) {
                         break;
                     }
-                    let Event::Scalar(name, ..) = key else {
+                    let Event::Scalar { value: name, .. } = key else {
                         return None;
                     };
                     let mut child = Self::node(events.next()?.ok()?, events, depth + 1)?;
@@ -163,18 +163,18 @@ impl<'a> YamlSpans<'a> {
                 }
                 YamlChildren::Mapping(entries)
             }
-            Event::SequenceStart(..) => {
+            Event::SequenceStart { .. } => {
                 let mut items = Vec::new();
                 loop {
                     let next = events.next()?.ok()?;
-                    if matches!(next.0, Event::SequenceEnd) {
+                    if matches!(next.0, Event::SequenceEnd { .. }) {
                         break;
                     }
                     items.push(Self::node(next, events, depth + 1)?);
                 }
                 YamlChildren::Sequence(items)
             }
-            Event::Scalar(..) | Event::Alias(_) => YamlChildren::Leaf,
+            Event::Scalar { .. } | Event::Alias { .. } => YamlChildren::Leaf,
             _ => return None,
         };
         Some(Self {

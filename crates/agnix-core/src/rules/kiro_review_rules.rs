@@ -150,22 +150,22 @@ fn scan(content: &str) -> Scan {
             };
         };
         match event {
-            Event::Scalar(_, _, anchor, _) => {
-                if anchor != 0 {
-                    anchored.insert(anchor, 1);
+            Event::Scalar { anchor_id, .. } => {
+                if anchor_id != 0 {
+                    anchored.insert(anchor_id, 1);
                 }
                 add(&mut open, &mut total, 1);
             }
             // An alias inside its own anchor has no size yet; the
             // deserializer rejects that document.
-            Event::Alias(anchor) => {
-                let nodes = anchored.get(&anchor).copied().unwrap_or(1);
+            Event::Alias { anchor_id, .. } => {
+                let nodes = anchored.get(&anchor_id).copied().unwrap_or(1);
                 add(&mut open, &mut total, nodes);
             }
-            Event::SequenceStart(_, anchor, _) | Event::MappingStart(_, anchor, _) => {
-                open.push((anchor, 1));
+            Event::SequenceStart { anchor_id, .. } | Event::MappingStart { anchor_id, .. } => {
+                open.push((anchor_id, 1));
             }
-            Event::SequenceEnd | Event::MappingEnd => {
+            Event::SequenceEnd { .. } | Event::MappingEnd { .. } => {
                 if let Some((anchor, nodes)) = open.pop() {
                     if anchor != 0 {
                         anchored.insert(anchor, nodes);
