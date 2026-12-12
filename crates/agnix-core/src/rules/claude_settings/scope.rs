@@ -134,11 +134,16 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
     ("managedSourcesBehavior", KeyScope::Managed),
     ("modelPricing", KeyScope::Managed),
     ("parentSettingsBehavior", KeyScope::Managed),
+    ("permissions.webFetchAllowRulesSkipAsk", KeyScope::Managed),
     ("pluginSuggestionMarketplaces", KeyScope::Managed),
     ("pluginTrustMessage", KeyScope::Managed),
     ("policyHelper", KeyScope::Managed),
     ("requiredMaximumVersion", KeyScope::Managed),
     ("requiredMinimumVersion", KeyScope::Managed),
+    (
+        "sandbox.allowManagedExcludedCommandsOnly",
+        KeyScope::Managed,
+    ),
     ("sandbox.bwrapPath", KeyScope::Managed),
     (
         "sandbox.filesystem.allowManagedReadPathsOnly",

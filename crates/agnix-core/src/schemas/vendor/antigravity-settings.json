@@ -48,7 +48,8 @@
         "dark",
         "solarized dark",
         "colorblind-friendly dark",
-        "tokyo night"
+        "tokyo night",
+        "adaptive"
       ]
     },
     "copyOnSelect": {
@@ -56,6 +57,16 @@
     },
     "customModelsConfig": {
       "$ref": "#/$defs/customModelsConfig"
+    },
+    "darkColorScheme": {
+      "type": "string",
+      "enum": [
+        "terminal",
+        "dark",
+        "solarized dark",
+        "colorblind-friendly dark",
+        "tokyo night"
+      ]
     },
     "disableSlashCommands": {
       "type": "boolean"
@@ -88,6 +99,15 @@
     },
     "hooks": {
       "deprecated": true
+    },
+    "lightColorScheme": {
+      "type": "string",
+      "enum": [
+        "terminal",
+        "light",
+        "solarized light",
+        "colorblind-friendly light"
+      ]
     },
     "model": {
       "type": "string"
@@ -173,6 +193,18 @@
       "items": {
         "type": "string"
       }
+    },
+    "usageIndicators": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "context",
+          "quota",
+          "reset"
+        ]
+      },
+      "uniqueItems": true
     },
     "useG1Credits": {
       "type": "boolean"

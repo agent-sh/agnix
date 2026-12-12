@@ -1,6 +1,6 @@
 # Tool-release triage, 2026-12-11
 
-Reviewed the eight open tool-release issues against the validators on `5a586ddc` and the live sources named below. This is a current-contract comparison where a source publishes no per-patch notes.
+Reviewed the original eight tool-release issues against the validators on `5a586ddc` and the live sources named below. This is a current-contract comparison where a source publishes no per-patch notes.
 
 ## Codex CLI rust-v0.175.0 (#1993)
 
@@ -32,7 +32,7 @@ The live changelog (https://kiro.dev/changelog/cli/, fetched 2026-12-11) has 3.1
 
 ## Antigravity CLI 1.5.27 (#1992)
 
-The watcher source is a version marker. The public changelog page does not isolate CLI 1.5.27. No schema diff is claimed. Baseline advances to 1.5.27.
+The watcher supplied a version marker. The [1.5.27 release](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.27) changes runtime behavior. The follow-up below compares the published schemas.
 
 ## Cursor 3.33.38 (#1994)
 
@@ -41,6 +41,13 @@ The stable update endpoint returned `{"name":"3.34.8"}` on 2026-12-11, not the i
 ## GitHub Copilot 1.150.0 (#1997)
 
 VS Code 1.150 release notes add editor and agent-host settings (`sessions.workspaces.enabled`, `chat.agentHost.*`, inbox settings). Agnix's Copilot validators cover instruction files, agents, prompts and hooks, not VS Code `settings.json`. No validated Copilot file changes. Baseline advances to 1.150.0.
+
+## Follow-up on 2026-12-12
+
+- [Claude Code v2.1.345](https://github.com/anthropics/claude-code/releases/tag/v2.1.345) (#1996) adds two managed settings. CC-SET-034 reports `permissions.webFetchAllowRulesSkipAsk` and `sandbox.allowManagedExcludedCommandsOnly` outside managed files. The new hook input fields describe runtime payloads.
+- [Pi v1.9.1 settings](https://github.com/earendil-works/pi/blob/v1.9.1/packages/coding-agent/schemas/settings.schema.json) (#1999) adds the boolean `radiusIntroShown`. PI-CFG-002 checks it unless pinned below 1.9.1. The other four schema blobs match v1.9.0.
+- [Antigravity CLI 1.5.28](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.28) (#1992) adds `usageIndicators`. The [settings schema](https://antigravity.google/schemas/v1/settings.json) requires a list of distinct values drawn from `context`, `quota` and `reset`. It also includes the light and dark choices introduced with adaptive colors in 1.5.23. AGY-CFG-002 applies each change from its release onward. The installer now reports [1.5.29](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.29). Its plugin `auth.json` addition falls outside the plugin manifest validator. The published plugin schema hash matches the existing bundle's source hash.
+- [Kimi Code 2.10.0](https://github.com/MoonshotAI/kimi-code/releases/tag/%40moonshot-ai%2Fkimi-code%402.10.0) (#2000) removes global full-text search configuration and reloads saved hooks in running sessions. Tracking advances to 2.10.0. Kimi-specific validation remains pending.
 
 ## Not changed
 

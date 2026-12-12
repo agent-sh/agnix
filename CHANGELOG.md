@@ -17,14 +17,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CC-SET-034 reports `customHeadersHelper` and
   `sandbox.credentials.preset` when a project or local Claude Code
   settings file sets them. Both are user or managed settings in
-  v2.1.341.
+  v2.1.341. It also reports `permissions.webFetchAllowRulesSkipAsk` and
+  `sandbox.allowManagedExcludedCommandsOnly` outside managed settings
+  (v2.1.345).
+- PI-CFG-002 checks that `radiusIntroShown` is boolean from Pi v1.9.1.
+- AGY-CFG-002 checks light and dark color choices from Antigravity CLI
+  1.5.23 and distinct `usageIndicators` choices from 1.5.28.
 
 ### Changed
-- Reviewed Claude Code v2.1.341, Codex CLI rust-v0.175.0, OpenCode 2
-  v2.5.0, Kiro CLI 3.10.1 and 3.10.2, Pi v1.9.0, Antigravity CLI
-  1.5.27, Cursor 3.34.8 (issue #1994 named 3.33.38; the endpoint had
-  moved) and GitHub Copilot 1.150.0. OpenCode, Pi, Kiro, Antigravity,
-  Cursor and Copilot have no new validation constraints. Details are
+- Reviewed OpenCode 2 v2.5.0, Kiro CLI 3.10.1 and 3.10.2, Antigravity
+  CLI through 1.5.29, Cursor 3.34.8, GitHub Copilot 1.150.0 and Kimi
+  Code 2.10.0. Kimi-specific validation remains pending. Details are
   in `knowledge-base/reviews/2026-12-11-release-triage.md`.
 
 ## [0.66.0] - 2026-12-09

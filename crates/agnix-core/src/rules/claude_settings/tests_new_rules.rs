@@ -81,6 +81,21 @@ fn cc_set_034_reports_keys_by_scope_column() {
         ),
         // "Managed": ignored outside managed settings
         (
+            r#"{"permissions":{"webFetchAllowRulesSkipAsk":true},"sandbox":{"allowManagedExcludedCommandsOnly":true}}"#,
+            ".claude/settings.json",
+            2,
+        ),
+        (
+            r#"{"permissions":{"webFetchAllowRulesSkipAsk":true},"sandbox":{"allowManagedExcludedCommandsOnly":true}}"#,
+            ".claude/settings.local.json",
+            2,
+        ),
+        (
+            r#"{"permissions":{"webFetchAllowRulesSkipAsk":true},"sandbox":{"allowManagedExcludedCommandsOnly":true}}"#,
+            ".claude/managed-settings.json",
+            0,
+        ),
+        (
             r#"{"allowedProviders": ["firstParty"]}"#,
             ".claude/settings.json",
             1,

@@ -889,12 +889,11 @@ fn antigravity_settings_validate_the_title_command_object() {
 }
 
 #[test]
-fn antigravity_1523_accepts_adaptive_color_scheme() {
+fn antigravity_color_schemes_and_usage_indicators_follow_the_pin() {
     // CLI 1.5.23: "Added an `adaptive` option to `Color Scheme` in `/config`
     // (and `colorScheme: "adaptive"` in `settings.json`)", with the
-    // `lightColorScheme` and `darkColorScheme` settings. The published schema
-    // still lists the eight fixed schemes, and an older CLI opens its Settings
-    // Error screen for a value it does not know.
+    // `lightColorScheme` and `darkColorScheme` settings. An older CLI opens
+    // its Settings Error screen for an unknown color scheme.
     fn found(content: &str, pin: Option<&str>) -> Vec<String> {
         let config = LintConfig::builder()
             .tool_versions(agnix_core::config::ToolVersions {
@@ -938,6 +937,31 @@ fn antigravity_1523_accepts_adaptive_color_scheme() {
             "{pin}: {rules:?}"
         );
     }
+    for bad in [
+        r#"{"lightColorScheme":"dark"}"#,
+        r#"{"darkColorScheme":"light"}"#,
+    ] {
+        assert!(
+            found(bad, Some("1.5.23"))
+                .iter()
+                .any(|id| id == "AGY-CFG-002")
+        );
+        assert!(found(bad, Some("1.5.22")).is_empty());
+    }
+    for bad in [
+        r#"{"usageIndicators":"quota"}"#,
+        r#"{"usageIndicators":["context","context"]}"#,
+        r#"{"usageIndicators":["unknown"]}"#,
+    ] {
+        for pin in [None, Some("1.5.28")] {
+            assert!(
+                found(bad, pin).iter().any(|id| id == "AGY-CFG-002"),
+                "{bad}"
+            );
+        }
+        assert!(found(bad, Some("1.5.27")).is_empty());
+    }
+    assert!(found(r#"{"usageIndicators":["context","reset","quota"]}"#, None).is_empty());
     // A misspelling is an error at every version.
     for pin in [None, Some("1.5.23"), Some("1.5.22")] {
         let rules = found(r#"{"colorScheme":"adaptve"}"#, pin);
@@ -2658,6 +2682,34 @@ fn pi_mcp_unknown_fields_are_reported_as_info() {
         assert!(
             !found.contains(&"PI-MCP-007".into()),
             "{content}: {found:?}"
+        );
+    }
+}
+
+#[test]
+fn pi_radius_intro_flag_is_boolean() {
+    let path = "/fixture/.pi/agent/settings.json";
+    assert!(rules(path, r#"{"radiusIntroShown":true}"#).is_empty());
+    let bad = r#"{"radiusIntroShown":"yes"}"#;
+    assert!(rules(path, bad).contains(&"PI-CFG-002".into()));
+    for (pin, expected) in [("1.9.0", false), ("1.9.1", true), ("1.9", true)] {
+        let config = LintConfig::builder()
+            .tool_versions(agnix_core::config::ToolVersions {
+                pi: Some(pin.into()),
+                ..Default::default()
+            })
+            .build()
+            .unwrap();
+        let found = validate_content(
+            Path::new(path),
+            bad,
+            &config,
+            &ValidatorRegistry::with_defaults(),
+        );
+        assert_eq!(
+            found.iter().any(|d| d.rule == "PI-CFG-002"),
+            expected,
+            "{pin}"
         );
     }
 }

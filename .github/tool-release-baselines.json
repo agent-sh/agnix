@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "last_updated": "2026-12-09",
+  "last_updated": "2026-12-12",
   "description": "Support tiers and release baselines for the owner-selected tool roster. Tier is a maintenance priority, not a claim that a validator exists. Entries with validation_status=pending have no tool-specific validation yet. Shared Agent Skills monitoring and the second OpenCode release line are separate entries. validators lists implemented rule modules only. tracked=false entries include a primary publication URL and a manual-monitoring reason. retired_tools preserves old baselines for shipped compatibility checks but is never polled. excluded_tools receives no active support or release monitoring. Optional changes_of_interest describes validated surfaces and relevant configuration changes for issue triage.",
   "tools": {
     "claude-code": {
@@ -22,7 +22,7 @@
         "review_md"
       ],
       "github_repo": "anthropics/claude-code",
-      "last_known_version": "v2.1.341",
+      "last_known_version": "v2.1.345",
       "tracked": true,
       "changes_of_interest": {
         "config_surfaces": [
@@ -504,7 +504,7 @@
       "validation_status": "implemented",
       "github_repo": "earendil-works/pi",
       "release_tag_regex": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
-      "last_known_version": "v1.9.0",
+      "last_known_version": "v1.9.1",
       "tracked": true,
       "notes": "Native static configuration validation. Research and qualified versions: knowledge-base/NATIVE-TOOL-CONTRACTS.md. No extension or command execution.",
       "changes_of_interest": {
@@ -541,9 +541,9 @@
         "mcp"
       ],
       "validation_status": "implemented",
-      "last_known_version": "1.5.27",
+      "last_known_version": "1.5.29",
       "tracked": true,
-      "notes": "Native static configuration validation. Read official CLI release notes with agy changelog, documented at https://antigravity.google/docs/cli/commands/changelog, or in the tagged releases and CHANGELOG.md of https://github.com/google-antigravity/antigravity-cli; the old /docs/release-notes URL is unavailable. v1.4.10 has six runtime fixes and byte-identical published settings/plugin schemas. Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. No extension or command execution during validation. The 1.5.26 release is baseline-only for static files; its ACP MCP and remote-session controls are not static config fields. Latest review: knowledge-base/reviews/2026-12-09-release-triage.md.",
+      "notes": "Native static configuration validation. Read official CLI release notes with agy changelog, documented at https://antigravity.google/docs/cli/commands/changelog, or in the tagged releases and CHANGELOG.md of https://github.com/google-antigravity/antigravity-cli; the old /docs/release-notes URL is unavailable. v1.4.10 has six runtime fixes and byte-identical published settings/plugin schemas. Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. No extension or command execution during validation. The settings schema covers adaptive colors from 1.5.23 and usageIndicators from 1.5.28. Latest review: knowledge-base/reviews/2026-12-11-release-triage.md.",
       "html_url": "https://antigravity.google/docs/cli/commands/changelog",
       "content_url": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json",
       "version_extractor": "antigravity-manifest",
@@ -636,7 +636,7 @@
       "validation_status": "pending",
       "github_repo": "MoonshotAI/kimi-code",
       "release_tag_regex": "^@moonshot-ai/kimi-code@[0-9]+\\.[0-9]+\\.[0-9]+$",
-      "last_known_version": "@moonshot-ai/kimi-code@2.9.1",
+      "last_known_version": "@moonshot-ai/kimi-code@2.10.0",
       "tracked": true,
       "notes": "Tracks the current Kimi Code CLI release line, not the retired Python kimi-cli. Release tracking is implemented; tool-specific validation remains pending. https://moonshotai.github.io/kimi-code/ For a future validator, 2.9.0 adds a managed policy directory (config.toml, config.d/*.toml, policy.toml, AGENTS.md, rules/*.md, mcp.json, plugins/), reads the project .kimi-code/mcp.json only at the repository root, removes [auto_review], and splits [experimental] per host."
     }
