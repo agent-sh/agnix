@@ -9,6 +9,9 @@
     "lastChangelogVersion": {
       "type": "string"
     },
+    "radiusIntroShown": {
+      "type": "boolean"
+    },
     "extensionChangelogVersions": {
       "type": "object",
       "patternProperties": {

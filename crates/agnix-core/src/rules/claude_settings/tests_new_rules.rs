@@ -50,11 +50,51 @@ fn cc_set_034_reports_keys_by_scope_column() {
             1,
         ),
         (
+            r#"{"customHeadersHelper": "token-helper"}"#,
+            ".claude/settings.json",
+            1,
+        ),
+        (
+            r#"{"customHeadersHelper": "token-helper"}"#,
+            ".claude/settings.local.json",
+            1,
+        ),
+        (
+            r#"{"customHeadersHelper": "token-helper"}"#,
+            ".claude/managed-settings.json",
+            0,
+        ),
+        (
+            r#"{"sandbox": {"credentials": {"preset": "standard"}}}"#,
+            ".claude/settings.json",
+            1,
+        ),
+        (
+            r#"{"sandbox": {"credentials": {"preset": "none"}}}"#,
+            ".claude/managed-settings.json",
+            0,
+        ),
+        (
             r#"{"sandbox": {"ripgrep": "/opt/rg"}}"#,
             ".claude/settings.json",
             1,
         ),
         // "Managed": ignored outside managed settings
+        (
+            r#"{"permissions":{"webFetchAllowRulesSkipAsk":true},"sandbox":{"allowManagedExcludedCommandsOnly":true}}"#,
+            ".claude/settings.json",
+            2,
+        ),
+        (
+            r#"{"permissions":{"webFetchAllowRulesSkipAsk":true},"sandbox":{"allowManagedExcludedCommandsOnly":true}}"#,
+            ".claude/settings.local.json",
+            2,
+        ),
+        (
+            r#"{"permissions":{"webFetchAllowRulesSkipAsk":true},"sandbox":{"allowManagedExcludedCommandsOnly":true}}"#,
+            ".claude/managed-settings.json",
+            0,
+        ),
         (
             r#"{"allowedProviders": ["firstParty"]}"#,
             ".claude/settings.json",
