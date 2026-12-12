@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- The website build now uses `css-what` 8.1.0 to address GHSA-4x64-245j-54h4,
+  GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff. Building the site requires
+  Node.js 20.19 or later in the 20.x line, or Node.js 22.12 or newer,
+  so CommonJS dependencies can load the ESM package.
+
 ### Fixed
 - CDX-CFG-006 and CDX-CFG-011 accept Codex rust-v0.175.0's
   `features.pets`, `features.pets_creation`,
