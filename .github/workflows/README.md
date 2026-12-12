@@ -62,7 +62,7 @@ github/codeql-action/upload-sarif@v4.39.5: 915412ff23e8b7659517e607487dbeae018f2
 softprops/action-gh-release@v3.0.5: 88b783939ccdbabad21b9a37510aed7fad5f2e60
 
 # Claude Code
-anthropics/claude-code-action@v1.0.291: b316733c35db57a22f891345e735bf74e2ed4ac8
+anthropics/claude-code-action@v1.0.296: d305b0f28abc435c6c13fb5a49abec683fbfc74f
 ```
 
 ## Updating Action Versions
