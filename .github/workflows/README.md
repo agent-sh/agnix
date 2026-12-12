@@ -40,7 +40,7 @@ actions/configure-pages@v6.0.0: 45bfe0192ca1faeb007ade9deae92b16b8254a0d
 actions/deploy-pages@v5.0.1: 368f82528645a54fb793d4d04e342629a3f51346
 actions/download-artifact@v8.0.2: 9000827ccba6bdab643e8b6fd33ac0654aef8333
 actions/setup-java@v6.3.0: d1374f8ac74474200d16ef8ecee22c7ae7a51880
-actions/setup-node@v7.1.0: 949feb2413d6458794dcd2491c4babbbce0c15c1
+actions/setup-node@v7.2.0: 8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
 actions/setup-python@v7.1.0: 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
 actions/stale@v11.0.0: 4391f3da665fdf50b6810c1a66712fb9ba21aa93
 actions/upload-artifact@v7.0.2: cf430e030ddbb5b0abf93d22962f4752f3646cd9
