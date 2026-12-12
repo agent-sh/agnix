@@ -45,13 +45,13 @@ jobs:
     # OIDC tokens, and the action's OVERRIDE_GITHUB_TOKEN and
     # DEFAULT_WORKFLOW_TOKEN copies. It does NOT remove GITHUB_TOKEN or
     # GH_TOKEN, which the action sets for the session (src/entrypoints/run.ts),
-    # so a granted cargo command still sees the workflow token. That is read
-    # from the Claude Code 2.1.333 build that v1.0.291 of the action bundles;
-    # check it again when the pin moves. With bubblewrap on the runner the
-    # commands also run in their own PID namespace, so they cannot read the
-    # removed values back from the session's process; the isolation step
-    # below installs it. The first layer is the grant step: a session gets
-    # commands only when everything it reads was written by the team.
+    # so assume granted cargo commands can read the workflow token.
+    # Rechecked v1.0.296 (src/entrypoints/run.ts, docs/security.md) and the
+    # Linux x64 Claude Code 2.1.337 build it installs. The scrub list still
+    # excludes both session token names. Check again when the pin moves.
+    # With bubblewrap the CLI requests a separate PID namespace. The step
+    # below tests runner support, not isolation of an actual CLI command.
+    # The grant step remains the first layer of protection.
     env:
       CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
 
@@ -199,7 +199,7 @@ jobs:
           esac
 
       - name: Run Claude Code
-        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}

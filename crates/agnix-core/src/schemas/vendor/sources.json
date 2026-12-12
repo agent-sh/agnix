@@ -9,9 +9,9 @@
   {
     "file": "antigravity-settings.json",
     "source_url": "https://antigravity.google/schemas/v1/settings.json",
-    "source_sha256": "d7dc7367def9d94f26c47bc9b92ad08bb190a0f8aaa944c12432cc79e42f40f8",
-    "constraint_sha256": "eaa397ef7d873f6d384e2f6269f849dc12aa2e004bb6c8c74058997c56d896c7",
-    "verified_on": "2026-12-05"
+    "source_sha256": "0ca83898db20013e3e2df2049a60b389be43535882c649380a54c3d0fe685d64",
+    "constraint_sha256": "772dd32f3526796399e2378549ea97b02c6af16a88fda21cfbb709ca15d7594d",
+    "verified_on": "2026-12-12"
   },
   {
     "file": "pi-keybindings.json",
@@ -36,10 +36,10 @@
   },
   {
     "file": "pi-settings.json",
-    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.8.0/packages/coding-agent/schemas/settings.schema.json",
-    "source_sha256": "febfb4246c9adfb60795b32a0645c15aae1bf5a26bc5340c80c468e4a7057089",
-    "constraint_sha256": "ded7d10faef4a4844c4bdb9516bab1f1e7bb4ee3439e6b332be47b3e5a03c29b",
-    "verified_on": "2026-12-05"
+    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.9.1/packages/coding-agent/schemas/settings.schema.json",
+    "source_sha256": "09acfac16ad770e47cb2cfe907c555499a48df77ca7db25b934f5a86784d874e",
+    "constraint_sha256": "b628f97234d0a5cab05dbf923e37368fdb43bc345baeb014c7ef823a3db83292",
+    "verified_on": "2026-12-12"
   },
   {
     "file": "pi-theme.json",

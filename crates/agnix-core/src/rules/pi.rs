@@ -84,7 +84,7 @@ impl Validator for PiValidator {
             }
             return cx.diagnostics;
         }
-        let Some((root, value)) = json_document(&mut cx, content, "PI-CFG-001", models) else {
+        let Some((root, mut value)) = json_document(&mut cx, content, "PI-CFG-001", models) else {
             return cx.diagnostics;
         };
         // A resource filename does not change the format of its directory.
@@ -95,6 +95,12 @@ impl Validator for PiValidator {
         }
         match filename {
             "settings.json" => {
+                // Earlier releases ignore this startup flag as an unknown setting.
+                if pi_pinned_before(cx.config, (1, 9, 1))
+                    && let Some(settings) = value.as_object_mut()
+                {
+                    settings.remove("radiusIntroShown");
+                }
                 check_schema(&mut cx, &root, &value, Schema::PiSettings, "PI-CFG-002");
                 if native::pi_project(path) {
                     for key in [

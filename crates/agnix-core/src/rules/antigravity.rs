@@ -7,7 +7,7 @@ use crate::{
     rules::{
         Validator, ValidatorMetadata,
         config_json::JsonCx,
-        tool_contract::{Schema, json_document, pointer_span},
+        tool_contract::{Schema, SchemaIssue, json_document, pointer_span},
     },
     schemas::kiro_json::JsonNode,
 };
@@ -269,17 +269,23 @@ fn permission_resource(text: &str) -> bool {
 
 fn settings_schema(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value) -> HashSet<String> {
     let mut permissions = HashSet::new();
-    for error in Schema::AntigravitySettings.issues(value) {
-        // CLI 1.5.23 added the `adaptive` color scheme. The published schema
-        // still lists the eight fixed schemes, and an older CLI opens its
-        // Settings Error screen for a value it does not know.
-        if error.pointer == "/colorScheme"
-            && error.keyword == "enum"
-            && value.get("colorScheme").and_then(Value::as_str) == Some("adaptive")
-            && crate::file_types::native::antigravity_at_least(cx.config, &[1, 5, 23])
-        {
-            continue;
+    let mut errors = Schema::AntigravitySettings.issues(value);
+    // Older CLIs reject the new enum value but ignore unknown keys.
+    if !crate::file_types::native::antigravity_at_least(cx.config, &[1, 5, 23]) {
+        errors.retain(|e| !matches!(e.pointer.as_str(), "/lightColorScheme" | "/darkColorScheme"));
+        if value.get("colorScheme").and_then(Value::as_str) == Some("adaptive") {
+            errors.push(SchemaIssue {
+                pointer: "/colorScheme".into(),
+                keyword: "enum".into(),
+            });
         }
+    }
+    if !crate::file_types::native::antigravity_at_least(cx.config, &[1, 5, 28]) {
+        errors.retain(|e| {
+            e.pointer != "/usageIndicators" && !e.pointer.starts_with("/usageIndicators/")
+        });
+    }
+    for error in errors {
         let permission_pattern =
             error.pointer.starts_with("/permissions/") && error.keyword == "pattern";
         let formatter_fallback =
