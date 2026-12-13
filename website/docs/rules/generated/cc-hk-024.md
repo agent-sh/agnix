@@ -13,7 +13,7 @@ keywords: ["CC-HK-024", "headers missing allowedenvvars", "claude hooks", "valid
 - **Category**: `Claude Hooks`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 

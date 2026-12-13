@@ -141,6 +141,22 @@ fn cc_set_034_reports_keys_by_scope_column() {
         ),
         // null is treated as absent
         (r#"{"autoMode": null}"#, ".claude/settings.json", 0),
+        // v2.1.346: sandbox.allowNewRepositories is user or managed
+        (
+            r#"{"sandbox":{"allowNewRepositories":true}}"#,
+            ".claude/settings.json",
+            1,
+        ),
+        (
+            r#"{"sandbox":{"allowNewRepositories":true}}"#,
+            ".claude/settings.local.json",
+            1,
+        ),
+        (
+            r#"{"sandbox":{"allowNewRepositories":false}}"#,
+            ".claude/managed-settings.json",
+            0,
+        ),
     ];
     for (content, path, expected) in cases {
         assert_eq!(

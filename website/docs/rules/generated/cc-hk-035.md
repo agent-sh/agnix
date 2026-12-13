@@ -13,7 +13,7 @@ keywords: ["CC-HK-035", "broad permissionrequest matcher", "claude hooks", "vali
 - **Category**: `Claude Hooks`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Baseline hashes for canonical specification content. Human-facing URLs are kept separately from machine-readable content URLs.",
-  "last_updated": "2026-12-06",
+  "last_updated": "2026-12-13",
   "sources": {
     "s-tier": {
       "agent-skills-spec": {
@@ -121,7 +121,7 @@
       "claude-code-memory": {
         "url": "https://code.claude.com/docs/en/memory",
         "content_url": "https://code.claude.com/docs/en/memory.md",
-        "hash": "f3990b7507ccc2634d79d9ee2758fd22bc7bbeeeb7c0a1417e01208e616c8d18",
+        "hash": "5430629810e833eff7dec01f9caf21c21dc25c15ee1fcd7156de6ec3081221c1",
         "rules": [
           "CC-MEM-001",
           "CC-MEM-002",
@@ -149,12 +149,12 @@
           "XP-005",
           "XP-006"
         ],
-        "last_checked": "2026-12-06"
+        "last_checked": "2026-12-13"
       },
       "claude-code-best-practices": {
         "url": "https://code.claude.com/docs/en/best-practices",
         "content_url": "https://code.claude.com/docs/en/best-practices.md",
-        "hash": "0882b34583859c940ba5e930e5f6c8f4aa127de8626b651c385b63544f80157a",
+        "hash": "191b2248d57e327820dd7b7b55c5127e9b3d7d5f36ffe2d2521fad948c6095fd",
         "rules": [
           "CC-MEM-010",
           "CC-MEM-017",
@@ -162,12 +162,12 @@
           "PE-002",
           "PE-005"
         ],
-        "last_checked": "2026-12-06"
+        "last_checked": "2026-12-13"
       },
       "claude-code-hooks": {
         "url": "https://code.claude.com/docs/en/hooks",
         "content_url": "https://code.claude.com/docs/en/hooks.md",
-        "hash": "4fa165622ff7746d05060948583c161fdbf3b9efa4222f39d0d08dbd287fc17c",
+        "hash": "34351b733b75501219e284aff7a29078cb52f48448e264508ebf656a9a978b8b",
         "rules": [
           "CC-HK-001",
           "CC-HK-002",
@@ -204,7 +204,7 @@
           "CC-HK-028",
           "CC-SK-010"
         ],
-        "last_checked": "2026-12-06"
+        "last_checked": "2026-12-13"
       },
       "claude-code-skills": {
         "url": "https://code.claude.com/docs/en/skills",

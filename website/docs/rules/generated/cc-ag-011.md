@@ -13,7 +13,7 @@ keywords: ["CC-AG-011", "invalid hooks in agent frontmatter", "claude agents", "
 - **Category**: `Claude Agents`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 

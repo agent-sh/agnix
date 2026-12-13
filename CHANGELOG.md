@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- CC-SET-034 reports `sandbox.allowNewRepositories` when a project or
+  local Claude Code settings file sets it. The settings reference
+  lists it as user or managed from v2.1.346. A managed file does not
+  report it.
+
+### Changed
+- Review Cursor 3.34.14; no new validation constraints.
+- Review Pi v1.10.0; no new validation constraints. Tagged settings,
+  models, keybindings, MCP and theme schemas match the vendored
+  sources.
+- Reviewed Claude Code v2.1.346 beyond the settings key above, and
+  refreshed the best-practices, hooks and memory spec hashes after
+  review. Details are in
+  `knowledge-base/reviews/2026-12-13-release-triage.md`.
+
 ## [0.66.1] - 2026-12-12
 
 Codex CLI 0.175.0 settings now pass validation when the version pin allows them. Claude Code diagnostics flag settings placed in files the CLI ignores. Pi and Antigravity checks now cover their latest settings, with older version pins respected. The catalog remains at 788 rules.

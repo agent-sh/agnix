@@ -13,7 +13,7 @@ keywords: ["CC-MEM-017", "emphasis overuse", "claude memory", "validation", "agn
 - **Category**: `Claude Memory`
 - **Normative Level**: `BEST_PRACTICE`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 

@@ -13,7 +13,7 @@ keywords: ["CC-HK-010", "sessionend hook timeout above budget", "claude hooks", 
 - **Category**: `Claude Hooks`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 

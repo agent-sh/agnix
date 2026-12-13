@@ -13,7 +13,7 @@ keywords: ["CC-MEM-002", "circular import", "claude memory", "validation", "agni
 - **Category**: `Claude Memory`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 

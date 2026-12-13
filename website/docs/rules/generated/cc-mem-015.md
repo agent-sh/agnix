@@ -13,7 +13,7 @@ keywords: ["CC-MEM-015", "always-loaded instructions exceed combined size", "cla
 - **Category**: `Claude Memory`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 

@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "last_updated": "2026-12-12",
+  "last_updated": "2026-12-13",
   "description": "Support tiers and release baselines for the owner-selected tool roster. Tier is a maintenance priority, not a claim that a validator exists. Entries with validation_status=pending have no tool-specific validation yet. Shared Agent Skills monitoring and the second OpenCode release line are separate entries. validators lists implemented rule modules only. tracked=false entries include a primary publication URL and a manual-monitoring reason. retired_tools preserves old baselines for shipped compatibility checks but is never polled. excluded_tools receives no active support or release monitoring. Optional changes_of_interest describes validated surfaces and relevant configuration changes for issue triage.",
   "tools": {
     "claude-code": {
@@ -22,7 +22,7 @@
         "review_md"
       ],
       "github_repo": "anthropics/claude-code",
-      "last_known_version": "v2.1.345",
+      "last_known_version": "v2.1.346",
       "tracked": true,
       "changes_of_interest": {
         "config_surfaces": [
@@ -376,9 +376,9 @@
       "github_repo": null,
       "html_url": "https://api2.cursor.sh/updates/api/update/darwin/cursor/0.0.1/stable",
       "version_regex": "[0-9]+\\.[0-9]+\\.[0-9]+",
-      "last_known_version": "3.34.8",
+      "last_known_version": "3.34.14",
       "tracked": true,
-      "notes": "Tracked via Cursor's stable update endpoint (the same one the desktop app polls). Returns JSON like {\"url\":\"...\",\"name\":\"3.1.17\"}. Channel is hardcoded to 'stable' for darwin; the version is platform-agnostic (same release ships across darwin/linux/win32). Prose changelog at https://cursor.com/changelog (readable in the HTML on 2026-10-22). The endpoint provides no per-patch release notes. Baseline 3.34.8 is the live stable marker reviewed on 2026-12-11; issue #1994 named 3.33.38, and the endpoint had already moved. No patch notes were published, so this is not a schema diff.",
+      "notes": "Tracked via Cursor's stable update endpoint (the same one the desktop app polls). Returns JSON like {\"url\":\"...\",\"name\":\"3.1.17\"}. Channel is hardcoded to 'stable' for darwin; the version is platform-agnostic (same release ships across darwin/linux/win32). Prose changelog at https://cursor.com/changelog (readable in the HTML on 2026-10-22). The endpoint provides no per-patch release notes. Baseline 3.34.14 is the live stable marker reviewed on 2026-12-13 (issue #2014; the endpoint had not moved past 3.34.14). The changelog page's newest entry is 2026-12-07 and does not name 3.34.14 or a validated config file. No patch notes were published, so this is not a schema diff.",
       "changes_of_interest": {
         "config_surfaces": [
           ".cursor/rules/**/*.mdc",
@@ -504,7 +504,7 @@
       "validation_status": "implemented",
       "github_repo": "earendil-works/pi",
       "release_tag_regex": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
-      "last_known_version": "v1.9.1",
+      "last_known_version": "v1.10.0",
       "tracked": true,
       "notes": "Native static configuration validation. Research and qualified versions: knowledge-base/NATIVE-TOOL-CONTRACTS.md. No extension or command execution.",
       "changes_of_interest": {

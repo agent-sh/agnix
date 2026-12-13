@@ -13,7 +13,7 @@ keywords: ["CC-HK-031", "exec-form command with embedded arguments", "claude hoo
 - **Category**: `Claude Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 

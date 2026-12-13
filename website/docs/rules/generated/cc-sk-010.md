@@ -13,7 +13,7 @@ keywords: ["CC-SK-010", "invalid hooks in skill frontmatter", "claude skills", "
 - **Category**: `Claude Skills`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 

@@ -180,6 +180,9 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
     ("prependPlugins", KeyScope::UserOrManaged),
     ("processWrapper", KeyScope::UserOrManaged),
     ("sandbox.allowAppleEvents", KeyScope::UserOrManaged),
+    // v2.1.346: "Scope: User or managed". A project or local file that sets
+    // it is ignored. "Requires Claude Code v2.1.346 or later."
+    ("sandbox.allowNewRepositories", KeyScope::UserOrManaged),
     (
         "sandbox.credentials.allowPlaintextInject",
         KeyScope::UserOrManaged,

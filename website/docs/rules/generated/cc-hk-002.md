@@ -13,7 +13,7 @@ keywords: ["CC-HK-002", "hook type on unsupported event", "claude hooks", "valid
 - **Category**: `Claude Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 

@@ -97,7 +97,7 @@
           "https://agents.md/",
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {},
         "normative_level": "BEST_PRACTICE",
         "tests": {
@@ -1500,7 +1500,7 @@
           "https://code.claude.com/docs/en/sub-agents",
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -1850,7 +1850,7 @@
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.332",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.335"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -1878,7 +1878,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -1905,7 +1905,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -1932,7 +1932,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -1959,7 +1959,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -1986,7 +1986,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2013,7 +2013,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2040,7 +2040,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2081,7 +2081,7 @@
           "https://code.claude.com/docs/en/hooks",
           "https://code.claude.com/docs/en/hooks-guide"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2108,7 +2108,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2136,7 +2136,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2163,7 +2163,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2191,7 +2191,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2218,7 +2218,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2246,7 +2246,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2274,7 +2274,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2302,7 +2302,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code",
           "file_types": [
@@ -2334,7 +2334,7 @@
           "https://code.claude.com/docs/en/hooks",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.332"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code",
           "file_types": [
@@ -2365,7 +2365,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code",
           "file_types": [
@@ -2396,7 +2396,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code",
           "file_types": [
@@ -2428,7 +2428,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code",
           "file_types": [
@@ -2476,7 +2476,7 @@
           "https://code.claude.com/docs/en/hooks-guide",
           "https://github.com/anthropics/claude-code/blob/v2.1.337/mods/types/claude-code.d.ts"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code",
           "file_types": [
@@ -2617,7 +2617,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code",
           "file_types": [
@@ -2648,7 +2648,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code",
           "file_types": [
@@ -2679,7 +2679,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code",
           "version_range": ">=2.1.207"
@@ -2721,7 +2721,7 @@
           "https://code.claude.com/docs/en/hooks",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.328"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code",
           "version_range": ">=2.1.295"
@@ -2751,7 +2751,7 @@
           "https://code.claude.com/docs/en/plugins/manifest-reference",
           "https://code.claude.com/docs/en/hooks-guide"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2778,7 +2778,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2805,7 +2805,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2832,7 +2832,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2861,7 +2861,7 @@
           "https://code.claude.com/docs/en/hooks",
           "https://code.claude.com/docs/en/plugins/components"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2888,7 +2888,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/hooks-guide"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2915,7 +2915,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2942,7 +2942,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2969,7 +2969,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -2996,7 +2996,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3024,7 +3024,7 @@
           "https://code.claude.com/docs/en/best-practices",
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3051,7 +3051,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3078,7 +3078,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3270,7 +3270,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3297,7 +3297,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3325,7 +3325,7 @@
           "https://code.claude.com/docs/en/memory",
           "https://code.claude.com/docs/en/sub-agents"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3353,7 +3353,7 @@
           "https://code.claude.com/docs/en/best-practices",
           "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3380,7 +3380,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3407,7 +3407,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3436,7 +3436,7 @@
           "https://code.claude.com/docs/en/settings",
           "https://code.claude.com/docs/en/sub-agents"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3464,7 +3464,7 @@
           "https://code.claude.com/docs/en/best-practices",
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -4191,7 +4191,7 @@
           "https://code.claude.com/docs/en/skills",
           "https://code.claude.com/docs/en/hooks"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -5633,9 +5633,10 @@
           "https://code.claude.com/docs/en/settings-reference",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.335",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.336",
-          "https://github.com/anthropics/claude-code/releases/tag/v2.1.337"
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.337",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.346"
         ],
-        "verified_on": "2026-12-05",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -5801,7 +5802,7 @@
           "https://code.claude.com/docs/en/memory",
           "https://code.claude.com/docs/en/settings-reference"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -17702,7 +17703,7 @@
           "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
           "https://code.claude.com/docs/en/best-practices"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -17732,7 +17733,7 @@
           "https://learn.chatgpt.com/guides/best-practices",
           "https://docs.cline.bot/customization/cline-rules"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {},
         "normative_level": "SHOULD",
         "tests": {
@@ -17762,7 +17763,7 @@
           "https://code.visualstudio.com/docs/agents/guides/customize-copilot-guide",
           "https://docs.github.com/en/copilot/tutorials/customize-code-review"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {},
         "normative_level": "SHOULD",
         "tests": {
@@ -17790,7 +17791,7 @@
           "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
           "https://code.claude.com/docs/en/memory#agents-md"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -17820,7 +17821,7 @@
           "https://ampcode.com/docs/customize/agents-md",
           "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {},
         "normative_level": "MUST",
         "tests": {
@@ -17871,7 +17872,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {},
         "normative_level": "BEST_PRACTICE",
         "tests": {
@@ -18517,7 +18518,7 @@
           "https://agents.md/",
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {},
         "normative_level": "BEST_PRACTICE",
         "tests": {
@@ -18569,7 +18570,7 @@
           "https://code.visualstudio.com/docs/agent-customization/custom-instructions",
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {},
         "normative_level": "SHOULD",
         "tests": {
@@ -18596,7 +18597,7 @@
           "https://code.visualstudio.com/docs/agent-customization/custom-instructions",
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {},
         "normative_level": "SHOULD",
         "tests": {
@@ -18624,7 +18625,7 @@
           "https://cursor.com/docs/rules",
           "https://learn.chatgpt.com/docs/agent-configuration/agents-md"
         ],
-        "verified_on": "2026-12-06",
+        "verified_on": "2026-12-13",
         "applies_to": {},
         "normative_level": "BEST_PRACTICE",
         "tests": {

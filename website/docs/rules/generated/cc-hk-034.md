@@ -13,7 +13,7 @@ keywords: ["CC-HK-034", "plugin hook names own mcp server by bare key", "claude 
 - **Category**: `Claude Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 

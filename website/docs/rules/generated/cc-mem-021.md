@@ -13,7 +13,7 @@ keywords: ["CC-MEM-021", "directory tree or file listing in claude.md", "claude 
 - **Category**: `Claude Memory`
 - **Normative Level**: `BEST_PRACTICE`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 

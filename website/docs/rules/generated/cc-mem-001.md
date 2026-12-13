@@ -13,7 +13,7 @@ keywords: ["CC-MEM-001", "invalid import path", "claude memory", "validation", "
 - **Category**: `Claude Memory`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-06`
+- **Verified On**: `2026-12-13`
 
 ## Applicability
 
