@@ -541,9 +541,9 @@
         "mcp"
       ],
       "validation_status": "implemented",
-      "last_known_version": "1.5.29",
+      "last_known_version": "1.5.30",
       "tracked": true,
-      "notes": "Native static configuration validation. Read official CLI release notes with agy changelog, documented at https://antigravity.google/docs/cli/commands/changelog, or in the tagged releases and CHANGELOG.md of https://github.com/google-antigravity/antigravity-cli; the old /docs/release-notes URL is unavailable. v1.4.10 has six runtime fixes and byte-identical published settings/plugin schemas. Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. No extension or command execution during validation. The settings schema covers adaptive colors from 1.5.23 and usageIndicators from 1.5.28. Latest review: knowledge-base/reviews/2026-12-11-release-triage.md.",
+      "notes": "Native static configuration validation. Read official CLI release notes with agy changelog, documented at https://antigravity.google/docs/cli/commands/changelog, or in the tagged releases and CHANGELOG.md of https://github.com/google-antigravity/antigravity-cli; the old /docs/release-notes URL is unavailable. v1.4.10 has six runtime fixes and byte-identical published settings/plugin schemas. Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. No extension or command execution during validation. The settings schema covers adaptive colors from 1.5.23, usageIndicators from 1.5.28, and voice, orchestrator and showThinking from 1.5.30. Latest review: knowledge-base/reviews/2026-12-14-release-triage.md.",
       "html_url": "https://antigravity.google/docs/cli/commands/changelog",
       "content_url": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json",
       "version_extractor": "antigravity-manifest",

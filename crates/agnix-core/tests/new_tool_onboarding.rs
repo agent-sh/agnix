@@ -1,5 +1,5 @@
 //! Native configuration contracts that the old generic/Claude routing missed.
-use agnix_core::{LintConfig, ValidatorRegistry, validate_content};
+use agnix_core::{validate_content, LintConfig, ValidatorRegistry};
 use std::path::Path;
 
 fn rules(path: &str, content: &str) -> Vec<String> {
@@ -16,13 +16,11 @@ fn rules(path: &str, content: &str) -> Vec<String> {
 
 #[test]
 fn pi_settings_validate_nested_numeric_constraints() {
-    assert!(
-        rules(
-            ".pi/settings.json",
-            r#"{"compaction":{"reserveTokens":-1}}"#
-        )
-        .contains(&"PI-CFG-002".into())
-    );
+    assert!(rules(
+        ".pi/settings.json",
+        r#"{"compaction":{"reserveTokens":-1}}"#
+    )
+    .contains(&"PI-CFG-002".into()));
 }
 
 #[test]
@@ -89,13 +87,11 @@ fn pi_project_scope_reports_settings_the_client_ignores() {
 
 #[test]
 fn pi_models_validate_nested_model_definitions() {
-    assert!(
-        rules(
-            "/fixture/.pi/agent/models.json",
-            r#"{"providers":{"local":{"models":[{"id":12}]}}}"#
-        )
-        .contains(&"PI-MDL-001".into())
-    );
+    assert!(rules(
+        "/fixture/.pi/agent/models.json",
+        r#"{"providers":{"local":{"models":[{"id":12}]}}}"#
+    )
+    .contains(&"PI-MDL-001".into()));
 }
 
 #[test]
@@ -146,13 +142,11 @@ fn pi_skill_uses_native_scalar_semantics_and_ignores_other_client_fields() {
             "{found:?}"
         );
     }
-    assert!(
-        rules(
-            ".pi/skills/review/SKILL.md",
-            "---\ndescription: 42\n---\nReview changes.\n"
-        )
-        .contains(&"AS-003".into())
-    );
+    assert!(rules(
+        ".pi/skills/review/SKILL.md",
+        "---\ndescription: 42\n---\nReview changes.\n"
+    )
+    .contains(&"AS-003".into()));
 }
 
 #[test]
@@ -345,32 +339,28 @@ fn antigravity_size_limit_measures_expansion_and_strips_included_frontmatter() {
         "---\ntrigger: always_on\n---\n{}@[shared](shared.md)",
         "x".repeat(13_000)
     );
-    assert!(
-        validate_content(
-            &path,
-            &content,
-            &LintConfig::default(),
-            &ValidatorRegistry::with_defaults()
-        )
-        .iter()
-        .any(|d| d.rule == "AGY-RL-003")
-    );
+    assert!(validate_content(
+        &path,
+        &content,
+        &LintConfig::default(),
+        &ValidatorRegistry::with_defaults()
+    )
+    .iter()
+    .any(|d| d.rule == "AGY-RL-003"));
     std::fs::write(
         root.join(".agents/rules/shared.md"),
         format!("---\ndescription: {}\n---\nsmall", "x".repeat(30_000)),
     )
     .unwrap();
     let content = "---\ntrigger: always_on\n---\n@[shared](shared.md)";
-    assert!(
-        !validate_content(
-            &path,
-            content,
-            &LintConfig::default(),
-            &ValidatorRegistry::with_defaults()
-        )
-        .iter()
-        .any(|d| d.rule == "AGY-RL-003")
-    );
+    assert!(!validate_content(
+        &path,
+        content,
+        &LintConfig::default(),
+        &ValidatorRegistry::with_defaults()
+    )
+    .iter()
+    .any(|d| d.rule == "AGY-RL-003"));
 }
 
 #[test]
@@ -383,23 +373,19 @@ fn grok_marketplace_and_lsp_documents_use_their_native_contracts() {
     assert!(
         rules(".grok-plugin/marketplace.json", r#"{"plugins":[]}"#).contains(&"GRK-PL-001".into())
     );
-    assert!(
-        rules(
-            ".grok/lsp.json",
-            r#"{"ts":{"command":"typescript-language-server","args":false}}"#
-        )
-        .contains(&"GRK-CFG-003".into())
-    );
+    assert!(rules(
+        ".grok/lsp.json",
+        r#"{"ts":{"command":"typescript-language-server","args":false}}"#
+    )
+    .contains(&"GRK-CFG-003".into()));
     let valid = rules(
         ".grok/lsp.json",
         r#"{"ts":{"command":"typescript-language-server","args":["--stdio"],"transport":"stdio","startupTimeout":15000,"extensionToLanguage":{".ts":"typescript"}}}"#,
     );
     assert!(!valid.iter().any(|id| id.starts_with("GRK-")), "{valid:?}");
-    assert!(
-        !rules(".pi/lsp.json", r#"{"broken":false}"#)
-            .iter()
-            .any(|id| id.starts_with("PI-"))
-    );
+    assert!(!rules(".pi/lsp.json", r#"{"broken":false}"#)
+        .iter()
+        .any(|id| id.starts_with("PI-")));
 }
 
 #[test]
@@ -512,22 +498,18 @@ fn grok_review_covers_fallback_indexes_lsp_maps_and_project_output_caps() {
         r#"{"name":"Team Plugin Marketplace","plugins":[]}"#,
     );
     assert!(!valid.iter().any(|id| id.starts_with("GRK-")), "{valid:?}");
-    assert!(
-        rules(
-            ".grok/lsp.json",
-            r#"{"$schema":"https://example.test/lsp.json","rust":{"command":"rust-analyzer"}}"#
-        )
-        .contains(&"GRK-CFG-003".into())
-    );
+    assert!(rules(
+        ".grok/lsp.json",
+        r#"{"$schema":"https://example.test/lsp.json","rust":{"command":"rust-analyzer"}}"#
+    )
+    .contains(&"GRK-CFG-003".into()));
     let valid = rules(".grok/config.toml", "[mcp]\nmax_output_bytes=40000\n");
     assert!(!valid.iter().any(|id| id.starts_with("GRK-")), "{valid:?}");
-    assert!(
-        rules(
-            ".grok/managed_config.toml",
-            "[tools.zdr_video_output_s3]\nbucket=17\n"
-        )
-        .contains(&"GRK-CFG-003".into())
-    );
+    assert!(rules(
+        ".grok/managed_config.toml",
+        "[tools.zdr_video_output_s3]\nbucket=17\n"
+    )
+    .contains(&"GRK-CFG-003".into()));
     let temp = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(temp.path().join(".grok-plugin")).unwrap();
     std::fs::create_dir_all(temp.path().join("agents")).unwrap();
@@ -605,20 +587,16 @@ fn declared_plugin_components_keep_their_native_formats() {
         assert!(result.contains(expected), "{name}: {result}");
         assert!(!result.contains("MCP-027"), "{name}: {result}");
     }
-    assert!(
-        rules(
-            "/fixture/.gemini/config/config.json",
-            r#"{"cliRemoteControlHostname":42}"#
-        )
-        .contains(&"AGY-CFG-002".into())
-    );
-    assert!(
-        !rules(
-            "/fixture/.gemini/config/config.json",
-            r#"{"cliRemoteControlHostname":"my-workstation"}"#
-        )
-        .contains(&"AGY-CFG-002".into())
-    );
+    assert!(rules(
+        "/fixture/.gemini/config/config.json",
+        r#"{"cliRemoteControlHostname":42}"#
+    )
+    .contains(&"AGY-CFG-002".into()));
+    assert!(!rules(
+        "/fixture/.gemini/config/config.json",
+        r#"{"cliRemoteControlHostname":"my-workstation"}"#
+    )
+    .contains(&"AGY-CFG-002".into()));
 }
 
 #[test]
@@ -837,13 +815,11 @@ fn pi_project_mcp_cannot_select_global_login_credentials() {
 
 #[test]
 fn antigravity_settings_validate_native_enum_values() {
-    assert!(
-        rules(
-            "/fixture/.gemini/antigravity-cli/settings.json",
-            r#"{"agentMode":"yolo"}"#
-        )
-        .contains(&"AGY-CFG-002".into())
-    );
+    assert!(rules(
+        "/fixture/.gemini/antigravity-cli/settings.json",
+        r#"{"agentMode":"yolo"}"#
+    )
+    .contains(&"AGY-CFG-002".into()));
 }
 
 #[test]
@@ -941,11 +917,9 @@ fn antigravity_color_schemes_and_usage_indicators_follow_the_pin() {
         r#"{"lightColorScheme":"dark"}"#,
         r#"{"darkColorScheme":"light"}"#,
     ] {
-        assert!(
-            found(bad, Some("1.5.23"))
-                .iter()
-                .any(|id| id == "AGY-CFG-002")
-        );
+        assert!(found(bad, Some("1.5.23"))
+            .iter()
+            .any(|id| id == "AGY-CFG-002"));
         assert!(found(bad, Some("1.5.22")).is_empty());
     }
     for bad in [
@@ -973,25 +947,71 @@ fn antigravity_color_schemes_and_usage_indicators_follow_the_pin() {
 }
 
 #[test]
-fn antigravity_settings_hook_block_is_ignored_by_the_client() {
-    assert!(
-        rules(
-            "/fixture/.gemini/antigravity-cli/settings.json",
-            r#"{"hooks":{"SessionStart":[]}}"#
+fn antigravity_1_5_30_voice_orchestrator_and_thinking_follow_the_pin() {
+    fn found(content: &str, pin: Option<&str>) -> Vec<String> {
+        let config = LintConfig::builder()
+            .tool_versions(agnix_core::config::ToolVersions {
+                antigravity: pin.map(str::to_string),
+                ..Default::default()
+            })
+            .build()
+            .unwrap();
+        validate_content(
+            Path::new("/fixture/.gemini/antigravity-cli/settings.json"),
+            content,
+            &config,
+            &ValidatorRegistry::with_defaults(),
         )
-        .contains(&"AGY-CFG-003".into())
-    );
+        .into_iter()
+        .map(|diagnostic| diagnostic.rule)
+        .collect()
+    }
+    for bad in [
+        r#"{"voice":{"voiceMode":"nope"}}"#,
+        r#"{"voice":{"volume":101}}"#,
+        r#"{"voice":{"playbackSpeed":-1}}"#,
+        r#"{"voice":{"extra":true}}"#,
+        r#"{"live":{"voiceMode":"nope"}}"#,
+        r#"{"orchestrator":{"planner":"neon","extra":1}}"#,
+        r#"{"showThinking":"yes"}"#,
+    ] {
+        for pin in [None, Some("1.5.30")] {
+            assert!(
+                found(bad, pin).iter().any(|id| id == "AGY-CFG-002"),
+                "{pin:?} {bad}"
+            );
+        }
+        assert!(
+            found(bad, Some("1.5.29")).is_empty(),
+            "older pin must ignore the new keys: {bad}"
+        );
+    }
+    for ok in [
+        r#"{"voice":{"voiceMode":"auto","volume":40,"fullDuplex":false}}"#,
+        r#"{"live":{"voiceMode":"dictation"}}"#,
+        r#"{"orchestrator":{"planner":"","executor":"hydrogen"}}"#,
+        r#"{"showThinking":true}"#,
+    ] {
+        assert!(found(ok, None).is_empty(), "{ok}");
+    }
+}
+
+#[test]
+fn antigravity_settings_hook_block_is_ignored_by_the_client() {
+    assert!(rules(
+        "/fixture/.gemini/antigravity-cli/settings.json",
+        r#"{"hooks":{"SessionStart":[]}}"#
+    )
+    .contains(&"AGY-CFG-003".into()));
 }
 
 #[test]
 fn antigravity_rules_reject_camel_case_activation_trigger() {
-    assert!(
-        rules(
-            ".agents/rules/review.md",
-            "---\ntrigger: alwaysOn\n---\nReview the code.\n"
-        )
-        .contains(&"AGY-RL-001".into())
-    );
+    assert!(rules(
+        ".agents/rules/review.md",
+        "---\ntrigger: alwaysOn\n---\nReview the code.\n"
+    )
+    .contains(&"AGY-RL-001".into()));
 }
 
 #[test]
@@ -1105,13 +1125,11 @@ fn antigravity_native_hooks_keep_their_checks_beside_agent_plugins() {
 
 #[test]
 fn antigravity_remote_mcp_rejects_unsupported_legacy_http_url() {
-    assert!(
-        rules(
-            ".agents/mcp_config.json",
-            r#"{"mcpServers":{"api":{"httpUrl":"https://example.com/sse"}}}"#
-        )
-        .contains(&"AGY-MCP-002".into())
-    );
+    assert!(rules(
+        ".agents/mcp_config.json",
+        r#"{"mcpServers":{"api":{"httpUrl":"https://example.com/sse"}}}"#
+    )
+    .contains(&"AGY-MCP-002".into()));
 }
 
 #[test]
@@ -1152,13 +1170,11 @@ fn grok_skill_name_and_description_fall_back_to_directory_and_body() {
 
 #[test]
 fn grok_custom_sandbox_profiles_cannot_redefine_builtins() {
-    assert!(
-        rules(
-            ".grok/sandbox.toml",
-            "[profiles.strict]\nextends = 'workspace'\n"
-        )
-        .contains(&"GRK-SBX-001".into())
-    );
+    assert!(rules(
+        ".grok/sandbox.toml",
+        "[profiles.strict]\nextends = 'workspace'\n"
+    )
+    .contains(&"GRK-SBX-001".into()));
 }
 
 #[test]
@@ -1745,15 +1761,13 @@ fn recognized_editor_schema_uses_bundled_contract_but_files_exclusions_win() {
     assert!(found.contains(&"PI-CFG-002".into()), "{found:?}");
     let mut config = LintConfig::default();
     config.files_mut().exclude = vec!["custom-settings.json".into()];
-    assert!(
-        validate_content(
-            Path::new("custom-settings.json"),
-            content,
-            &config,
-            &ValidatorRegistry::with_defaults()
-        )
-        .is_empty()
-    );
+    assert!(validate_content(
+        Path::new("custom-settings.json"),
+        content,
+        &config,
+        &ValidatorRegistry::with_defaults()
+    )
+    .is_empty());
 }
 
 #[test]

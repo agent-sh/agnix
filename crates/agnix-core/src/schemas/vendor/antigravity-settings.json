@@ -109,6 +109,9 @@
         "colorblind-friendly light"
       ]
     },
+    "live": {
+      "$ref": "#/$defs/voice"
+    },
     "model": {
       "type": "string"
     },
@@ -121,6 +124,9 @@
     },
     "notifications": {
       "type": "boolean"
+    },
+    "orchestrator": {
+      "$ref": "#/$defs/orchestrator"
     },
     "permissions": {
       "$ref": "#/$defs/permissions"
@@ -152,6 +158,9 @@
       "$ref": "#/$defs/sandboxProxy"
     },
     "showFeedbackSurvey": {
+      "type": "boolean"
+    },
+    "showThinking": {
       "type": "boolean"
     },
     "showTips": {
@@ -222,92 +231,12 @@
     },
     "vimInsertFirst": {
       "type": "boolean"
+    },
+    "voice": {
+      "$ref": "#/$defs/voice"
     }
   },
   "$defs": {
-    "permissionRule": {
-      "type": "string",
-      "pattern": "^(command|read_file|write_file|read_url|execute_url|mcp|unsandboxed)\\(.*\\)$"
-    },
-    "permissions": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "allow": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/permissionRule"
-          }
-        },
-        "ask": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/permissionRule"
-          }
-        },
-        "deny": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/permissionRule"
-          }
-        }
-      }
-    },
-    "statusLine": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "type": {
-          "type": "string",
-          "enum": [
-            "command"
-          ]
-        },
-        "command": {
-          "type": "string"
-        },
-        "padding": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "enabled": {
-          "type": "boolean"
-        },
-        "stack_with_default": {
-          "type": "boolean"
-        }
-      }
-    },
-    "title": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "type": {
-          "type": "string",
-          "enum": [
-            "command"
-          ]
-        },
-        "command": {
-          "type": "string"
-        },
-        "enabled": {
-          "type": "boolean"
-        }
-      }
-    },
-    "customModelsConfig": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "customModels": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/$defs/customModel"
-          }
-        }
-      }
-    },
     "customModel": {
       "type": "object",
       "additionalProperties": false,
@@ -372,6 +301,75 @@
         }
       }
     },
+    "customModelsConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "customModels": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/customModel"
+          }
+        }
+      }
+    },
+    "gcpConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string",
+          "enum": [
+            "global",
+            "us",
+            "eu"
+          ]
+        }
+      }
+    },
+    "orchestrator": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "executor": {
+          "type": "string"
+        },
+        "planner": {
+          "type": "string"
+        }
+      }
+    },
+    "permissionRule": {
+      "type": "string",
+      "pattern": "^(command|read_file|write_file|read_url|execute_url|mcp|unsandboxed)\\(.*\\)$"
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/permissionRule"
+          }
+        },
+        "ask": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/permissionRule"
+          }
+        },
+        "deny": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/permissionRule"
+          }
+        }
+      }
+    },
     "sandboxProxy": {
       "type": "object",
       "additionalProperties": false,
@@ -410,20 +408,75 @@
         }
       }
     },
-    "gcpConfig": {
+    "statusLine": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "project": {
-          "type": "string"
-        },
-        "location": {
+        "type": {
           "type": "string",
           "enum": [
-            "global",
-            "us",
-            "eu"
+            "command"
           ]
+        },
+        "command": {
+          "type": "string"
+        },
+        "padding": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "stack_with_default": {
+          "type": "boolean"
+        }
+      }
+    },
+    "title": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "command"
+          ]
+        },
+        "command": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fullDuplex": {
+          "type": "boolean"
+        },
+        "playbackSpeed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "voice": {
+          "type": "string"
+        },
+        "voiceMode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "live",
+            "dictation"
+          ]
+        },
+        "volume": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
         }
       }
     }

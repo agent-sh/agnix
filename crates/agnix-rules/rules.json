@@ -22062,7 +22062,7 @@
           "https://antigravity.google/docs/remote-control",
           "https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.23"
         ],
-        "verified_on": "2026-12-05",
+        "verified_on": "2026-12-14",
         "applies_to": {
           "tool": "antigravity",
           "version_range": ">=1.4.9"
