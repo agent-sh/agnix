@@ -110,7 +110,8 @@
       ]
     },
     "live": {
-      "$ref": "#/$defs/voice"
+      "$ref": "#/$defs/voice",
+      "deprecated": true
     },
     "model": {
       "type": "string"

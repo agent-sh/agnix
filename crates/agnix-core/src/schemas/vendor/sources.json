@@ -10,7 +10,7 @@
     "file": "antigravity-settings.json",
     "source_url": "https://antigravity.google/schemas/v1/settings.json",
     "source_sha256": "42542a4b84fd38bd21f90f68d2ba067c7c45c16912c4c9595d327849c09be568",
-    "constraint_sha256": "7c48739ca32a0ff8d0fb7c3fb6794b2056cf9f1dd5cefc0d73fc463c855a72ae",
+    "constraint_sha256": "164c47a11ec65e6483a538841310acf301be03a6f805b2b5f9cd1018399cd758",
     "verified_on": "2026-12-14"
   },
   {

@@ -8,9 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- AGY-CFG-002 checks Antigravity CLI 1.5.30 settings: `voice` and
-  the legacy `live` alias, `orchestrator`, and `showThinking`.
-  A pin below 1.5.30 still ignores those keys.
+- AGY-CFG-002 checks Antigravity settings that the published schema
+  now constrains. `voice` and the legacy `live` alias are checked
+  from 1.5.30. `showThinking` and `orchestrator` are checked from
+  1.5.14, when the CLI started saving them. A pin below the floor
+  ignores that key.
 - CC-SET-034 reports `sandbox.allowNewRepositories` when a project or
   local Claude Code settings file sets it. The settings reference
   lists it as user or managed from v2.1.346. A managed file does not

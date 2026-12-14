@@ -22,9 +22,12 @@ property constraint changed:
   `additionalProperties` is false.
 - `showThinking` is a boolean.
 
-AGY-CFG-002 reports violations of those constraints from 1.5.30,
-and when no pin is set. A pin below 1.5.30 ignores the keys, which
-is how an older CLI treats unknown settings.
+AGY-CFG-002 reports `voice` and legacy `live` violations from 1.5.30,
+and when no pin is set. A pin below 1.5.30 ignores those two keys.
+`showThinking` and `orchestrator` have been saved since 1.5.14, so
+invalid values are reported from that release, not only from 1.5.30.
+A pin below 1.5.14 ignores them. `live` keeps the published
+`deprecated` marker.
 
 The published plugin schema is unchanged
 (`0eea5e483af6f03fa099f32b065d2924a323f1a616ed0323cfa0b7a74ff9543c`).

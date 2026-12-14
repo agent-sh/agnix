@@ -5,9 +5,9 @@ use crate::{
     file_types::FileType,
     parsers::frontmatter::{check_yaml_depth, split_frontmatter},
     rules::{
-        config_json::JsonCx,
-        tool_contract::{json_document, pointer_span, Schema, SchemaIssue},
         Validator, ValidatorMetadata,
+        config_json::JsonCx,
+        tool_contract::{Schema, SchemaIssue, json_document, pointer_span},
     },
     schemas::kiro_json::JsonNode,
 };
@@ -74,18 +74,22 @@ impl Validator for AntigravityValidator {
                     && config.is_rule_enabled("AGY-RL-003")
                     && expanded_rule_size(path, content, config).is_some_and(|size| size > 24_000)
                 {
-                    return vec![Diagnostic::error(
-                        path.to_path_buf(),
-                        1,
-                        1,
-                        "AGY-RL-003",
-                        t!("rules.agy_rl_003.antigravity_truncates_rule_files_after_24_000")
+                    return vec![
+                        Diagnostic::error(
+                            path.to_path_buf(),
+                            1,
+                            1,
+                            "AGY-RL-003",
+                            t!("rules.agy_rl_003.antigravity_truncates_rule_files_after_24_000")
+                                .as_ref(),
+                        )
+                        .with_suggestion(
+                            t!(
+                                "rules.agy_rl_003.split_the_instructions_into_smaller_modular_rules"
+                            )
                             .as_ref(),
-                    )
-                    .with_suggestion(
-                        t!("rules.agy_rl_003.split_the_instructions_into_smaller_modular_rules")
-                            .as_ref(),
-                    )];
+                        ),
+                    ];
                 }
                 return Vec::new();
             }
@@ -288,13 +292,14 @@ fn settings_schema(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value) -> HashS
             e.pointer != "/usageIndicators" && !e.pointer.starts_with("/usageIndicators/")
         });
     }
+    // showThinking and orchestrator have been saved since 1.5.14.
+    // voice and the legacy live alias are in the published schema as of 1.5.30.
+    if !crate::file_types::native::antigravity_at_least(cx.config, &[1, 5, 14]) {
+        errors
+            .retain(|e| !under(&e.pointer, "/showThinking") && !under(&e.pointer, "/orchestrator"));
+    }
     if !crate::file_types::native::antigravity_at_least(cx.config, &[1, 5, 30]) {
-        errors.retain(|e| {
-            !under(&e.pointer, "/live")
-                && !under(&e.pointer, "/voice")
-                && !under(&e.pointer, "/orchestrator")
-                && e.pointer != "/showThinking"
-        });
+        errors.retain(|e| !under(&e.pointer, "/voice") && !under(&e.pointer, "/live"));
     }
     for error in errors {
         let permission_pattern =
