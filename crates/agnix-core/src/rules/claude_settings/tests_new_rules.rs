@@ -147,6 +147,40 @@ fn cc_set_034_reports_keys_by_scope_column() {
             ".claude/settings.json",
             1,
         ),
+        // v2.1.347: inferenceIdpOidc is Managed. A project or local file
+        // is ignored; managed-settings.json is where the index says it is read.
+        (
+            r#"{"inferenceIdpOidc":{"clientId":"id","issuer":"https://login.example/v2.0"}}"#,
+            ".claude/settings.json",
+            1,
+        ),
+        (
+            r#"{"inferenceIdpOidc":{"clientId":"id","issuer":"https://login.example/v2.0"}}"#,
+            ".claude/settings.local.json",
+            1,
+        ),
+        (
+            r#"{"inferenceIdpOidc":{"clientId":"id"}}"#,
+            ".claude/managed-settings.json",
+            0,
+        ),
+        // Settings index (2026-12-16): allowNestedModelAccessUnderForceLogin
+        // is Managed. Requires v2.1.327. The scope table is not version-gated.
+        (
+            r#"{"allowNestedModelAccessUnderForceLogin":true}"#,
+            ".claude/settings.json",
+            1,
+        ),
+        (
+            r#"{"allowNestedModelAccessUnderForceLogin":false}"#,
+            ".claude/settings.local.json",
+            1,
+        ),
+        (
+            r#"{"allowNestedModelAccessUnderForceLogin":true}"#,
+            ".claude/managed-settings.json",
+            0,
+        ),
         (
             r#"{"sandbox":{"allowNewRepositories":true}}"#,
             ".claude/settings.local.json",

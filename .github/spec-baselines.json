@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Baseline hashes for canonical specification content. Human-facing URLs are kept separately from machine-readable content URLs.",
-  "last_updated": "2026-12-13",
+  "last_updated": "2026-12-16",
   "sources": {
     "s-tier": {
       "agent-skills-spec": {
@@ -353,23 +353,23 @@
       "pi-settings": {
         "url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/settings.schema.json",
         "content_url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/settings.schema.json",
-        "hash": "fa6758876795d17a81c4803602e3eac77bbb1977c9ac66637deb0ce32de5e740",
+        "hash": "9bd3b09c223d68a926a4ed4175d1da199670f7378d7e64bc827ae225a4119489",
         "rules": [
           "PI-CFG-001",
           "PI-CFG-002",
           "PI-CFG-003"
         ],
-        "last_checked": "2026-12-09"
+        "last_checked": "2026-12-16"
       },
       "pi-models": {
         "url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/models.schema.json",
         "content_url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/models.schema.json",
-        "hash": "68c82dc30bc9450f1921e2df03c15c390c8a0e11a23fe63db8b47d980e797be2",
+        "hash": "f5b252a0be2b961b181a7e1b9f3d55e305c3625ec4d9f968c70521f96ae2966f",
         "rules": [
           "PI-MDL-001",
           "PI-MDL-002"
         ],
-        "last_checked": "2026-12-09"
+        "last_checked": "2026-12-16"
       },
       "pi-keybindings": {
         "url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/keybindings.schema.json",
@@ -549,7 +549,7 @@
       "antigravity-settings": {
         "url": "https://antigravity.google/schemas/v1/settings.json",
         "content_url": "https://antigravity.google/schemas/v1/settings.json",
-        "hash": "64814a20c5aa54d91e398b020122cf589cf98311ef46af04e7b7b0dd208cc9b9",
+        "hash": "2daa250584519b765fb2d4f264aa6c9c83f7c2f2afb685d8b4a7a0c42818a34d",
         "rules": [
           "AGY-CFG-001",
           "AGY-CFG-002",
@@ -558,7 +558,7 @@
           "AGY-CFG-005",
           "AGY-KB-001"
         ],
-        "last_checked": "2026-12-09"
+        "last_checked": "2026-12-16"
       },
       "antigravity-plugin": {
         "url": "https://antigravity.google/schemas/v1/plugin.json",
@@ -573,20 +573,20 @@
       "antigravity-rules": {
         "url": "https://antigravity.google/docs/rules",
         "content_url": "https://antigravity.google/docs/rules.md",
-        "hash": "f535ad4a1305e7fbe2d022c7f5a71fe83bd78b52d7cb3330e1cbb35dc3c07a02",
+        "hash": "2fe999e4b36c87f3542f14fe2e74e2b26dd5eaf0a8c5df38b30bf0bda91a6810",
         "rules": [
           "AGY-RL-001",
           "AGY-RL-002",
           "AGY-RL-003",
           "AGY-RL-004"
         ],
-        "last_checked": "2026-12-09"
+        "last_checked": "2026-12-16"
       },
       "antigravity-discovery": {
         "url": "https://antigravity.google/docs/customization-discovery",
         "content_url": "https://antigravity.google/docs/customization-discovery.md",
-        "hash": "0de33b78a4d1ab24675d0d7721ea4d504ba483f4d7672aa4fa4575c9fbbcce3c",
-        "last_checked": "2026-11-26",
+        "hash": "53427039aa1474caace66c2803f270156b1548e6b933acdad249d0f72288ce28",
+        "last_checked": "2026-12-16",
         "rules": [
           "AGY-RL-001",
           "AGY-RL-002",
