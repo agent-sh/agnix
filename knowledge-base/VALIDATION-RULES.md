@@ -2918,10 +2918,8 @@ OpenCode 1 (`opencode-ai`) and OpenCode 2 (`@opencode/cli`, released 2026-09-11)
 
 <a id="oc-004"></a>
 ### OC-004 [MEDIUM] Unknown Config Key
-The native `identities` key requires an object and [OpenCode 2.5.1](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/schema/src/config.ts) or newer. Earlier pins report it.
-
 **Requirement**: Top-level keys SHOULD be keys of https://opencode.ai/config.json (top-level `additionalProperties: false`), which lists the native OpenCode 2 keys and the OpenCode 1 keys it still reads ("supported V1 and native V2 fields may coexist at the top level").
-**Detection**: Warning at each key outside the schema (plus the OpenCode 1 TUI keys `theme`, `keybinds`, `tui`, which OC-DEP-005 reports), with a closest-key hint. When `[tool_versions] opencode` pins 1.x, native OpenCode 2 keys (`agents`, `permissions`, `policies`, `commands`, `providers`, `plugins`, `snapshots`, `update`, `media`, `websearch`, `worktree`, `warming`, `timezone`, `automations`) are reported as keys OpenCode 1 does not read. An unpinned file using these native keys is checked as OpenCode 2. A 2.x pin below 2.4.0 warns that `automations` is not available. From 2.4.0, or without a pin, a non-boolean `automations` value triggers a warning.
+**Detection**: Warning at each key outside the schema (plus the OpenCode 1 TUI keys `theme`, `keybinds`, `tui`, which OC-DEP-005 reports), with a closest-key hint. When `[tool_versions] opencode` pins 1.x, native OpenCode 2 keys (`agents`, `permissions`, `policies`, `commands`, `identities`, `providers`, `plugins`, `snapshots`, `update`, `media`, `websearch`, `worktree`, `warming`, `timezone`, `automations`) are reported as keys OpenCode 1 does not read. An unpinned file using these native keys is checked as OpenCode 2. `automations` requires a boolean from 2.4.0 and `identities` requires an object from [2.5.1](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/schema/src/config.ts). Earlier pins report the key as unavailable. Unpinned files get both type checks.
 **Fix**: No auto-fix
 **Source**: opencode.ai/config.json, opencode.ai/v2/docs/migrate-v1, github.com/anomalyco/opencode/releases/tag/v2.4.0
 
