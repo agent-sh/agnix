@@ -20,6 +20,19 @@ fn hits<'a>(diagnostics: &'a [Diagnostic], rule: &str) -> Vec<&'a Diagnostic> {
 // ===== CC-SET-034 =====
 
 #[test]
+fn cc_set_034_suggests_a_supported_machine_policy_source() {
+    let diagnostics =
+        project(r#"{"inferenceIdpOidc": {}, "allowNestedModelAccessUnderForceLogin": true}"#);
+    let findings = hits(&diagnostics, "CC-SET-034");
+    assert_eq!(findings.len(), 2);
+    for finding in findings {
+        let suggestion = finding.suggestion.as_deref().unwrap();
+        assert!(suggestion.contains("managed-settings.json"));
+        assert!(!suggestion.contains("server-managed"));
+    }
+}
+
+#[test]
 fn cc_set_034_reports_keys_by_scope_column() {
     // (key json, file, expected hits)
     let cases = [

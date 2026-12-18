@@ -86,4 +86,4 @@ The tagged notes are runtime: hook display, task logs, image upload budget, comp
 
 ## Not changed
 
-No new rule IDs. Locales are unchanged: CC-SET-034's message already names the key it is given. Vendored Pi and Antigravity schemas are unchanged. `VALIDATION-RULES.md` names the two managed keys and the 2026-12-16 index size.
+No new rule IDs. CC-SET-034 recommends machine `managed-settings.json` because both new keys ignore server-managed settings. Vendored Pi and Antigravity schemas are unchanged. `VALIDATION-RULES.md` names the two managed keys and the 2026-12-16 index size.
