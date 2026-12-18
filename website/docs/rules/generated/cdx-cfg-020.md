@@ -13,7 +13,7 @@ keywords: ["CDX-CFG-020", "invalid mcp oauth config", "codex cli", "validation",
 - **Category**: `Codex CLI`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-04-23`
+- **Verified On**: `2026-12-18`
 
 ## Applicability
 
@@ -25,6 +25,8 @@ keywords: ["CDX-CFG-020", "invalid mcp oauth config", "codex cli", "validation",
 
 - https://developers.openai.com/codex/config-reference
 - https://developers.openai.com/codex/config-schema.json
+- https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/core/config.schema.json
+- https://github.com/openai/codex/blob/rust-v0.176.0/codex-rs/core/config.schema.json
 
 ## Test Coverage Metadata
 

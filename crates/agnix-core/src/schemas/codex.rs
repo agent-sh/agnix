@@ -14,7 +14,7 @@ pub const VALID_MODEL_REASONING_SUMMARIES: &[&str] =
     &["auto", "always", "none", "concise", "detailed"];
 
 /// Valid values for `mcp_oauth_credentials_store`
-pub const VALID_MCP_OAUTH_STORES: &[&str] = &["file", "keyring", "auto", "ephemeral"];
+pub const VALID_MCP_OAUTH_STORES: &[&str] = &["file", "keyring", "auto", "disabled"];
 
 /// Known valid top-level keys for .codex/config.toml
 ///

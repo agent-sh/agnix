@@ -10,6 +10,14 @@ local util = require('agnix.util')
 --- @type integer|nil
 M.client_id = nil
 
+-- Neovim 0.9 and 0.10 expose bound functions; 0.11+ expects a receiver.
+function M.notify(client, method, params)
+  if vim.fn.has('nvim-0.11') == 1 then
+    return client:notify(method, params)
+  end
+  return client.notify(method, params)
+end
+
 --- Register .mdc as a markdown filetype so LSP attaches to Cursor rule files.
 --- Called from setup_autocommands() to avoid side effects on module load.
 local function register_mdc_filetype()
@@ -72,7 +80,7 @@ function M.start(bufnr)
     on_init = function(client)
       local settings = M.build_lsp_settings()
       if next(settings) ~= nil then
-        client.notify('workspace/didChangeConfiguration', { settings = settings })
+        M.notify(client, 'workspace/didChangeConfiguration', { settings = settings })
       end
     end,
     on_attach = function(client, attached_bufnr)
@@ -93,7 +101,11 @@ function M.stop()
   if M.client_id then
     local client = vim.lsp.get_client_by_id(M.client_id)
     if client then
-      client.stop()
+      if vim.fn.has('nvim-0.11') == 1 then
+        client:stop()
+      else
+        client.stop()
+      end
     end
     M.client_id = nil
   end

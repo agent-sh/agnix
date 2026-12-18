@@ -658,6 +658,10 @@ rules:
   cln_003:
     message: Clave de frontmatter desconocida '%{key}' en archivo de reglas de Cline
   oc_004:
+    identities_version: "La clave 'identities' requiere OpenCode 2.5.1 o posterior."
+    identities_version_suggestion: "Elimina 'identities' o actualiza OpenCode."
+    identities_type: "El campo 'identities' debe ser un objeto."
+    identities_type_suggestion: "Asocia cada nombre de identidad a su configuración de inicio de sesión."
     automations_version: "La clave 'automations' requiere OpenCode 2.4.0 o posterior."
     automations_version_suggestion: "Elimina 'automations' o actualiza OpenCode."
     automations_type: "El campo 'automations' debe ser un booleano."

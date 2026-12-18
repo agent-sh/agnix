@@ -1632,6 +1632,7 @@ pub(crate) const V2_TOP_LEVEL_KEYS: &[&str] = &[
     "automations",
     "agents",
     "commands",
+    "identities",
     "permissions",
     "policies",
     "plugins",

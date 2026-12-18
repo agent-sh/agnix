@@ -1617,6 +1617,10 @@ rules:
     root_type: "OpenCode config must be a JSON object, found %{found}"
     suggestion: "Fix the JSON syntax (OpenCode accepts comments and trailing commas)"
   oc_004:
+    identities_version: "The 'identities' key requires OpenCode 2.5.1 or later."
+    identities_version_suggestion: "Remove 'identities' or upgrade OpenCode."
+    identities_type: "The 'identities' field must be an object."
+    identities_type_suggestion: "Map each identity name to its sign-in configuration."
     automations_version: "The 'automations' key requires OpenCode 2.4.0 or later."
     automations_version_suggestion: "Remove 'automations' or upgrade OpenCode."
     automations_type: "The 'automations' field must be a boolean."
@@ -2349,10 +2353,9 @@ rules:
     type_error: Field 'file_opener' must be a string
     suggestion: Set 'file_opener' to a valid command name (e.g. 'code', 'vim', 'nano')
   cdx_cfg_020:
-    message: 'Invalid OAuth credentials_store ''%{value}'' for MCP server. Valid values: ''file'', ''keyring'', ''auto'',
-      ''ephemeral'''
-    type_error: Field 'oauth.credentials_store' must be a string
-    suggestion: 'Use one of: ''file'', ''keyring'', ''auto'', ''ephemeral'''
+    message: "Invalid mcp_oauth_credentials_store value '%{value}' for this Codex version"
+    type_error: Field 'mcp_oauth_credentials_store' must be a string
+    suggestion: "Use 'file', 'keyring', 'auto', or (from Codex 0.176.0) 'disabled'."
   cdx_cfg_021:
     message: Invalid model_context_window '%{value}'. Must be a positive integer (typically 4096-1000000)
     type_error: Field 'model_context_window' must be a positive integer
@@ -3520,8 +3523,8 @@ rules:
   cc_set_035:
     malformed_message: "Permission rule '%{rule}' is malformed, so Claude Code skips it: rules take the form Tool or Tool(content) and must end at the closing parenthesis"
     malformed_suggestion: "Rewrite the rule so it ends at its closing parenthesis, for example Bash(ls *) instead of Bash(ls) x."
-    mcp_parentheses_message: "Permission rule '%{rule}' is skipped: Claude Code skips any mcp__ rule with parentheses in a settings file"
-    mcp_parentheses_suggestion: "Use the tool name without parentheses (mcp__server__tool), or pass a parameter rule with --disallowedTools."
+    mcp_parentheses_message: "Permission rule '%{rule}' uses an unsupported mcp__ specifier in this settings file"
+    mcp_parentheses_suggestion: "Use a bare tool name for a whole-tool rule. Only deny and ask support mcp__server__tool(parameter:value) from Claude Code 2.1.352."
     primary_field_message: "Permission rule '%{rule}' is ignored: a parameter rule can't match the primary field '%{field}', because a compound command would bypass it"
     primary_field_suggestion: "Use the tool's own specifier instead, such as Bash(rm *), Read(./path), or WebFetch(domain:host)."
     unanchored_glob_message: "Allow rule '%{rule}' is skipped and approves nothing: allow rules accept tool-name globs only after a literal mcp__<server>__ prefix"

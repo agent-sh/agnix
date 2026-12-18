@@ -35,8 +35,7 @@ const RULE_IDS: &[&str] = &[
 /// (serde rename) and `feature_requirements` (serde alias) are accepted on
 /// disk. The network table is `network_proxy` (serde rename) with
 /// `experimental_network` kept as an alias; the bare `network` field name is
-/// not a valid TOML key. `gateway` is new in rust-v0.174.0 and `allow_local`
-/// is new in rust-v0.175.0; both are gated in `known_requirements_keys`.
+/// not a valid TOML key. Release gates are in `known_requirements_keys`.
 const KNOWN_REQUIREMENTS_KEYS: &[&str] = &[
     "additional_developer_instructions",
     "allow_appshots",
@@ -49,6 +48,7 @@ const KNOWN_REQUIREMENTS_KEYS: &[&str] = &[
     "allowed_approvals_reviewers",
     "allowed_chatgpt_workspaces",
     "allowed_login_methods",
+    "allowed_model_providers",
     "allowed_permission_profiles",
     "allowed_sandbox_modes",
     "allowed_web_search_modes",
@@ -88,6 +88,7 @@ const KNOWN_REQUIREMENTS_KEYS: &[&str] = &[
     "sqlite_home",
     "unsafe_enforce_sqlite_journal_mode",
     "windows",
+    "workspace_announcements",
 ];
 
 /// The managed network table: `network_proxy` is the serde name and
@@ -107,6 +108,8 @@ fn known_requirements_keys(config: &PerFileLintConfig<'_>) -> Vec<&'static str> 
         .filter(|key| match *key {
             "gateway" => gateway,
             "allow_local" => allow_local,
+            "allowed_model_providers" => !super::codex::codex_pinned_before(config, (0, 176, 0)),
+            "workspace_announcements" => !super::codex::codex_pinned_before(config, (0, 179, 0)),
             _ => true,
         })
         .collect()

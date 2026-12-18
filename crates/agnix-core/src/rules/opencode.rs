@@ -256,6 +256,22 @@ impl Cx<'_, '_, '_> {
                     t!("rules.oc_004.v2_key_on_v1", key = key),
                     t!("rules.oc_004.v2_key_on_v1_suggestion"),
                 );
+            } else if key == "identities" {
+                if super::opencode_version::pinned_before(self.out.config, (2, 5, 1)) {
+                    self.out.warn(
+                        "OC-004",
+                        member.pos,
+                        t!("rules.oc_004.identities_version"),
+                        t!("rules.oc_004.identities_version_suggestion"),
+                    );
+                } else if member.value.obj().is_none() {
+                    self.out.warn(
+                        "OC-004",
+                        member.pos,
+                        t!("rules.oc_004.identities_type"),
+                        t!("rules.oc_004.identities_type_suggestion"),
+                    );
+                }
             } else if key == "automations" {
                 let pinned = pinned_version(self.out.config);
                 if pinned.is_some_and(|v| v < semver::Version::new(2, 4, 0)) {

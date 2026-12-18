@@ -16,7 +16,7 @@ pub const VALID_SHARE_MODES: &[&str] = &["manual", "auto", "disabled"];
 pub const VALID_UPDATE_MODES: &[&str] = &["disable", "notify", "auto"];
 
 /// Top-level keys of https://opencode.ai/config.json (fetched 2026-10-17;
-/// `automations` added at v2.4.0, re-checked 2026-11-25 at v2.4.1), plus the
+/// `automations` added at v2.4.0, `identities` at v2.5.1), plus the
 /// OpenCode 1 TUI keys that the schema dropped and OpenCode 1 still migrates
 /// (`theme`, `keybinds`, `tui`; OC-DEP-005).
 pub const KNOWN_TOP_LEVEL_KEYS: &[&str] = &[
@@ -36,6 +36,7 @@ pub const KNOWN_TOP_LEVEL_KEYS: &[&str] = &[
     "enterprise",
     "experimental",
     "formatter",
+    "identities",
     "instructions",
     "keybinds",
     "layout",

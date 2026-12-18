@@ -678,6 +678,25 @@ fn check_handler(
         }
     };
     if matches!(kind, "command" | "mcp_tool")
+        && handler
+            .get("includeWorkspaceRoots")
+            .is_some_and(|v| !v.is_boolean())
+        && !super::codex::codex_pinned_before(config, (0, 178, 0))
+    {
+        push_skip(
+            check,
+            config,
+            &field_path("includeWorkspaceRoots"),
+            t!(
+                "rules.cdx_hk_000.wrong_type",
+                field = "includeWorkspaceRoots",
+                expected = "a boolean"
+            )
+            .to_string(),
+            diagnostics,
+        );
+    }
+    if matches!(kind, "command" | "mcp_tool")
         && let Some(policy) = handler.get("onFailure").filter(|value| !value.is_null())
     {
         // Older loaders ignore the unknown field. In 0.173.0 it became a
@@ -1091,6 +1110,32 @@ mod tests {
         let mut rules: Vec<&str> = diagnostics.iter().map(|d| d.rule.as_str()).collect();
         rules.sort_unstable();
         rules
+    }
+
+    #[test]
+    fn workspace_roots_is_a_boolean_since_codex_0178() {
+        for mut handler in [
+            serde_json::json!({"type":"command","command":"test"}),
+            serde_json::json!({"type":"mcp_tool","server":"example","tool":"check"}),
+        ] {
+            for (version, value, invalid) in [
+                (Some("0.177"), Value::Null, false),
+                (Some("0.178"), Value::Null, true),
+                (None, Value::String("true".into()), true),
+                (None, Value::Bool(false), false),
+            ] {
+                let mut config = LintConfig::default();
+                config.tool_versions_mut().codex = version.map(str::to_owned);
+                handler["includeWorkspaceRoots"] = value;
+                let doc = serde_json::json!({"hooks":{"Stop":[{"hooks":[handler]}]}});
+                let findings = CodexHooksValidator.validate(
+                    Path::new(".codex/hooks.json"),
+                    &doc.to_string(),
+                    &config,
+                );
+                assert_eq!(rules(&findings).contains(&"CDX-HK-000"), invalid, "{doc}");
+            }
+        }
     }
 
     #[test]

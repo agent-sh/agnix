@@ -221,6 +221,23 @@ fn known_feature(key: &str, config: &PerFileLintConfig<'_>) -> bool {
         | "web_search_indexed_default" => codex_0174_or_unpinned(config),
         // Added by the tagged rust-v0.175.0 configuration schema.
         "mcp_refresh_reason_telemetry" | "pets" | "pets_creation" => codex_0175_or_unpinned(config),
+        "code_mode_schema_composition"
+        | "compress_skill_paths"
+        | "config_tools"
+        | "defer_async_user_messaging"
+        | "defer_environment_context"
+        | "defer_goal_tools"
+        | "guardian_audio_transcription"
+        | "hide_model_catalog_in_context"
+        | "model_catalog_lookup"
+        | "omit_tool_namespace_descriptions"
+        | "tui_dots" => !codex_pinned_before(config, (0, 176, 0)),
+        "defer_current_time_tool" => !codex_pinned_before(config, (0, 177, 0)),
+        "chatgpt_account_switching"
+        | "host_skills_read"
+        | "pathless_host_skills"
+        | "prefer_search_mcp"
+        | "reuse_executor_config_for_mcp" => !codex_pinned_before(config, (0, 178, 0)),
         _ => KNOWN_FEATURE_KEYS.contains(&key),
     }
 }
@@ -234,6 +251,9 @@ fn known_tui_key(key: &str, config: &PerFileLintConfig<'_>) -> bool {
         // rust-v0.175.0: limit conversation and prompt width (`Tui` in
         // codex-rs/config/src/types.rs, #65216).
         "max_conversation_width" => codex_0175_or_unpinned(config),
+        "close_command_center_on_chat_switch" | "recap_2026_seen" => {
+            !codex_pinned_before(config, (0, 179, 0))
+        }
         _ => KNOWN_TUI_KEYS.contains(&key),
     }
 }
@@ -1949,7 +1969,9 @@ fn validate_codex_config_rules(
         && let Some(value) = value_at_path(&root, &["mcp_oauth_credentials_store"])
     {
         if let Some(store) = value.as_str() {
-            if !VALID_MCP_OAUTH_STORES.contains(&store) {
+            if !VALID_MCP_OAUTH_STORES.contains(&store)
+                || (store == "disabled" && codex_pinned_before(config, (0, 176, 0)))
+            {
                 diagnostics.push(
                     Diagnostic::error(
                         path.to_path_buf(),

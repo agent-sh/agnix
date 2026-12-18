@@ -204,6 +204,48 @@ local function test_stop_is_safe_when_not_started()
   assert(lsp.client_id == nil, 'client_id should remain nil after stop()')
 end
 
+local function test_client_methods(modern)
+  local util = require('agnix.util')
+  local find, has, start, get = util.find_binary, vim.fn.has, vim.lsp.start, vim.lsp.get_client_by_id
+  local client, calls = {}, {}
+  local function record(...)
+    local args = { ... }
+    if modern then
+      assert(table.remove(args, 1) == client, 'expected LSP client receiver')
+    end
+    calls[#calls + 1] = args
+  end
+  client.notify, client.stop = record, record
+  config.setup({ settings = { severity = 'warning' } })
+  util.find_binary = function() return 'agnix-lsp' end
+  vim.fn.has = function(feature)
+    if feature == 'nvim-0.11' then return modern and 1 or 0 end
+    return has(feature)
+  end
+  vim.lsp.start = function(opts)
+    opts.on_init(client)
+    return 42
+  end
+  vim.lsp.get_client_by_id = function(id)
+    assert(id == 42)
+    return client
+  end
+  local ok, err = pcall(function()
+    require('agnix.commands').setup()
+    lsp.start()
+    vim.cmd('AgnixValidateFile')
+    lsp.stop()
+  end)
+  util.find_binary, vim.fn.has, vim.lsp.start, vim.lsp.get_client_by_id = find, has, start, get
+  lsp.client_id, config.current = nil, nil
+  assert(ok, err)
+  assert(calls[1][1] == 'workspace/didChangeConfiguration')
+  assert(calls[1][2].settings.severity == 'warning')
+  assert(calls[2][1] == 'textDocument/didSave')
+  assert(calls[2][2].textDocument.uri == vim.uri_from_bufnr(0))
+  assert(#calls == 3 and #calls[3] == 0)
+end
+
 -- Run all tests
 test_build_lsp_settings_empty()
 test_build_lsp_settings_with_severity()
@@ -215,3 +257,5 @@ test_setup_autocommands_creates_augroup()
 test_mdc_filetype_registered()
 test_start_warns_when_binary_not_found()
 test_stop_is_safe_when_not_started()
+test_client_methods(false)
+test_client_methods(true)
