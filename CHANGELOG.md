@@ -7,10 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.66.2] - 2026-12-18
+
+This patch fixes Neovim client deprecation warnings and updates validation for Claude Code, Codex CLI, OpenCode and Antigravity CLI. The catalog remains at 788 rules.
+
 ### Security
 - The website lockfile moves nested `semver` 6.3.1 to 6.3.2 and 7.7.4 to 7.8.6. The VS Code extension lockfile moves `semver` 7.8.5 to 7.8.6. Both are past GHSA-rfgr-cjwv-66j6.
 
 ### Fixed
+- Neovim uses `client:notify` for initialization and `:AgnixValidateFile`
+  and `client:stop` for shutdown on 0.11 and newer. Neovim 0.9 and
+  0.10 keep their original calling convention (#2019).
+- Claude Code 2.1.352 accepts MCP parameter rules in `deny` and `ask`.
+  CC-SET-035 still flags them in `allow` and on older pins. CC-SET-034
+  reports `pluginRedirects` outside managed settings (#2022).
+- Codex 0.176 through 0.179: recognize 17 feature flags, two TUI keys,
+  `allowed_model_providers`, `workspace_announcements` and the `disabled`
+  MCP OAuth store at their introduction versions. Reject `ephemeral` for
+  MCP OAuth and check `includeWorkspaceRoots` on hook handlers (#2029).
+- OC-004 accepts an `identities` object from OpenCode 2.5.1 (#2031).
 - AGY-CFG-002 checks Antigravity settings that the published schema
   now constrains. `voice` and the legacy `live` alias are checked
   from 1.5.30. `showThinking` and `orchestrator` are checked from
@@ -26,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   does not report them. The scope table is not version-gated.
 
 ### Changed
+- Reviewed Antigravity CLI 1.6.0 and Cursor 3.35.11. The published
+  Antigravity settings and plugin schemas match the prior review.
 - Review Cursor 3.35.4, Kiro CLI 3.10.3, GitHub Copilot 1.151.0,
   Antigravity CLI 1.5.32 and Kimi Code 2.10.1; no new validation
   constraints. The Kiro inventory names nested steering files. Kimi-specific validation remains pending.

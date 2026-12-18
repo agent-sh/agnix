@@ -64,7 +64,7 @@ function M.setup()
       return
     end
     local uri = vim.uri_from_bufnr(bufnr)
-    client.notify('textDocument/didSave', {
+    lsp.notify(client, 'textDocument/didSave', {
       textDocument = { uri = uri },
     })
     vim.notify('[agnix] Validation triggered for ' .. vim.fn.expand('%:t'), vim.log.levels.INFO)

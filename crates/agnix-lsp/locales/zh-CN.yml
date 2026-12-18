@@ -644,6 +644,10 @@ rules:
   cln_003:
     message: Cline 规则文件中未知的 frontmatter 键 '%{key}'
   oc_004:
+    identities_version: "'identities' 键需要 OpenCode 2.5.1 或更高版本。"
+    identities_version_suggestion: "移除 'identities' 或升级 OpenCode。"
+    identities_type: "'identities' 字段必须是对象。"
+    identities_type_suggestion: "将每个身份名称映射到其登录配置。"
     automations_version: "'automations' 键需要 OpenCode 2.4.0 或更高版本。"
     automations_version_suggestion: "移除 'automations' 或升级 OpenCode。"
     automations_type: "'automations' 字段必须是布尔值。"

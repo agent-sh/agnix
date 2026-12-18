@@ -36,6 +36,12 @@ fn codex_features_follow_the_release_that_added_or_removed_them() {
         (Some("0.174.0"), "pets_creation", false),
         (None, "mcp_refresh_reason_telemetry", true),
         (Some("0.174.0"), "mcp_refresh_reason_telemetry", false),
+        (Some("0.175"), "defer_environment_context", false),
+        (Some("rust-v0.176.0"), "defer_environment_context", true),
+        (Some("0.176"), "defer_current_time_tool", false),
+        (Some("0.177"), "defer_current_time_tool", true),
+        (Some("0.177"), "host_skills_read", false),
+        (Some("0.178"), "host_skills_read", true),
     ] {
         let mut config = LintConfig::default();
         config.tool_versions_mut().codex = version.map(str::to_owned);
@@ -50,6 +56,124 @@ fn codex_features_follow_the_release_that_added_or_removed_them() {
                 diagnostics.iter().any(|d| d.rule == rule),
                 !recognized,
                 "{version:?} {key} {rule}"
+            );
+        }
+    }
+}
+
+#[test]
+fn codex_0176_to_0179_loader_boundaries() {
+    let registry = ValidatorRegistry::with_defaults();
+    let doc = serde_json::json!({
+        "mcp_oauth_credentials_store": "disabled",
+        "tui": {"close_command_center_on_chat_switch": true, "recap_2026_seen": false}
+    });
+    for (version, old_store, old_tui) in [
+        (Some("0.175.0"), true, true),
+        (Some("0.176.0"), false, true),
+        (Some("0.178.0"), false, true),
+        (Some("rust-v0.179.0"), false, false),
+        (None, false, false),
+    ] {
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().codex = version.map(str::to_owned);
+        for (file, content) in [
+            (".codex/config.toml", toml::to_string(&doc).unwrap()),
+            (".codex/config.json", doc.to_string()),
+            (".codex/config.yaml", serde_yaml::to_string(&doc).unwrap()),
+        ] {
+            let findings = validate_content(Path::new(file), &content, &config, &registry);
+            assert_eq!(
+                findings.iter().any(|d| d.rule == "CDX-CFG-020"),
+                old_store,
+                "{file} {version:?}"
+            );
+            assert_eq!(
+                findings.iter().filter(|d| d.rule == "CDX-CFG-006").count(),
+                if old_tui { 2 } else { 0 },
+                "{file} {version:?}"
+            );
+        }
+        let findings = validate_content(
+            Path::new("/etc/codex/requirements.toml"),
+            "allowed_model_providers = [\"openai\"]\nworkspace_announcements = []\n",
+            &config,
+            &registry,
+        );
+        assert_eq!(
+            findings.iter().filter(|d| d.rule == "CDX-REQ-001").count(),
+            usize::from(old_store) + usize::from(old_tui),
+            "{version:?}"
+        );
+    }
+    let findings = validate_content(
+        Path::new(".codex/config.toml"),
+        "mcp_oauth_credentials_store = \"ephemeral\"\ncli_auth_credentials_store = \"ephemeral\"",
+        &LintConfig::default(),
+        &registry,
+    );
+    assert_eq!(
+        findings.iter().filter(|d| d.rule == "CDX-CFG-020").count(),
+        1
+    );
+}
+
+#[test]
+fn claude_21352_mcp_parameters_and_managed_plugin_redirects() {
+    let registry = ValidatorRegistry::with_defaults();
+    let content = r#"{"pluginRedirects": {}, "permissions": {
+        "allow": ["mcp__github__create_pull_request(repo:acme*)"],
+        "deny": ["mcp__github__create_pull_request(repo:acme*)", "mcp__github__search(no_field)"],
+        "ask": ["mcp__github__get_issue(owner:me)"]
+    }}"#;
+    for (version, errors) in [(Some("2.1.351"), 4), (Some("v2.1.352"), 2), (None, 2)] {
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().claude_code = version.map(str::to_owned);
+        for (file, expected_scope) in [
+            (".claude/settings.json", 1),
+            (".claude/managed-settings.json", 0),
+        ] {
+            let findings = validate_content(Path::new(file), content, &config, &registry);
+            assert_eq!(
+                findings.iter().filter(|d| d.rule == "CC-SET-035").count(),
+                errors,
+                "{version:?} {findings:?}"
+            );
+            assert_eq!(
+                findings.iter().filter(|d| d.rule == "CC-SET-034").count(),
+                expected_scope
+            );
+        }
+    }
+}
+
+#[test]
+fn opencode_identities_require_251_and_an_object() {
+    let registry = ValidatorRegistry::with_defaults();
+    for (version, invalid) in [
+        (Some("1.19.6"), true),
+        (Some("2.5.0"), true),
+        (Some("2.5.1"), false),
+        (Some("2.6.3"), false),
+        (None, false),
+    ] {
+        for (value, bad_type) in [
+            (
+                r#"{"corp":{"type":"command","name":"Company","command":["login"]}}"#,
+                false,
+            ),
+            ("[]", true),
+        ] {
+            let findings = validate_content(
+                Path::new("opencode.jsonc"),
+                &format!(r#"{{"identities":{value}}}"#),
+                &opencode_pin(version),
+                &registry,
+            );
+            assert_eq!(
+                findings.iter().any(|d| d.rule == "OC-004"),
+                invalid || bad_type,
+                "{version:?} {findings:?}"
             );
         }
     }

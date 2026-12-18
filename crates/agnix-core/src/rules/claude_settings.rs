@@ -337,7 +337,19 @@ impl Validator for ClaudeSettingsValidator {
         }
 
         if config.is_rule_enabled("CC-SET-035") {
-            permission_rules::check_ineffective_rules(path, content, &entries, &mut diagnostics);
+            let mcp_parameters = !config.get_claude_code_version().is_some_and(|pin| {
+                crate::rules::version_pin::pin_before(
+                    pin.trim().trim_start_matches('v'),
+                    (2, 1, 352),
+                )
+            });
+            permission_rules::check_ineffective_rules(
+                path,
+                content,
+                &entries,
+                mcp_parameters,
+                &mut diagnostics,
+            );
         }
 
         if config.is_rule_enabled("CC-SET-036") {

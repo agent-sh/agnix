@@ -144,6 +144,8 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
     ("modelPricing", KeyScope::Managed),
     ("parentSettingsBehavior", KeyScope::Managed),
     ("permissions.webFetchAllowRulesSkipAsk", KeyScope::Managed),
+    // Managed in the v2.1.352 release notes.
+    ("pluginRedirects", KeyScope::Managed),
     ("pluginSuggestionMarketplaces", KeyScope::Managed),
     ("pluginTrustMessage", KeyScope::Managed),
     ("policyHelper", KeyScope::Managed),

@@ -5635,9 +5635,10 @@
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.336",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.337",
           "https://github.com/anthropics/claude-code/releases/tag/v2.1.346",
-          "https://github.com/anthropics/claude-code/releases/tag/v2.1.347"
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.347",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.352"
         ],
-        "verified_on": "2026-12-16",
+        "verified_on": "2026-12-18",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -5663,9 +5664,10 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://code.claude.com/docs/en/permissions",
-          "https://code.claude.com/docs/en/errors"
+          "https://code.claude.com/docs/en/errors",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.352"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-18",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -6125,9 +6127,14 @@
           "https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/core/config.schema.json",
           "https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json",
           "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json",
-          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json"
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.176.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json"
         ],
-        "verified_on": "2026-12-05",
+        "verified_on": "2026-12-18",
         "applies_to": {
           "tool": "codex"
         },
@@ -6305,9 +6312,13 @@
           "https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/core/config.schema.json",
           "https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json",
           "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json",
-          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json"
+          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.176.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/core/config.schema.json"
         ],
-        "verified_on": "2026-12-05",
+        "verified_on": "2026-12-18",
         "applies_to": {
           "tool": "codex"
         },
@@ -6530,9 +6541,11 @@
         "source_type": "vendor_docs",
         "source_urls": [
           "https://developers.openai.com/codex/config-reference",
-          "https://developers.openai.com/codex/config-schema.json"
+          "https://developers.openai.com/codex/config-schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/core/config.schema.json",
+          "https://github.com/openai/codex/blob/rust-v0.176.0/codex-rs/core/config.schema.json"
         ],
-        "verified_on": "2026-04-23",
+        "verified_on": "2026-12-18",
         "applies_to": {
           "tool": "codex"
         },
@@ -7938,9 +7951,11 @@
         "source_type": "vendor_code",
         "source_urls": [
           "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/config/src/config_requirements.rs",
-          "https://github.com/openai/codex/blob/rust-v0.174.0/docs/config.md"
+          "https://github.com/openai/codex/blob/rust-v0.174.0/docs/config.md",
+          "https://github.com/openai/codex/blob/rust-v0.176.0/codex-rs/config/src/config_requirements.rs",
+          "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/config/src/config_requirements.rs"
         ],
-        "verified_on": "2026-12-05",
+        "verified_on": "2026-12-18",
         "applies_to": {
           "tool": "codex",
           "version_range": ">=0.133.0"
@@ -8052,9 +8067,10 @@
           "https://learn.chatgpt.com/docs/hooks",
           "https://github.com/openai/codex/blob/main/codex-rs/config/src/hook_config.rs",
           "https://github.com/openai/codex/blob/main/codex-rs/hooks/src/engine/discovery.rs",
-          "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/protocol/src/hooks.rs"
+          "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/protocol/src/hooks.rs",
+          "https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/protocol/src/hooks.rs"
         ],
-        "verified_on": "2026-12-02",
+        "verified_on": "2026-12-18",
         "applies_to": {
           "tool": "codex"
         },
@@ -17505,9 +17521,10 @@
         "source_urls": [
           "https://opencode.ai/config.json",
           "https://opencode.ai/v2/docs/migrate-v1/",
-          "https://github.com/anomalyco/opencode/releases/tag/v2.4.0"
+          "https://github.com/anomalyco/opencode/releases/tag/v2.4.0",
+          "https://github.com/anomalyco/opencode/blob/v2.5.1/packages/schema/src/config.ts"
         ],
-        "verified_on": "2026-11-25",
+        "verified_on": "2026-12-18",
         "applies_to": {
           "tool": "opencode"
         },

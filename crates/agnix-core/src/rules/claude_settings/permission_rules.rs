@@ -452,6 +452,7 @@ pub(super) fn check_ineffective_rules(
     path: &Path,
     content: &str,
     entries: &[RuleEntry<'_>],
+    mcp_parameters: bool,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     use crate::diagnostics::DiagnosticLevel::{Error, Warning};
@@ -479,7 +480,18 @@ pub(super) fn check_ineffective_rules(
             continue;
         };
 
-        if rule.tool.starts_with("mcp__") && rule.specifier.is_some() {
+        if rule.tool.starts_with("mcp__")
+            && let Some(specifier) = rule.specifier
+        {
+            // v2.1.352 added single-parameter deny and ask rules in settings.
+            if mcp_parameters
+                && matches!(entry.list, "deny" | "ask")
+                && let Some((field, value)) = specifier.split_once(':')
+                && !field.trim().is_empty()
+                && !value.is_empty()
+            {
+                continue;
+            }
             push(
                 entry,
                 Error,

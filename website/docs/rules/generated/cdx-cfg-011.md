@@ -13,7 +13,7 @@ keywords: ["CDX-CFG-011", "invalid feature flag name or shape", "codex cli", "va
 - **Category**: `Codex CLI`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-05`
+- **Verified On**: `2026-12-18`
 
 ## Applicability
 
@@ -33,6 +33,10 @@ keywords: ["CDX-CFG-011", "invalid feature flag name or shape", "codex cli", "va
 - https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/config.schema.json
 - https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json
 - https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json
+- https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/core/config.schema.json
+- https://github.com/openai/codex/blob/rust-v0.176.0/codex-rs/core/config.schema.json
+- https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/core/config.schema.json
+- https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/core/config.schema.json
 
 ## Test Coverage Metadata
 
