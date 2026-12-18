@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.66.2] - 2026-12-18
+
+This patch fixes Neovim client deprecation warnings and updates validation for Claude Code, Codex CLI, OpenCode and Antigravity CLI. The catalog remains at 788 rules.
+
 ### Security
 - The website lockfile moves nested `semver` 6.3.1 to 6.3.2 and 7.7.4 to 7.8.6. The VS Code extension lockfile moves `semver` 7.8.5 to 7.8.6. Both are past GHSA-rfgr-cjwv-66j6.
 

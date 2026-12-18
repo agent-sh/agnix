@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.66.2] - 2026-12-18
+
+### Changed
+
+- The plugin downloads agnix-lsp 0.66.2.
+
+### Fixed
+
+- Claude Code diagnostics recognize MCP parameter rules in `deny` and `ask` from 2.1.352 and flag misplaced managed settings.
+- Codex configuration, requirements and hook checks cover releases through 0.179.0.
+- OpenCode diagnostics accept `identities` from 2.5.1. Antigravity settings checks respect the version that introduced each key.
+
 ## [0.66.1] - 2026-12-12
 
 ### Changed
