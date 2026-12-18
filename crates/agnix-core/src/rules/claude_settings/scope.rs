@@ -2,8 +2,8 @@
 //! that sets them.
 //!
 //! Data-driven from the Scope column of the settings reference "Settings
-//! index" (code.claude.com/docs/en/settings-reference, read 2026-12-05,
-//! 255 keys): "Scope lists the files it can go in". The settings page
+//! index" (code.claude.com/docs/en/settings-reference, read 2026-12-16,
+//! 262 keys): "Scope lists the files it can go in". The settings page
 //! (code.claude.com/docs/en/settings) says what happens elsewhere: "Claude
 //! Code ignores the key in a repository file. Look for `User, local, or
 //! managed`, `User or managed`, `User`, `Managed`, or `Global config` in
@@ -106,6 +106,10 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
     ("allowManagedHooksOnly", KeyScope::Managed),
     ("allowManagedMcpServersOnly", KeyScope::Managed),
     ("allowManagedPermissionRulesOnly", KeyScope::Managed),
+    // v2.1.327. Index scope is Managed. The body also ignores the key in
+    // server-managed settings and the HKCU registry; those sources are not
+    // a separate file scope here.
+    ("allowNestedModelAccessUnderForceLogin", KeyScope::Managed),
     // v2.1.305: "ignores the key in user, project, and local settings and in
     // `--settings`, with a warning"
     ("attributionProjectPolicy", KeyScope::Managed),
@@ -130,6 +134,11 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
     ("enforceAnthropicSignIn", KeyScope::Managed),
     ("forceRemoteSettingsRefresh", KeyScope::Managed),
     ("gatewayInternalNetworks", KeyScope::Managed),
+    // v2.1.347. Index scope is Managed. Read from machine managed-settings.json,
+    // the macOS plist, or HKLM. Also ignored in server-managed settings,
+    // policy-helper output, and a per-user registry policy; those sources are
+    // not a separate file scope here.
+    ("inferenceIdpOidc", KeyScope::Managed),
     ("managedMcpServers", KeyScope::Managed),
     ("managedSourcesBehavior", KeyScope::Managed),
     ("modelPricing", KeyScope::Managed),

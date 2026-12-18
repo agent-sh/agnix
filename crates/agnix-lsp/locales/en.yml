@@ -3492,7 +3492,7 @@ rules:
     suggestion: Set idleCompaction to a strict true/false boolean; adjust the 200K-token minimum with CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS instead.
   cc_set_034:
     managed_message: "'%{key}' has no effect in %{file}: Claude Code reads it only from managed settings"
-    managed_suggestion: "Deploy '%{key}' through managed settings (managed-settings.json, an MDM profile, or server-managed settings), or remove it."
+    managed_suggestion: "Set '%{key}' in the machine's managed-settings.json file, or remove it."
     user_or_managed_message: "'%{key}' has no effect in %{file}: Claude Code reads it only from user settings, --settings, or managed settings"
     user_or_managed_suggestion: "Move '%{key}' to ~/.claude/settings.json, or remove it from the repository."
     user_local_or_managed_message: "'%{key}' has no effect in %{file}: a repository's shared settings can't set it; Claude Code reads it from user, local, or managed settings"

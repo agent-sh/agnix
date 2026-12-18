@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- The website lockfile moves nested `semver` 6.3.1 to 6.3.2 and 7.7.4 to 7.8.6. The VS Code extension lockfile moves `semver` 7.8.5 to 7.8.6. Both are past GHSA-rfgr-cjwv-66j6.
+
 ### Fixed
 - AGY-CFG-002 checks Antigravity settings that the published schema
   now constrains. `voice` and the legacy `live` alias are checked
@@ -17,8 +20,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   local Claude Code settings file sets it. The settings reference
   lists it as user or managed from v2.1.346. A managed file does not
   report it.
+- CC-SET-034 reports `inferenceIdpOidc` and
+  `allowNestedModelAccessUnderForceLogin` outside managed settings.
+  The settings index lists both as managed. A managed settings file
+  does not report them. The scope table is not version-gated.
 
 ### Changed
+- Review Cursor 3.35.4, Kiro CLI 3.10.3, GitHub Copilot 1.151.0,
+  Antigravity CLI 1.5.32 and Kimi Code 2.10.1; no new validation
+  constraints. The Kiro inventory names nested steering files. Kimi-specific validation remains pending.
+- Reviewed Claude Code v2.1.347 and v2.1.348 beyond the settings keys
+  above. Hook `attachments` input, Pi main schema fields that are not
+  in the v1.10.0 tag, and Antigravity `admin_settings.json` controls
+  were not added. Refreshed the pi-models, pi-settings,
+  antigravity-discovery, antigravity-rules and antigravity-settings
+  spec hashes. Details are in
+  `knowledge-base/reviews/2026-12-16-release-triage.md`.
 - Review Cursor 3.34.14; no new validation constraints.
 - Review Pi v1.10.0; no new validation constraints. Tagged settings,
   models, keybindings, MCP and theme schemas match the vendored

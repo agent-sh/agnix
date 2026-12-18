@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "last_updated": "2026-12-13",
+  "last_updated": "2026-12-16",
   "description": "Support tiers and release baselines for the owner-selected tool roster. Tier is a maintenance priority, not a claim that a validator exists. Entries with validation_status=pending have no tool-specific validation yet. Shared Agent Skills monitoring and the second OpenCode release line are separate entries. validators lists implemented rule modules only. tracked=false entries include a primary publication URL and a manual-monitoring reason. retired_tools preserves old baselines for shipped compatibility checks but is never polled. excluded_tools receives no active support or release monitoring. Optional changes_of_interest describes validated surfaces and relevant configuration changes for issue triage.",
   "tools": {
     "claude-code": {
@@ -22,7 +22,7 @@
         "review_md"
       ],
       "github_repo": "anthropics/claude-code",
-      "last_known_version": "v2.1.346",
+      "last_known_version": "v2.1.348",
       "tracked": true,
       "changes_of_interest": {
         "config_surfaces": [
@@ -234,7 +234,7 @@
       "github_repo": null,
       "html_url": "https://kiro.dev/changelog/cli/",
       "notes_extractor": "glm",
-      "last_known_version": "3.10.2",
+      "last_known_version": "3.10.3",
       "tracked": true,
       "notes": "Proprietary CLI. Extract the highest published CLI release or patch from canonical /changelog/cli/ release links. Ignore other products, prose and framework versions. Release-note bodies may be upgraded via GLM. The IDE has a separate changelog and is not tracked here.",
       "changes_of_interest": {
@@ -289,7 +289,7 @@
       ],
       "github_repo": "microsoft/vscode",
       "release_tag_regex": "^[0-9]+\\.[0-9]+(\\.0)?$",
-      "last_known_version": "1.150.0",
+      "last_known_version": "1.151.0",
       "tracked": true,
       "notes": "Tracks stable VS Code releases in microsoft/vscode. The Copilot Chat extension, the surface where new instruction-file features and schema changes land first, now lives in that repository (extensions/copilot, version 0.77.0 at tag 1.149.0). The earlier source, microsoft/vscode-copilot-chat, is archived: its README says the project 'has been moved into the main VS Code repository', and its last release is v0.43.0 from 2026-04-07. Because that source stopped in April 2026, the baseline starts at VS Code 1.149.0 (2026-12-02), the latest stable release on 2026-12-05; the releases between v0.43.0 and 1.149.0 were not reviewed one by one. The Copilot customization docs at https://docs.github.com/en/copilot/customizing-copilot are covered separately by the monthly spec-drift check (the github-copilot sentinel hash still matched on 2026-12-05). release_tag_regex keeps the entry on the first tag of each VS Code release, X.Y.0 or the bare X.Y that 1.110 used: it skips recovery builds (1.145.1 to 1.145.3, for example, share the 1.145 notes page) and the copilot/0.4x extension releases (tags v0.44.1, v0.44.2, v0.45.1) that the same repository published in April 2026. The body of a VS Code release is only the URL of its release-notes page (https://code.visualstudio.com/updates/v1_149 for 1.149.0), so the watcher opens the issue with that link and runs no LLM triage on it.",
       "changes_of_interest": {
@@ -376,9 +376,9 @@
       "github_repo": null,
       "html_url": "https://api2.cursor.sh/updates/api/update/darwin/cursor/0.0.1/stable",
       "version_regex": "[0-9]+\\.[0-9]+\\.[0-9]+",
-      "last_known_version": "3.34.14",
+      "last_known_version": "3.35.4",
       "tracked": true,
-      "notes": "Tracked via Cursor's stable update endpoint (the same one the desktop app polls). Returns JSON like {\"url\":\"...\",\"name\":\"3.1.17\"}. Channel is hardcoded to 'stable' for darwin; the version is platform-agnostic (same release ships across darwin/linux/win32). Prose changelog at https://cursor.com/changelog (readable in the HTML on 2026-10-22). The endpoint provides no per-patch release notes. Baseline 3.34.14 is the live stable marker reviewed on 2026-12-13 (issue #2014; the endpoint had not moved past 3.34.14). The changelog page's newest entry is 2026-12-07 and does not name 3.34.14 or a validated config file. No patch notes were published, so this is not a schema diff.",
+      "notes": "Tracked via Cursor's stable update endpoint (the same one the desktop app polls). Returns JSON like {\"url\":\"...\",\"name\":\"3.1.17\"}. Channel is hardcoded to 'stable' for darwin; the version is platform-agnostic (same release ships across darwin/linux/win32). Prose changelog at https://cursor.com/changelog (readable in the HTML on 2026-10-22). The endpoint provides no per-patch release notes. Baseline 3.35.4 is the live stable marker reviewed on 2026-12-16 (issue #2023; the endpoint returned {\"name\":\"3.35.4\"}). The changelog page's newest entry is still 2026-12-07 and does not name 3.35 or a validated config file. No patch notes were published, so this is not a schema diff.",
       "changes_of_interest": {
         "config_surfaces": [
           ".cursor/rules/**/*.mdc",
@@ -541,9 +541,9 @@
         "mcp"
       ],
       "validation_status": "implemented",
-      "last_known_version": "1.5.30",
+      "last_known_version": "1.5.32",
       "tracked": true,
-      "notes": "Native static configuration validation. Read official CLI release notes with agy changelog, documented at https://antigravity.google/docs/cli/commands/changelog, or in the tagged releases and CHANGELOG.md of https://github.com/google-antigravity/antigravity-cli; the old /docs/release-notes URL is unavailable. v1.4.10 has six runtime fixes and byte-identical published settings/plugin schemas. Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. No extension or command execution during validation. The settings schema covers adaptive colors from 1.5.23, usageIndicators from 1.5.28, and voice, orchestrator and showThinking from 1.5.30. Latest review: knowledge-base/reviews/2026-12-14-release-triage.md.",
+      "notes": "Native static configuration validation. Read official CLI release notes with agy changelog, documented at https://antigravity.google/docs/cli/commands/changelog, or in the tagged releases and CHANGELOG.md of https://github.com/google-antigravity/antigravity-cli; the old /docs/release-notes URL is unavailable. v1.4.10 has six runtime fixes and byte-identical published settings/plugin schemas. Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. No extension or command execution during validation. The settings schema covers adaptive colors from 1.5.23, usageIndicators from 1.5.28, and voice, orchestrator and showThinking from 1.5.30. The published schema bytes are unchanged at 1.5.32. 1.5.32's admin_settings.json controls are not in that schema. Latest review: knowledge-base/reviews/2026-12-16-release-triage.md.",
       "html_url": "https://antigravity.google/docs/cli/commands/changelog",
       "content_url": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json",
       "version_extractor": "antigravity-manifest",
@@ -636,9 +636,9 @@
       "validation_status": "pending",
       "github_repo": "MoonshotAI/kimi-code",
       "release_tag_regex": "^@moonshot-ai/kimi-code@[0-9]+\\.[0-9]+\\.[0-9]+$",
-      "last_known_version": "@moonshot-ai/kimi-code@2.10.0",
+      "last_known_version": "@moonshot-ai/kimi-code@2.10.1",
       "tracked": true,
-      "notes": "Tracks the current Kimi Code CLI release line, not the retired Python kimi-cli. Release tracking is implemented; tool-specific validation remains pending. https://moonshotai.github.io/kimi-code/ For a future validator, 2.9.0 adds a managed policy directory (config.toml, config.d/*.toml, policy.toml, AGENTS.md, rules/*.md, mcp.json, plugins/), reads the project .kimi-code/mcp.json only at the repository root, removes [auto_review], and splits [experimental] per host."
+      "notes": "Tracks the current Kimi Code CLI release line, not the retired Python kimi-cli. Release tracking is implemented; tool-specific validation remains pending. https://moonshotai.github.io/kimi-code/ For a future validator, 2.9.0 adds a managed policy directory (config.toml, config.d/*.toml, policy.toml, AGENTS.md, rules/*.md, mcp.json, plugins/), reads the project .kimi-code/mcp.json only at the repository root, removes [auto_review], and splits [experimental] per host. 2.10.1 adds [[skills.config]] and [mcp] max_stdio_message_bytes. Neither is validated yet. Latest review: knowledge-base/reviews/2026-12-16-release-triage.md."
     }
   },
   "excluded_tools": [
