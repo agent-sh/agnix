@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Dependencies: tracing-subscriber 0.3.24, tokio 1.54.2, jsonschema 0.66.1
+  (ahash 0.8.17, fancy-regex 0.21.0), similar 3.3.0, granit-parser 3.1.0.
+- Action pins: codeql-action 4.39.7, taiki-e/install-action 2.91.2,
+  claude-code-action 1.0.298, action-gh-release 3.0.6.
+
+### Fixed
+- The GitHub Action download extracts a Windows zip with Windows `tar.exe`
+  when `unzip` is not installed. Git Bash `tar` is GNU tar and rejects zip.
+
 ## [0.66.2] - 2026-12-18
 
 This patch fixes Neovim client deprecation warnings and updates validation for Claude Code, Codex CLI, OpenCode and Antigravity CLI. The catalog remains at 788 rules.

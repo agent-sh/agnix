@@ -211,7 +211,23 @@ install_artifact() {
             tar -xzf "${TEMP_DIR}/${ARTIFACT_NAME}" -C "${BIN_DIR}"
             ;;
         *.zip)
-            unzip -q -o "${TEMP_DIR}/${ARTIFACT_NAME}" -d "${BIN_DIR}"
+            if command -v unzip >/dev/null 2>&1; then
+                unzip -q -o "${TEMP_DIR}/${ARTIFACT_NAME}" -d "${BIN_DIR}"
+            elif [ -x /c/Windows/System32/tar.exe ] && command -v cygpath >/dev/null 2>&1; then
+                # Git Bash resolves tar to GNU tar, which refuses zip archives.
+                # Windows ships bsdtar as tar.exe, and that one extracts zip.
+                /c/Windows/System32/tar.exe -xf "$(cygpath -w "${TEMP_DIR}/${ARTIFACT_NAME}")" -C "$(cygpath -w "${BIN_DIR}")"
+            elif command -v powershell.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
+                # Paths stay in the environment. Interpolating them into a
+                # PowerShell string breaks on a quote in the workspace path.
+                AGNIX_SRC_ZIP="$(cygpath -w "${TEMP_DIR}/${ARTIFACT_NAME}")"
+                AGNIX_DEST="$(cygpath -w "${BIN_DIR}")"
+                export AGNIX_SRC_ZIP AGNIX_DEST
+                powershell.exe -NoProfile -Command 'Expand-Archive -LiteralPath $env:AGNIX_SRC_ZIP -DestinationPath $env:AGNIX_DEST -Force'
+            else
+                echo "Error: unzip or Windows tar.exe is required to extract ${ARTIFACT_NAME}" >&2
+                exit 1
+            fi
             ;;
     esac
 

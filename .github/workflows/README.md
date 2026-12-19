@@ -50,19 +50,19 @@ rhysd/actionlint@v1.7.12: 914e7df21a07ef503a81201c76d2b11c789d3fca
 # Rust Tooling
 Swatinem/rust-cache@v2.9.3: d1527c8f67ef9af357290475d4af4b0fab8f12e0
 dtolnay/rust-toolchain@stable: 4be9e76fd7c4901c61fb841f559994984270fce7
-taiki-e/install-action@v2.90.17: 9f78f439ff4ba5688fff80825994fe9316579347
+taiki-e/install-action@v2.91.2: 796b71f44efba433c90f3fb578eeb2fc2e0c364c
 
 # Security
 EmbarkStudios/cargo-deny-action@v2.1.5: bb119f768ea239e765aeaef5769558d4f21213aa
-github/codeql-action/analyze@v4.39.5: 915412ff23e8b7659517e607487dbeae018f2934
-github/codeql-action/init@v4.39.5: 915412ff23e8b7659517e607487dbeae018f2934
-github/codeql-action/upload-sarif@v4.39.5: 915412ff23e8b7659517e607487dbeae018f2934
+github/codeql-action/analyze@v4.39.7: 536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+github/codeql-action/init@v4.39.7: 536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+github/codeql-action/upload-sarif@v4.39.7: 536ab0cf61cdc964bbc218ac93b5274e7c297b2c
 
 # Release
-softprops/action-gh-release@v3.0.5: 88b783939ccdbabad21b9a37510aed7fad5f2e60
+softprops/action-gh-release@v3.0.6: 76df9a0d4636bcedaa4271df5a97749b18adabf5
 
 # Claude Code
-anthropics/claude-code-action@v1.0.296: d305b0f28abc435c6c13fb5a49abec683fbfc74f
+anthropics/claude-code-action@v1.0.298: bbf0250c9672175517039bce8e01e0ec1dfc7b23
 ```
 
 ## Updating Action Versions
