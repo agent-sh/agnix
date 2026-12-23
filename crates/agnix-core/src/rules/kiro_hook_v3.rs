@@ -245,13 +245,13 @@ fn path<'v>(base: &[Seg<'v>], rest: &[Seg<'v>]) -> Vec<Seg<'v>> {
     path
 }
 
-/// JSON type of a value, with an article, for messages.
 /// kiro-cli 3.12.0 reads `{"session_type": ...}` as the matcher of a session
 /// hook. Without a pin the current release is assumed.
 pub(super) fn session_type_matcher_available(config: &PerFileLintConfig<'_>) -> bool {
     config.get_kiro_version().is_none() || !kiro_cli_below(config, (3, 12, 0))
 }
 
+/// JSON type of a value, with an article, for messages.
 fn found(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",

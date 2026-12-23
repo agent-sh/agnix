@@ -159,9 +159,9 @@ const SETTINGS: &[SettingSpec] = &[
     // `chat.notificationSound`\" (CLI chat settings; \"Global only\" in the
     // settings reference).
     spec("chat.notificationSound", Bool, true, &[]),
-    // Kiro CLI 3.10.0: "Set `chat.mouseCapture` to `off`" to leave mouse
-    // handling to the terminal or tmux. The settings reference has no row yet.
-    spec("chat.mouseCapture", Str, false, &[]),
+    // Kiro CLI 3.10.0: "whether Kiro captures the mouse: `on` or `off`" and
+    // "Global only" (settings reference, 2026-12-23).
+    spec("chat.mouseCapture", Str, true, &["on", "off"]),
     // Settings reference, 2026-12-23: background jobs (3.9.0), the code review
     // launch mode (3.10.1, whose stored values are not documented) and MCP App
     // views (3.11.1).

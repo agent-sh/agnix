@@ -513,6 +513,8 @@ fn mouse_capture_honors_version_pin_and_type() {
     }
     let diagnostics = validate(r#"{"chat.mouseCapture":true}"#);
     assert_eq!(hits(&diagnostics, "KR-SET-008").len(), 1);
+    let diagnostics = validate(r#"{"chat.mouseCapture":"auto"}"#);
+    assert_eq!(hits(&diagnostics, "KR-SET-009").len(), 1);
 }
 
 #[test]
