@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- The website lockfile moves parse5 7.3.0 to 8.1.1 (GHSA-wp8c-jm64-5g84),
+  postcss-selector-parser 7.1.7 to 7.2.1 and domutils 2.8.0 and 3.2.2 to
+  4.1.2. No fixed domutils 2.x or 3.x exists, so a one-line patch restores
+  the node checks that css-select and cheerio-select still import from it.
+  The VS Code extension lockfile moves parse5 8.0.1 to 8.1.1.
+
 ### Changed
 - Dependencies: tracing-subscriber 0.3.24, tokio 1.54.2, jsonschema 0.66.1
   (ahash 0.8.17, fancy-regex 0.21.0), similar 3.3.0, granit-parser 3.1.0.

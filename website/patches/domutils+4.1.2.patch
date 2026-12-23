@@ -1,0 +1,12 @@
+diff --git a/node_modules/domutils/dist/index.js b/node_modules/domutils/dist/index.js
+index 6ad123e..6862d59 100644
+--- a/node_modules/domutils/dist/index.js
++++ b/node_modules/domutils/dist/index.js
+@@ -5,4 +5,6 @@ export * from "./manipulation.js";
+ export * from "./querying.js";
+ export * from "./stringify.js";
+ export * from "./traversal.js";
++// Restore the node checks domutils 3 exported. css-select 4 and 5 and cheerio-select 2 call them.
++export { hasChildren, isCDATA, isComment, isDocument, isTag, isText, } from "domhandler";
+ //# sourceMappingURL=index.js.map
+\ No newline at end of file
