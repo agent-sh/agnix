@@ -5128,7 +5128,7 @@ Rules for the Kiro CLI settings files `~/.kiro/settings/cli.json` (global, `$KIR
 <a id="kr-set-009"></a>
 ### KR-SET-009 [MEDIUM] Unrecognized Kiro CLI Setting Value
 **Requirement**: Settings with documented values SHOULD use one of them.
-**Detection**: Warn on values outside the documented sets: `chat.agentEngine` (v1, v2, v3), `acp.agentEngine` (v1, v2, v3), `chat.uiMode` (lite, tui, structured), `chat.ui` (legacy, classic, tui), `chat.notificationMethod`, `chat.screenReader`, `chat.historyMode`, `chat.defaultInterruptBehavior`, `chat.modelPicker.sortBy`, `chat.sessionDashboard.scope`, `memory.mode`, `chat.mcpAppPreview` (auto, text, off), `chat.notificationStyle` (alert, plain), `compaction.excludeContextWindowPercent` (0-100), `chat.fullscreenWheelRows` (1-3), `chat.kmux.idleStopMinutes` (a whole number, at least 1), `approveForMe.breakerConsecutiveSteps` (0-10) and `approveForMe.breakerTotalBlocks` (0-100).
+**Detection**: Warn on values outside the documented sets: `chat.agentEngine` (v1, v2, v3), `acp.agentEngine` (v1, v2, v3), `chat.uiMode` (lite, tui, structured), `chat.ui` (legacy, classic, tui), `chat.notificationMethod`, `chat.screenReader`, `chat.historyMode`, `chat.defaultInterruptBehavior`, `chat.modelPicker.sortBy`, `chat.sessionDashboard.scope`, `memory.mode`, `chat.mouseCapture` (on, off), `chat.mcpAppPreview` (auto, text, off), `chat.notificationStyle` (alert, plain), `compaction.excludeContextWindowPercent` (0-100), `chat.fullscreenWheelRows` (1-3), `chat.kmux.idleStopMinutes` (a whole number, at least 1), `approveForMe.breakerConsecutiveSteps` (0-10) and `approveForMe.breakerTotalBlocks` (0-100).
 **Fix**: No auto-fix - choose a documented value.
 **Source**: kiro.dev/docs/reference/settings
 
@@ -5142,7 +5142,7 @@ Rules for the Kiro CLI settings files `~/.kiro/settings/cli.json` (global, `$KIR
 <a id="kr-set-011"></a>
 ### KR-SET-011 [LOW] Global-Only Kiro CLI Setting in Workspace File
 **Requirement**: Global-only settings SHOULD be set in `~/.kiro/settings/cli.json`.
-**Detection**: Info when a workspace `.kiro/settings/cli.json` (any cli.json outside `~/.kiro` or `$KIRO_HOME`) sets one of the 78 keys `kiro-cli settings --workspace` refuses ("cannot be overridden at workspace level"), for example `chat.uiMode`, `chat.agentEngine` or `telemetry.enabled`; Kiro ignores the workspace value. `chat.enableAutoAgentUpgrade` is one of them; since 2.37 users set it themselves, so it no longer marks a file as a copy of the global file.
+**Detection**: Info when a workspace `.kiro/settings/cli.json` (any cli.json outside `~/.kiro` or `$KIRO_HOME`) sets one of the keys `kiro-cli settings --workspace` refuses ("cannot be overridden at workspace level"), for example `chat.uiMode`, `chat.agentEngine` or `telemetry.enabled`; Kiro ignores the workspace value. `chat.enableAutoAgentUpgrade` is one of them; since 2.37 users set it themselves, so it no longer marks a file as a copy of the global file.
 **Fix**: No auto-fix - move the key to the global file.
 **Source**: kiro.dev/docs/reference/settings
 

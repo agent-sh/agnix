@@ -47,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   including the kmux, Appearance, MCP App and Approve for me keys.
   KR-SET-008, KR-SET-009 and KR-SET-011 check their types, documented
   values and scope.
+- KR-SET-009 and KR-SET-011 check `chat.mouseCapture`: the values are `on`
+  and `off`, and the key is global only.
 - KR-HK-017 and KR-HK-006 accept the `session_type` matcher that Kiro CLI
   3.12.0 adds to `SessionStart` and `SessionEnd` hooks, and report a
   session type Kiro does not know.
