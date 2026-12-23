@@ -2822,6 +2822,7 @@ rules:
   kr_hk_006:
     invalid: 'Invalid Kiro agent hook %{hook}: %{issue}; %{effect}'
     blank: '%{hook} has a blank command'
+    session_type: 'matcher.session_type has %{value}, expected main, subagent or workflow_step'
     matcher_dropped: '%{hook} matcher is not a string; Kiro CLI V3 drops it, so the hook runs for every tool'
     suggestion: 'Give each hook a non-empty command (object form), or a name, trigger, and action {type, command|prompt} (array form)'
   kr_hk_011:

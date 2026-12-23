@@ -3377,9 +3377,8 @@ impl Ctx<'_> {
                             Fatal::Both,
                             &field("matcher"),
                             &location,
-                            format!(
-                                "matcher.session_type must name main, subagent or workflow_step, found {value}"
-                            ),
+                            t!("rules.kr_hk_006.session_type", value = value.to_string())
+                                .to_string(),
                         );
                     }
                 }
