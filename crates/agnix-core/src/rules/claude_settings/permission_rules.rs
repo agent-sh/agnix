@@ -84,7 +84,7 @@ pub(super) fn parse_rule(text: &str) -> Option<ParsedRule<'_>> {
 }
 
 /// Built-in tools from the tools reference
-/// (code.claude.com/docs/en/tools-reference, all 54 names as of 2026-12-05),
+/// (code.claude.com/docs/en/tools-reference, all 60 names as of 2026-12-23),
 /// plus names of removed or legacy tools, which "are exempt" from Claude
 /// Code's unknown-tool warning. `propose_skills` is listed for parity with
 /// the page; the check already exempts names with `_`.
@@ -93,6 +93,7 @@ const KNOWN_TOOLS: &[&str] = &[
     "Artifact",
     "AskUserQuestion",
     "Bash",
+    "CodeHost",
     "CronCreate",
     "CronDelete",
     "CronList",
@@ -106,9 +107,11 @@ const KNOWN_TOOLS: &[&str] = &[
     "Grep",
     "LSP",
     "ListAgents",
+    "ListConnectors",
     "ListMcpResourcesTool",
     "ListPlugins",
     "ListSkills",
+    "McpEvents",
     "Monitor",
     "NotebookEdit",
     "PowerShell",
@@ -116,9 +119,11 @@ const KNOWN_TOOLS: &[&str] = &[
     "REPL",
     "Read",
     "ReadMcpResourceTool",
+    "ReadNotifications",
     "RemoteTrigger",
     "ReportFindings",
     "ScheduleWakeup",
+    "SearchMcpRegistry",
     "SearchPlugins",
     "SearchSkills",
     "SendFeedback",
@@ -127,6 +132,7 @@ const KNOWN_TOOLS: &[&str] = &[
     "ShareOnboardingGuide",
     "Skill",
     "SubagentHandback",
+    "SuggestConnectors",
     "SuggestPluginInstall",
     "SuggestSkills",
     "TaskCreate",

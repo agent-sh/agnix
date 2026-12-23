@@ -119,6 +119,55 @@ fn codex_0176_to_0179_loader_boundaries() {
 }
 
 #[test]
+fn codex_0180_schema_boundaries() {
+    // The tagged rust-v0.180.0 schema adds two feature flags and drops
+    // `incremental_tools_legacy_gcp`. `ConfigRequirementsToml` gains
+    // `workload_grants`.
+    let registry = ValidatorRegistry::with_defaults();
+    for (version, current) in [
+        (Some("rust-v0.179.0"), false),
+        (Some("0.179"), false),
+        (Some("rust-v0.180.0"), true),
+        (Some("0.180"), true),
+        (None, true),
+    ] {
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().codex = version.map(str::to_owned);
+        for (key, recognized) in [
+            ("mcp_direct_call_mixed_output", current),
+            ("rollout_image_blobs", current),
+            ("incremental_tools_legacy_gcp", !current),
+            ("incremental_tools_legacy", true),
+        ] {
+            let findings = validate_content(
+                Path::new(".codex/config.toml"),
+                &format!("[features]\n{key} = false\n"),
+                &config,
+                &registry,
+            );
+            for rule in ["CDX-CFG-006", "CDX-CFG-011"] {
+                assert_eq!(
+                    findings.iter().any(|d| d.rule == rule),
+                    !recognized,
+                    "{version:?} {key} {rule}"
+                );
+            }
+        }
+        let findings = validate_content(
+            Path::new("/etc/codex/requirements.toml"),
+            "[workload_grants]\nroutes = []\n",
+            &config,
+            &registry,
+        );
+        assert_eq!(
+            findings.iter().any(|d| d.rule == "CDX-REQ-001"),
+            !current,
+            "{version:?}"
+        );
+    }
+}
+
+#[test]
 fn claude_21352_mcp_parameters_and_managed_plugin_redirects() {
     let registry = ValidatorRegistry::with_defaults();
     let content = r#"{"pluginRedirects": {}, "permissions": {
@@ -849,7 +898,10 @@ fn codex_0167_accepts_tagged_feature_flags_in_all_config_formats() {
     // rust-v0.167.2 added incremental_tools_legacy_gcp (the flat-bool opt-out
     // for incremental tool updates on Google Cloud Vertex AI); the 0.167
     // releases never name the other eight in their notes, so the known-flag
-    // set behind CDX-CFG-011 is reconciled against the tagged schemas.
+    // set behind CDX-CFG-011 is reconciled against the tagged schemas. The
+    // pin matters: rust-v0.180.0 drops incremental_tools_legacy_gcp.
+    let mut config = LintConfig::default();
+    config.tool_versions_mut().codex = Some("0.167.2".to_string());
     let features = serde_json::json!({
         "apps_early_resource_discovery": true,
         "code_mode_host_output_truncation": true,
@@ -870,7 +922,7 @@ fn codex_0167_accepts_tagged_feature_flags_in_all_config_formats() {
         let diagnostics = validate_content(
             Path::new(file),
             &content,
-            &LintConfig::default(),
+            &config,
             &ValidatorRegistry::with_defaults(),
         );
         assert!(diagnostics.is_empty(), "{file}: {diagnostics:?}");
@@ -2219,9 +2271,9 @@ fn claude_code_env_variables_ignored_per_settings_reference_2026_12_05() {
 }
 
 #[test]
-fn claude_code_tools_reference_names_read_on_2026_12_05_are_known() {
+fn claude_code_tools_reference_names_read_on_2026_12_23_are_known() {
     // Every name in the first column of the tools reference table
-    // (code.claude.com/docs/en/tools-reference) as read on 2026-12-05, in the
+    // (code.claude.com/docs/en/tools-reference) as read on 2026-12-23, in the
     // page's order. The page says its names "are the exact strings you use in
     // permission rules, subagent tool lists, and hook matchers", so each one
     // has to pass in all three places agnix checks tool names.
@@ -2230,6 +2282,7 @@ fn claude_code_tools_reference_names_read_on_2026_12_05_are_known() {
         "Artifact",
         "AskUserQuestion",
         "Bash",
+        "CodeHost",
         "CronCreate",
         "CronDelete",
         "CronList",
@@ -2242,10 +2295,12 @@ fn claude_code_tools_reference_names_read_on_2026_12_05_are_known() {
         "Glob",
         "Grep",
         "ListAgents",
+        "ListConnectors",
         "ListMcpResourcesTool",
         "ListPlugins",
         "ListSkills",
         "LSP",
+        "McpEvents",
         "Monitor",
         "NotebookEdit",
         "PowerShell",
@@ -2253,10 +2308,12 @@ fn claude_code_tools_reference_names_read_on_2026_12_05_are_known() {
         "PushNotification",
         "Read",
         "ReadMcpResourceTool",
+        "ReadNotifications",
         "RemoteTrigger",
         "REPL",
         "ReportFindings",
         "ScheduleWakeup",
+        "SearchMcpRegistry",
         "SearchPlugins",
         "SearchSkills",
         "SendFeedback",
@@ -2265,6 +2322,7 @@ fn claude_code_tools_reference_names_read_on_2026_12_05_are_known() {
         "ShareOnboardingGuide",
         "Skill",
         "SubagentHandback",
+        "SuggestConnectors",
         "SuggestPluginInstall",
         "SuggestSkills",
         "TaskCreate",
@@ -2281,7 +2339,7 @@ fn claude_code_tools_reference_names_read_on_2026_12_05_are_known() {
         "Workflow",
         "Write",
     ];
-    assert_eq!(TOOLS_REFERENCE_NAMES.len(), 54);
+    assert_eq!(TOOLS_REFERENCE_NAMES.len(), 60);
     let registry = ValidatorRegistry::with_defaults();
     let config = LintConfig::default();
     for name in TOOLS_REFERENCE_NAMES {

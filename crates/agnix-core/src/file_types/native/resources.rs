@@ -720,8 +720,14 @@ pub(crate) fn antigravity_at_least(config: &crate::config::LintConfig, floor: &[
         Some(parts) if parts.len() < 3 => {
             parts.as_slice() >= &floor[..parts.len().min(floor.len())]
         }
-        Some(_) => skill_version(pin)
-            .is_none_or(|version| version >= (floor.to_vec(), semver::Prerelease::EMPTY)),
+        Some(_) => {
+            // `skill_version` drops trailing zeroes, so the floor does too.
+            let mut floor = floor.to_vec();
+            while floor.last() == Some(&0) {
+                floor.pop();
+            }
+            skill_version(pin).is_none_or(|version| version >= (floor, semver::Prerelease::EMPTY))
+        }
     }
 }
 

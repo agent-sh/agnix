@@ -79,6 +79,119 @@ fn pi_v1_7_0_models_validate_reasoning_replay_and_image_output() {
     }
 }
 
+fn pi_found(file: &str, content: &str, pin: Option<&str>) -> Vec<(String, usize)> {
+    let config = LintConfig::builder()
+        .tool_versions(agnix_core::config::ToolVersions {
+            pi: pin.map(str::to_string),
+            ..Default::default()
+        })
+        .build()
+        .unwrap();
+    validate_content(
+        Path::new(file),
+        content,
+        &config,
+        &ValidatorRegistry::with_defaults(),
+    )
+    .into_iter()
+    .filter(|d| d.rule.starts_with("PI-"))
+    .map(|d| (d.rule, d.line))
+    .collect()
+}
+
+#[test]
+fn pi_v1_11_0_typed_models_follow_the_pin() {
+    let path = "/fixture/.pi/agent/models.json";
+    let model = |fields: &str| {
+        format!("{{\"providers\":{{\"acme\":{{\"models\":[\n{{\"id\":\"m\"{fields}}}]}}}}}}")
+    };
+    for ok in [
+        model(r#","type":"chat""#),
+        model(r#","type":"image","api":"images","output":["text","image"]"#),
+        model(r#","type":"classifier","api":"classify","contextWindow":4096"#),
+    ] {
+        for pin in [None, Some("1.11.0"), Some("1.10.0")] {
+            assert!(pi_found(path, &ok, pin).is_empty(), "{ok} {pin:?}");
+        }
+    }
+    // Each entry is checked against the one form its `type` selects, and
+    // releases before 1.11.0 ignore `type` and read a chat model.
+    for bad in [
+        model(",\n\"type\":\"decision\""),
+        model(",\"type\":\"classifier\",\n\"contextWindow\":0"),
+        model(",\"type\":\"image\",\n\"output\":[\"text\"]"),
+    ] {
+        for pin in [None, Some("1.11.0")] {
+            assert_eq!(
+                pi_found(path, &bad, pin),
+                [("PI-MDL-001".to_string(), 3)],
+                "{bad} {pin:?}"
+            );
+        }
+    }
+    let missing_window = model(r#","type":"classifier""#);
+    assert_eq!(
+        pi_found(path, &missing_window, None),
+        [("PI-MDL-001".to_string(), 2)]
+    );
+    for ignored in [
+        missing_window,
+        model(r#","type":"decision""#),
+        model(r#","type":"image","output":["text"]"#),
+    ] {
+        assert!(
+            pi_found(path, &ignored, Some("1.10.0")).is_empty(),
+            "{ignored}"
+        );
+    }
+    // A chat entry keeps its own field location inside the entry.
+    assert_eq!(
+        pi_found(path, &model(",\n\"reasoning\":\"yes\""), None),
+        [("PI-MDL-001".to_string(), 3)]
+    );
+}
+
+#[test]
+fn pi_v1_11_0_override_maps_and_settings_follow_the_pin() {
+    let path = "/fixture/.pi/agent/models.json";
+    for key in ["imageModelOverrides", "classifierModelOverrides"] {
+        let content = format!(r#"{{"providers":{{"acme":{{"{key}":{{"m":{{"name":"M"}}}}}}}}}}"#);
+        assert!(pi_found(path, &content, None).is_empty(), "{key}");
+        // An older Pi does not read the map, so the provider changes nothing.
+        assert_eq!(
+            pi_found(path, &content, Some("1.10.0"))
+                .into_iter()
+                .map(|(rule, _)| rule)
+                .collect::<Vec<_>>(),
+            ["PI-MDL-002"],
+            "{key}"
+        );
+        let bad = format!(
+            r#"{{"providers":{{"acme":{{"apiKey":"$KEY","{key}":{{"m":{{"name":""}}}}}}}}}}"#
+        );
+        assert_eq!(pi_found(path, &bad, None).len(), 1, "{key}");
+        assert!(pi_found(path, &bad, Some("1.10.0")).is_empty(), "{key}");
+    }
+    for bad in [
+        r#"{"providers":{"acme":{"compat":{"requiresToolCallId":"yes"}}}}"#,
+        r#"{"providers":{"acme":{"compat":{"thinkingConfig":"high"}}}}"#,
+        r#"{"providers":{"acme":{"models":[{"id":"m","compat":{"requiresToolCallId":1}}]}}}"#,
+        r#"{"providers":{"acme":{"modelOverrides":{"m":{"compat":{"requiresToolCallId":1}}}}}}"#,
+    ] {
+        assert!(!pi_found(path, bad, Some("1.11.0")).is_empty(), "{bad}");
+        assert!(pi_found(path, bad, Some("1.10.0")).is_empty(), "{bad}");
+    }
+    let settings = "/fixture/.pi/agent/settings.json";
+    let bad = r#"{"markdown":{"showLinkUrls":"yes"}}"#;
+    assert_eq!(
+        pi_found(settings, bad, None),
+        [("PI-CFG-002".to_string(), 1)]
+    );
+    assert!(pi_found(settings, bad, Some("1.10.0")).is_empty());
+    let ok = r#"{"markdown":{"showLinkUrls":true}}"#;
+    assert!(pi_found(settings, ok, None).is_empty());
+}
+
 #[test]
 fn pi_project_scope_reports_settings_the_client_ignores() {
     assert!(
@@ -940,6 +1053,7 @@ fn antigravity_color_schemes_and_usage_indicators_follow_the_pin() {
     for bad in [
         r#"{"lightColorScheme":"dark"}"#,
         r#"{"darkColorScheme":"light"}"#,
+        r#"{"lightColorScheme":3}"#,
     ] {
         assert!(
             found(bad, Some("1.5.23"))
@@ -962,13 +1076,71 @@ fn antigravity_color_schemes_and_usage_indicators_follow_the_pin() {
         assert!(found(bad, Some("1.5.27")).is_empty());
     }
     assert!(found(r#"{"usageIndicators":["context","reset","quota"]}"#, None).is_empty());
-    // A misspelling is an error at every version.
-    for pin in [None, Some("1.5.23"), Some("1.5.22")] {
+    // Before custom color schemes (1.6.0) a misspelling is an error.
+    for pin in [Some("1.5.32"), Some("1.5.23"), Some("1.5.22")] {
         let rules = found(r#"{"colorScheme":"adaptve"}"#, pin);
         assert!(
             rules.iter().any(|id| id == "AGY-CFG-002"),
             "{pin:?}: {rules:?}"
         );
+    }
+}
+
+#[test]
+fn antigravity_1_6_0_custom_schemes_and_server_settings_follow_the_pin() {
+    // CLI 1.6.0: "Added user-defined custom color schemes", the `Shared
+    // Server` setting (`off`, `attach`, `auto-start`) and the `Agent View on
+    // Start` setting. The published schema takes any non-empty scheme name.
+    fn found(content: &str, pin: Option<&str>) -> Vec<String> {
+        let config = LintConfig::builder()
+            .tool_versions(agnix_core::config::ToolVersions {
+                antigravity: pin.map(str::to_string),
+                ..Default::default()
+            })
+            .build()
+            .unwrap();
+        validate_content(
+            Path::new("/fixture/.gemini/antigravity-cli/settings.json"),
+            content,
+            &config,
+            &ValidatorRegistry::with_defaults(),
+        )
+        .into_iter()
+        .map(|diagnostic| diagnostic.rule)
+        .filter(|rule| rule == "AGY-CFG-002")
+        .collect()
+    }
+    for key in ["colorScheme", "lightColorScheme", "darkColorScheme"] {
+        let custom = format!(r#"{{"{key}":"my scheme"}}"#);
+        for pin in [None, Some("1.6.0"), Some("1.6"), Some("1.6.3")] {
+            assert!(found(&custom, pin).is_empty(), "{key} {pin:?}");
+        }
+        for pin in ["1.5.32", "1.5.23"] {
+            assert_eq!(found(&custom, Some(pin)).len(), 1, "{key} {pin}");
+        }
+        // An empty name or another type is never a scheme.
+        for bad in [r#""""#, "3"] {
+            let content = format!(r#"{{"{key}":{bad}}}"#);
+            for pin in [None, Some("1.6.0"), Some("1.5.32")] {
+                assert_eq!(found(&content, pin).len(), 1, "{content} {pin:?}");
+            }
+        }
+    }
+    for bad in [
+        r#"{"sharedServer":"on"}"#,
+        r#"{"sharedServer":true}"#,
+        r#"{"agentViewOnStart":"yes"}"#,
+    ] {
+        for pin in [None, Some("1.6.0")] {
+            assert!(!found(bad, pin).is_empty(), "{bad} {pin:?}");
+        }
+        assert!(found(bad, Some("1.5.32")).is_empty(), "{bad}");
+    }
+    for ok in [
+        r#"{"sharedServer":"auto-start"}"#,
+        r#"{"agentViewOnStart":true}"#,
+    ] {
+        assert!(found(ok, None).is_empty(), "{ok}");
     }
 }
 

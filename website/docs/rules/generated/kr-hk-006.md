@@ -13,7 +13,7 @@ keywords: ["KR-HK-006", "invalid kiro agent hook entry", "kiro hooks", "validati
 - **Category**: `Kiro Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-23`
 
 ## Applicability
 
@@ -25,6 +25,7 @@ keywords: ["KR-HK-006", "invalid kiro agent hook entry", "kiro hooks", "validati
 
 - https://kiro.dev/docs/cli/2x-reference/
 - https://kiro.dev/docs/hooks/
+- https://kiro.dev/docs/hooks/types/
 - https://kiro.dev/docs/custom-agents/configuration-reference/
 
 ## Test Coverage Metadata

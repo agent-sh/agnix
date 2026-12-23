@@ -693,6 +693,29 @@ fn cc_os_007_custom_style_case() {
 }
 
 #[test]
+fn cc_set_034_reports_the_two_keys_new_in_the_2026_12_23_index() {
+    // `Managed`: "The desktop app reads this key; the terminal CLI ignores
+    // it." `Global config`: "Claude Code ignores this key in
+    // `settings.json`."
+    for (content, managed) in [
+        (r#"{"allowMobileSimulatorToolsOutsideSandbox": true}"#, 0),
+        (r#"{"showNotificationPreviews": false}"#, 1),
+    ] {
+        for (path, expected) in [
+            (".claude/settings.json", 1),
+            (".claude/settings.local.json", 1),
+            (".claude/managed-settings.json", managed),
+        ] {
+            assert_eq!(
+                hits(&at(path, content), "CC-SET-034").len(),
+                expected,
+                "{path}: {content}"
+            );
+        }
+    }
+}
+
+#[test]
 fn cc_set_034_partial_scopes() {
     // "Claude Code honors `mask` entries ... only from user settings, managed
     // settings, and the `--settings` flag."

@@ -238,6 +238,11 @@ fn known_feature(key: &str, config: &PerFileLintConfig<'_>) -> bool {
         | "pathless_host_skills"
         | "prefer_search_mcp"
         | "reuse_executor_config_for_mcp" => !codex_pinned_before(config, (0, 178, 0)),
+        "mcp_direct_call_mixed_output" | "rollout_image_blobs" => {
+            !codex_pinned_before(config, (0, 180, 0))
+        }
+        // The tagged rust-v0.180.0 schema no longer has this flag.
+        "incremental_tools_legacy_gcp" => codex_pinned_before(config, (0, 180, 0)),
         _ => KNOWN_FEATURE_KEYS.contains(&key),
     }
 }
@@ -345,7 +350,6 @@ const KNOWN_FEATURE_KEYS: &[&str] = &[
     "in_app_updates",
     "incremental_exec_tools",
     "incremental_tools_legacy",
-    "incremental_tools_legacy_gcp",
     "interrupt_on_cancel",
     "item_ids",
     "js_repl",

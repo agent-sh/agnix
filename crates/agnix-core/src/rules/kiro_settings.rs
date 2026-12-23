@@ -26,7 +26,9 @@
 //! (KR-SET-013) from the 3.3.0 CLI changelog and settings reference.
 //! `auth.portalUrl` joins with 3.5.0: "Set `auth.portalUrl` and
 //! `kiro-cli login` opens that portal in your browser instead of the
-//! default one" (CLI changelog; a URL string).
+//! default one" (CLI changelog; a URL string). The 3.9.0 to 3.13.0 keys (MCP
+//! App views, kmux, Appearance, Approve for me) come from the settings, chat
+//! settings, themes, permissions and kmux pages read on 2026-12-23.
 //! A value of the wrong type is not coerced: the Q
 //! Developer CLI lineage reads settings with typed getters that return no
 //! value, so Kiro falls back to the default.
@@ -160,6 +162,36 @@ const SETTINGS: &[SettingSpec] = &[
     // Kiro CLI 3.10.0: "Set `chat.mouseCapture` to `off`" to leave mouse
     // handling to the terminal or tmux. The settings reference has no row yet.
     spec("chat.mouseCapture", Str, false, &[]),
+    // Settings reference, 2026-12-23: background jobs (3.9.0), the code review
+    // launch mode (3.10.1, whose stored values are not documented) and MCP App
+    // views (3.11.1).
+    spec("chat.enableAutoBackground", Bool, true, &[]),
+    spec("chat.codeReviewLaunch", Str, false, &[]),
+    spec("chat.enableMcpAppViews", Bool, true, &[]),
+    spec("chat.mcpAppPreview", Str, true, &["auto", "text", "off"]),
+    spec("chat.keybindings.openMcpAppView", Str, true, &[]),
+    // kmux and the Appearance settings, 3.12.0. `chat.theme` is a theme id and
+    // custom themes are possible, so its value is free-form.
+    spec("chat.keybindings.kmuxPrefix", Str, true, &[]),
+    spec("chat.keybindings.kmuxKeys", Object, true, &[]),
+    spec("chat.kmux.idleStopMinutes", Number, true, &[]),
+    spec("chat.theme", Str, true, &[]),
+    spec("chat.activityTray", Bool, true, &[]),
+    spec("chat.surveyPrompt", Bool, true, &[]),
+    spec("chat.codeWrap", Bool, true, &[]),
+    spec("chat.syntaxHighlight", Bool, true, &[]),
+    spec("chat.mcpInitLine", Bool, true, &[]),
+    spec("chat.startupAnnouncement", Bool, true, &[]),
+    spec("chat.notificationStyle", Str, true, &["alert", "plain"]),
+    // "To limit that access, set the matching setting to `false` before you
+    // start kmux" (kmux page). No scope is documented.
+    spec("chat.sessionAwareness", Bool, false, &[]),
+    spec("chat.sessionMessaging", Bool, false, &[]),
+    spec("chat.localSessions", Bool, false, &[]),
+    spec("chat.cloudSessions", Bool, false, &[]),
+    // Approve for me, 3.13.0: `0` to `10` and `0` to `100` (KR-SET-009).
+    spec("approveForMe.breakerConsecutiveSteps", Number, true, &[]),
+    spec("approveForMe.breakerTotalBlocks", Number, true, &[]),
     spec("api.oidc.scopePrefix", Str, true, &[]),
     spec("api.codewhisperer.service", Str, true, &[]),
     spec("api.krs.service", Object, true, &[]),
@@ -358,6 +390,23 @@ pub(super) fn available_on_pin(key: &str, config: &PerFileLintConfig<'_>) -> boo
     let minimum = match key {
         "chat.notificationSound" => (3, 6, 0),
         "chat.mouseCapture" => (3, 10, 0),
+        "chat.enableAutoBackground" => (3, 9, 0),
+        "chat.codeReviewLaunch" => (3, 10, 1),
+        "chat.enableMcpAppViews" | "chat.mcpAppPreview" | "chat.keybindings.openMcpAppView" => {
+            (3, 11, 1)
+        }
+        "chat.keybindings.kmuxPrefix"
+        | "chat.keybindings.kmuxKeys"
+        | "chat.kmux.idleStopMinutes"
+        | "chat.theme"
+        | "chat.activityTray"
+        | "chat.surveyPrompt"
+        | "chat.codeWrap"
+        | "chat.syntaxHighlight"
+        | "chat.mcpInitLine"
+        | "chat.startupAnnouncement"
+        | "chat.notificationStyle" => (3, 12, 0),
+        "approveForMe.breakerConsecutiveSteps" | "approveForMe.breakerTotalBlocks" => (3, 13, 0),
         _ => return true,
     };
     config.get_kiro_version().is_none() || !super::kiro_engine::kiro_cli_below(config, minimum)
@@ -752,6 +801,18 @@ fn validate_value(cx: &mut Cx<'_>, content: &str, member: &JsonMember, spec: &Se
         (JsonValue::Number(n), "chat.fullscreenWheelRows") => {
             (!matches!(n.as_u64(), Some(1..=3))).then(|| "1, 2, 3".to_string())
         }
+        (JsonValue::Number(n), "chat.kmux.idleStopMinutes") => n
+            .as_f64()
+            .is_none_or(|v| v < 1.0 || v.fract() != 0.0)
+            .then(|| "a whole number of minutes, at least 1".to_string()),
+        (JsonValue::Number(n), "approveForMe.breakerConsecutiveSteps") => n
+            .as_f64()
+            .is_none_or(|v| !(0.0..=10.0).contains(&v))
+            .then(|| "a number from 0 to 10".to_string()),
+        (JsonValue::Number(n), "approveForMe.breakerTotalBlocks") => n
+            .as_f64()
+            .is_none_or(|v| !(0.0..=100.0).contains(&v))
+            .then(|| "a number from 0 to 100".to_string()),
         _ => None,
     };
     if let Some(allowed) = invalid {

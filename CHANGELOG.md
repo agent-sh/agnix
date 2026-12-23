@@ -20,8 +20,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (ahash 0.8.17, fancy-regex 0.21.0), similar 3.3.0, granit-parser 3.1.0.
 - Action pins: codeql-action 4.39.7, taiki-e/install-action 2.91.2,
   claude-code-action 1.0.298, action-gh-release 3.0.6.
+- Review Cursor 3.36.4, OpenCode 2 v2.6.7, Kimi Code 2.11.0, Cline
+  v4.1.30 and Gemini CLI v0.74.1; no new validation constraints.
+  Kimi-specific validation remains pending.
+- Refresh 17 spec hashes: six Claude Code pages, seven MCP pages,
+  pi-models and three Antigravity sources. The MCP change is page
+  metadata only. Details are in
+  `knowledge-base/reviews/2026-12-23-release-triage.md`.
 
 ### Fixed
+- AGY-CFG-002 accepts custom color scheme names from Antigravity CLI
+  1.6.0. It checks `sharedServer` and `agentViewOnStart` from 1.6.0. An
+  older pin keeps the built-in names. A pin of exactly `1.6.0` now counts
+  as 1.6.0.
+- PI-MDL-001 checks Pi 1.11.0 image and classifier models by their `type`,
+  the two new override maps and two new `compat` fields. PI-MDL-002
+  counts the override maps as a provider change. PI-CFG-002 checks
+  `markdown.showLinkUrls`. Older pins ignore all of these.
+- Codex 0.180: recognize `mcp_direct_call_mixed_output`,
+  `rollout_image_blobs` and the `workload_grants` requirement. Report
+  `incremental_tools_legacy_gcp`, which that schema removes.
+- CC-AG-009, CC-AG-010, CC-SK-008 and CC-SET-035 know six more Claude Code
+  tools: `CodeHost`, `ListConnectors`, `McpEvents`, `ReadNotifications`,
+  `SearchMcpRegistry` and `SuggestConnectors`.
+- KR-SET-005 knows 22 more Kiro CLI settings from 3.9.0 to 3.13.0,
+  including the kmux, Appearance, MCP App and Approve for me keys.
+  KR-SET-008, KR-SET-009 and KR-SET-011 check their types, documented
+  values and scope.
+- KR-HK-017 and KR-HK-006 accept the `session_type` matcher that Kiro CLI
+  3.12.0 adds to `SessionStart` and `SessionEnd` hooks, and report a
+  session type Kiro does not know.
+- CC-SET-034 reports `allowMobileSimulatorToolsOutsideSandbox` outside
+  managed settings and `showNotificationPreviews` in any settings file.
 - The GitHub Action download extracts a Windows zip with Windows `tar.exe`
   when `unzip` is not installed. Git Bash `tar` is GNU tar and rejects zip.
 

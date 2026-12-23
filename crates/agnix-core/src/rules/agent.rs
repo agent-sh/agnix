@@ -130,13 +130,14 @@ const KNOWN_AGENT_FIELDS: &[&str] = &[
 /// Known Claude Code tools for CC-AG-009 and CC-AG-010.
 ///
 /// Mirrors the built-in tools reference (code.claude.com/docs/en/tools-reference,
-/// verified 2026-12-05) plus legacy/internal names kept for version
+/// verified 2026-12-23) plus legacy/internal names kept for version
 /// tolerance. Alphabetized. The page's names "are the exact strings you use
 /// in permission rules, subagent tool lists, and hook matchers", which
-/// includes the Code Mode `REPL` tool, the claude.ai catalog tools
-/// (`ListPlugins`, `ListSkills`, `SearchPlugins`, `SearchSkills`,
-/// `SuggestPluginInstall`, `SuggestSkills`) and the lowercase
-/// `propose_skills`, which sorts last.
+/// includes the Code Mode `REPL` tool, the claude.ai catalog and connector
+/// tools (`ListPlugins`, `ListSkills`, `ListConnectors`, `SearchPlugins`,
+/// `SearchSkills`, `SearchMcpRegistry`, `SuggestPluginInstall`,
+/// `SuggestSkills`, `SuggestConnectors`) and the lowercase `propose_skills`,
+/// which sorts last.
 ///
 /// Tools that subagents never receive (`AskUserQuestion`, `Workflow`,
 /// `ScheduleWakeup`, …) stay listed here: per the sub-agents reference those
@@ -147,6 +148,7 @@ const KNOWN_AGENT_TOOLS: &[&str] = &[
     "Artifact",
     "AskUserQuestion",
     "Bash",
+    "CodeHost",
     "CronCreate",
     "CronDelete",
     "CronList",
@@ -160,9 +162,11 @@ const KNOWN_AGENT_TOOLS: &[&str] = &[
     "Grep",
     "LSP",
     "ListAgents",
+    "ListConnectors",
     "ListMcpResourcesTool",
     "ListPlugins",
     "ListSkills",
+    "McpEvents",
     "Monitor",
     "MultiTool",
     "NotebookEdit",
@@ -171,9 +175,11 @@ const KNOWN_AGENT_TOOLS: &[&str] = &[
     "REPL",
     "Read",
     "ReadMcpResourceTool",
+    "ReadNotifications",
     "RemoteTrigger",
     "ReportFindings",
     "ScheduleWakeup",
+    "SearchMcpRegistry",
     "SearchPlugins",
     "SearchSkills",
     "SendFeedback",
@@ -183,6 +189,7 @@ const KNOWN_AGENT_TOOLS: &[&str] = &[
     "Skill",
     "StatusBarMessageTool",
     "SubagentHandback",
+    "SuggestConnectors",
     "SuggestPluginInstall",
     "SuggestSkills",
     "Task",

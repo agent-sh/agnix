@@ -4,14 +4,14 @@
     "source_url": "https://antigravity.google/schemas/v1/plugin.json",
     "source_sha256": "0eea5e483af6f03fa099f32b065d2924a323f1a616ed0323cfa0b7a74ff9543c",
     "constraint_sha256": "1497addd7543ea960eb8e43c0d119f7bfb8cd29f03ef16536bd924f10e1008c0",
-    "verified_on": "2026-12-14"
+    "verified_on": "2026-12-23"
   },
   {
     "file": "antigravity-settings.json",
     "source_url": "https://antigravity.google/schemas/v1/settings.json",
-    "source_sha256": "42542a4b84fd38bd21f90f68d2ba067c7c45c16912c4c9595d327849c09be568",
-    "constraint_sha256": "164c47a11ec65e6483a538841310acf301be03a6f805b2b5f9cd1018399cd758",
-    "verified_on": "2026-12-14"
+    "source_sha256": "35c8bc18683aadbb227ddcc1678e5f1dcefd9e286982e8ca219074f8a4fe1eb3",
+    "constraint_sha256": "578a7230bc36295ca3ad50b20aa0fa40977a826e66ef12f81c72bde49e91c721",
+    "verified_on": "2026-12-23"
   },
   {
     "file": "pi-keybindings.json",
@@ -29,17 +29,17 @@
   },
   {
     "file": "pi-models.json",
-    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.8.0/packages/coding-agent/schemas/models.schema.json",
-    "source_sha256": "efc75d98adbcf641219b90dc63940b9e793b6432d13a043302eeb85d5a875032",
-    "constraint_sha256": "b4c7531fa18f0ffaf29001358feec8409d93eb2314de5aaa599fbd8d8562d819",
-    "verified_on": "2026-12-05"
+    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.11.0/packages/coding-agent/schemas/models.schema.json",
+    "source_sha256": "25c21562368d662014264c0af9846fa5c729c68990de70f0cf94d3c0328eeabf",
+    "constraint_sha256": "f02dabc661bf4976467df25a34db0a7c9d7d76f8c22ddf7a6e54a7fdc28d460c",
+    "verified_on": "2026-12-23"
   },
   {
     "file": "pi-settings.json",
-    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.9.1/packages/coding-agent/schemas/settings.schema.json",
-    "source_sha256": "09acfac16ad770e47cb2cfe907c555499a48df77ca7db25b934f5a86784d874e",
-    "constraint_sha256": "b628f97234d0a5cab05dbf923e37368fdb43bc345baeb014c7ef823a3db83292",
-    "verified_on": "2026-12-12"
+    "source_url": "https://raw.githubusercontent.com/earendil-works/pi/v1.11.0/packages/coding-agent/schemas/settings.schema.json",
+    "source_sha256": "4002de5771c4a8e4f218470e4ac1dea36cf2aa24b41dcebe5d6e870fa0255ff8",
+    "constraint_sha256": "ebdcc491dea15f034424bc5a8840cca17914c737e43c99a26e798d6e62370749",
+    "verified_on": "2026-12-23"
   },
   {
     "file": "pi-theme.json",

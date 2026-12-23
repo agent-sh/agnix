@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "last_updated": "2026-12-18",
+  "last_updated": "2026-12-23",
   "description": "Support tiers and release baselines for the owner-selected tool roster. Tier is a maintenance priority, not a claim that a validator exists. Entries with validation_status=pending have no tool-specific validation yet. Shared Agent Skills monitoring and the second OpenCode release line are separate entries. validators lists implemented rule modules only. tracked=false entries include a primary publication URL and a manual-monitoring reason. retired_tools preserves old baselines for shipped compatibility checks but is never polled. excluded_tools receives no active support or release monitoring. Optional changes_of_interest describes validated surfaces and relevant configuration changes for issue triage.",
   "tools": {
     "claude-code": {
@@ -22,7 +22,7 @@
         "review_md"
       ],
       "github_repo": "anthropics/claude-code",
-      "last_known_version": "v2.1.352",
+      "last_known_version": "v2.1.357",
       "tracked": true,
       "changes_of_interest": {
         "config_surfaces": [
@@ -81,7 +81,7 @@
         "mcp"
       ],
       "github_repo": "openai/codex",
-      "last_known_version": "rust-v0.179.0",
+      "last_known_version": "rust-v0.180.0",
       "tracked": true,
       "changes_of_interest": {
         "config_surfaces": [
@@ -180,7 +180,7 @@
       ],
       "github_repo": "anomalyco/opencode",
       "release_tag_regex": "^v2\\.[0-9]+\\.[0-9]+$",
-      "last_known_version": "v2.6.3",
+      "last_known_version": "v2.6.7",
       "tracked": true,
       "notes": "OpenCode 2 line (npm @opencode/cli, docs at https://opencode.ai/v2/docs/). Stable v2.X.Y GitHub releases are filtered separately from OpenCode 1, with matching tags as a fallback. v2.2.1 publishes full GitHub release notes. The tagged v2.2.0/v2.2.1 schema review found the new timezone root key and experimental image_generate/schedules fields; timezone is recognized as V2-only and the experimental additions are already accepted. Shares validators with opencode (OpenCode 1). Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. The v2.4.0/v2.4.1 review (2026-11-25) added the root `automations` boolean (v2.4.0) to the OC-004 allowlist; `experimental.schedules` and `experimental.automations` are removed upstream and `experimental.video_generate` is added (none of the three is allowlist-validated). v2.4.3 adds explicit Markdown agent names and four OAuth aliases on legacy MCP entries. See the 2026-11-30 entry in knowledge-base/RESEARCH-TRACKING.md. The v2.4.4/v2.4.5 review (2026-12-05) added the policy actions `experimental.tool.auto` and `experimental.permission.save` (v2.4.4) and the earlier `websearch.use` (v2.2.6) to OC-POL-001, and found that v2.3.1 restored the CLAUDE.md fallback, so OC-AGM-003 now applies only to pins below 2.3.1. The v2.4.6 review (2026-12-09) added `experimental.server.pair` with its `*`-only resource. The v2.6.3 review adds the identities object to OC-004 from v2.5.1. See the 2026-12-18 entry in knowledge-base/RESEARCH-TRACKING.md.",
       "changes_of_interest": {
@@ -234,7 +234,7 @@
       "github_repo": null,
       "html_url": "https://kiro.dev/changelog/cli/",
       "notes_extractor": "glm",
-      "last_known_version": "3.10.3",
+      "last_known_version": "3.13.0",
       "tracked": true,
       "notes": "Proprietary CLI. Extract the highest published CLI release or patch from canonical /changelog/cli/ release links. Ignore other products, prose and framework versions. Release-note bodies may be upgraded via GLM. The IDE has a separate changelog and is not tracked here.",
       "changes_of_interest": {
@@ -329,7 +329,7 @@
       ],
       "github_repo": "cline/cline",
       "release_tag_regex": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
-      "last_known_version": "v4.1.28",
+      "last_known_version": "v4.1.30",
       "tracked": true,
       "notes": "Tracks only the core Cline vX.Y.Z release train. The repository also publishes desktop-v*, cli-v*, sdk/*, and other interleaved releases that do not correspond to the validator surfaces.",
       "changes_of_interest": {
@@ -376,9 +376,9 @@
       "github_repo": null,
       "html_url": "https://api2.cursor.sh/updates/api/update/darwin/cursor/0.0.1/stable",
       "version_regex": "[0-9]+\\.[0-9]+\\.[0-9]+",
-      "last_known_version": "3.35.11",
+      "last_known_version": "3.36.4",
       "tracked": true,
-      "notes": "Tracked via Cursor's stable update endpoint (the same one the desktop app polls). Returns JSON like {\"url\":\"...\",\"name\":\"3.1.17\"}. Channel is hardcoded to 'stable' for darwin; the version is platform-agnostic (same release ships across darwin/linux/win32). Prose changelog at https://cursor.com/changelog (readable in the HTML on 2026-10-22). The endpoint provides no per-patch release notes. The endpoint returned 3.35.11 on 2026-12-18 (#2023).",
+      "notes": "Tracked via Cursor's stable update endpoint (the same one the desktop app polls). Returns JSON like {\"url\":\"...\",\"name\":\"3.1.17\"}. Channel is hardcoded to 'stable' for darwin; the version is platform-agnostic (same release ships across darwin/linux/win32). Prose changelog at https://cursor.com/changelog (readable in the HTML on 2026-10-22). The endpoint provides no per-patch release notes. The endpoint returned 3.36.4 on 2026-12-23 (#2051).",
       "changes_of_interest": {
         "config_surfaces": [
           ".cursor/rules/**/*.mdc",
@@ -430,7 +430,7 @@
         "per_client_skill"
       ],
       "github_repo": "google-gemini/gemini-cli",
-      "last_known_version": "v0.73.0",
+      "last_known_version": "v0.74.1",
       "tracked": true,
       "changes_of_interest": {
         "config_surfaces": [
@@ -504,7 +504,7 @@
       "validation_status": "implemented",
       "github_repo": "earendil-works/pi",
       "release_tag_regex": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
-      "last_known_version": "v1.10.0",
+      "last_known_version": "v1.11.0",
       "tracked": true,
       "notes": "Native static configuration validation. Research and qualified versions: knowledge-base/NATIVE-TOOL-CONTRACTS.md. No extension or command execution.",
       "changes_of_interest": {
@@ -541,9 +541,9 @@
         "mcp"
       ],
       "validation_status": "implemented",
-      "last_known_version": "1.6.0",
+      "last_known_version": "1.6.3",
       "tracked": true,
-      "notes": "Native static configuration validation. Read official CLI release notes with agy changelog, documented at https://antigravity.google/docs/cli/commands/changelog, or in the tagged releases and CHANGELOG.md of https://github.com/google-antigravity/antigravity-cli; the old /docs/release-notes URL is unavailable. v1.4.10 has six runtime fixes and byte-identical published settings/plugin schemas. Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. No extension or command execution during validation. The settings schema covers orchestrator and showThinking from 1.5.14, adaptive colors from 1.5.23, usageIndicators from 1.5.28 and voice from 1.5.30. The published settings and plugin schema bytes are unchanged at 1.6.0. The admin_settings.json controls from 1.5.32 are not in that schema.",
+      "notes": "Native static configuration validation. Read official CLI release notes with agy changelog, documented at https://antigravity.google/docs/cli/commands/changelog, or in the tagged releases and CHANGELOG.md of https://github.com/google-antigravity/antigravity-cli; the old /docs/release-notes URL is unavailable. v1.4.10 has six runtime fixes and byte-identical published settings/plugin schemas. Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. No extension or command execution during validation. The settings schema covers orchestrator and showThinking from 1.5.14, adaptive colors from 1.5.23, usageIndicators from 1.5.28 and voice from 1.5.30. Custom color schemes, sharedServer and agentViewOnStart are covered from 1.6.0; the plugin schema is unchanged at 1.6.3. The admin_settings.json controls from 1.5.32 are not in that schema.",
       "html_url": "https://antigravity.google/docs/cli/commands/changelog",
       "content_url": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json",
       "version_extractor": "antigravity-manifest",
@@ -636,9 +636,9 @@
       "validation_status": "pending",
       "github_repo": "MoonshotAI/kimi-code",
       "release_tag_regex": "^@moonshot-ai/kimi-code@[0-9]+\\.[0-9]+\\.[0-9]+$",
-      "last_known_version": "@moonshot-ai/kimi-code@2.10.1",
+      "last_known_version": "@moonshot-ai/kimi-code@2.11.0",
       "tracked": true,
-      "notes": "Tracks the current Kimi Code CLI release line, not the retired Python kimi-cli. Release tracking is implemented; tool-specific validation remains pending. https://moonshotai.github.io/kimi-code/ For a future validator, 2.9.0 adds a managed policy directory (config.toml, config.d/*.toml, policy.toml, AGENTS.md, rules/*.md, mcp.json, plugins/), reads the project .kimi-code/mcp.json only at the repository root, removes [auto_review], and splits [experimental] per host. 2.10.1 adds [[skills.config]] and [mcp] max_stdio_message_bytes. Neither is validated yet. Latest review: knowledge-base/reviews/2026-12-16-release-triage.md."
+      "notes": "Tracks the current Kimi Code CLI release line, not the retired Python kimi-cli. Release tracking is implemented; tool-specific validation remains pending. https://moonshotai.github.io/kimi-code/ For a future validator, 2.9.0 adds a managed policy directory (config.toml, config.d/*.toml, policy.toml, AGENTS.md, rules/*.md, mcp.json, plugins/), reads the project .kimi-code/mcp.json only at the repository root, removes [auto_review], and splits [experimental] per host. 2.10.1 adds [[skills.config]] and [mcp] max_stdio_message_bytes. Neither is validated yet. Latest review: knowledge-base/reviews/2026-12-23-release-triage.md."
     }
   },
   "excluded_tools": [

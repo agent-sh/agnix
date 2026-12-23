@@ -57,6 +57,7 @@ use std::sync::OnceLock;
 use rust_i18n::t;
 use serde_json::{Map, Value};
 
+use super::kiro_hook_v3::session_type_matcher_available;
 use crate::config::PerFileLintConfig;
 use crate::diagnostics::{Diagnostic, DiagnosticLevel, Fix};
 use crate::parsers::frontmatter::{check_yaml_depth, split_frontmatter};
@@ -74,9 +75,10 @@ use crate::schemas::kiro_agent::{
     v2_equivalent_for_v3_tool, v2_tool_group, v2_trigger_for, v3_replacement_for_v2_tool,
 };
 use crate::schemas::kiro_hook_v3::{
-    MatcherSubject, foreign_tool_names, is_compaction_trigger, is_permission_request_trigger,
-    is_subagent_stop_trigger, is_tool_selector, matches_everything, resolve_trigger,
-    tool_matcher_matches_builtin, trigger_case_insensitive_match,
+    MatcherSubject, foreign_tool_names, invalid_session_type, is_compaction_trigger,
+    is_permission_request_trigger, is_subagent_stop_trigger, is_tool_selector, matches_everything,
+    resolve_trigger, takes_session_type_matcher, tool_matcher_matches_builtin,
+    trigger_case_insensitive_match,
 };
 use crate::schemas::kiro_permissions::VALID_PERMISSION_CAPABILITIES;
 
@@ -3363,6 +3365,24 @@ impl Ctx<'_> {
                         self.check_tool_matcher(out, Some(matcher), &entry_path, index, trigger);
                     }
                 }
+                // From kiro-cli 3.12.0 a session hook also takes
+                // `{"session_type": ...}`.
+                Some(Value::Object(matcher))
+                    if canonical.is_some_and(takes_session_type_matcher)
+                        && session_type_matcher_available(self.config) =>
+                {
+                    if let Some(value) = invalid_session_type(matcher) {
+                        self.push_hook_entry(
+                            out,
+                            Fatal::Both,
+                            &field("matcher"),
+                            &location,
+                            format!(
+                                "matcher.session_type must name main, subagent or workflow_step, found {value}"
+                            ),
+                        );
+                    }
+                }
                 Some(other) => self.push_hook_entry(
                     out,
                     Fatal::Both,
@@ -5563,6 +5583,19 @@ mod tests {
         assert_eq!(run.one("KR-HK-029").level, DiagnosticLevel::Info);
         assert_eq!(run.rule("KR-HK-027").len(), 2, "{:#?}", run.diagnostics);
         run.none("KR-AG-025");
+        // Array entries take the 3.12.0 session matcher of the hook files.
+        for (session_type, reported) in [(r#"["main", "subagent"]"#, 0), (r#""child""#, 1)] {
+            let session = format!(
+                r#"{{"name": "a", "hooks": [{{"name": "h", "trigger": "SessionStart", "matcher": {{"session_type": {session_type}}}, "action": {{"type": "command", "command": "x"}}}}]}}"#
+            );
+            let run = check("a.json", &session);
+            let found = run
+                .diagnostics
+                .iter()
+                .filter(|d| d.message.contains("matcher"))
+                .count();
+            assert_eq!(found, reported, "{:#?}", run.diagnostics);
+        }
         // The array form too.
         let array = r#"{"name": "a", "hooks": [{"name": "h", "trigger": "PreToolUse", "matcher": "Bash", "action": {"type": "command", "command": "x"}}]}"#;
         assert!(

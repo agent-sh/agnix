@@ -88,6 +88,7 @@ const KNOWN_REQUIREMENTS_KEYS: &[&str] = &[
     "sqlite_home",
     "unsafe_enforce_sqlite_journal_mode",
     "windows",
+    "workload_grants",
     "workspace_announcements",
 ];
 
@@ -110,6 +111,7 @@ fn known_requirements_keys(config: &PerFileLintConfig<'_>) -> Vec<&'static str> 
             "allow_local" => allow_local,
             "allowed_model_providers" => !super::codex::codex_pinned_before(config, (0, 176, 0)),
             "workspace_announcements" => !super::codex::codex_pinned_before(config, (0, 179, 0)),
+            "workload_grants" => !super::codex::codex_pinned_before(config, (0, 180, 0)),
             _ => true,
         })
         .collect()

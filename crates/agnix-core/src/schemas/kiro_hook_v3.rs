@@ -177,6 +177,32 @@ pub fn matcher_subject(canonical_trigger: &str) -> MatcherSubject {
     }
 }
 
+/// Session types a `session_type` matcher can name.
+pub const KIRO_SESSION_TYPES: &[&str] = &["main", "subagent", "workflow_step"];
+
+/// Triggers whose `matcher` can be `{"session_type": ...}` instead of a
+/// string, from kiro-cli 3.12.0.
+pub fn takes_session_type_matcher(canonical_trigger: &str) -> bool {
+    matches!(canonical_trigger, "SessionStart" | "SessionEnd")
+}
+
+/// The first part of a `session_type` value that names no session type: "A
+/// single value works", so a string and a list of strings are both read. A
+/// matcher object without the key has no documented behavior and is accepted.
+pub fn invalid_session_type(
+    matcher: &serde_json::Map<String, serde_json::Value>,
+) -> Option<&serde_json::Value> {
+    let known = |value: &serde_json::Value| {
+        value
+            .as_str()
+            .is_some_and(|name| KIRO_SESSION_TYPES.contains(&name))
+    };
+    match matcher.get("session_type")? {
+        serde_json::Value::Array(names) => names.iter().find(|name| !known(name)),
+        value => (!known(value)).then_some(value),
+    }
+}
+
 /// Documented `version` values for the standalone hook document.
 pub const VALID_KIRO_V3_HOOK_DOC_VERSIONS: &[&str] = &["v1"];
 

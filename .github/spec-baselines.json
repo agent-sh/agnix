@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Baseline hashes for canonical specification content. Human-facing URLs are kept separately from machine-readable content URLs.",
-  "last_updated": "2026-12-16",
+  "last_updated": "2026-12-23",
   "sources": {
     "s-tier": {
       "agent-skills-spec": {
@@ -28,7 +28,7 @@
       "mcp-spec": {
         "url": "https://modelcontextprotocol.io/specification/2026-07-28",
         "content_url": "https://modelcontextprotocol.io/specification/2026-07-28/index.md",
-        "hash": "3367805038b443c1d2100d683eebe7d582c9cdf3354b4b53cb9e6f11b64dbbb6",
+        "hash": "c249d50a265b3680bae13d302c3f4aa88aedba25487bcda94b778d4f73337ebc",
         "github_repo": "modelcontextprotocol/modelcontextprotocol",
         "rules": [
           "MCP-001",
@@ -55,7 +55,7 @@
       "mcp-spec-tools": {
         "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
         "content_url": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools.md",
-        "hash": "e4fcffe263254cb7cc6b95854436091a541e77ea88cd53431ab26f9e2429f9b7",
+        "hash": "a1a459e753bc50ad10742c5cccddddfc509ba86878f7a7fe2a5b8d8b85797af6",
         "rules": [
           "MCP-002",
           "MCP-003",
@@ -71,7 +71,7 @@
       "mcp-spec-resources": {
         "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/resources",
         "content_url": "https://modelcontextprotocol.io/specification/2026-07-28/server/resources.md",
-        "hash": "94844c5515ec78d9a101e73a7a83d013c48c46dde6e88d2c9500835fa4bf69f7",
+        "hash": "87eb78eaa92aee80a38b4dad13dcedfd53248f64adc0e9c62f8ea05b003834e2",
         "rules": [
           "MCP-015"
         ]
@@ -79,7 +79,7 @@
       "mcp-spec-prompts": {
         "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/prompts",
         "content_url": "https://modelcontextprotocol.io/specification/2026-07-28/server/prompts.md",
-        "hash": "22359123051962389625cef1202123c7de1c3d3907c536589d392f84241c1c29",
+        "hash": "b01b00f238bebf8de9d9f8ec8a3be929f7b7ae15a2e8c857e291b8abacc69c49",
         "rules": [
           "MCP-016"
         ]
@@ -87,7 +87,7 @@
       "mcp-spec-transports": {
         "url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports",
         "content_url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports.md",
-        "hash": "128f18978b8a3f16bbde6e62bbaf2071e14441409d8dcf9944d434bba1cd4920",
+        "hash": "c146222ea437e5ff273b1952ec2d57d79022bfbcf2153b068656f644bdbb9ac2",
         "rules": [
           "MCP-009",
           "MCP-010",
@@ -102,7 +102,7 @@
       "mcp-spec-security": {
         "url": "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices",
         "content_url": "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md",
-        "hash": "65dfe1b8774e47cb461fa706998a08aa8ae17b1baed5035f9e3be0489bc9c6e7",
+        "hash": "db5b5c8a9dc6b5f6893cbce0acd114e2fe120732cde1f131609e9bfccea09742",
         "rules": [
           "MCP-018",
           "MCP-019",
@@ -112,7 +112,7 @@
       "mcp-spec-versioning": {
         "url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning",
         "content_url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning.md",
-        "hash": "db86ee144346aa9c6141d08a423000f4cddc40659b7255754bbfb1e436877010",
+        "hash": "18e60ce30ecd3f3b20d170dfc7bc4b0b60bd5baadb99b614f7ce85da5a9c6bbb",
         "rules": [
           "MCP-008",
           "MCP-020"
@@ -121,7 +121,7 @@
       "claude-code-memory": {
         "url": "https://code.claude.com/docs/en/memory",
         "content_url": "https://code.claude.com/docs/en/memory.md",
-        "hash": "5430629810e833eff7dec01f9caf21c21dc25c15ee1fcd7156de6ec3081221c1",
+        "hash": "4a79291a29669fe9c6e79c35bd9cfb53928f3ba11e8b53bfb7b5209589a39006",
         "rules": [
           "CC-MEM-001",
           "CC-MEM-002",
@@ -149,12 +149,12 @@
           "XP-005",
           "XP-006"
         ],
-        "last_checked": "2026-12-13"
+        "last_checked": "2026-12-23"
       },
       "claude-code-best-practices": {
         "url": "https://code.claude.com/docs/en/best-practices",
         "content_url": "https://code.claude.com/docs/en/best-practices.md",
-        "hash": "191b2248d57e327820dd7b7b55c5127e9b3d7d5f36ffe2d2521fad948c6095fd",
+        "hash": "c838497aa89d5b71db73e90e3f8407fa48aa39674bf3079a62a5242c786be008",
         "rules": [
           "CC-MEM-010",
           "CC-MEM-017",
@@ -162,12 +162,12 @@
           "PE-002",
           "PE-005"
         ],
-        "last_checked": "2026-12-13"
+        "last_checked": "2026-12-23"
       },
       "claude-code-hooks": {
         "url": "https://code.claude.com/docs/en/hooks",
         "content_url": "https://code.claude.com/docs/en/hooks.md",
-        "hash": "34351b733b75501219e284aff7a29078cb52f48448e264508ebf656a9a978b8b",
+        "hash": "3f1b4add5ee107015d8b0ccdf5f117724c10c9828bc981b8d9d9cae816d55655",
         "rules": [
           "CC-HK-001",
           "CC-HK-002",
@@ -204,12 +204,12 @@
           "CC-HK-028",
           "CC-SK-010"
         ],
-        "last_checked": "2026-12-13"
+        "last_checked": "2026-12-23"
       },
       "claude-code-skills": {
         "url": "https://code.claude.com/docs/en/skills",
         "content_url": "https://code.claude.com/docs/en/skills.md",
-        "hash": "86935973c25cf6ef3836b1c4a4bb47f17e20f9a76707fa40a05f34829ed55177",
+        "hash": "2f925a6ff7f785030409d3bfd8d172ebe17a5be675fc0ff6f355e80ff69de755",
         "rules": [
           "AS-021",
           "CC-SK-001",
@@ -245,12 +245,12 @@
           "CC-SK-035",
           "XP-001"
         ],
-        "last_checked": "2026-12-06"
+        "last_checked": "2026-12-23"
       },
       "claude-code-plugins": {
         "url": "https://code.claude.com/docs/en/plugins-reference",
         "content_url": "https://code.claude.com/docs/en/plugins-reference.md",
-        "hash": "914ddbd3b6a19267591abce2e0c80d633d9b0008e97bb48cf1aa16d7804191ba",
+        "hash": "1b50ca7a411f46cc9858b4db0c58759053999c746ff93c2b303fdfb1be7bbfe6",
         "rules": [
           "CC-PL-002",
           "CC-PL-003",
@@ -279,12 +279,12 @@
           "CC-MP-002",
           "CC-MP-004"
         ],
-        "last_checked": "2026-12-06"
+        "last_checked": "2026-12-23"
       },
       "claude-code-subagents": {
         "url": "https://code.claude.com/docs/en/sub-agents",
         "content_url": "https://code.claude.com/docs/en/sub-agents.md",
-        "hash": "0b531f21b4362f6cde9809ea809bae82d78f2903ff924bdb4f5bc2c8fd59b4f1",
+        "hash": "82fabd4153e25d3505d0da7b7df7743c136691da3390990d0a82740f42f79af9",
         "rules": [
           "CC-AG-001",
           "CC-AG-002",
@@ -312,7 +312,7 @@
           "CC-PL-014",
           "CC-SK-005"
         ],
-        "last_checked": "2026-12-06"
+        "last_checked": "2026-12-23"
       },
       "codex-cli-agents-md": {
         "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
@@ -364,12 +364,12 @@
       "pi-models": {
         "url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/models.schema.json",
         "content_url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/models.schema.json",
-        "hash": "f5b252a0be2b961b181a7e1b9f3d55e305c3625ec4d9f968c70521f96ae2966f",
+        "hash": "80fde1a48469002ff973454908e5396e758c1142b3a945ded6f61cc9b2ddcc18",
         "rules": [
           "PI-MDL-001",
           "PI-MDL-002"
         ],
-        "last_checked": "2026-12-16"
+        "last_checked": "2026-12-23"
       },
       "pi-keybindings": {
         "url": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/schemas/keybindings.schema.json",
@@ -549,7 +549,7 @@
       "antigravity-settings": {
         "url": "https://antigravity.google/schemas/v1/settings.json",
         "content_url": "https://antigravity.google/schemas/v1/settings.json",
-        "hash": "2daa250584519b765fb2d4f264aa6c9c83f7c2f2afb685d8b4a7a0c42818a34d",
+        "hash": "090619cda3dce6c04def519fecd41a3e99ee949b0f1ec61385e2a9576346ef5c",
         "rules": [
           "AGY-CFG-001",
           "AGY-CFG-002",
@@ -558,7 +558,7 @@
           "AGY-CFG-005",
           "AGY-KB-001"
         ],
-        "last_checked": "2026-12-16"
+        "last_checked": "2026-12-23"
       },
       "antigravity-plugin": {
         "url": "https://antigravity.google/schemas/v1/plugin.json",
@@ -573,20 +573,20 @@
       "antigravity-rules": {
         "url": "https://antigravity.google/docs/rules",
         "content_url": "https://antigravity.google/docs/rules.md",
-        "hash": "2fe999e4b36c87f3542f14fe2e74e2b26dd5eaf0a8c5df38b30bf0bda91a6810",
+        "hash": "be625cba264f6f86bcf14ea9fbc31dc33f8205b3a8ecbedf6db1f1169b0e0341",
         "rules": [
           "AGY-RL-001",
           "AGY-RL-002",
           "AGY-RL-003",
           "AGY-RL-004"
         ],
-        "last_checked": "2026-12-16"
+        "last_checked": "2026-12-23"
       },
       "antigravity-discovery": {
         "url": "https://antigravity.google/docs/customization-discovery",
         "content_url": "https://antigravity.google/docs/customization-discovery.md",
-        "hash": "53427039aa1474caace66c2803f270156b1548e6b933acdad249d0f72288ce28",
-        "last_checked": "2026-12-16",
+        "hash": "8a17d3f985801e7b2659fcfd7117c7e32055f5e111443931abafd539ec34b3bf",
+        "last_checked": "2026-12-23",
         "rules": [
           "AGY-RL-001",
           "AGY-RL-002",

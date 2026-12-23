@@ -13,7 +13,7 @@ keywords: ["CC-SET-035", "ineffective permission rule syntax", "claude settings"
 - **Category**: `Claude Settings`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-18`
+- **Verified On**: `2026-12-23`
 
 ## Applicability
 
@@ -26,6 +26,7 @@ keywords: ["CC-SET-035", "ineffective permission rule syntax", "claude settings"
 - https://code.claude.com/docs/en/permissions
 - https://code.claude.com/docs/en/errors
 - https://github.com/anthropics/claude-code/releases/tag/v2.1.352
+- https://code.claude.com/docs/en/tools-reference
 
 ## Test Coverage Metadata
 

@@ -1,4 +1,5 @@
-//! Pi configuration contracts, pinned to the documented v1.8.0 formats.
+//! Pi configuration contracts: settings and models from v1.11.0, the other
+//! formats from v1.8.0.
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, DiagnosticLevel},
@@ -101,6 +102,11 @@ impl Validator for PiValidator {
                 {
                     settings.remove("radiusIntroShown");
                 }
+                if pi_pinned_before(cx.config, (1, 11, 0))
+                    && let Some(markdown) = value.get_mut("markdown").and_then(Value::as_object_mut)
+                {
+                    markdown.remove("showLinkUrls");
+                }
                 check_schema(&mut cx, &root, &value, Schema::PiSettings, "PI-CFG-002");
                 if native::pi_project(path) {
                     for key in [
@@ -134,6 +140,9 @@ impl Validator for PiValidator {
                         t!("rules.pi_cfg_003.pi_loads_models_json_from_its_agent").as_ref(),
                         t!("rules.pi_cfg_003.put_provider_and_model_definitions_in_agent").as_ref(),
                     );
+                }
+                if pi_pinned_before(cx.config, (1, 11, 0)) {
+                    drop_model_fields_new_in_1_11(&mut value);
                 }
                 check_schema(&mut cx, &root, &value, Schema::PiModels, "PI-MDL-001");
                 model_runtime(&mut cx, &root, &value);
@@ -1139,6 +1148,41 @@ fn prompt(path: &Path, content: &str, config: &PerFileLintConfig<'_>) -> Vec<Dia
     Vec::new()
 }
 
+/// Remove what Pi 1.11.0 added to `models.json`. Earlier releases ignore the
+/// fields: an entry with a `type` is a chat model there.
+fn drop_model_fields_new_in_1_11(value: &mut Value) {
+    fn drop_compat(owner: &mut Value) {
+        if let Some(compat) = owner.get_mut("compat").and_then(Value::as_object_mut) {
+            compat.remove("requiresToolCallId");
+            compat.remove("thinkingConfig");
+        }
+    }
+    let Some(providers) = value.get_mut("providers").and_then(Value::as_object_mut) else {
+        return;
+    };
+    for provider in providers.values_mut() {
+        drop_compat(provider);
+        if let Some(fields) = provider.as_object_mut() {
+            fields.remove("imageModelOverrides");
+            fields.remove("classifierModelOverrides");
+        }
+        if let Some(models) = provider.get_mut("models").and_then(Value::as_array_mut) {
+            for model in models {
+                drop_compat(model);
+                if let Some(fields) = model.as_object_mut() {
+                    fields.remove("type");
+                }
+            }
+        }
+        if let Some(overrides) = provider
+            .get_mut("modelOverrides")
+            .and_then(Value::as_object_mut)
+        {
+            overrides.values_mut().for_each(drop_compat);
+        }
+    }
+}
+
 fn model_runtime(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value) {
     let Some(providers) = value.get("providers").and_then(Value::as_object) else {
         return;
@@ -1158,10 +1202,18 @@ fn model_runtime(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value) {
             .get("models")
             .and_then(Value::as_array)
             .is_some_and(|v| !v.is_empty());
-        let has_overrides = provider
-            .get("modelOverrides")
-            .and_then(Value::as_object)
-            .is_some_and(|v| !v.is_empty());
+        let has_overrides = [
+            "modelOverrides",
+            "imageModelOverrides",
+            "classifierModelOverrides",
+        ]
+        .iter()
+        .any(|key| {
+            provider
+                .get(*key)
+                .and_then(Value::as_object)
+                .is_some_and(|v| !v.is_empty())
+        });
         if text("oauth") && !text("baseUrl") {
             issue(
                 cx,

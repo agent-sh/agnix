@@ -43,9 +43,10 @@ use crate::{
     schemas::kiro_hook_v3::{
         JsonSpans, KIRO_V3_HOOK_ACTION_KEYS, KIRO_V3_HOOK_KEYS, KIRO_V3_HOOK_TRIGGERS_SINCE_3_1_0,
         MatcherSubject, Seg, VALID_KIRO_V3_HOOK_DOC_VERSIONS, compile_js_regex, foreign_tool_names,
-        is_compaction_trigger, is_permission_request_trigger, is_subagent_stop_trigger,
-        is_tool_selector, matcher_subject, matches_everything, resolve_trigger,
-        tool_matcher_matches_builtin, trigger_case_insensitive_match,
+        invalid_session_type, is_compaction_trigger, is_permission_request_trigger,
+        is_subagent_stop_trigger, is_tool_selector, matcher_subject, matches_everything,
+        resolve_trigger, takes_session_type_matcher, tool_matcher_matches_builtin,
+        trigger_case_insensitive_match,
     },
 };
 use rust_i18n::t;
@@ -245,6 +246,12 @@ fn path<'v>(base: &[Seg<'v>], rest: &[Seg<'v>]) -> Vec<Seg<'v>> {
 }
 
 /// JSON type of a value, with an article, for messages.
+/// kiro-cli 3.12.0 reads `{"session_type": ...}` as the matcher of a session
+/// hook. Without a pin the current release is assumed.
+pub(super) fn session_type_matcher_available(config: &PerFileLintConfig<'_>) -> bool {
+    config.get_kiro_version().is_none() || !kiro_cli_below(config, (3, 12, 0))
+}
+
 fn found(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",
@@ -482,7 +489,7 @@ impl Ctx<'_> {
         self.check_name(index, &base, hook);
         let trigger = self.check_trigger(index, &base, hook);
         let action = self.check_action(index, &base, hook);
-        self.check_optional_fields(index, &base, hook);
+        self.check_optional_fields(index, &base, trigger, hook);
         if let (Some(trigger), Some(Value::String(matcher))) = (trigger, hook.get("matcher")) {
             self.check_matcher(index, &base, trigger, matcher);
         }
@@ -877,12 +884,49 @@ impl Ctx<'_> {
         Some(kind)
     }
 
+    /// KR-HK-017: "An invalid `session_type` value skips every Hook in that
+    /// file" (hook types page).
+    fn check_session_type(&mut self, index: usize, base: &[Seg<'_>], matcher: &Map<String, Value>) {
+        let Some(value) = invalid_session_type(matcher) else {
+            return;
+        };
+        self.push(
+            Finding::error(
+                "KR-HK-017",
+                At::Value(&path(
+                    base,
+                    &[Seg::Key("matcher"), Seg::Key("session_type")],
+                )),
+                t!(
+                    "rules.kr_hk_017.session_type",
+                    index = index,
+                    value = value.to_string()
+                ),
+            )
+            .suggest(t!("rules.kr_hk_017.session_type_suggestion")),
+        );
+    }
+
     /// KR-HK-017: optional fields with the wrong type or range fail the
     /// schema, so Kiro skips the whole file. There is no upper bound on
     /// `timeout`: the engine passes `timeout * 1000` ms to the process runner.
-    fn check_optional_fields(&mut self, index: usize, base: &[Seg<'_>], hook: &Map<String, Value>) {
+    fn check_optional_fields(
+        &mut self,
+        index: usize,
+        base: &[Seg<'_>],
+        trigger: Option<&str>,
+        hook: &Map<String, Value>,
+    ) {
         for field in ["description", "matcher"] {
             if let Some(value) = hook.get(field).filter(|value| !value.is_string()) {
+                if field == "matcher"
+                    && let Value::Object(matcher) = value
+                    && trigger.is_some_and(takes_session_type_matcher)
+                    && session_type_matcher_available(self.config)
+                {
+                    self.check_session_type(index, base, matcher);
+                    continue;
+                }
                 let field_path = path(base, &[Seg::Key(field)]);
                 self.push(
                     Finding::error(
@@ -2150,6 +2194,55 @@ mod tests {
         let content = command_hook(serde_json::json!({"enabled": "false"}));
         let fix = &validate(&content)[0].fixes[0];
         assert_eq!((fix.replacement.as_str(), fix.is_safe()), ("false", false));
+    }
+
+    #[test]
+    fn test_kr_hk_017_session_type_matcher() {
+        // Hook types page: `{"matcher": {"session_type": ["main",
+        // "subagent"]}}` on SessionStart and SessionEnd, Kiro CLI 3.12.0.
+        let hook = |trigger: &str, matcher: &serde_json::Value| {
+            command_hook(serde_json::json!({"trigger": trigger, "matcher": matcher}))
+        };
+        let pinned = |version: &str, content: &str| {
+            let config = LintConfig::builder()
+                .tool_versions(crate::config::ToolVersions {
+                    kiro: Some(version.into()),
+                    ..Default::default()
+                })
+                .build()
+                .unwrap();
+            KiroV3HookValidator.validate(Path::new(".kiro/hooks/a.json"), content, &config)
+        };
+        for session_type in [
+            serde_json::json!(["main", "subagent"]),
+            serde_json::json!("workflow_step"),
+        ] {
+            let matcher = serde_json::json!({"session_type": session_type});
+            for trigger in ["SessionStart", "SessionEnd"] {
+                let content = hook(trigger, &matcher);
+                let diagnostics = validate(&content);
+                assert!(diagnostics.is_empty(), "{trigger}: {diagnostics:?}");
+                assert!(pinned("3.12.0", &content).is_empty(), "{trigger}");
+                // Older releases take a string only.
+                assert_eq!(rules(&pinned("3.11.9", &content)), ["KR-HK-017"]);
+            }
+            // Documented for the two session triggers only.
+            assert_eq!(rules(&validate(&hook("Stop", &matcher))), ["KR-HK-017"]);
+        }
+        for session_type in [
+            serde_json::json!("sub-agent"),
+            serde_json::json!(["main", "Subagent"]),
+            serde_json::json!(true),
+        ] {
+            let content = hook(
+                "SessionStart",
+                &serde_json::json!({"session_type": session_type}),
+            );
+            let diagnostics = validate(&content);
+            assert_eq!(rules(&diagnostics), ["KR-HK-017"], "{session_type}");
+            assert_eq!(diagnostics[0].level, DiagnosticLevel::Error);
+            assert!(diagnostics[0].message.contains("session_type"));
+        }
     }
 
     #[test]

@@ -52,124 +52,285 @@
             "models": {
               "type": "array",
               "items": {
-                "type": "object",
-                "required": [
-                  "id"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "name": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "api": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "baseUrl": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "reasoning": {
-                    "type": "boolean"
-                  },
-                  "thinkingLevelMap": {
-                    "$ref": "#/$defs/ThinkingLevelMap"
-                  },
-                  "input": {
-                    "type": "array",
-                    "items": {
-                      "enum": [
-                        "text",
-                        "image"
-                      ]
-                    }
-                  },
-                  "inputLimits": {
-                    "$ref": "#/$defs/ModelInputLimits"
-                  },
-                  "cost": {
-                    "$ref": "#/$defs/ModelCost"
-                  },
-                  "promptCache": {
-                    "$ref": "#/$defs/ModelPromptCache"
-                  },
-                  "contextWindow": {
-                    "type": "number",
-                    "exclusiveMinimum": 0
-                  },
-                  "maxTokens": {
-                    "type": "number",
-                    "exclusiveMinimum": 0
-                  },
-                  "samplingParams": {
+                "anyOf": [
+                  {
                     "type": "object",
-                    "patternProperties": {
-                      "^.*$": {}
-                    }
-                  },
-                  "samplingParamsByThinkingLevel": {
-                    "type": "object",
+                    "required": [
+                      "id"
+                    ],
                     "properties": {
-                      "off": {
+                      "type": {
+                        "type": "string",
+                        "const": "chat"
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "api": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "baseUrl": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "input": {
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "text",
+                            "image"
+                          ]
+                        }
+                      },
+                      "inputLimits": {
+                        "$ref": "#/$defs/ModelInputLimits"
+                      },
+                      "cost": {
+                        "$ref": "#/$defs/ModelCost"
+                      },
+                      "headers": {
+                        "type": "object",
+                        "patternProperties": {
+                          "^.*$": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "reasoning": {
+                        "type": "boolean"
+                      },
+                      "thinkingLevelMap": {
+                        "$ref": "#/$defs/ThinkingLevelMap"
+                      },
+                      "promptCache": {
+                        "$ref": "#/$defs/ModelPromptCache"
+                      },
+                      "contextWindow": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "maxTokens": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "samplingParams": {
                         "type": "object",
                         "patternProperties": {
                           "^.*$": {}
                         }
                       },
-                      "minimal": {
+                      "samplingParamsByThinkingLevel": {
                         "type": "object",
-                        "patternProperties": {
-                          "^.*$": {}
+                        "properties": {
+                          "off": {
+                            "type": "object",
+                            "patternProperties": {
+                              "^.*$": {}
+                            }
+                          },
+                          "minimal": {
+                            "type": "object",
+                            "patternProperties": {
+                              "^.*$": {}
+                            }
+                          },
+                          "low": {
+                            "type": "object",
+                            "patternProperties": {
+                              "^.*$": {}
+                            }
+                          },
+                          "medium": {
+                            "type": "object",
+                            "patternProperties": {
+                              "^.*$": {}
+                            }
+                          },
+                          "high": {
+                            "type": "object",
+                            "patternProperties": {
+                              "^.*$": {}
+                            }
+                          },
+                          "xhigh": {
+                            "type": "object",
+                            "patternProperties": {
+                              "^.*$": {}
+                            }
+                          },
+                          "max": {
+                            "type": "object",
+                            "patternProperties": {
+                              "^.*$": {}
+                            }
+                          }
                         }
                       },
-                      "low": {
-                        "type": "object",
-                        "patternProperties": {
-                          "^.*$": {}
-                        }
-                      },
-                      "medium": {
-                        "type": "object",
-                        "patternProperties": {
-                          "^.*$": {}
-                        }
-                      },
-                      "high": {
-                        "type": "object",
-                        "patternProperties": {
-                          "^.*$": {}
-                        }
-                      },
-                      "xhigh": {
-                        "type": "object",
-                        "patternProperties": {
-                          "^.*$": {}
-                        }
-                      },
-                      "max": {
-                        "type": "object",
-                        "patternProperties": {
-                          "^.*$": {}
-                        }
+                      "compat": {
+                        "$ref": "#/$defs/ProviderCompat"
                       }
                     }
                   },
-                  "headers": {
+                  {
                     "type": "object",
-                    "patternProperties": {
-                      "^.*$": {
-                        "type": "string"
+                    "required": [
+                      "type",
+                      "id"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "image"
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "api": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "baseUrl": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "input": {
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "text",
+                            "image"
+                          ]
+                        }
+                      },
+                      "inputLimits": {
+                        "$ref": "#/$defs/ModelInputLimits"
+                      },
+                      "cost": {
+                        "$ref": "#/$defs/ModelCost"
+                      },
+                      "headers": {
+                        "type": "object",
+                        "patternProperties": {
+                          "^.*$": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "output": {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "text"
+                            },
+                            {
+                              "type": "string",
+                              "const": "image"
+                            }
+                          ]
+                        },
+                        "contains": {
+                          "type": "string",
+                          "const": "image"
+                        }
                       }
                     }
                   },
-                  "compat": {
-                    "$ref": "#/$defs/ProviderCompat"
+                  {
+                    "type": "object",
+                    "required": [
+                      "type",
+                      "id",
+                      "contextWindow"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "classifier"
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "api": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "baseUrl": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "input": {
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "text",
+                            "image"
+                          ]
+                        }
+                      },
+                      "inputLimits": {
+                        "$ref": "#/$defs/ModelInputLimits"
+                      },
+                      "cost": {
+                        "$ref": "#/$defs/ModelCost"
+                      },
+                      "headers": {
+                        "type": "object",
+                        "patternProperties": {
+                          "^.*$": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "contextWindow": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "compat": {
+                        "type": "object",
+                        "properties": {
+                          "imageInput": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "const": "assets"
+                              },
+                              {
+                                "type": "string",
+                                "const": "images"
+                              },
+                              {
+                                "type": "string",
+                                "const": "state-image-urls"
+                              }
+                            ]
+                          },
+                          "sendImageOptInHeader": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
                   }
-                }
+                ]
               }
             },
             "modelOverrides": {
@@ -324,6 +485,222 @@
                     },
                     "compat": {
                       "$ref": "#/$defs/ProviderCompat"
+                    }
+                  }
+                }
+              }
+            },
+            "imageModelOverrides": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "input": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "text",
+                          "image"
+                        ]
+                      }
+                    },
+                    "inputLimits": {
+                      "$ref": "#/$defs/ModelInputLimits"
+                    },
+                    "cost": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "type": "number"
+                        },
+                        "output": {
+                          "type": "number"
+                        },
+                        "cacheRead": {
+                          "type": "number"
+                        },
+                        "cacheWrite": {
+                          "type": "number"
+                        },
+                        "imageOutput": {
+                          "type": "number"
+                        },
+                        "tiers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "inputTokensAbove": {
+                                "type": "number"
+                              },
+                              "input": {
+                                "type": "number"
+                              },
+                              "output": {
+                                "type": "number"
+                              },
+                              "cacheRead": {
+                                "type": "number"
+                              },
+                              "cacheWrite": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "inputTokensAbove",
+                              "input",
+                              "output",
+                              "cacheRead",
+                              "cacheWrite"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "headers": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "output": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "text"
+                          },
+                          {
+                            "type": "string",
+                            "const": "image"
+                          }
+                        ]
+                      },
+                      "contains": {
+                        "type": "string",
+                        "const": "image"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "classifierModelOverrides": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "input": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "text",
+                          "image"
+                        ]
+                      }
+                    },
+                    "inputLimits": {
+                      "$ref": "#/$defs/ModelInputLimits"
+                    },
+                    "cost": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "type": "number"
+                        },
+                        "output": {
+                          "type": "number"
+                        },
+                        "cacheRead": {
+                          "type": "number"
+                        },
+                        "cacheWrite": {
+                          "type": "number"
+                        },
+                        "imageOutput": {
+                          "type": "number"
+                        },
+                        "tiers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "inputTokensAbove": {
+                                "type": "number"
+                              },
+                              "input": {
+                                "type": "number"
+                              },
+                              "output": {
+                                "type": "number"
+                              },
+                              "cacheRead": {
+                                "type": "number"
+                              },
+                              "cacheWrite": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "inputTokensAbove",
+                              "input",
+                              "output",
+                              "cacheRead",
+                              "cacheWrite"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "headers": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "contextWindow": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "compat": {
+                      "type": "object",
+                      "properties": {
+                        "imageInput": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "assets"
+                            },
+                            {
+                              "type": "string",
+                              "const": "images"
+                            },
+                            {
+                              "type": "string",
+                              "const": "state-image-urls"
+                            }
+                          ]
+                        },
+                        "sendImageOptInHeader": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": true
                     }
                   }
                 }
@@ -982,6 +1359,21 @@
           "maxItems": 3
         },
         "supportsReasoningReplay": {
+          "type": "boolean"
+        },
+        "thinkingConfig": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "level"
+            },
+            {
+              "type": "string",
+              "const": "budget"
+            }
+          ]
+        },
+        "requiresToolCallId": {
           "type": "boolean"
         },
         "imageInput": {

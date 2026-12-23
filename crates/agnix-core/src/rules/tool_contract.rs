@@ -105,13 +105,43 @@ impl Schema {
                 object.remove("$schema");
             }
         }
-        self.validator()
-            .iter_errors(&instance)
-            .map(|error| SchemaIssue {
-                pointer: error.instance_path().to_string(),
-                keyword: error.kind().keyword().to_string(),
-            })
-            .collect()
+        let issue = |error: &jsonschema::ValidationError<'_>| SchemaIssue {
+            pointer: error.instance_path().to_string(),
+            keyword: error.kind().keyword().to_string(),
+        };
+        let mut issues = Vec::new();
+        for error in self.validator().iter_errors(&instance) {
+            match self.selected_form(&error) {
+                Some(form) => issues.extend(form.iter().map(issue)),
+                None => issues.push(issue(&error)),
+            }
+        }
+        issues
+    }
+
+    /// The errors of the one form a Pi `models` entry selects with its `type`
+    /// (omitted: chat), in the order of the published `anyOf`. Pi reports the
+    /// same form instead of all three.
+    fn selected_form<'e>(
+        self,
+        error: &'e jsonschema::ValidationError<'_>,
+    ) -> Option<&'e [jsonschema::ValidationError<'static>]> {
+        let jsonschema::error::ValidationErrorKind::AnyOf { context } = error.kind() else {
+            return None;
+        };
+        let pointer = error.instance_path().to_string();
+        let parts: Vec<&str> = pointer.split('/').collect();
+        if !matches!(self, Self::PiModels)
+            || !matches!(parts.as_slice(), ["", "providers", _, "models", _])
+        {
+            return None;
+        }
+        let form = match error.instance().get("type").and_then(Value::as_str) {
+            Some("image") => 1,
+            Some("classifier") => 2,
+            _ => 0,
+        };
+        context.get(form).map(Vec::as_slice)
     }
 }
 

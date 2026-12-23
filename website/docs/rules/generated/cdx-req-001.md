@@ -13,7 +13,7 @@ keywords: ["CDX-REQ-001", "unknown codex requirements.toml key", "codex cli", "v
 - **Category**: `Codex CLI`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-18`
+- **Verified On**: `2026-12-23`
 
 ## Applicability
 
@@ -27,6 +27,7 @@ keywords: ["CDX-REQ-001", "unknown codex requirements.toml key", "codex cli", "v
 - https://github.com/openai/codex/blob/rust-v0.174.0/docs/config.md
 - https://github.com/openai/codex/blob/rust-v0.176.0/codex-rs/config/src/config_requirements.rs
 - https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/config/src/config_requirements.rs
+- https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/config/src/config_requirements.rs
 
 ## Test Coverage Metadata
 

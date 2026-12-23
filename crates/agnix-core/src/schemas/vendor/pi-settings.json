@@ -523,6 +523,9 @@
               "const": "streaming"
             }
           ]
+        },
+        "showLinkUrls": {
+          "type": "boolean"
         }
       }
     },

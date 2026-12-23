@@ -2882,7 +2882,9 @@ rules:
     field_type: 'hooks[%{index}] "%{field}" is %{found}, expected %{expected}; Kiro skips the whole file'
     timeout_fraction: 'hooks[%{index}] timeout %{value} is not a whole number of seconds; Kiro skips the whole file'
     timeout_negative: 'hooks[%{index}] timeout %{value} is negative; Kiro skips the whole file'
-    suggestion: 'timeout is a whole number of seconds (default 60, 0 disables it), enabled is true or false, and matcher and description are strings'
+    session_type: 'hooks[%{index}] matcher.session_type has %{value}, which is not a Kiro session type; Kiro skips the whole file'
+    session_type_suggestion: 'Use "main", "subagent" or "workflow_step", or a list of them'
+    suggestion: 'timeout is a whole number of seconds (default 60, 0 disables it), enabled is true or false, and matcher and description are strings; from Kiro CLI 3.12.0 a SessionStart or SessionEnd matcher can also be {"session_type": [...]}'
     fix: 'Replace the quoted value with %{value} (activates the hooks in this file)'
   kr_hk_018:
     confirm_type: 'hooks[%{index}] "confirm" is %{found}, not an object; Kiro skips the whole file'

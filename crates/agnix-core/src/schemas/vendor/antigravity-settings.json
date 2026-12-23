@@ -16,6 +16,9 @@
         "plan"
       ]
     },
+    "agentViewOnStart": {
+      "type": "boolean"
+    },
     "allowNonWorkspaceAccess": {
       "type": "boolean"
     },
@@ -39,17 +42,25 @@
       "type": "boolean"
     },
     "colorScheme": {
-      "type": "string",
-      "enum": [
-        "terminal",
-        "light",
-        "solarized light",
-        "colorblind-friendly light",
-        "dark",
-        "solarized dark",
-        "colorblind-friendly dark",
-        "tokyo night",
-        "adaptive"
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "terminal",
+            "light",
+            "solarized light",
+            "colorblind-friendly light",
+            "dark",
+            "solarized dark",
+            "colorblind-friendly dark",
+            "tokyo night",
+            "adaptive"
+          ]
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
       ]
     },
     "copyOnSelect": {
@@ -59,13 +70,21 @@
       "$ref": "#/$defs/customModelsConfig"
     },
     "darkColorScheme": {
-      "type": "string",
-      "enum": [
-        "terminal",
-        "dark",
-        "solarized dark",
-        "colorblind-friendly dark",
-        "tokyo night"
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "terminal",
+            "dark",
+            "solarized dark",
+            "colorblind-friendly dark",
+            "tokyo night"
+          ]
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
       ]
     },
     "disableSlashCommands": {
@@ -101,12 +120,20 @@
       "deprecated": true
     },
     "lightColorScheme": {
-      "type": "string",
-      "enum": [
-        "terminal",
-        "light",
-        "solarized light",
-        "colorblind-friendly light"
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "terminal",
+            "light",
+            "solarized light",
+            "colorblind-friendly light"
+          ]
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
       ]
     },
     "live": {
@@ -157,6 +184,14 @@
     },
     "sandboxProxy": {
       "$ref": "#/$defs/sandboxProxy"
+    },
+    "sharedServer": {
+      "type": "string",
+      "enum": [
+        "off",
+        "attach",
+        "auto-start"
+      ]
     },
     "showFeedbackSurvey": {
       "type": "boolean"

@@ -274,6 +274,47 @@ fn under(pointer: &str, name: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
+/// The scheme names each setting takes without custom schemes: setting,
+/// JSON pointer, choices.
+const BUILTIN_COLOR_SCHEMES: &[(&str, &str, &[&str])] = &[
+    (
+        "colorScheme",
+        "/colorScheme",
+        &[
+            "terminal",
+            "light",
+            "solarized light",
+            "colorblind-friendly light",
+            "dark",
+            "solarized dark",
+            "colorblind-friendly dark",
+            "tokyo night",
+            "adaptive",
+        ],
+    ),
+    (
+        "lightColorScheme",
+        "/lightColorScheme",
+        &[
+            "terminal",
+            "light",
+            "solarized light",
+            "colorblind-friendly light",
+        ],
+    ),
+    (
+        "darkColorScheme",
+        "/darkColorScheme",
+        &[
+            "terminal",
+            "dark",
+            "solarized dark",
+            "colorblind-friendly dark",
+            "tokyo night",
+        ],
+    ),
+];
+
 fn settings_schema(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value) -> HashSet<String> {
     let mut permissions = HashSet::new();
     let mut errors = Schema::AntigravitySettings.issues(value);
@@ -285,6 +326,30 @@ fn settings_schema(cx: &mut JsonCx<'_>, root: &JsonNode, value: &Value) -> HashS
                 pointer: "/colorScheme".into(),
                 keyword: "enum".into(),
             });
+        }
+    }
+    // Custom schemes, the shared server and Agent View came with 1.6.0. An
+    // older CLI takes the built-in scheme names only and ignores the two keys.
+    if !crate::file_types::native::antigravity_at_least(cx.config, &[1, 6, 0]) {
+        errors.retain(|e| !matches!(e.pointer.as_str(), "/sharedServer" | "/agentViewOnStart"));
+        for (key, pointer, choices) in BUILTIN_COLOR_SCHEMES {
+            // lightColorScheme and darkColorScheme are unknown before 1.5.23.
+            if *key != "colorScheme"
+                && !crate::file_types::native::antigravity_at_least(cx.config, &[1, 5, 23])
+            {
+                continue;
+            }
+            // The schema already reports an empty name.
+            if value
+                .get(*key)
+                .and_then(Value::as_str)
+                .is_some_and(|name| !name.is_empty() && !choices.contains(&name))
+            {
+                errors.push(SchemaIssue {
+                    pointer: (*pointer).into(),
+                    keyword: "enum".into(),
+                });
+            }
         }
     }
     if !crate::file_types::native::antigravity_at_least(cx.config, &[1, 5, 28]) {

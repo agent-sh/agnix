@@ -13,7 +13,7 @@ keywords: ["KR-HK-017", "invalid kiro v3 hook field value", "kiro hooks", "valid
 - **Category**: `Kiro Hooks`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `Yes (unsafe)`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-23`
 
 ## Applicability
 
@@ -24,6 +24,7 @@ keywords: ["KR-HK-017", "invalid kiro v3 hook field value", "kiro hooks", "valid
 ## Evidence Sources
 
 - https://kiro.dev/docs/hooks/
+- https://kiro.dev/docs/hooks/types/
 
 ## Test Coverage Metadata
 

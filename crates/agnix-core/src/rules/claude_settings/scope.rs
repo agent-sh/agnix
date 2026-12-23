@@ -2,8 +2,8 @@
 //! that sets them.
 //!
 //! Data-driven from the Scope column of the settings reference "Settings
-//! index" (code.claude.com/docs/en/settings-reference, read 2026-12-16,
-//! 262 keys): "Scope lists the files it can go in". The settings page
+//! index" (code.claude.com/docs/en/settings-reference, read 2026-12-23,
+//! 265 keys): "Scope lists the files it can go in". The settings page
 //! (code.claude.com/docs/en/settings) says what happens elsewhere: "Claude
 //! Code ignores the key in a repository file. Look for `User, local, or
 //! managed`, `User or managed`, `User`, `Managed`, or `Global config` in
@@ -106,6 +106,8 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
     ("allowManagedHooksOnly", KeyScope::Managed),
     ("allowManagedMcpServersOnly", KeyScope::Managed),
     ("allowManagedPermissionRulesOnly", KeyScope::Managed),
+    // "The desktop app reads this key; the terminal CLI ignores it."
+    ("allowMobileSimulatorToolsOutsideSandbox", KeyScope::Managed),
     // v2.1.327. Index scope is Managed. The body also ignores the key in
     // server-managed settings and the HKCU registry; those sources are not
     // a separate file scope here.
@@ -233,6 +235,8 @@ const SCOPED_KEYS: &[(&str, KeyScope)] = &[
     ("externalEditorContext", KeyScope::GlobalConfig),
     ("leftArrowOpensAgents", KeyScope::GlobalConfig),
     ("prStatusFooterEnabled", KeyScope::GlobalConfig),
+    // v2.1.348: "Claude Code ignores this key in `settings.json`."
+    ("showNotificationPreviews", KeyScope::GlobalConfig),
     // "On v2.1.256 and earlier" / "On v2.1.233 and earlier"
     ("permissionExplainerEnabled", KeyScope::RemovedGlobalConfig),
     ("teammateDefaultModel", KeyScope::RemovedGlobalConfig),

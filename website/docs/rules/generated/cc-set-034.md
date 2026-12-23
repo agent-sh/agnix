@@ -13,7 +13,7 @@ keywords: ["CC-SET-034", "settings key ignored at this scope", "claude settings"
 - **Category**: `Claude Settings`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-12-18`
+- **Verified On**: `2026-12-23`
 
 ## Applicability
 

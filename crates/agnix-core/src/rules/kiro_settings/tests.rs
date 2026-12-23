@@ -515,6 +515,91 @@ fn mouse_capture_honors_version_pin_and_type() {
     assert_eq!(hits(&diagnostics, "KR-SET-008").len(), 1);
 }
 
+#[test]
+fn settings_of_the_kiro_3_13_review_honor_pins_types_and_values() {
+    // (key, a valid value, a value of the wrong type, first version)
+    let cases = [
+        ("chat.enableAutoBackground", "false", "1", Some("3.9.0")),
+        ("chat.codeReviewLaunch", r#""x""#, "1", Some("3.10.1")),
+        ("chat.enableMcpAppViews", "true", "1", Some("3.11.1")),
+        ("chat.mcpAppPreview", r#""text""#, "1", Some("3.11.1")),
+        (
+            "chat.keybindings.openMcpAppView",
+            r#""alt+v""#,
+            "1",
+            Some("3.11.1"),
+        ),
+        (
+            "chat.keybindings.kmuxPrefix",
+            r#""alt+q""#,
+            "1",
+            Some("3.12.0"),
+        ),
+        (
+            "chat.keybindings.kmuxKeys",
+            r#"{"split-right": ["ctrl+s", "%"], "tangent": null}"#,
+            "1",
+            Some("3.12.0"),
+        ),
+        ("chat.kmux.idleStopMinutes", "60", "true", Some("3.12.0")),
+        ("chat.theme", r#""default""#, "1", Some("3.12.0")),
+        ("chat.activityTray", "false", "1", Some("3.12.0")),
+        ("chat.surveyPrompt", "false", "1", Some("3.12.0")),
+        ("chat.codeWrap", "false", "1", Some("3.12.0")),
+        ("chat.syntaxHighlight", "false", "1", Some("3.12.0")),
+        ("chat.mcpInitLine", "false", "1", Some("3.12.0")),
+        ("chat.startupAnnouncement", "false", "1", Some("3.12.0")),
+        ("chat.notificationStyle", r#""plain""#, "1", Some("3.12.0")),
+        ("chat.sessionAwareness", "false", "1", None),
+        ("chat.sessionMessaging", "false", "1", None),
+        ("chat.localSessions", "false", "1", None),
+        ("chat.cloudSessions", "false", "1", None),
+        (
+            "approveForMe.breakerConsecutiveSteps",
+            "3",
+            "true",
+            Some("3.13.0"),
+        ),
+        (
+            "approveForMe.breakerTotalBlocks",
+            "0",
+            "true",
+            Some("3.13.0"),
+        ),
+    ];
+    for (key, valid, wrong, since) in cases {
+        let content = format!(r#"{{"{key}":{valid}}}"#);
+        // The path is a workspace file, so global-only keys add KR-SET-011.
+        let diagnostics = validate(&content);
+        assert!(
+            diagnostics.iter().all(|d| d.rule == "KR-SET-011"),
+            "{content}: {diagnostics:?}"
+        );
+        let diagnostics = validate(&format!(r#"{{"{key}":{wrong}}}"#));
+        assert_eq!(hits(&diagnostics, "KR-SET-008").len(), 1, "{key}");
+        for (version, known) in [(since.unwrap_or("3.0.0"), true), ("3.8.0", since.is_none())] {
+            let mut config = LintConfig::default();
+            config.tool_versions_mut().kiro = Some(version.into());
+            let diagnostics = KiroSettingsValidator.validate(Path::new(PATH), &content, &config);
+            assert_eq!(
+                hits(&diagnostics, "KR-SET-005").len(),
+                usize::from(!known),
+                "{key} {version}: {diagnostics:?}"
+            );
+        }
+    }
+    for content in [
+        r#"{"chat.mcpAppPreview":"on"}"#,
+        r#"{"chat.notificationStyle":"bell"}"#,
+        r#"{"chat.kmux.idleStopMinutes":0}"#,
+        r#"{"chat.kmux.idleStopMinutes":1.5}"#,
+        r#"{"approveForMe.breakerConsecutiveSteps":11}"#,
+        r#"{"approveForMe.breakerTotalBlocks":101}"#,
+    ] {
+        assert_eq!(hits(&validate(content), "KR-SET-009").len(), 1, "{content}");
+    }
+}
+
 // ===== Toggles and metadata =====
 
 #[test]
@@ -549,8 +634,9 @@ fn test_settings_table_includes_kiro_234_workflow_launch() {
     // 3.3.0 review's compaction.autoCompactionThreshold and
     // chat.enableSessionRecap (3.1.0) additions, the 3.5.0 review's
     // auth.portalUrl, the 3.6.0 review's chat.notificationSound and the
-    // 3.10.0 review's chat.mouseCapture.
-    assert_eq!(SETTINGS.len(), 149);
+    // 3.10.0 review's chat.mouseCapture. 171 with the 22 keys of the 3.13.0
+    // review.
+    assert_eq!(SETTINGS.len(), 171);
     let mut keys: Vec<_> = SETTINGS.iter().map(|s| s.key).collect();
     keys.sort_unstable();
     keys.dedup();

@@ -367,15 +367,16 @@ const BUILTIN_AGENTS: &[&str] = &["Explore", "Plan", "general-purpose"];
 
 /// Known Claude Code tool names for CC-SK-008. Union of the current built-in
 /// tools reference (code.claude.com/docs/en/tools-reference, verified
-/// 2026-12-05 - adds ListPlugins, ListSkills, REPL, SearchPlugins,
-/// SearchSkills, SendFeedback, SuggestPluginInstall, SuggestSkills, and the
-/// lowercase propose_skills, which sorts last) plus legacy/internal names
-/// kept for version tolerance. Alphabetized.
+/// 2026-12-23 - adds CodeHost, ListConnectors, McpEvents, ReadNotifications,
+/// SearchMcpRegistry and SuggestConnectors) plus legacy/internal names kept
+/// for version tolerance. Alphabetized; the lowercase propose_skills sorts
+/// last.
 const KNOWN_TOOLS: &[&str] = &[
     "Agent",
     "Artifact",
     "AskUserQuestion",
     "Bash",
+    "CodeHost",
     "CronCreate",
     "CronDelete",
     "CronList",
@@ -389,9 +390,11 @@ const KNOWN_TOOLS: &[&str] = &[
     "Grep",
     "LSP",
     "ListAgents",
+    "ListConnectors",
     "ListMcpResourcesTool",
     "ListPlugins",
     "ListSkills",
+    "McpEvents",
     "Monitor",
     "MultiTool",
     "NotebookEdit",
@@ -400,9 +403,11 @@ const KNOWN_TOOLS: &[&str] = &[
     "REPL",
     "Read",
     "ReadMcpResourceTool",
+    "ReadNotifications",
     "RemoteTrigger",
     "ReportFindings",
     "ScheduleWakeup",
+    "SearchMcpRegistry",
     "SearchPlugins",
     "SearchSkills",
     "SendFeedback",
@@ -413,6 +418,7 @@ const KNOWN_TOOLS: &[&str] = &[
     "Skill",
     "StatusBarMessageTool",
     "SubagentHandback",
+    "SuggestConnectors",
     "SuggestPluginInstall",
     "SuggestSkills",
     "Task",
