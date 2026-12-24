@@ -641,8 +641,45 @@ fn test_cc_mem_022_import_line_endings_count_once() {
 #[test]
 fn test_cc_mem_022_counts_text_after_a_closed_comment() {
     // Only the comment is stripped, not the text after its `-->`.
-    let content = format!("<!-- maintainer\nnote -->{}", "x".repeat(40_001));
-    assert_eq!(char_limit_hits(Path::new("CLAUDE.md"), &content).len(), 1);
+    let path = Path::new("CLAUDE.md");
+    let text = "x".repeat(40_001);
+    for comment in ["<!-- maintainer\nnote -->", "<!-- note -->"] {
+        let hits = char_limit_hits(path, &format!("{comment}{text}"));
+        assert_eq!(hits.len(), 1, "{comment}");
+        assert!(
+            hits[0].message.contains("has 40001 characters"),
+            "{}",
+            hits[0].message
+        );
+    }
+    // A long comment is not counted, on one line or on several.
+    let note = "n".repeat(40_001);
+    for content in [format!("<!-- {note} -->x"), format!("<!-- {note}\n-->x")] {
+        assert!(char_limit_hits(path, &content).is_empty());
+    }
+}
+
+#[test]
+fn test_cc_mem_022_import_under_rules_that_is_not_a_rule_file() {
+    // Only Markdown files under .claude/rules/ are rule files that agnix
+    // checks on their own; any other file there is checked as an import.
+    let dir = TempDir::new().unwrap();
+    let long = format!("{}\n", "x".repeat(199)).repeat(230);
+    write(dir.path(), ".claude/rules/reference.txt", &long);
+    write(dir.path(), ".claude/rules/api.md", &long);
+    let content = "# Project\nSee @.claude/rules/reference.txt and @.claude/rules/api.md\n";
+    let path = write(dir.path(), "CLAUDE.md", content);
+    let diagnostics = validate(&path, content);
+    for rule in ["CC-MEM-014", "CC-MEM-022"] {
+        let hits: Vec<_> = diagnostics.iter().filter(|d| d.rule == rule).collect();
+        assert_eq!(hits.len(), 1, "{rule} {diagnostics:?}");
+        assert_eq!((hits[0].line, hits[0].column), (2, 5), "{rule}");
+        assert!(
+            hits[0].message.contains("@.claude/rules/reference.txt"),
+            "{}",
+            hits[0].message
+        );
+    }
 }
 
 #[test]

@@ -169,15 +169,17 @@ fn loaded_lines(content: &str, mode: LineCountMode) -> Vec<&str> {
             continue;
         }
         if indent <= 3 && trimmed.starts_with("<!--") {
-            match trimmed.find("-->") {
-                // A one-line comment is stripped only when nothing follows it.
-                Some(end) if trimmed[end + 3..].trim().is_empty() => continue,
-                Some(_) => {}
-                None => {
-                    in_comment = true;
-                    continue;
+            match line.find("-->") {
+                // Only the comment is stripped, not the text that follows it.
+                Some(end) => {
+                    let tail = &line[end + 3..];
+                    if !tail.trim().is_empty() {
+                        loaded.push(tail);
+                    }
                 }
+                None => in_comment = true,
             }
+            continue;
         }
         loaded.push(line);
     }
@@ -582,9 +584,10 @@ mod tests {
             loaded_char_count(memory, LineCountMode::Plain),
             memory.chars().count()
         );
-        let tail = "<!-- maintainer\nnote --> kept\n";
-        assert_eq!(loaded_char_count(tail, LineCountMode::MemoryFile), 6);
-        assert_eq!(loaded_line_count(tail, LineCountMode::MemoryFile), 1);
+        for tail in ["<!-- maintainer\nnote --> kept\n", "<!-- note --> kept\n"] {
+            assert_eq!(loaded_char_count(tail, LineCountMode::MemoryFile), 6);
+            assert_eq!(loaded_line_count(tail, LineCountMode::MemoryFile), 1);
+        }
         let rule = "---\npaths:\n  - src/**\n---\nrule\n";
         assert_eq!(loaded_char_count(rule, LineCountMode::RuleFile), 5);
     }

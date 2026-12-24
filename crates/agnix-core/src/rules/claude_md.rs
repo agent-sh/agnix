@@ -418,12 +418,14 @@ fn direct_imports(path: &Path, content: &str, fs: &dyn FileSystem) -> Vec<Loaded
         .collect()
 }
 
-/// Imports that agnix checks as files of their own (CLAUDE.md, rules).
+/// Imports that agnix checks as files of their own (CLAUDE.md, rules). Under
+/// `.claude/rules/` only Markdown files are rule files; any other file there
+/// is checked only as an import.
 fn is_checked_directly(path: &Path) -> bool {
     matches!(
         path.file_name().and_then(|n| n.to_str()),
         Some("CLAUDE.md" | "CLAUDE.local.md")
-    ) || crate::file_types::path_contains_consecutive_components(path, ".claude", "rules")
+    ) || crate::detect_file_type(path) == FileType::ClaudeRule
 }
 
 fn check_import_lengths(

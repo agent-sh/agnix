@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - CC-MEM-014 and CC-MEM-015 count text that follows the `-->` of a multi-line
   HTML comment on the same line; Claude Code strips only the comment.
+- CC-MEM-014 checks an imported file under `.claude/rules/` that is not a
+  Markdown rule file; it was skipped as a file checked on its own.
 - AGY-CFG-002 accepts custom color scheme names from Antigravity CLI
   1.6.0. It checks `sharedServer` and `agentViewOnStart` from 1.6.0. An
   older pin keeps the built-in names. A pin of exactly `1.6.0` now counts
