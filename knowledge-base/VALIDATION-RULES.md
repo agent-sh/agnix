@@ -1692,6 +1692,13 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 **Fix**: Manual - keep pitfalls, rationale and conventions; cut the listing
 **Source**: code.claude.com/docs/en/best-practices, code.claude.com/docs/en/memory
 
+<a id="cc-mem-022"></a>
+### CC-MEM-022 [MEDIUM] Instruction File Exceeds Character Limit
+**Requirement**: An instruction file SHOULD stay within Claude Code's per-file character limit: "When a subdirectory `CLAUDE.md` or a rules file that loads on demand is over a per-file size limit, Claude receives only the start of it." The limit follows the context window: 40,000 characters at 200K; at 1M, "200,000 characters on Claude Opus 4.6 and Claude Sonnet 4.6, and 150,000 characters on later models". A file that loads at launch is not on that list; for it, "With a 200K context window, the warning starts at 40,000 characters per file" in `/status`.
+**Detection**: Count the characters (Unicode code points; a line ending, LF or CRLF, counts as one) of CLAUDE.md, `.claude/CLAUDE.md`, CLAUDE.local.md and `.claude/rules/**/*.md`, and of files a memory file imports directly with `@path` (reported at the `@path` line). Over 150,000 is a warning; 40,001 to 150,000 is an info, because current models default to a 1M window and only 200K sessions are affected. Teams on a 200K window can raise it with `[rules.severity]`. Block-level HTML comments in CLAUDE.md and rule frontmatter are not counted, as in CC-MEM-014; the docs do not say whether the limit applies before or after they are removed, so the count can be lower than `wc -m`, which also counts CRLF as two. Not reported when `[tool_versions] claude_code` pins a release before 2.1.309, which "didn't apply this limit to files that load on demand"; the docs give no version for the `/status` threshold, so older pins get no launch-time finding either. CC-MEM-014 can report the same file: it checks the 200-line advice, not this limit.
+**Fix**: Manual - trim the file, or move part of it into separate `.claude/rules/` files, "which each count against the limit on their own"
+**Source**: code.claude.com/docs/en/memory ("Claude ignores the end of my subdirectory CLAUDE.md", "My CLAUDE.md is too large"), code.claude.com/docs/en/model-config
+
 ---
 
 ## AGENTS.MD RULES (CROSS-PLATFORM)
@@ -5504,7 +5511,7 @@ Implement these 30 rules first:
 ### P1 (Week 4)
 Add these 15 rules:
 - AS-011 through AS-013 and AS-015 (Skills best practices)
-- CC-MEM-004, CC-MEM-010, CC-MEM-014 through CC-MEM-021 (Memory quality)
+- CC-MEM-004, CC-MEM-010, CC-MEM-014 through CC-MEM-022 (Memory quality)
 - CC-AG-001 through CC-AG-012 (Agents)
 - CC-PL-001 through CC-PL-010 (Plugins)
 
@@ -5665,7 +5672,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Amp Skills | 3 | 0 | 2 | 1 | 1 |
 | Claude Agents | 21 | 10 | 10 | 1 | 7 |
 | Claude Hooks | 32 | 19 | 10 | 3 | 8 |
-| Claude Memory | 15 | 4 | 6 | 5 | 1 |
+| Claude Memory | 16 | 4 | 7 | 5 | 1 |
 | Claude Output Styles | 6 | 2 | 3 | 1 | 2 |
 | Claude Plugins | 26 | 11 | 12 | 3 | 3 |
 | Claude Marketplaces | 5 | 4 | 0 | 1 | 0 |
@@ -5704,7 +5711,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Windsurf | 16 | 4 | 7 | 5 | 0 |
 | Windsurf Skills | 1 | 0 | 1 | 0 | 1 |
 | XML | 3 | 0 | 3 | 0 | 3 |
-| **TOTAL** | **788** | **297** | **346** | **145** | **117** |
+| **TOTAL** | **789** | **297** | **347** | **145** | **117** |
 
 
 ---
@@ -5732,10 +5739,10 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 
 ---
 
-**Total Coverage**: 788 validation rules across 48 categories
+**Total Coverage**: 789 validation rules across 48 categories
 
 **Knowledge Base**: 11,036 lines, 320KB, 75+ sources
-**Certainty**: 297 HIGH, 346 MEDIUM, 145 LOW
+**Certainty**: 297 HIGH, 347 MEDIUM, 145 LOW
 **Auto-Fixable**: 117 rules (15%)
 
 ## Pi Native Configuration

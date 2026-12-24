@@ -559,8 +559,9 @@ impl ValidatorProvider for ClaudeProvider {
                 Some("OutputStyleValidator"),
                 output_style_validator,
             ),
-            // Rule files count as instruction files (CC-MEM-014, CC-MEM-017);
-            // MEMORY.md load limit (CC-MEM-016); .claudeignore (CC-SET-038).
+            // Rule files count as instruction files (CC-MEM-014, CC-MEM-017,
+            // CC-MEM-022); MEMORY.md load limit (CC-MEM-016); .claudeignore
+            // (CC-SET-038).
             (
                 FileType::ClaudeRule,
                 Some("ClaudeMdValidator"),

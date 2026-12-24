@@ -1,6 +1,6 @@
 # Rules Reference
 
-This section contains all `788` validation rules generated from `knowledge-base/rules.json`.
+This section contains all `789` validation rules generated from `knowledge-base/rules.json`.
 `117` rules have automatic fixes.
 
 | Rule | Name | Severity | Category | Auto-Fix |
@@ -119,6 +119,7 @@ This section contains all `788` validation rules generated from `knowledge-base/
 | [CC-MEM-019](./generated/cc-mem-019.md) | Import Path Quoted or Split by a Space | MEDIUM | Claude Memory | No |
 | [CC-MEM-020](./generated/cc-mem-020.md) | Personal Claude File Not Gitignored | LOW | Claude Memory | No |
 | [CC-MEM-021](./generated/cc-mem-021.md) | Directory Tree or File Listing in CLAUDE.md | LOW | Claude Memory | No |
+| [CC-MEM-022](./generated/cc-mem-022.md) | Instruction File Exceeds Character Limit | MEDIUM | Claude Memory | No |
 | [CC-PL-001](./generated/cc-pl-001.md) | Plugin Manifest Not in .claude-plugin/ | HIGH | Claude Plugins | No |
 | [CC-PL-002](./generated/cc-pl-002.md) | Components in .claude-plugin/ | HIGH | Claude Plugins | No |
 | [CC-PL-003](./generated/cc-pl-003.md) | Invalid Semver | LOW | Claude Plugins | Yes (unsafe) |
