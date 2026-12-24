@@ -47,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   They also count the text after an HTML comment that is never closed.
 - CC-MEM-014 checks an imported file under `.claude/rules/` that is not a
   Markdown rule file; it was skipped as a file checked on its own.
+  An import path with `..` that passes through `.claude/rules/` is resolved
+  first, so its target is no longer taken for a rule file.
 - AGY-CFG-002 accepts custom color scheme names from Antigravity CLI
   1.6.0. It checks `sharedServer` and `agentViewOnStart` from 1.6.0. An
   older pin keeps the built-in names. A pin of exactly `1.6.0` now counts

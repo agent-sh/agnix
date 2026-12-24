@@ -389,12 +389,9 @@ fn resolve_import(import: &str, base_dir: &Path) -> Option<PathBuf> {
     if import.starts_with('~') {
         return None;
     }
-    let raw = Path::new(import);
-    Some(if raw.is_absolute() {
-        raw.to_path_buf()
-    } else {
-        base_dir.join(raw)
-    })
+    // Without `..` components, so a path that only passes through
+    // `.claude/rules/` is not taken for a rule file.
+    Some(super::gemini_hooks::normalize(&base_dir.join(import)))
 }
 
 /// Files that a memory file's direct imports load and that exist.
@@ -1081,20 +1078,27 @@ fn check_import_chars(
         .collect();
     // Breadth first, so a file is reached by its shortest chain of imports.
     while let Some((import, position, label, hops)) = queue.pop_front() {
-        // A file with its own check also has its own imports checked.
-        if is_checked_directly(&import.path) || !seen.insert(key(&import.path)) {
+        if !seen.insert(key(&import.path)) {
             continue;
         }
-        diagnostics.extend(char_limit_diagnostic(
-            path,
-            position,
-            &label,
-            loaded_char_count(
-                &crate::normalize_line_endings(&import.content),
-                LineCountMode::Plain,
-            ),
-            false,
-        ));
+        if is_checked_directly(&import.path) {
+            // A CLAUDE.md also has its own imports checked. A rule file has
+            // only its own size checked, so its imports are followed here.
+            if crate::detect_file_type(&import.path) != FileType::ClaudeRule {
+                continue;
+            }
+        } else {
+            diagnostics.extend(char_limit_diagnostic(
+                path,
+                position,
+                &label,
+                loaded_char_count(
+                    &crate::normalize_line_endings(&import.content),
+                    LineCountMode::Plain,
+                ),
+                false,
+            ));
+        }
         if hops < MAX_IMPORT_HOPS {
             for nested in direct_imports(&import.path, &import.content, fs) {
                 let label = format!("{label} -> @{}", nested.written);

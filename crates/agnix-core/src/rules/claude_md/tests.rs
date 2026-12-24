@@ -648,6 +648,39 @@ fn test_cc_mem_022_nested_import_reported_at_the_direct_import() {
 }
 
 #[test]
+fn test_resolve_import_drops_parent_components() {
+    for (base, import, expected) in [
+        ("p/.claude/rules", "../../docs/a.md", "p/docs/a.md"),
+        ("", "../a.md", "../a.md"),
+        (".", "./docs/a.md", "docs/a.md"),
+    ] {
+        let resolved = resolve_import(import, Path::new(base)).unwrap();
+        assert_eq!(resolved, Path::new(expected), "{base} {import}");
+    }
+}
+
+#[test]
+fn test_cc_mem_022_follows_the_imports_of_an_imported_rule_file() {
+    let dir = TempDir::new().unwrap();
+    let big = "x".repeat(40_001);
+    // The rule file is over the limit too, but it is checked on its own.
+    let rule = format!("@../../docs/big.md\n{big}");
+    write(dir.path(), ".claude/rules/api.md", &rule);
+    write(dir.path(), "docs/big.md", &big);
+    let content = "@.claude/rules/api.md\n";
+    let path = write(dir.path(), "CLAUDE.md", content);
+    let hits = char_limit_hits(&path, content);
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert!(
+        hits[0]
+            .message
+            .starts_with("@.claude/rules/api.md -> @../../docs/big.md has 40001 characters"),
+        "{}",
+        hits[0].message
+    );
+}
+
+#[test]
 fn test_cc_mem_022_follows_four_import_hops() {
     let dir = TempDir::new().unwrap();
     let big = "x".repeat(40_001);
