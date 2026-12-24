@@ -3270,7 +3270,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-13",
+        "verified_on": "2026-12-24",
         "applies_to": {
           "tool": "claude-code"
         },
@@ -3297,7 +3297,7 @@
         "source_urls": [
           "https://code.claude.com/docs/en/memory"
         ],
-        "verified_on": "2026-12-13",
+        "verified_on": "2026-12-24",
         "applies_to": {
           "tool": "claude-code"
         },

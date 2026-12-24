@@ -27,8 +27,7 @@ pub const MAX_INSTRUCTION_FILE_LINES: usize = 200;
 
 /// CC-MEM-015: agnix heuristic for the combined length of the instruction
 /// files Claude Code loads at launch. Claude Code warns when files add up past
-/// a combined limit but does not document the number, and the changelog says
-/// the threshold scales with the context window.
+/// a combined limit but does not document the number.
 pub const MAX_COMBINED_INSTRUCTION_LINES: usize = 400;
 
 /// CC-MEM-022: the per-file limit "200K context window: 40,000 characters".
@@ -137,11 +136,13 @@ fn loaded_lines(content: &str, mode: LineCountMode) -> Vec<&str> {
 
     let mut loaded = Vec::new();
     let mut fence: Option<(char, usize)> = None;
-    let mut in_comment = false;
+    // The lines of a comment that has not been closed yet.
+    let mut comment: Option<Vec<&str>> = None;
     for line in body.split_inclusive('\n') {
-        if in_comment {
+        if let Some(open) = comment.as_mut() {
+            open.push(line);
             if let Some(end) = line.find("-->") {
-                in_comment = false;
+                comment = None;
                 // Only the comment is stripped, not the text that follows it.
                 let tail = &line[end + 3..];
                 if !tail.trim().is_empty() {
@@ -177,12 +178,14 @@ fn loaded_lines(content: &str, mode: LineCountMode) -> Vec<&str> {
                         loaded.push(tail);
                     }
                 }
-                None => in_comment = true,
+                None => comment = Some(vec![line]),
             }
             continue;
         }
         loaded.push(line);
     }
+    // Claude Code strips only a comment that has its `-->`.
+    loaded.extend(comment.into_iter().flatten());
     loaded
 }
 
@@ -574,6 +577,20 @@ mod tests {
         assert_eq!(loaded_char_count("a\n\nb", LineCountMode::MemoryFile), 4);
         assert_eq!(loaded_char_count("правило\n", LineCountMode::RuleFile), 8);
         assert_eq!(loaded_char_count("\u{1F600}\n", LineCountMode::Plain), 2);
+    }
+
+    #[test]
+    fn test_unclosed_comment_loads() {
+        // Claude Code strips only a comment that has its `-->`.
+        let open = "a\n<!-- note\nb\nc\n";
+        assert_eq!(loaded_line_count(open, LineCountMode::MemoryFile), 4);
+        assert_eq!(
+            loaded_char_count(open, LineCountMode::MemoryFile),
+            open.chars().count()
+        );
+        // The first comment is closed, so only the second one loads.
+        let mixed = "<!-- one\n-->\n<!-- two\nb\n";
+        assert_eq!(loaded_line_count(mixed, LineCountMode::MemoryFile), 2);
     }
 
     #[test]

@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CC-MEM-022 reports a CLAUDE.md, `.claude/rules/` file or `@path` import over
   Claude Code's per-file character limit, which a file with few long lines
   passed unnoticed: a warning over 150,000 characters (1M context window), an
-  info over 40,000 (200K window). Pins before 2.1.309 are not checked.
+  info over 40,000 (200K window). Nested imports are followed for four hops.
+  Pins before 2.1.309 are not checked.
 
 ### Security
 - The website lockfile moves parse5 7.3.0 to 8.1.1 (GHSA-wp8c-jm64-5g84),
@@ -38,11 +39,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The CC-MEM-014 and CC-MEM-015 rule texts quote the current Claude Code
   memory page. Two sentences they quoted are no longer on it, and the
   CC-MEM-014 messages for rule files and imports no longer repeat one of
-  them.
+  them. CC-MEM-015 cites the changelog entry about the combined count.
 
 ### Fixed
 - CC-MEM-014 and CC-MEM-015 count text that follows the `-->` of a multi-line
   HTML comment on the same line; Claude Code strips only the comment.
+  They also count the text after an HTML comment that is never closed.
 - CC-MEM-014 checks an imported file under `.claude/rules/` that is not a
   Markdown rule file; it was skipped as a file checked on its own.
 - AGY-CFG-002 accepts custom color scheme names from Antigravity CLI
