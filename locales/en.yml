@@ -929,10 +929,10 @@ rules:
   cc_mem_014:
     message: "%{file} has %{lines} lines; Claude Code recommends keeping each CLAUDE.md under %{limit} lines because longer files use more context and reduce adherence"
     suggestion: "Move guidance that applies to part of the codebase into path-scoped .claude/rules/ files and multi-step procedures into skills. @imports and CLAUDE.local.md also load at launch, so they do not reduce context."
-    rule_message: "Rule file has %{lines} lines; Claude Code counts each rules file as a separate instruction file and recommends under %{limit} lines"
+    rule_message: "Rule file has %{lines} lines; Claude Code's docs say files over %{limit} lines consume more context and may reduce adherence"
     rule_suggestion: "Add a paths field so the rule loads only for matching files, split it into narrower rules, or move procedures into a skill."
     rule_scoped_suggestion: "Split the rule into narrower path-scoped rules, or move procedures into a skill."
-    import_message: "Imported file '@%{import}' has %{lines} lines; Claude Code counts each @path import as a separate instruction file and recommends under %{limit} lines"
+    import_message: "Imported file '@%{import}' has %{lines} lines; Claude Code's docs say files over %{limit} lines consume more context and may reduce adherence"
     import_suggestion: "Imports load at launch with the file that names them. Move part-of-codebase guidance into path-scoped .claude/rules/ files and procedures into skills, or trim the imported file."
   cc_mem_015:
     message: "Instruction files loaded at launch total %{lines} lines across %{files} files (%{breakdown}); Claude Code warns when files add up past a combined limit (agnix heuristic: %{limit} lines)"

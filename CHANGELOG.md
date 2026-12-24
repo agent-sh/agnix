@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pi-models and three Antigravity sources. The MCP change is page
   metadata only. Details are in
   `knowledge-base/reviews/2026-12-23-release-triage.md`.
+- The CC-MEM-014 and CC-MEM-015 rule texts quote the current Claude Code
+  memory page. Two sentences they quoted are no longer on it, and the
+  CC-MEM-014 messages for rule files and imports no longer repeat one of
+  them.
 
 ### Fixed
 - AGY-CFG-002 accepts custom color scheme names from Antigravity CLI

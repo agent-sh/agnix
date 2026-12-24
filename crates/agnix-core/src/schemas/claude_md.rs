@@ -31,8 +31,8 @@ pub const MAX_INSTRUCTION_FILE_LINES: usize = 200;
 /// the threshold scales with the context window.
 pub const MAX_COMBINED_INSTRUCTION_LINES: usize = 400;
 
-/// CC-MEM-016: MEMORY.md is loaded only up to "the first 200 lines ... or the
-/// first 25KB, whichever comes first".
+/// CC-MEM-016: only "the first 200 lines or 25KB of `MEMORY.md`, whichever
+/// comes first, load at session start".
 pub const MEMORY_INDEX_MAX_LINES: usize = 200;
 
 /// CC-MEM-016: 25KB read limit. The docs do not say whether KB is 1,000 or

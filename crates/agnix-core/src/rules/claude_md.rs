@@ -324,9 +324,10 @@ fn check_file_length(path: &Path, content: &str, diagnostics: &mut Vec<Diagnosti
     );
 }
 
-/// CC-MEM-014 for a rule file: "Each CLAUDE.md, rules file, and `@path`
-/// import counts as a separate file". The frontmatter is removed before the
-/// rule loads, so only the body counts.
+/// CC-MEM-014 for a rule file. The memory page says "Files over 200 lines
+/// consume more context and may reduce adherence"; agnix applies it to each
+/// rule file. The frontmatter is removed before the rule loads, so only the
+/// body counts.
 fn check_rule_file_length(path: &Path, content: &str, diagnostics: &mut Vec<Diagnostic>) {
     let lines = loaded_line_count(content, LineCountMode::RuleFile);
     if lines <= MAX_INSTRUCTION_FILE_LINES {
