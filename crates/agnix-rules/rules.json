@@ -1,8 +1,8 @@
 {
   "description": "Machine-readable source of truth for all validation rules. When adding a new rule, add it here AND in VALIDATION-RULES.md. CI parity tests enforce sync.",
   "version": "1.1.0",
-  "total_rules": 788,
-  "last_updated": "2026-12-08",
+  "total_rules": 789,
+  "last_updated": "2026-12-24",
   "schema": {
     "evidence": {
       "source_type": "spec|vendor_docs|vendor_code|paper|community",
@@ -3480,6 +3480,35 @@
       },
       "good_example": "# Layout\n- API handlers live in src/api/handlers/ and must not import from src/ui/.",
       "bad_example": "# Layout\n```\nrepo/\n├── src/\n│   ├── api/\n... (20+ tree lines)\n```"
+    },
+    {
+      "id": "CC-MEM-022",
+      "name": "Instruction File Exceeds Character Limit",
+      "severity": "MEDIUM",
+      "category": "claude-memory",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/memory",
+          "https://code.claude.com/docs/en/model-config"
+        ],
+        "verified_on": "2026-12-24",
+        "applies_to": {
+          "tool": "claude-code",
+          "version_range": ">=2.1.309"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "good_example": "# API rules\n\n(under 40,000 characters; other topics live in their own .claude/rules/ files)",
+      "bad_example": "# API rules\n\n(150 lines of 300 characters each: 45,000 characters)"
     },
     {
       "id": "CC-PL-001",
@@ -23402,7 +23431,7 @@
     },
     "claude-memory": {
       "prefix": "CC-MEM",
-      "count": 15,
+      "count": 16,
       "description": "Claude Code Memory rules"
     },
     "claude-output-styles": {

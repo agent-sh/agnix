@@ -31,6 +31,15 @@ pub const MAX_INSTRUCTION_FILE_LINES: usize = 200;
 /// the threshold scales with the context window.
 pub const MAX_COMBINED_INSTRUCTION_LINES: usize = 400;
 
+/// CC-MEM-022: the per-file limit "200K context window: 40,000 characters".
+/// Claude receives only the start of a longer file that loads on demand.
+pub const MAX_INSTRUCTION_FILE_CHARS_200K_WINDOW: usize = 40_000;
+
+/// CC-MEM-022: the per-file limit with a 1M context window: "200,000 characters
+/// on Claude Opus 4.6 and Claude Sonnet 4.6, and 150,000 characters on later
+/// models". The limit of the later models is used.
+pub const MAX_INSTRUCTION_FILE_CHARS_1M_WINDOW: usize = 150_000;
+
 /// CC-MEM-016: MEMORY.md is loaded only up to "the first 200 lines ... or the
 /// first 25KB, whichever comes first".
 pub const MEMORY_INDEX_MAX_LINES: usize = 200;
@@ -85,7 +94,7 @@ pub fn frontmatter_body_start(content: &str) -> usize {
     0
 }
 
-/// How [`loaded_line_count`] treats a file.
+/// How [`loaded_line_count`] and [`loaded_char_count`] treat a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LineCountMode {
     /// CLAUDE.md and CLAUDE.local.md: "Block-level HTML comments ... are
@@ -101,29 +110,50 @@ pub enum LineCountMode {
 /// Number of lines of `content` that reach Claude's context. Blank lines count:
 /// the docs measure files in lines, not non-empty lines.
 pub fn loaded_line_count(content: &str, mode: LineCountMode) -> usize {
+    loaded_lines(content, mode).len()
+}
+
+/// Number of characters (Unicode code points, line endings included) of
+/// `content` that reach Claude's context. The docs measure with `wc -m` and do
+/// not say whether comments and frontmatter count; leaving them out avoids
+/// false positives.
+pub fn loaded_char_count(content: &str, mode: LineCountMode) -> usize {
+    loaded_lines(content, mode)
+        .into_iter()
+        .map(|line| line.chars().count())
+        .sum()
+}
+
+/// The lines of `content` that reach Claude's context, with their line endings.
+fn loaded_lines(content: &str, mode: LineCountMode) -> Vec<&str> {
     let body = if mode == LineCountMode::RuleFile {
         &content[frontmatter_body_start(content)..]
     } else {
         content
     };
     if mode != LineCountMode::MemoryFile {
-        return body.lines().count();
+        return body.split_inclusive('\n').collect();
     }
 
-    let mut count = 0usize;
+    let mut loaded = Vec::new();
     let mut fence: Option<(char, usize)> = None;
     let mut in_comment = false;
-    for line in body.lines() {
+    for line in body.split_inclusive('\n') {
         if in_comment {
-            if line.contains("-->") {
+            if let Some(end) = line.find("-->") {
                 in_comment = false;
+                // Only the comment is stripped, not the text that follows it.
+                let tail = &line[end + 3..];
+                if !tail.trim().is_empty() {
+                    loaded.push(tail);
+                }
             }
             continue;
         }
         let indent = line.len() - line.trim_start_matches(' ').len();
         let trimmed = line.trim();
         if let Some((ch, len)) = fence {
-            count += 1;
+            loaded.push(line);
             if fence_marker(trimmed).is_some_and(|(c, l)| c == ch && l >= len)
                 && trimmed.chars().all(|c| c == ch)
             {
@@ -135,23 +165,25 @@ pub fn loaded_line_count(content: &str, mode: LineCountMode) -> usize {
             && let Some(marker) = fence_marker(trimmed)
         {
             fence = Some(marker);
-            count += 1;
+            loaded.push(line);
             continue;
         }
         if indent <= 3 && trimmed.starts_with("<!--") {
-            match trimmed.find("-->") {
-                // A one-line comment is stripped only when nothing follows it.
-                Some(end) if trimmed[end + 3..].trim().is_empty() => continue,
-                Some(_) => {}
-                None => {
-                    in_comment = true;
-                    continue;
+            match line.find("-->") {
+                // Only the comment is stripped, not the text that follows it.
+                Some(end) => {
+                    let tail = &line[end + 3..];
+                    if !tail.trim().is_empty() {
+                        loaded.push(tail);
+                    }
                 }
+                None => in_comment = true,
             }
+            continue;
         }
-        count += 1;
+        loaded.push(line);
     }
-    count
+    loaded
 }
 
 // ============================================================================
@@ -534,6 +566,30 @@ mod tests {
         );
         // An unclosed block is not frontmatter.
         assert_eq!(loaded_line_count("---\nx\n", LineCountMode::RuleFile), 2);
+    }
+
+    #[test]
+    fn test_loaded_char_count_counts_code_points_and_line_endings() {
+        assert_eq!(loaded_char_count("", LineCountMode::MemoryFile), 0);
+        assert_eq!(loaded_char_count("a\n\nb", LineCountMode::MemoryFile), 4);
+        assert_eq!(loaded_char_count("правило\n", LineCountMode::RuleFile), 8);
+        assert_eq!(loaded_char_count("\u{1F600}\n", LineCountMode::Plain), 2);
+    }
+
+    #[test]
+    fn test_loaded_char_count_skips_what_does_not_load() {
+        let memory = "a\n<!-- one line -->\n<!--\nnotes\n-->\nb\n";
+        assert_eq!(loaded_char_count(memory, LineCountMode::MemoryFile), 4);
+        assert_eq!(
+            loaded_char_count(memory, LineCountMode::Plain),
+            memory.chars().count()
+        );
+        for tail in ["<!-- maintainer\nnote --> kept\n", "<!-- note --> kept\n"] {
+            assert_eq!(loaded_char_count(tail, LineCountMode::MemoryFile), 6);
+            assert_eq!(loaded_line_count(tail, LineCountMode::MemoryFile), 1);
+        }
+        let rule = "---\npaths:\n  - src/**\n---\nrule\n";
+        assert_eq!(loaded_char_count(rule, LineCountMode::RuleFile), 5);
     }
 
     // ===== CC-MEM-004 =====
