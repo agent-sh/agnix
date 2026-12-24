@@ -96,7 +96,7 @@ Rule IDs follow the format `[PREFIX]-[NUMBER]` where the prefix indicates the ru
 | `CC-AG-` | 21 | CC-AG-001 through CC-AG-012, CC-AG-014 through CC-AG-015, CC-AG-017, CC-AG-019 through CC-AG-024 |
 | `CC-HK-` | 32 | CC-HK-001 through CC-HK-003, CC-HK-005 through CC-HK-016, CC-HK-018, CC-HK-020 through CC-HK-035 |
 | `CC-MCP-` | 5 | CC-MCP-001 through CC-MCP-005 |
-| `CC-MEM-` | 15 | CC-MEM-001 through CC-MEM-004, CC-MEM-010 through CC-MEM-012, CC-MEM-014 through CC-MEM-021 |
+| `CC-MEM-` | 16 | CC-MEM-001 through CC-MEM-004, CC-MEM-010 through CC-MEM-012, CC-MEM-014 through CC-MEM-022 |
 | `CC-MP-` | 5 | CC-MP-001 through CC-MP-005 |
 | `CC-OS-` | 6 | CC-OS-001 through CC-OS-004, CC-OS-006 through CC-OS-007 |
 | `CC-PL-` | 25 | CC-PL-001 through CC-PL-025 |
