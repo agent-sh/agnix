@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- CC-MEM-022 reports a CLAUDE.md, `.claude/rules/` file or `@path` import over
+  Claude Code's per-file character limit, which a file with few long lines
+  passed unnoticed: a warning over 150,000 characters (1M context window), an
+  info over 40,000 (200K window). Pins before 2.1.309 are not checked.
+
 ### Security
 - The website lockfile moves parse5 7.3.0 to 8.1.1 (GHSA-wp8c-jm64-5g84),
   postcss-selector-parser 7.1.7 to 7.2.1 and domutils 2.8.0 and 3.2.2 to
@@ -33,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them.
 
 ### Fixed
+- CC-MEM-014 and CC-MEM-015 count text that follows the `-->` of a multi-line
+  HTML comment on the same line; Claude Code strips only the comment.
+- CC-MEM-014 checks an imported file under `.claude/rules/` that is not a
+  Markdown rule file; it was skipped as a file checked on its own.
 - AGY-CFG-002 accepts custom color scheme names from Antigravity CLI
   1.6.0. It checks `sharedServer` and `agentViewOnStart` from 1.6.0. An
   older pin keeps the built-in names. A pin of exactly `1.6.0` now counts

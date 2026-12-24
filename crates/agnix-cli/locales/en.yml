@@ -960,6 +960,12 @@ rules:
     tree_message: "CLAUDE.md has a %{lines}-line directory tree; Claude can derive directory layouts from the code, and /doctor proposes cutting them"
     listing_message: "CLAUDE.md has a %{items}-item file-by-file listing; Claude Code's best practices say Claude reads the repo itself, so write down only what isn't in it"
     suggestion: "Keep the parts of the layout Claude would get wrong (pitfalls, rationale, conventions that differ from tool defaults) and cut the rest."
+  cc_mem_022:
+    message: "%{file} has %{chars} characters. With a %{window}, Claude receives only the start of a file over %{limit} characters that loads on demand, such as one in a subdirectory of the launch directory; at launch, /status warns about a file this large when the window is 200K"
+    scoped_message: "Path-scoped rule %{file} has %{chars} characters. It loads on demand, and with a %{window} Claude receives only the start of a file over %{limit} characters until it chooses to read the rest"
+    window_200k: "200K context window"
+    window_1m: "1M context window (models later than Opus 4.6 and Sonnet 4.6)"
+    suggestion: "Trim the file, or move part of it into separate .claude/rules/ files: each file counts against the limit on its own."
   cc_os_003:
     message: "Output style frontmatter has unknown key '%{key}'; Claude Code ignores misspelled fields without an error"
     suggestion: "Use name, description or keep-coding-instructions, or check the key for typos."
