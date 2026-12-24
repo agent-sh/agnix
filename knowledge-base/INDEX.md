@@ -1,6 +1,6 @@
 # agnix Knowledge Base - Master Index
 
-> 788 validation rules across 48 categories, sourced from 75+ references
+> 789 validation rules across 48 categories, sourced from 75+ references
 
 
 ---
@@ -9,7 +9,7 @@
 
 | What You Need | Start Here |
 |---------------|------------|
-| **Implement validator** | [VALIDATION-RULES.md](./VALIDATION-RULES.md) - 788 rules with detection logic |
+| **Implement validator** | [VALIDATION-RULES.md](./VALIDATION-RULES.md) - 789 rules with detection logic |
 
 | **Understand a standard** | [standards/](#standards) - HARD-RULES files |
 | **Learn best practices** | [standards/](#standards) - OPINIONS files |
@@ -28,7 +28,7 @@
 knowledge-base/
 ├── INDEX.md                        # This file
 ├── README.md                       # Detailed navigation guide
-├── VALIDATION-RULES.md             # Master validation reference (788 rules)
+├── VALIDATION-RULES.md             # Master validation reference (789 rules)
 
 ├── PATTERNS-CATALOG.md             # 70 production-tested patterns
 ├── RESEARCH-TRACKING.md            # Tool inventory and monitoring process
@@ -81,7 +81,7 @@ knowledge-base/
 | **AGENTS.md** | 5 | - | - | 6 rules |
 | **Cursor** | 2 | - | - | 9 rules |
 | **agentsys** | 12 | - | - | 70 patterns |
-| **Total** | **75+** | **117KB** | **160KB** | **788 rules** |
+| **Total** | **75+** | **117KB** | **160KB** | **789 rules** |
 
 
 ### Validation Rules by Category
@@ -97,7 +97,7 @@ knowledge-base/
 | Amp Skills | 3 | 0 | 2 | 1 | 1 |
 | Claude Agents | 21 | 10 | 10 | 1 | 7 |
 | Claude Hooks | 32 | 19 | 10 | 3 | 8 |
-| Claude Memory | 15 | 4 | 6 | 5 | 1 |
+| Claude Memory | 16 | 4 | 7 | 5 | 1 |
 | Claude Output Styles | 6 | 2 | 3 | 1 | 2 |
 | Claude Plugins | 26 | 11 | 12 | 3 | 3 |
 | Claude Marketplaces | 5 | 4 | 0 | 1 | 0 |
@@ -136,7 +136,7 @@ knowledge-base/
 | Windsurf | 16 | 4 | 7 | 5 | 0 |
 | Windsurf Skills | 1 | 0 | 1 | 0 | 1 |
 | XML | 3 | 0 | 3 | 0 | 3 |
-| **TOTAL** | **788** | **297** | **346** | **145** | **117** |
+| **TOTAL** | **789** | **297** | **347** | **145** | **117** |
 
 
 ---
@@ -174,7 +174,7 @@ knowledge-base/
 
 ### For Implementation
 
-**Start here**: [VALIDATION-RULES.md](./VALIDATION-RULES.md) - 788 rules with rule IDs (AS-001, CC-HK-001, etc.)
+**Start here**: [VALIDATION-RULES.md](./VALIDATION-RULES.md) - 789 rules with rule IDs (AS-001, CC-HK-001, etc.)
 
 - Detection pseudocode
 - Auto-fix implementations
@@ -300,7 +300,7 @@ Total Size:           650KB
 Standards Covered:     5 (Agent Skills, MCP, Claude Code, Multi-Platform, Prompt Eng)
 Sources Consulted:    75+ (specs, docs, research papers, repos)
 Research Agents:       5 (10+ sources each)
-Validation Rules:     788 rules
+Validation Rules:     789 rules
 Auto-Fixable Rules:   124 rules
 
 Test Fixtures:        116 files

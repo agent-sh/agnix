@@ -515,6 +515,198 @@ fn test_cc_mem_021_short_layout_is_fine() {
     assert!(!rules_at(Path::new("CLAUDE.md"), content).contains(&"CC-MEM-021".into()));
 }
 
+// ===== CC-MEM-022 =====
+
+fn char_limit_hits(path: &Path, content: &str) -> Vec<Diagnostic> {
+    validate(path, content)
+        .into_iter()
+        .filter(|d| d.rule == "CC-MEM-022")
+        .collect()
+}
+
+#[test]
+fn test_cc_mem_022_boundaries_of_both_windows() {
+    // The memory page: "200K context window: 40,000 characters" and, with a 1M
+    // window, "150,000 characters on later models". A file at a limit fits.
+    for name in ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"] {
+        let path = Path::new(name);
+        assert!(char_limit_hits(path, &"x".repeat(40_000)).is_empty());
+        for (chars, level, limit) in [
+            (40_001, DiagnosticLevel::Info, 40_000),
+            (150_000, DiagnosticLevel::Info, 40_000),
+            (150_001, DiagnosticLevel::Warning, 150_000),
+        ] {
+            let hits = char_limit_hits(path, &"x".repeat(chars));
+            assert_eq!(hits.len(), 1, "{name} {chars}");
+            assert_eq!(hits[0].level, level, "{name} {chars}");
+            let expected = format!("{name} has {chars} characters");
+            assert!(hits[0].message.contains(&expected), "{}", hits[0].message);
+            let expected = format!("over {limit} characters");
+            assert!(hits[0].message.contains(&expected), "{}", hits[0].message);
+            let names_1m_models = hits[0]
+                .message
+                .contains("1M context window (models later than Opus 4.6 and Sonnet 4.6)");
+            assert_eq!(names_1m_models, limit == 150_000, "{}", hits[0].message);
+        }
+    }
+}
+
+#[test]
+fn test_cc_mem_022_few_long_lines_that_cc_mem_014_accepts() {
+    // 192 lines of 700 characters: under the 200-line limit, 134,400 characters.
+    let content = format!("{}\n", "x".repeat(699)).repeat(192);
+    let rules = rules_at(Path::new("CLAUDE.md"), &content);
+    assert!(rules.contains(&"CC-MEM-022".into()), "{rules:?}");
+    assert!(!rules.contains(&"CC-MEM-014".into()), "{rules:?}");
+}
+
+#[test]
+fn test_cc_mem_022_counts_characters_not_bytes() {
+    // The docs measure with `wc -m`: 40,000 Cyrillic letters are 80,000 bytes.
+    let path = Path::new("CLAUDE.md");
+    assert!(char_limit_hits(path, &"ж".repeat(40_000)).is_empty());
+    assert_eq!(char_limit_hits(path, &"ж".repeat(40_001)).len(), 1);
+}
+
+#[test]
+fn test_cc_mem_022_ignores_text_that_does_not_load() {
+    // Block-level HTML comments are stripped before Claude reads the file.
+    let comment = format!("<!--\n{}-->\n", "maintainer note\n".repeat(50));
+    let content = comment + &"x".repeat(40_000);
+    assert!(char_limit_hits(Path::new("CLAUDE.md"), &content).is_empty());
+
+    // Frontmatter is removed before the rule loads.
+    let rule = format!("---\npaths:\n  - src/**\n---\n{}", "x".repeat(40_000));
+    assert!(char_limit_hits(Path::new(".claude/rules/api.md"), &rule).is_empty());
+}
+
+#[test]
+fn test_cc_mem_022_path_scoped_rule_wording() {
+    let path = Path::new(".claude/rules/api.md");
+    let body = "x".repeat(40_001);
+    // A rule with `paths` always loads on demand; without it the rule loads
+    // at launch in the project root and on demand in a subdirectory.
+    let scoped = char_limit_hits(path, &format!("---\npaths:\n  - src/**\n---\n{body}"));
+    assert_eq!(scoped.len(), 1);
+    assert!(
+        scoped[0]
+            .message
+            .starts_with("Path-scoped rule api.md has 40001 characters"),
+        "{}",
+        scoped[0].message
+    );
+    let unconditional = char_limit_hits(path, &body);
+    assert_eq!(unconditional.len(), 1);
+    assert!(
+        unconditional[0]
+            .message
+            .starts_with("api.md has 40001 characters"),
+        "{}",
+        unconditional[0].message
+    );
+}
+
+#[test]
+fn test_cc_mem_022_import_reported_at_its_line() {
+    let dir = TempDir::new().unwrap();
+    write(dir.path(), "docs/guide.md", &"x".repeat(40_001));
+    write(dir.path(), "docs/short.md", "short\n");
+    // A CLAUDE.md is checked as a file of its own.
+    write(dir.path(), "pkg/CLAUDE.md", &"x".repeat(40_001));
+    let content = "# Project\nSee @docs/guide.md, @docs/short.md and @pkg/CLAUDE.md\n";
+    let path = write(dir.path(), "CLAUDE.md", content);
+    let hits = char_limit_hits(&path, content);
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert_eq!((hits[0].line, hits[0].column), (2, 5));
+    assert!(
+        hits[0]
+            .message
+            .starts_with("@docs/guide.md has 40001 characters")
+    );
+}
+
+#[test]
+fn test_cc_mem_022_import_line_endings_count_once() {
+    let dir = TempDir::new().unwrap();
+    let content = "@docs/guide.md\n";
+    let path = write(dir.path(), "CLAUDE.md", content);
+    // The pipeline turns CRLF into LF in the files it reads itself; an import
+    // is read from disk and has to count the same way.
+    write(dir.path(), "docs/guide.md", &"x\r\n".repeat(20_000));
+    assert!(char_limit_hits(&path, content).is_empty());
+    write(dir.path(), "docs/guide.md", &"x\r\n".repeat(20_001));
+    assert_eq!(char_limit_hits(&path, content).len(), 1);
+}
+
+#[test]
+fn test_cc_mem_022_counts_text_after_a_closed_comment() {
+    // Only the comment is stripped, not the text after its `-->`.
+    let path = Path::new("CLAUDE.md");
+    let text = "x".repeat(40_001);
+    for comment in ["<!-- maintainer\nnote -->", "<!-- note -->"] {
+        let hits = char_limit_hits(path, &format!("{comment}{text}"));
+        assert_eq!(hits.len(), 1, "{comment}");
+        assert!(
+            hits[0].message.contains("has 40001 characters"),
+            "{}",
+            hits[0].message
+        );
+    }
+    // A long comment is not counted, on one line or on several.
+    let note = "n".repeat(40_001);
+    for content in [format!("<!-- {note} -->x"), format!("<!-- {note}\n-->x")] {
+        assert!(char_limit_hits(path, &content).is_empty());
+    }
+}
+
+#[test]
+fn test_cc_mem_022_import_under_rules_that_is_not_a_rule_file() {
+    // Only Markdown files under .claude/rules/ are rule files that agnix
+    // checks on their own; any other file there is checked as an import.
+    let dir = TempDir::new().unwrap();
+    let long = format!("{}\n", "x".repeat(199)).repeat(230);
+    write(dir.path(), ".claude/rules/reference.txt", &long);
+    write(dir.path(), ".claude/rules/api.md", &long);
+    let content = "# Project\nSee @.claude/rules/reference.txt and @.claude/rules/api.md\n";
+    let path = write(dir.path(), "CLAUDE.md", content);
+    let diagnostics = validate(&path, content);
+    for rule in ["CC-MEM-014", "CC-MEM-022"] {
+        let hits: Vec<_> = diagnostics.iter().filter(|d| d.rule == rule).collect();
+        assert_eq!(hits.len(), 1, "{rule} {diagnostics:?}");
+        assert_eq!((hits[0].line, hits[0].column), (2, 5), "{rule}");
+        assert!(
+            hits[0].message.contains("@.claude/rules/reference.txt"),
+            "{}",
+            hits[0].message
+        );
+    }
+}
+
+#[test]
+fn test_cc_mem_022_follows_the_claude_code_pin() {
+    // "Before v2.1.309, Claude Code didn't apply this limit to files that load
+    // on demand."
+    let content = "x".repeat(40_001);
+    for (pin, reported) in [
+        ("2.1.308", false),
+        ("v2.1.308", false),
+        ("2.0", false),
+        ("2.1.309", true),
+        // A 2.1 pin can name 2.1.309.
+        ("2.1", true),
+    ] {
+        let mut config = LintConfig::default();
+        config.tool_versions_mut().claude_code = Some(pin.to_string());
+        for path in ["CLAUDE.md", ".claude/rules/api.md"] {
+            let found = ClaudeMdValidator
+                .validate(Path::new(path), &content, &config)
+                .iter()
+                .any(|d| d.rule == "CC-MEM-022");
+            assert_eq!(found, reported, "{pin} {path}");
+        }
+    }
+}
+
 // ===== CC-SET-038 =====
 
 #[test]

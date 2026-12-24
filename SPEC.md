@@ -12,7 +12,7 @@
 | Grok Code | .grok/config.toml, sandbox profiles, agents, personas, roles, hooks, plugins and workflows | 25 |
 | Skills | SKILL.md | 51 |
 | Hooks | settings.json | 32 |
-| Memory (Claude Code) | CLAUDE.md, CLAUDE.local.md, .claude/rules/*.md | 15 |
+| Memory (Claude Code) | CLAUDE.md, CLAUDE.local.md, .claude/rules/*.md | 16 |
 | Instructions (Cross-Tool) | AGENTS.md, AGENTS.local.md, AGENTS.override.md | 6 |
 | Agents | agents/*.md | 21 |
 | Plugins | plugin.json | 26 |
