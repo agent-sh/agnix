@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-24
+
+This release adds CC-MEM-022, which reports Claude Code instruction files over the per-file character limit, and updates validation for Claude Code, Codex CLI, Kiro CLI, Pi and Antigravity CLI. The catalog now has 789 rules.
+
 ### Added
 - CC-MEM-022 reports a CLAUDE.md, `.claude/rules/` file or `@path` import over
   Claude Code's per-file character limit, which a file with few long lines
