@@ -626,6 +626,89 @@ fn test_cc_mem_022_import_reported_at_its_line() {
 }
 
 #[test]
+fn test_cc_mem_022_nested_import_reported_at_the_direct_import() {
+    let dir = TempDir::new().unwrap();
+    let big = "x".repeat(40_001);
+    // docs/b.md is reached through docs/a.md, and names CLAUDE.md in a loop.
+    write(dir.path(), "docs/a.md", "@b.md\n@../pkg/CLAUDE.md\n");
+    write(dir.path(), "docs/b.md", &format!("@../CLAUDE.md\n{big}"));
+    // A CLAUDE.md is checked on its own, together with what it imports.
+    write(dir.path(), "pkg/CLAUDE.md", "@own.md\n");
+    write(dir.path(), "pkg/own.md", &big);
+    let content = "# Project\nSee @docs/a.md and again @docs/a.md\n";
+    let path = write(dir.path(), "CLAUDE.md", content);
+    let hits = char_limit_hits(&path, content);
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert_eq!((hits[0].line, hits[0].column), (2, 5));
+    assert!(
+        hits[0].message.starts_with("@docs/a.md -> @b.md has "),
+        "{}",
+        hits[0].message
+    );
+}
+
+#[test]
+fn test_resolve_import_drops_parent_components() {
+    for (base, import, expected) in [
+        ("p/.claude/rules", "../../docs/a.md", "p/docs/a.md"),
+        ("", "../a.md", "../a.md"),
+        (".", "./docs/a.md", "docs/a.md"),
+    ] {
+        let resolved = resolve_import(import, Path::new(base)).unwrap();
+        assert_eq!(resolved, Path::new(expected), "{base} {import}");
+    }
+}
+
+#[test]
+fn test_cc_mem_022_follows_the_imports_of_an_imported_rule_file() {
+    let dir = TempDir::new().unwrap();
+    let big = "x".repeat(40_001);
+    // The rule file is over the limit too, but it is checked on its own.
+    let rule = format!("@../../docs/big.md\n{big}");
+    write(dir.path(), ".claude/rules/api.md", &rule);
+    write(dir.path(), "docs/big.md", &big);
+    let content = "@.claude/rules/api.md\n";
+    let path = write(dir.path(), "CLAUDE.md", content);
+    let hits = char_limit_hits(&path, content);
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert!(
+        hits[0]
+            .message
+            .starts_with("@.claude/rules/api.md -> @../../docs/big.md has 40001 characters"),
+        "{}",
+        hits[0].message
+    );
+}
+
+#[test]
+fn test_cc_mem_022_follows_four_import_hops() {
+    let dir = TempDir::new().unwrap();
+    let big = "x".repeat(40_001);
+    for (file, next) in [("1.md", "2.md"), ("2.md", "3.md"), ("3.md", "4.md")] {
+        write(dir.path(), file, &format!("@{next}\n"));
+    }
+    write(dir.path(), "4.md", &format!("@5.md\n{big}"));
+    write(dir.path(), "5.md", &big);
+    let content = "@1.md\n";
+    let path = write(dir.path(), "CLAUDE.md", content);
+    let hits = char_limit_hits(&path, content);
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert!(
+        hits[0]
+            .message
+            .starts_with("@1.md -> @2.md -> @3.md -> @4.md has "),
+        "{}",
+        hits[0].message
+    );
+}
+
+#[test]
+fn test_cc_mem_022_counts_text_after_an_unclosed_comment() {
+    let content = format!("<!-- note\n{}", "x".repeat(40_001));
+    assert_eq!(char_limit_hits(Path::new("CLAUDE.md"), &content).len(), 1);
+}
+
+#[test]
 fn test_cc_mem_022_import_line_endings_count_once() {
     let dir = TempDir::new().unwrap();
     let content = "@docs/guide.md\n";

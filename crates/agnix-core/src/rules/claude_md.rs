@@ -41,7 +41,7 @@ use crate::{
     },
 };
 use rust_i18n::t;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 const RULE_IDS: &[&str] = &[
@@ -389,12 +389,9 @@ fn resolve_import(import: &str, base_dir: &Path) -> Option<PathBuf> {
     if import.starts_with('~') {
         return None;
     }
-    let raw = Path::new(import);
-    Some(if raw.is_absolute() {
-        raw.to_path_buf()
-    } else {
-        base_dir.join(raw)
-    })
+    // Without `..` components, so a path that only passes through
+    // `.claude/rules/` is not taken for a rule file.
+    Some(super::gemini_hooks::normalize(&base_dir.join(import)))
 }
 
 /// Files that a memory file's direct imports load and that exist.
@@ -1059,31 +1056,56 @@ fn check_rule_file_chars(path: &Path, content: &str, diagnostics: &mut Vec<Diagn
 }
 
 /// CC-MEM-022 for the files a memory file imports: the limit covers "the files
-/// they import with `@path`". The pipeline normalizes line endings only for the
-/// files it reads itself, so imports are normalized here.
+/// they import with `@path`", and imports nest up to four hops. A nested file
+/// is reported at the direct import that leads to it, each file once. The
+/// pipeline normalizes line endings only for the files it reads itself, so
+/// imports are normalized here.
 fn check_import_chars(
     path: &Path,
     content: &str,
     fs: &dyn FileSystem,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    diagnostics.extend(
-        direct_imports(path, content, fs)
-            .into_iter()
-            .filter(|import| !is_checked_directly(&import.path))
-            .filter_map(|import| {
-                char_limit_diagnostic(
-                    path,
-                    (import.line, import.column),
-                    &format!("@{}", import.written),
-                    loaded_char_count(
-                        &crate::normalize_line_endings(&import.content),
-                        LineCountMode::Plain,
-                    ),
-                    false,
-                )
-            }),
-    );
+    let key = |file: &Path| fs.canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
+    let mut seen = HashSet::from([key(path)]);
+    let mut queue: VecDeque<_> = direct_imports(path, content, fs)
+        .into_iter()
+        .map(|import| {
+            let position = (import.line, import.column);
+            let label = format!("@{}", import.written);
+            (import, position, label, 1usize)
+        })
+        .collect();
+    // Breadth first, so a file is reached by its shortest chain of imports.
+    while let Some((import, position, label, hops)) = queue.pop_front() {
+        if !seen.insert(key(&import.path)) {
+            continue;
+        }
+        if is_checked_directly(&import.path) {
+            // A CLAUDE.md also has its own imports checked. A rule file has
+            // only its own size checked, so its imports are followed here.
+            if crate::detect_file_type(&import.path) != FileType::ClaudeRule {
+                continue;
+            }
+        } else {
+            diagnostics.extend(char_limit_diagnostic(
+                path,
+                position,
+                &label,
+                loaded_char_count(
+                    &crate::normalize_line_endings(&import.content),
+                    LineCountMode::Plain,
+                ),
+                false,
+            ));
+        }
+        if hops < MAX_IMPORT_HOPS {
+            for nested in direct_imports(&import.path, &import.content, fs) {
+                let label = format!("{label} -> @{}", nested.written);
+                queue.push_back((nested, position, label, hops + 1));
+            }
+        }
+    }
 }
 
 /// The finding for a file of `chars` characters, or `None` when it fits. Over
