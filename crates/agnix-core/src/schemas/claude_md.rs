@@ -40,8 +40,8 @@ pub const MAX_INSTRUCTION_FILE_CHARS_200K_WINDOW: usize = 40_000;
 /// models". The limit of the later models is used.
 pub const MAX_INSTRUCTION_FILE_CHARS_1M_WINDOW: usize = 150_000;
 
-/// CC-MEM-016: MEMORY.md is loaded only up to "the first 200 lines ... or the
-/// first 25KB, whichever comes first".
+/// CC-MEM-016: only "the first 200 lines or 25KB of `MEMORY.md`, whichever
+/// comes first, load at session start".
 pub const MEMORY_INDEX_MAX_LINES: usize = 200;
 
 /// CC-MEM-016: 25KB read limit. The docs do not say whether KB is 1,000 or
