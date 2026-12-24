@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-24
+
+### Changed
+
+- The plugin downloads agnix-lsp 0.67.0, which adds CC-MEM-022 (a Claude Code instruction file or import over the per-file character limit) and brings the catalog to 789 rules.
+
+### Fixed
+
+- Claude Code size diagnostics count text after an HTML comment, and six more tool names are recognized.
+- Kiro diagnostics cover 22 more settings and the `session_type` hook matcher from 3.12.0.
+- Codex 0.180.0, Pi 1.11.0 and Antigravity CLI 1.6.0 additions are checked against the configured tool versions.
+
 ## [0.66.2] - 2026-12-18
 
 ### Changed
