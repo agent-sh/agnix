@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Review Cursor 3.36.4, OpenCode 2 v2.6.7, Kimi Code 2.11.0, Cline
   v4.1.30 and Gemini CLI v0.74.1; no new validation constraints.
   Kimi-specific validation remains pending.
+- Review Antigravity CLI 1.6.4; no new validation constraints. Its two new
+  settings are not in the published schema yet and are not reported.
 - Refresh 17 spec hashes: six Claude Code pages, seven MCP pages,
   pi-models and three Antigravity sources. The MCP change is page
   metadata only. Details are in

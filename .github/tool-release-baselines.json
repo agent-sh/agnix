@@ -541,9 +541,9 @@
         "mcp"
       ],
       "validation_status": "implemented",
-      "last_known_version": "1.6.3",
+      "last_known_version": "1.6.4",
       "tracked": true,
-      "notes": "Native static configuration validation. Read official CLI release notes with agy changelog, documented at https://antigravity.google/docs/cli/commands/changelog, or in the tagged releases and CHANGELOG.md of https://github.com/google-antigravity/antigravity-cli; the old /docs/release-notes URL is unavailable. v1.4.10 has six runtime fixes and byte-identical published settings/plugin schemas. Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. No extension or command execution during validation. The settings schema covers orchestrator and showThinking from 1.5.14, adaptive colors from 1.5.23, usageIndicators from 1.5.28 and voice from 1.5.30. Custom color schemes, sharedServer and agentViewOnStart are covered from 1.6.0; the plugin schema is unchanged at 1.6.3. The admin_settings.json controls from 1.5.32 are not in that schema.",
+      "notes": "Native static configuration validation. Read official CLI release notes with agy changelog, documented at https://antigravity.google/docs/cli/commands/changelog, or in the tagged releases and CHANGELOG.md of https://github.com/google-antigravity/antigravity-cli; the old /docs/release-notes URL is unavailable. v1.4.10 has six runtime fixes and byte-identical published settings/plugin schemas. Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. No extension or command execution during validation. The settings schema covers orchestrator and showThinking from 1.5.14, adaptive colors from 1.5.23, usageIndicators from 1.5.28 and voice from 1.5.30. Custom color schemes, sharedServer and agentViewOnStart are covered from 1.6.0; the plugin schema is unchanged at 1.6.3. 1.6.4 adds terminalTitle and showHeadlessSessions, which the published settings schema does not list yet (2026-12-24). The admin_settings.json controls from 1.5.32 are not in that schema.",
       "html_url": "https://antigravity.google/docs/cli/commands/changelog",
       "content_url": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json",
       "version_extractor": "antigravity-manifest",
