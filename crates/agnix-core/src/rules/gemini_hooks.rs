@@ -781,7 +781,7 @@ fn is_absolute_token(token: &str) -> bool {
 }
 
 /// Resolve `.` and `..` without touching the file system.
-fn normalize(path: &Path) -> PathBuf {
+pub(super) fn normalize(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for component in path.components() {
         match component {
