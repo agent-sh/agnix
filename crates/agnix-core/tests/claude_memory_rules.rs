@@ -53,6 +53,19 @@ fn long_memory_file_rule_file_and_combined_size() {
 }
 
 #[test]
+fn few_long_lines_over_the_character_limit() {
+    // Both files have under 200 lines and over 40,000 characters.
+    for file in ["CLAUDE.md", "api.md"] {
+        assert_fires("long-chars", "CC-MEM-022", file);
+    }
+    let found = findings("long-chars");
+    assert!(
+        !found.iter().any(|(rule, _, _)| rule == "CC-MEM-014"),
+        "{found:?}"
+    );
+}
+
+#[test]
 fn memory_index_over_load_limit() {
     assert_fires("agent-memory", "CC-MEM-016", "MEMORY.md");
 }

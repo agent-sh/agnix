@@ -929,10 +929,10 @@ rules:
   cc_mem_014:
     message: "%{file} has %{lines} lines; Claude Code recommends keeping each CLAUDE.md under %{limit} lines because longer files use more context and reduce adherence"
     suggestion: "Move guidance that applies to part of the codebase into path-scoped .claude/rules/ files and multi-step procedures into skills. @imports and CLAUDE.local.md also load at launch, so they do not reduce context."
-    rule_message: "Rule file has %{lines} lines; Claude Code counts each rules file as a separate instruction file and recommends under %{limit} lines"
+    rule_message: "Rule file has %{lines} lines; Claude Code's docs say files over %{limit} lines consume more context and may reduce adherence"
     rule_suggestion: "Add a paths field so the rule loads only for matching files, split it into narrower rules, or move procedures into a skill."
     rule_scoped_suggestion: "Split the rule into narrower path-scoped rules, or move procedures into a skill."
-    import_message: "Imported file '@%{import}' has %{lines} lines; Claude Code counts each @path import as a separate instruction file and recommends under %{limit} lines"
+    import_message: "Imported file '@%{import}' has %{lines} lines; Claude Code's docs say files over %{limit} lines consume more context and may reduce adherence"
     import_suggestion: "Imports load at launch with the file that names them. Move part-of-codebase guidance into path-scoped .claude/rules/ files and procedures into skills, or trim the imported file."
   cc_mem_015:
     message: "Instruction files loaded at launch total %{lines} lines across %{files} files (%{breakdown}); Claude Code warns when files add up past a combined limit (agnix heuristic: %{limit} lines)"
@@ -960,6 +960,12 @@ rules:
     tree_message: "CLAUDE.md has a %{lines}-line directory tree; Claude can derive directory layouts from the code, and /doctor proposes cutting them"
     listing_message: "CLAUDE.md has a %{items}-item file-by-file listing; Claude Code's best practices say Claude reads the repo itself, so write down only what isn't in it"
     suggestion: "Keep the parts of the layout Claude would get wrong (pitfalls, rationale, conventions that differ from tool defaults) and cut the rest."
+  cc_mem_022:
+    message: "%{file} has %{chars} characters. With a %{window}, Claude receives only the start of a file over %{limit} characters that loads on demand, such as one in a subdirectory of the launch directory; at launch, /status warns about a file this large when the window is 200K"
+    scoped_message: "Path-scoped rule %{file} has %{chars} characters. It loads on demand, and with a %{window} Claude receives only the start of a file over %{limit} characters until it chooses to read the rest"
+    window_200k: "200K context window"
+    window_1m: "1M context window (models later than Opus 4.6 and Sonnet 4.6)"
+    suggestion: "Trim the file, or move part of it into separate .claude/rules/ files: each file counts against the limit on its own."
   cc_os_003:
     message: "Output style frontmatter has unknown key '%{key}'; Claude Code ignores misspelled fields without an error"
     suggestion: "Use name, description or keep-coding-instructions, or check the key for typos."

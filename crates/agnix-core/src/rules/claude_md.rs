@@ -20,6 +20,8 @@
 //! - CC-MEM-019: an `@path` import that is quoted or has an unescaped space
 //! - CC-MEM-020: CLAUDE.local.md or local subagent memory not gitignored
 //! - CC-MEM-021: a long directory tree or file-by-file listing
+//! - CC-MEM-022: an instruction file, or an `@path` import, over the per-file
+//!   character limit
 //! - CC-SET-038: `.claudeignore`, which Claude Code does not read
 
 use crate::{
@@ -31,10 +33,11 @@ use crate::{
     rules::{Validator, ValidatorMetadata},
     schemas::claude_md::{
         EMPHASIS_LINE_LIMIT, LineCountMode, MAX_COMBINED_INSTRUCTION_LINES,
+        MAX_INSTRUCTION_FILE_CHARS_1M_WINDOW, MAX_INSTRUCTION_FILE_CHARS_200K_WINDOW,
         MAX_INSTRUCTION_FILE_LINES, MEMORY_INDEX_MAX_BYTES, MEMORY_INDEX_MAX_LINES,
         check_readme_duplication, extract_npm_scripts, find_agents_md_deferral,
         find_directory_tree, find_emphasis_lines, find_file_listing, find_quoted_imports,
-        find_spaced_imports, loaded_line_count,
+        find_spaced_imports, loaded_char_count, loaded_line_count,
     },
 };
 use rust_i18n::t;
@@ -52,6 +55,7 @@ const RULE_IDS: &[&str] = &[
     "CC-MEM-019",
     "CC-MEM-020",
     "CC-MEM-021",
+    "CC-MEM-022",
     "CC-SET-038",
 ];
 
@@ -171,6 +175,9 @@ impl Validator for ClaudeMdValidator {
                 if config.is_rule_enabled("CC-MEM-014") {
                     check_rule_file_length(path, content, &mut diagnostics);
                 }
+                if checks_char_limit(config) {
+                    check_rule_file_chars(path, content, &mut diagnostics);
+                }
                 if config.is_rule_enabled("CC-MEM-017") {
                     let body_start = crate::schemas::claude_md::frontmatter_body_start(content);
                     let offset = content[..body_start].lines().count();
@@ -212,6 +219,10 @@ impl Validator for ClaudeMdValidator {
         }
         if kind == MemoryFile::ClaudeMd && config.is_rule_enabled("CC-MEM-021") {
             check_listings(path, content, &mut diagnostics);
+        }
+        if checks_char_limit(config) {
+            check_file_chars(path, content, &mut diagnostics);
+            check_import_chars(path, content, fs, &mut diagnostics);
         }
 
         diagnostics
@@ -324,18 +335,23 @@ fn check_file_length(path: &Path, content: &str, diagnostics: &mut Vec<Diagnosti
     );
 }
 
-/// CC-MEM-014 for a rule file: "Each CLAUDE.md, rules file, and `@path`
-/// import counts as a separate file". The frontmatter is removed before the
-/// rule loads, so only the body counts.
+/// True when a rule loads on demand: its frontmatter parses and has `paths`.
+fn is_path_scoped(rule_content: &str) -> bool {
+    crate::schemas::claude_rules::parse_frontmatter(rule_content)
+        .and_then(|parsed| parsed.schema)
+        .is_some_and(|schema| !schema.paths.is_empty())
+}
+
+/// CC-MEM-014 for a rule file. The memory page says "Files over 200 lines
+/// consume more context and may reduce adherence"; agnix applies it to each
+/// rule file. The frontmatter is removed before the rule loads, so only the
+/// body counts.
 fn check_rule_file_length(path: &Path, content: &str, diagnostics: &mut Vec<Diagnostic>) {
     let lines = loaded_line_count(content, LineCountMode::RuleFile);
     if lines <= MAX_INSTRUCTION_FILE_LINES {
         return;
     }
-    let path_scoped = crate::schemas::claude_rules::parse_frontmatter(content)
-        .and_then(|parsed| parsed.schema)
-        .is_some_and(|schema| !schema.paths.is_empty());
-    let suggestion = if path_scoped {
+    let suggestion = if is_path_scoped(content) {
         t!("rules.cc_mem_014.rule_scoped_suggestion")
     } else {
         t!("rules.cc_mem_014.rule_suggestion")
@@ -403,12 +419,14 @@ fn direct_imports(path: &Path, content: &str, fs: &dyn FileSystem) -> Vec<Loaded
         .collect()
 }
 
-/// Imports that agnix checks as files of their own (CLAUDE.md, rules).
+/// Imports that agnix checks as files of their own (CLAUDE.md, rules). Under
+/// `.claude/rules/` only Markdown files are rule files; any other file there
+/// is checked only as an import.
 fn is_checked_directly(path: &Path) -> bool {
     matches!(
         path.file_name().and_then(|n| n.to_str()),
         Some("CLAUDE.md" | "CLAUDE.local.md")
-    ) || crate::file_types::path_contains_consecutive_components(path, ".claude", "rules")
+    ) || crate::detect_file_type(path) == FileType::ClaudeRule
 }
 
 fn check_import_lengths(
@@ -522,10 +540,7 @@ fn unconditional_rule_files(rules_dir: &Path, fs: &dyn FileSystem) -> Vec<(PathB
             let Ok(text) = fs.read_to_string(&entry.path) else {
                 continue;
             };
-            let scoped = crate::schemas::claude_rules::parse_frontmatter(&text)
-                .and_then(|parsed| parsed.schema)
-                .is_some_and(|schema| !schema.paths.is_empty());
-            if !scoped {
+            if !is_path_scoped(&text) {
                 found.push((entry.path, text));
             }
         }
@@ -1004,6 +1019,124 @@ fn check_listings(path: &Path, content: &str, diagnostics: &mut Vec<Diagnostic>)
             .with_suggestion(t!("rules.cc_mem_021.suggestion")),
         );
     }
+}
+
+// ============================================================================
+// CC-MEM-022: instruction file character limit
+// ============================================================================
+
+/// Whether CC-MEM-022 runs: "Before v2.1.309, Claude Code didn't apply this
+/// limit to files that load on demand." The docs give no version for the
+/// `/status` threshold, so an older pin turns off the whole rule.
+fn checks_char_limit(config: &PerFileLintConfig<'_>) -> bool {
+    config.is_rule_enabled("CC-MEM-022")
+        && !config.get_claude_code_version().is_some_and(|pin| {
+            crate::rules::version_pin::pin_before(pin.trim().trim_start_matches('v'), (2, 1, 309))
+        })
+}
+
+fn check_file_chars(path: &Path, content: &str, diagnostics: &mut Vec<Diagnostic>) {
+    let chars = loaded_char_count(content, LineCountMode::MemoryFile);
+    diagnostics.extend(char_limit_diagnostic(
+        path,
+        (1, 0),
+        &display_name(path),
+        chars,
+        false,
+    ));
+}
+
+/// CC-MEM-022 for a rule file. Only a path-scoped rule always loads on demand.
+fn check_rule_file_chars(path: &Path, content: &str, diagnostics: &mut Vec<Diagnostic>) {
+    let chars = loaded_char_count(content, LineCountMode::RuleFile);
+    diagnostics.extend(char_limit_diagnostic(
+        path,
+        (1, 0),
+        &display_name(path),
+        chars,
+        is_path_scoped(content),
+    ));
+}
+
+/// CC-MEM-022 for the files a memory file imports: the limit covers "the files
+/// they import with `@path`". The pipeline normalizes line endings only for the
+/// files it reads itself, so imports are normalized here.
+fn check_import_chars(
+    path: &Path,
+    content: &str,
+    fs: &dyn FileSystem,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    diagnostics.extend(
+        direct_imports(path, content, fs)
+            .into_iter()
+            .filter(|import| !is_checked_directly(&import.path))
+            .filter_map(|import| {
+                char_limit_diagnostic(
+                    path,
+                    (import.line, import.column),
+                    &format!("@{}", import.written),
+                    loaded_char_count(
+                        &crate::normalize_line_endings(&import.content),
+                        LineCountMode::Plain,
+                    ),
+                    false,
+                )
+            }),
+    );
+}
+
+/// The finding for a file of `chars` characters, or `None` when it fits. Over
+/// the 1M limit is a warning. Over the 200K limit only is an info, because
+/// current models default to a 1M window.
+fn char_limit_diagnostic(
+    path: &Path,
+    (line, column): (usize, usize),
+    file: &str,
+    chars: usize,
+    path_scoped: bool,
+) -> Option<Diagnostic> {
+    if chars <= MAX_INSTRUCTION_FILE_CHARS_200K_WINDOW {
+        return None;
+    }
+    let over_1m_window = chars > MAX_INSTRUCTION_FILE_CHARS_1M_WINDOW;
+    let (window, limit) = if over_1m_window {
+        (
+            t!("rules.cc_mem_022.window_1m"),
+            MAX_INSTRUCTION_FILE_CHARS_1M_WINDOW,
+        )
+    } else {
+        (
+            t!("rules.cc_mem_022.window_200k"),
+            MAX_INSTRUCTION_FILE_CHARS_200K_WINDOW,
+        )
+    };
+    let message = if path_scoped {
+        t!(
+            "rules.cc_mem_022.scoped_message",
+            file = file,
+            chars = chars,
+            limit = limit,
+            window = window
+        )
+    } else {
+        t!(
+            "rules.cc_mem_022.message",
+            file = file,
+            chars = chars,
+            limit = limit,
+            window = window
+        )
+    };
+    let report = if over_1m_window {
+        Diagnostic::warning
+    } else {
+        Diagnostic::info
+    };
+    Some(
+        report(path.to_path_buf(), line, column, "CC-MEM-022", message)
+            .with_suggestion(t!("rules.cc_mem_022.suggestion")),
+    )
 }
 
 // ============================================================================
