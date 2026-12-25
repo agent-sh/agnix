@@ -241,18 +241,10 @@ fn value_options(program: &str) -> &'static [&'static str] {
             "--project",
             "--require",
         ],
-        "npm" | "pnpm" | "yarn" => &[
-            "-C",
-            "-F",
-            "-p",
-            "-w",
-            "--cwd",
-            "--dir",
-            "--filter",
-            "--package",
-            "--prefix",
-            "--workspace",
-        ],
+        "npm" => &["-C", "-p", "-w", "--package", "--prefix", "--workspace"],
+        // `-w` is `--workspace-root` here and takes no value.
+        "pnpm" => &["-C", "-F", "--dir", "--filter", "--package"],
+        "yarn" => &["-p", "--cwd", "--package"],
         "osascript" => &["-l"],
         "pdm" => &["-p", "--project"],
         "perl" => &["-I"],
@@ -279,6 +271,20 @@ fn value_options(program: &str) -> &'static [&'static str] {
         ],
         "watch" => &["-n", "--interval"],
         _ => &[],
+    }
+}
+
+/// Whether `option` of `program` takes the next word as its value.
+fn takes_value(program: &str, option: &str) -> bool {
+    let options = value_options(program);
+    match program {
+        "powershell" | "pwsh" => options.contains(&option.to_ascii_lowercase().as_str()),
+        // `bash -euo pipefail`: joined letters, with the one that takes the
+        // value last.
+        "ash" | "bash" | "dash" | "ksh" | "sh" | "zsh" => {
+            options.contains(&option) || (!option.starts_with("--") && option.ends_with(['o', 'O']))
+        }
+        _ => options.contains(&option),
     }
 }
 
@@ -445,7 +451,7 @@ fn skip_options<'a, 'w>(program: &str, mut words: &'a [&'w str]) -> Option<&'a [
             return None;
         }
         words = rest;
-        if value_options(program).contains(first)
+        if takes_value(program, first)
             && let Some((value, rest)) = words.split_first()
         {
             if has_wildcard(value) {
@@ -587,11 +593,7 @@ fn interpreter_arguments_are_broad(program: &str, mut words: &[&str]) -> bool {
             return rest.iter().any(|word| has_wildcard(word));
         }
         words = match rest.split_first() {
-            Some((value, after))
-                if value_options(program).contains(first) && !has_wildcard(value) =>
-            {
-                after
-            }
+            Some((value, after)) if takes_value(program, first) && !has_wildcard(value) => after,
             _ => rest,
         };
     }
@@ -789,6 +791,10 @@ mod tests {
             "python3 scripts/*",
             "python3 -m *",
             "perl -ne *",
+            "bash -euo pipefail -c *",
+            "bash -eo pipefail *",
+            "pwsh -ExecutionPolicy Bypass -Command *",
+            "powershell -ExecutionPolicy Bypass -File scripts/*",
             "node -e *",
             "node --eval *",
             "perl -e *",
@@ -820,6 +826,7 @@ mod tests {
             "bash -e scripts/ci.sh *",
             "bash -u scripts/ci.sh *",
             "bash -o pipefail scripts/ci.sh *",
+            "bash -euo pipefail scripts/ci.sh *",
             "ruby -w tools/x.rb *",
             "node -r dotenv/config dist/cli.js *",
         ] {
@@ -876,6 +883,7 @@ mod tests {
             "npx tsx *",
             "npx tsx@4 *",
             "pnpm dlx *",
+            "pnpm -w exec bash *",
             "go run *",
             "cargo run *",
             "cargo +nightly run *",
@@ -912,6 +920,7 @@ mod tests {
             "uv run pytest *",
             "npm run build *",
             "npm run -s build *",
+            "pnpm run -w build *",
             "npm run build -- *",
             "uv run -s tools/release.py *",
             "cargo run --bin tool -- *",
