@@ -476,7 +476,12 @@ fn words_are_broad(words: &[&str]) -> bool {
     let Some((first, rest)) = words.split_first() else {
         return false;
     };
-    if first.chars().all(|c| c == '*') {
+    // `*`, `*.sh`, `/usr/bin/*`: any program, or any with that ending.
+    if first
+        .rsplit(['/', '\\'])
+        .next()
+        .is_some_and(|name| name.starts_with('*'))
+    {
         return true;
     }
     if is_assignment(first) {
@@ -487,10 +492,6 @@ fn words_are_broad(words: &[&str]) -> bool {
         return true;
     }
     let program = program_name(first);
-    // `/usr/bin/*` is every program there.
-    if program.is_empty() {
-        return has_wildcard(first);
-    }
     // `docker*` covers `docker` with any arguments.
     let any_arguments = first.ends_with('*');
 
@@ -518,27 +519,32 @@ fn words_are_broad(words: &[&str]) -> bool {
     if let Some((group, inner)) = rest.split_first()
         && SUBCOMMAND_GROUPS.contains(&(program.as_str(), *group))
     {
+        let Some(inner) = skip_options(&program, inner) else {
+            return true;
+        };
         rest = inner;
     }
     let Some((subcommand, arguments)) = rest.split_first() else {
         return false;
     };
-    let name = subcommand.trim_end_matches('*');
-    if name.is_empty() {
-        return true;
-    }
     if RUN_A_FILE_DIRECTLY.contains(&program.as_str())
         && has_wildcard(subcommand)
-        && (subcommand.contains('/') || subcommand.starts_with('*'))
+        && subcommand.contains('/')
     {
         return true;
     }
+    // `docker ru*` covers `docker run`, and `docker *` every subcommand.
+    if let Some((start, _)) = subcommand.split_once('*') {
+        let start = start.to_ascii_lowercase();
+        return start.is_empty()
+            || subcommands
+                .iter()
+                .any(|(known, _)| known.starts_with(&start));
+    }
     subcommands
         .iter()
-        .find(|(known, _)| known.eq_ignore_ascii_case(name))
-        .is_some_and(|(_, runs)| {
-            has_wildcard(subcommand) || arguments_are_broad(&program, *runs, arguments)
-        })
+        .find(|(known, _)| known.eq_ignore_ascii_case(subcommand))
+        .is_some_and(|(_, runs)| arguments_are_broad(&program, *runs, arguments))
 }
 
 fn arguments_are_broad(program: &str, runs: Runs, arguments: &[&str]) -> bool {
@@ -552,6 +558,11 @@ fn arguments_are_broad(program: &str, runs: Runs, arguments: &[&str]) -> bool {
         }
         Runs::Script | Runs::Command => {}
     }
+    // `mise exec node@22 -- bash *`: the tools come first.
+    let arguments = match arguments.iter().position(|word| *word == "--") {
+        Some(end) if program == "mise" => &arguments[end..],
+        _ => arguments,
+    };
     let Some(rest) = skip_options(program, arguments) else {
         return true;
     };
@@ -612,34 +623,47 @@ fn wrapped_command_is_broad(wrapper: &str, words: &[&str]) -> bool {
 /// the same directory", a trailing `/**` "covers the same directory", "the
 /// `//path` prefix for absolute paths also works", and a home directory
 /// written out is `~`.
+/// The result is in lower case, as macOS does not tell `~/.SSH` from `~/.ssh`.
 fn normalized_write_target(entry: &str) -> String {
-    let mut path = entry.trim();
-    while let Some(shorter) = path
-        .strip_suffix("/**")
-        .or_else(|| path.strip_suffix("/*"))
-        .or_else(|| path.strip_suffix('/'))
-    {
-        path = shorter;
-    }
-    if path.starts_with("//") {
-        path = &path[1..];
-    }
-    if path.is_empty() {
-        return "/".to_string();
-    }
-    if path == "/root" || path.starts_with("/root/") {
-        return format!("~{}", &path["/root".len()..]);
-    }
-    for homes in ["/home/", "/Users/"] {
-        if let Some(rest) = path.strip_prefix(homes) {
-            let (user, inside) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
-            // Two directories beside the homes that are no user's own.
-            if !matches!(user, "" | "Shared" | "linuxbrew") {
-                return format!("~{inside}");
+    let entry = entry.trim().to_ascii_lowercase();
+    let absolute = entry.starts_with('/');
+    let mut parts: Vec<&str> = Vec::new();
+    for part in entry.split('/') {
+        match part {
+            "" | "." => {}
+            ".." if parts
+                .last()
+                .is_some_and(|last| !matches!(*last, ".." | "~")) =>
+            {
+                parts.pop();
             }
+            ".." if absolute => {}
+            _ => parts.push(part),
         }
     }
-    path.to_string()
+    while matches!(parts.last(), Some(&("*" | "**"))) {
+        parts.pop();
+    }
+    match (absolute, parts.as_slice()) {
+        (true, ["root", inside @ ..]) => home_path(inside),
+        // Two directories beside the homes that are no user's own.
+        (true, ["home" | "users", user, inside @ ..])
+            if !matches!(*user, "shared" | "linuxbrew") =>
+        {
+            home_path(inside)
+        }
+        (true, _) => format!("/{}", parts.join("/")),
+        // An entry that is only wildcards or dots is the project itself.
+        (false, []) => ".".to_string(),
+        (false, _) => parts.join("/"),
+    }
+}
+
+fn home_path(inside: &[&str]) -> String {
+    std::iter::once("~")
+        .chain(inside.iter().copied())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 fn risky_write_target(entry: &str) -> bool {
@@ -648,7 +672,8 @@ fn risky_write_target(entry: &str) -> bool {
     if path == "~/.ssh/known_hosts" {
         return false;
     }
-    if path == "~" || path == "/" {
+    // `~/..` holds every home.
+    if path == "~" || path == "/" || path == "~/.." {
         return true;
     }
     let inside = |outer: &str, inner: &str| {
@@ -663,10 +688,12 @@ fn risky_write_target(entry: &str) -> bool {
         .map(|(literal, _)| literal)
         .filter(|literal| literal.starts_with(['/', '~']));
     RISKY_WRITE_TARGETS.iter().any(|target| {
+        let target = target.to_ascii_lowercase();
+        let target = target.as_str();
         covers_name.is_some_and(|literal| target.starts_with(literal))
             || inside(&path, target)
             // The homes are risky as a whole; what lies in them is judged above.
-            || (!matches!(*target, "/home" | "/Users") && inside(target, &path))
+            || (!matches!(target, "/home" | "/users") && inside(target, &path))
     })
 }
 
@@ -773,6 +800,8 @@ mod tests {
             "java -jar *",
             "node -r ./hook.js *",
             "/usr/bin/*",
+            "*.sh",
+            "~/scripts/*.sh",
             "/bin/*",
             "/*",
             "bash -lc *",
@@ -856,6 +885,10 @@ mod tests {
             "pipx run *",
             "nix run *",
             "mise exec *",
+            "mise exec node@22 -- bash *",
+            "docker ru*",
+            "npm r*",
+            "docker container --debug run *",
             "make *",
             "make",
             "make -C app *",
@@ -870,6 +903,8 @@ mod tests {
             "docker compose *",
             "docker compose up",
             "docker ps *",
+            "docker ps*",
+            "mise exec node@22 -- prettier *",
             "docker",
             "cargo",
             "npx prettier *",
@@ -984,6 +1019,13 @@ mod tests {
         assert!(risky_write_target("/opt/homebrew/**"));
         // The same path written another way.
         assert!(risky_write_target("//etc"));
+        assert!(risky_write_target("~/./.ssh"));
+        assert!(risky_write_target("~/projects/../.ssh"));
+        assert!(risky_write_target("/usr//local/bin"));
+        assert!(risky_write_target("/tmp/../etc"));
+        assert!(risky_write_target("~/.SSH"));
+        assert!(risky_write_target("~/../"));
+        assert!(risky_write_target("/users/dev/.ssh"));
         assert!(risky_write_target("/home/dev/.ssh"));
         assert!(risky_write_target("/Users/dev/.claude/"));
         assert!(risky_write_target("/home/dev"));
@@ -1004,6 +1046,9 @@ mod tests {
         assert!(!risky_write_target("~/.cache/my-tool"));
         assert!(!risky_write_target("/home/dev/.cache/build"));
         assert!(!risky_write_target("./output"));
+        assert!(!risky_write_target("."));
+        assert!(!risky_write_target("**"));
+        assert!(!risky_write_target("../sibling/build"));
         assert!(!risky_write_target("/etcetera"));
     }
 }
