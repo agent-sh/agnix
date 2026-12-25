@@ -243,7 +243,7 @@ fn value_options(program: &str) -> &'static [&'static str] {
         ],
         "npm" => &["-C", "-p", "-w", "--package", "--prefix", "--workspace"],
         // `-w` is `--workspace-root` here and takes no value.
-        "pnpm" => &["-C", "-F", "--dir", "--filter", "--package"],
+        "pnpm" => &["-C", "-F", "--dir", "--filter", "--package", "--prefix"],
         "yarn" => &["-p", "--cwd", "--package"],
         "osascript" => &["-l"],
         "pdm" => &["-p", "--project"],
@@ -878,6 +878,7 @@ mod tests {
             "npm run *",
             "npm run*",
             "npm --prefix web run *",
+            "pnpm --prefix web run *",
             "npm exec *",
             "npx -y *",
             "npx tsx *",
