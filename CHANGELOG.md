@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.67.1] - 2026-12-25
+
+This release widens CC-SET-037, which reports Claude Code sandbox settings that let commands run outside the sandbox.
+
 ### Fixed
 - CC-SET-037 covers more ways to write a broad sandbox setting. An
   `excludedCommands` entry is reported when its wildcard can be the code that

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.67.1] - 2026-12-25
+
+### Fixed
+
+- The plugin downloads agnix-lsp 0.67.1. Claude Code sandbox diagnostics (CC-SET-037) cover more `excludedCommands` patterns and `allowWrite` targets.
+
 ## [0.67.0] - 2026-12-24
 
 ### Changed
