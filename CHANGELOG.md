@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- CC-SET-037 covers more ways to write a broad sandbox setting. An
+  `excludedCommands` entry is reported when its wildcard can be the code that
+  runs: `bash -c *`, `python3 scripts/*`, `uv run *`, `docker run *`,
+  `npx tsx *`, `./scripts/*`, also with the `:*` suffix, with the program's
+  path or version (`/bin/bash *`, `python3.12 *`), and behind `env` or
+  `timeout`. A fixed script with free arguments (`python3 tools/release.py *`)
+  and a tool's bare name that runs nothing (`docker`) are not. An `allowWrite`
+  entry is reported for `~/.ssh`, `~/.gitconfig`, `~/.npmrc`, login items and
+  coding agents' directories, for a path inside a listed target, and for one
+  that contains or covers a target (`~/.config`, `/home`, `~/.z*`). Thanks to
+  [@StarPlatinu](https://github.com/StarPlatinu) for the report.
+
 ## [0.67.0] - 2026-12-24
 
 This release adds CC-MEM-022, which reports Claude Code instruction files over the per-file character limit, and updates validation for Claude Code, Codex CLI, Kiro CLI, Pi and Antigravity CLI. The catalog now has 789 rules.

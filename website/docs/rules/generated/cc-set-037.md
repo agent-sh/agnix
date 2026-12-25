@@ -13,7 +13,7 @@ keywords: ["CC-SET-037", "sandbox weakened by repository settings", "claude sett
 - **Category**: `Claude Settings`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
-- **Verified On**: `2026-10-17`
+- **Verified On**: `2026-12-25`
 
 ## Applicability
 
@@ -24,6 +24,8 @@ keywords: ["CC-SET-037", "sandbox weakened by repository settings", "claude sett
 ## Evidence Sources
 
 - https://code.claude.com/docs/en/sandboxing
+- https://code.claude.com/docs/en/settings-reference
+- https://code.claude.com/docs/en/sandbox-setup
 
 ## Test Coverage Metadata
 

@@ -2,7 +2,10 @@
 //! clones the repository (code.claude.com/docs/en/sandboxing, page dated
 //! 2026-10-17). Checked in the shared `.claude/settings.json` only:
 //! "A repository's `.claude/settings.json` can too ... Each one weakens the
-//! sandbox".
+//! sandbox". The `excludedCommands` and `allowWrite` checks follow
+//! code.claude.com/docs/en/settings-reference (`sandbox.excludedCommands`,
+//! `sandbox.filesystem.allowWrite`, "Sandbox path prefixes") and
+//! code.claude.com/docs/en/sandbox-setup, read 2026-12-25.
 
 use crate::{
     diagnostics::Diagnostic,
@@ -21,37 +24,302 @@ const WEAKENING_FLAGS: &[&str] = &[
     "network.allowLocalBinding",
 ];
 
-/// `excludedCommands` entries that cover an interpreter or a tool that runs
-/// files: "If you write a pattern that covers an interpreter, a script inside
-/// your working directory, or a tool that acts on a file there ... Claude can
-/// write that file and then run it outside the sandbox." The page's own
-/// example of a broad entry is `docker *`.
-const BROAD_EXCLUDED_PROGRAMS: &[&str] = &[
-    "bash", "deno", "docker", "node", "npm", "npx", "perl", "php", "pnpm", "podman", "python",
-    "python3", "ruby", "sh", "yarn", "zsh",
+/// Programs that run the code they are handed. The page on
+/// `excludedCommands`: "Claude can edit a script or Docker Compose file first,
+/// then run it unsandboxed. Keep each pattern as narrow as the program
+/// allows." An entry for one of these is broad when the wildcard can be the
+/// script or the inline code: `bash *`, `python3 scripts/*`, `node --eval *`.
+/// A fixed script with free arguments (`python3 tools/release.py *`) is not.
+/// A version suffix is dropped before the comparison.
+const INTERPRETERS: &[&str] = &[
+    "ash",
+    "awk",
+    "bash",
+    "csh",
+    "dash",
+    "fish",
+    "gawk",
+    "java",
+    "ksh",
+    "lua",
+    "nix-shell",
+    "node",
+    "nodejs",
+    "osascript",
+    "perl",
+    "php",
+    "powershell",
+    "pwsh",
+    "pypy",
+    "python",
+    "rscript",
+    "ruby",
+    "sh",
+    "tclsh",
+    "tcsh",
+    "ts-node",
+    "tsx",
+    "zsh",
 ];
 
-/// Write targets the "Security limitations" section names: "directories
-/// containing executables in `$PATH`, system configuration directories, or
-/// user shell configuration files such as `.bashrc` or `.zshrc`".
+/// Interpreter options whose argument is the program, in lower case.
+const INLINE_CODE_OPTIONS: &[&str] = &[
+    "-c",
+    "-command",
+    "-e",
+    "-ec",
+    "-encodedcommand",
+    "-lc",
+    "-m",
+    "-p",
+    "-pe",
+    "-r",
+    "--command",
+    "--eval",
+    "--print",
+    "--run",
+];
+
+/// What the words after a tool, or after its subcommand, run.
+#[derive(Clone, Copy)]
+enum Runs {
+    /// Code or commands wherever the wildcard stands: `make *`,
+    /// `find . -exec *`, `docker run *`.
+    Anything,
+    /// The script or file the first argument names: `npm run *` is broad,
+    /// `npm run build *` is not.
+    Script,
+    /// The command that follows, so the entry is judged by that command:
+    /// `npx *` and `uv run python *` are broad, `npx prettier *` is not.
+    Command,
+}
+
+/// Tools that run a file, a script or a container. An empty subcommand is the
+/// tool itself; the others are the subcommands that run something. Any other
+/// subcommand is narrower, as the page recommends with `docker compose *`.
+const RUNNERS: &[(&str, &[(&str, Runs)])] = &[
+    (
+        "bun",
+        &[
+            ("exec", Runs::Anything),
+            ("run", Runs::Script),
+            ("x", Runs::Command),
+        ],
+    ),
+    ("bunx", &[("", Runs::Command)]),
+    ("cargo", &[("run", Runs::Script), ("script", Runs::Script)]),
+    (
+        "deno",
+        &[
+            ("eval", Runs::Anything),
+            ("run", Runs::Script),
+            ("task", Runs::Script),
+        ],
+    ),
+    ("devbox", &[("run", Runs::Command)]),
+    ("direnv", &[("exec", Runs::Anything)]),
+    ("docker", CONTAINER_COMMANDS),
+    (
+        "dotnet",
+        &[
+            ("exec", Runs::Script),
+            ("run", Runs::Script),
+            ("script", Runs::Script),
+        ],
+    ),
+    ("find", &[("", Runs::Anything)]),
+    ("gmake", &[("", Runs::Anything)]),
+    ("go", &[("generate", Runs::Anything), ("run", Runs::Script)]),
+    ("gradle", &[("", Runs::Anything)]),
+    ("gradlew", &[("", Runs::Anything)]),
+    ("hatch", &[("run", Runs::Command)]),
+    ("just", &[("", Runs::Anything)]),
+    ("make", &[("", Runs::Anything)]),
+    ("mise", &[("exec", Runs::Command), ("x", Runs::Command)]),
+    ("mvn", &[("", Runs::Anything)]),
+    ("mvnw", &[("", Runs::Anything)]),
+    ("nerdctl", CONTAINER_COMMANDS),
+    (
+        "nix",
+        &[
+            ("develop", Runs::Anything),
+            ("run", Runs::Command),
+            ("shell", Runs::Anything),
+        ],
+    ),
+    (
+        "npm",
+        &[
+            ("exec", Runs::Command),
+            ("run", Runs::Script),
+            ("run-script", Runs::Script),
+            ("x", Runs::Command),
+        ],
+    ),
+    ("npx", &[("", Runs::Command)]),
+    ("pdm", &[("run", Runs::Command)]),
+    ("pipx", &[("run", Runs::Command)]),
+    (
+        "pnpm",
+        &[
+            ("dlx", Runs::Command),
+            ("exec", Runs::Command),
+            ("run", Runs::Script),
+        ],
+    ),
+    ("pnpx", &[("", Runs::Command)]),
+    ("podman", CONTAINER_COMMANDS),
+    ("poetry", &[("run", Runs::Command)]),
+    ("rake", &[("", Runs::Anything)]),
+    ("uv", &[("run", Runs::Command)]),
+    ("uvx", &[("", Runs::Command)]),
+    (
+        "yarn",
+        &[
+            ("dlx", Runs::Command),
+            ("exec", Runs::Command),
+            ("run", Runs::Script),
+        ],
+    ),
+];
+
+const CONTAINER_COMMANDS: &[(&str, Runs)] = &[("exec", Runs::Anything), ("run", Runs::Anything)];
+
+/// Subcommands that only group others: `docker container run`, `uv tool run`.
+const SUBCOMMAND_GROUPS: &[(&str, &str)] = &[
+    ("docker", "container"),
+    ("nerdctl", "container"),
+    ("podman", "container"),
+    ("uv", "tool"),
+];
+
+/// Programs that run code of the project, or read commands, without any
+/// argument. "A pattern with no wildcard is an exact match", so for the other
+/// tools an entry that is only the name runs nothing.
+const RUN_WITHOUT_ARGUMENTS: &[&str] = &["gmake", "just", "make", "rake", "yarn"];
+
+/// Programs that run the command that follows them, so the entry is judged by
+/// that command: `env FOO=1 bash -c *` is `bash -c *`.
+const WRAPPERS: &[&str] = &[
+    "command", "env", "exec", "flock", "ionice", "nice", "nohup", "setsid", "stdbuf", "time",
+    "timeout", "watch",
+];
+
+/// Options that take the next word as their value, for wrappers and for tools
+/// before or after a subcommand.
+const VALUE_OPTIONS: &[&str] = &[
+    "-C",
+    "-F",
+    "-H",
+    "-I",
+    "-O",
+    "-W",
+    "-X",
+    "-classpath",
+    "-cp",
+    "-k",
+    "-n",
+    "-o",
+    "-s",
+    "-u",
+    "-w",
+    "--bin",
+    "--chdir",
+    "--config",
+    "--context",
+    "--cwd",
+    "--directory",
+    "--example",
+    "--filter",
+    "--from",
+    "--host",
+    "--import",
+    "--interval",
+    "--kill-after",
+    "--loader",
+    "--manifest-path",
+    "--package",
+    "--prefix",
+    "--project",
+    "--python",
+    "--require",
+    "--signal",
+    "--unset",
+    "--with",
+    "--workspace",
+];
+
+/// Write targets where a written file later runs outside the sandbox. The
+/// `allowWrite` entry says: "Avoid directories on `$PATH`, system
+/// configuration, and shell startup files, because code written there can run
+/// outside the sandbox later." The list holds those, plus the per-user files
+/// that run a command the same way: login items, and the configuration of
+/// ssh, git, npm and coding agents. An entry is risky when it is one of these,
+/// lies inside one, or contains one.
 const RISKY_WRITE_TARGETS: &[&str] = &[
-    "~",
-    "~/",
-    "/",
+    // Shell startup files.
     "~/.bashrc",
     "~/.bash_profile",
+    "~/.bash_login",
+    "~/.bash_logout",
     "~/.profile",
     "~/.zshrc",
     "~/.zprofile",
     "~/.zshenv",
+    "~/.zlogin",
+    "~/.zlogout",
+    "~/.cargo/env",
+    "~/.xprofile",
     "~/.config/fish",
+    // Directories on `$PATH`.
     "~/bin",
     "~/.local/bin",
+    "~/.cargo/bin",
+    "~/go/bin",
+    "~/.bun/bin",
+    "~/.deno/bin",
+    "~/.nvm",
+    "~/.volta/bin",
+    "~/.pyenv/shims",
+    "~/.asdf/shims",
+    "~/.npm-global/bin",
+    "/home/linuxbrew/.linuxbrew/bin",
+    "/home/linuxbrew/.linuxbrew/sbin",
+    "/snap/bin",
     "/usr/local/bin",
+    "/usr/local/sbin",
     "/usr/bin",
+    "/usr/sbin",
     "/bin",
-    "/etc",
+    "/sbin",
     "/opt/homebrew/bin",
+    "/opt/homebrew/sbin",
+    // Every user's home.
+    "/home",
+    "/Users",
+    // System configuration.
+    "/etc",
+    "/Library/LaunchAgents",
+    "/Library/LaunchDaemons",
+    // What starts at login.
+    "~/Library/LaunchAgents",
+    "~/.config/systemd",
+    "~/.config/autostart",
+    "~/.config/environment.d",
+    // Configuration that names a command to run.
+    "~/.ssh",
+    "~/.gitconfig",
+    "~/.config/git",
+    "~/.npmrc",
+    "~/.gnupg",
+    // Coding agents' own settings, hooks and skills.
+    "~/.claude",
+    "~/.claude.json",
+    "~/.codex",
+    "~/.cursor",
+    "~/.gemini",
+    "~/.kiro",
+    "~/.config/opencode",
 ];
 
 fn member_at<'a>(node: &'a JsonNode, dotted: &str) -> Option<&'a JsonMember> {
@@ -79,27 +347,246 @@ fn string_items(member: &JsonMember) -> Vec<(&str, usize)> {
         .unwrap_or_default()
 }
 
+/// The program an entry's first word names: without its directory, a trailing
+/// wildcard, an `.exe` suffix or a version (`python3.12`, `tsx@4`), in lower
+/// case.
+fn program_name(word: &str) -> String {
+    let word = word.trim_end_matches('*');
+    let base = word.rsplit(['/', '\\']).next().unwrap_or(word);
+    let lower = base.to_ascii_lowercase();
+    let name = lower.split('@').next().unwrap_or(&lower);
+    name.strip_suffix(".exe")
+        .unwrap_or(name)
+        .trim_end_matches(|c: char| c.is_ascii_digit() || c == '.' || c == '-')
+        .to_string()
+}
+
+fn has_wildcard(word: &str) -> bool {
+    word.contains('*')
+}
+
+/// Whether `word` is `NAME=value`.
+fn is_assignment(word: &str) -> bool {
+    word.split_once('=').is_some_and(|(name, _)| {
+        !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+    })
+}
+
+/// Skips leading options with their values. `None` when one of them holds a
+/// wildcard, which then covers everything after it as well.
+fn skip_options<'a, 'w>(mut words: &'a [&'w str]) -> Option<&'a [&'w str]> {
+    while let Some((first, rest)) = words.split_first() {
+        // `+nightly` picks a cargo toolchain.
+        if !first.starts_with('-') && !first.starts_with('+') {
+            break;
+        }
+        if has_wildcard(first) {
+            return None;
+        }
+        words = rest;
+        if VALUE_OPTIONS.contains(first)
+            && let Some((value, rest)) = words.split_first()
+        {
+            if has_wildcard(value) {
+                return None;
+            }
+            words = rest;
+        }
+    }
+    Some(words)
+}
+
+/// Whether an `excludedCommands` entry takes an interpreter, or a tool that
+/// runs files, out of the sandbox. An entry has the syntax of a `Bash(...)`
+/// permission rule: "an exact command, a prefix such as `docker *`, or a
+/// wildcard pattern", where "the `:*` suffix is an equivalent way to write a
+/// trailing wildcard".
 fn excluded_command_is_broad(entry: &str) -> bool {
-    let mut words = entry.split_whitespace();
-    let Some(program) = words.next() else {
+    let entry = entry.trim();
+    let entry = match entry.strip_suffix(":*") {
+        Some(prefix) => format!("{prefix} *"),
+        None => entry.to_string(),
+    };
+    let words: Vec<&str> = entry.split_whitespace().collect();
+    words_are_broad(&words)
+}
+
+fn words_are_broad(words: &[&str]) -> bool {
+    let Some((first, rest)) = words.split_first() else {
         return false;
     };
-    let program = program.trim_end_matches('*');
-    let rest: Vec<&str> = words.collect();
-    // `docker *` covers everything; `docker compose *` is narrower, as the
-    // page recommends ("A narrower pattern takes fewer commands out").
-    (BROAD_EXCLUDED_PROGRAMS.contains(&program) && (rest.is_empty() || rest == ["*"]))
-        || entry.trim() == "*"
+    if first.chars().all(|c| c == '*') {
+        return true;
+    }
+    if is_assignment(first) {
+        return has_wildcard(first) || words_are_broad(rest);
+    }
+    // `./scripts/*`: Claude can create the file that the wildcard names.
+    if has_wildcard(first) && first.contains('/') && !first.starts_with(['/', '~']) {
+        return true;
+    }
+    let program = program_name(first);
+    // `docker*` covers `docker` with any arguments.
+    let any_arguments = first.ends_with('*');
+
+    if WRAPPERS.contains(&program.as_str()) {
+        return any_arguments || wrapped_command_is_broad(&program, rest);
+    }
+    if INTERPRETERS.contains(&program.as_str()) {
+        return any_arguments || rest.is_empty() || interpreter_arguments_are_broad(rest);
+    }
+    let Some((_, subcommands)) = RUNNERS.iter().find(|(name, _)| *name == program) else {
+        return false;
+    };
+    if any_arguments {
+        return true;
+    }
+    if rest.is_empty() {
+        return RUN_WITHOUT_ARGUMENTS.contains(&program.as_str());
+    }
+    if let [("", runs)] = subcommands {
+        return arguments_are_broad(*runs, rest);
+    }
+    let Some(mut rest) = skip_options(rest) else {
+        return true;
+    };
+    if let Some((group, inner)) = rest.split_first()
+        && SUBCOMMAND_GROUPS.contains(&(program.as_str(), *group))
+    {
+        rest = inner;
+    }
+    let Some((subcommand, arguments)) = rest.split_first() else {
+        return false;
+    };
+    let name = subcommand.trim_end_matches('*');
+    if name.is_empty() {
+        return true;
+    }
+    subcommands
+        .iter()
+        .find(|(known, _)| known.eq_ignore_ascii_case(name))
+        .is_some_and(|(_, runs)| has_wildcard(subcommand) || arguments_are_broad(*runs, arguments))
+}
+
+fn arguments_are_broad(runs: Runs, arguments: &[&str]) -> bool {
+    if let Runs::Anything = runs {
+        return arguments.iter().any(|word| has_wildcard(word));
+    }
+    let Some(rest) = skip_options(arguments) else {
+        return true;
+    };
+    match (runs, rest.first()) {
+        (_, None) => false,
+        (Runs::Command, Some(_)) => words_are_broad(rest),
+        (_, Some(script)) => has_wildcard(script),
+    }
+}
+
+/// An interpreter's arguments are broad when the wildcard can be its script,
+/// an option before it, or inline code.
+fn interpreter_arguments_are_broad(mut words: &[&str]) -> bool {
+    while let Some((first, rest)) = words.split_first() {
+        if has_wildcard(first) {
+            return true;
+        }
+        if !first.starts_with('-') {
+            return false;
+        }
+        if INLINE_CODE_OPTIONS.contains(&first.to_ascii_lowercase().as_str()) {
+            return rest.iter().any(|word| has_wildcard(word));
+        }
+        words = match rest.split_first() {
+            Some((value, after)) if VALUE_OPTIONS.contains(first) && !has_wildcard(value) => after,
+            _ => rest,
+        };
+    }
+    false
+}
+
+/// Judges a wrapper by the command after its options, `NAME=value` settings,
+/// and the duration or lock file it takes. The wrapper alone runs nothing.
+fn wrapped_command_is_broad(wrapper: &str, words: &[&str]) -> bool {
+    // `flock file -c *` and `env -S *` take the command as an option's value.
+    let Some(rest) = skip_options(words) else {
+        return true;
+    };
+    let rest = match rest.split_first() {
+        Some((operand, after)) if matches!(wrapper, "timeout" | "flock") => {
+            if has_wildcard(operand) {
+                return true;
+            }
+            after
+        }
+        // `ionice -c 2 nice -n 5`: a number left over is an option's value.
+        Some((value, after)) if value.chars().all(|c| c.is_ascii_digit()) => after,
+        _ => rest,
+    };
+    match skip_options(rest) {
+        Some(command) => words_are_broad(command),
+        None => true,
+    }
+}
+
+/// An `allowWrite` entry as the path it grants: "`~/.aws` and `~/.aws/` match
+/// the same directory", a trailing `/**` "covers the same directory", "the
+/// `//path` prefix for absolute paths also works", and a home directory
+/// written out is `~`.
+fn normalized_write_target(entry: &str) -> String {
+    let mut path = entry.trim();
+    while let Some(shorter) = path
+        .strip_suffix("/**")
+        .or_else(|| path.strip_suffix("/*"))
+        .or_else(|| path.strip_suffix('/'))
+    {
+        path = shorter;
+    }
+    if path.starts_with("//") {
+        path = &path[1..];
+    }
+    if path.is_empty() {
+        return "/".to_string();
+    }
+    if path == "/root" || path.starts_with("/root/") {
+        return format!("~{}", &path["/root".len()..]);
+    }
+    for homes in ["/home/", "/Users/"] {
+        if let Some(rest) = path.strip_prefix(homes) {
+            let (user, inside) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+            // Two directories beside the homes that are no user's own.
+            if !matches!(user, "" | "Shared" | "linuxbrew") {
+                return format!("~{inside}");
+            }
+        }
+    }
+    path.to_string()
 }
 
 fn risky_write_target(entry: &str) -> bool {
-    let normalized = entry.trim().trim_end_matches("/**").trim_end_matches('/');
-    let normalized = if normalized.is_empty() {
-        "/"
-    } else {
-        normalized
+    let path = normalized_write_target(entry);
+    // ssh appends the keys of new hosts here; the file runs nothing.
+    if path == "~/.ssh/known_hosts" {
+        return false;
+    }
+    if path == "~" || path == "/" {
+        return true;
+    }
+    let inside = |outer: &str, inner: &str| {
+        inner
+            .strip_prefix(outer)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
     };
-    RISKY_WRITE_TARGETS.contains(&normalized)
+    // `~/.z*` covers every name that starts like it. An entry without `/` or
+    // `~` in front is inside the project.
+    let covers_name = path
+        .split_once('*')
+        .map(|(literal, _)| literal)
+        .filter(|literal| literal.starts_with(['/', '~']));
+    RISKY_WRITE_TARGETS.iter().any(|target| {
+        covers_name.is_some_and(|literal| target.starts_with(literal))
+            || inside(&path, target)
+            // The homes are risky as a whole; what lies in them is judged above.
+            || (!matches!(*target, "/home" | "/Users") && inside(target, &path))
+    })
 }
 
 pub(super) fn check_sandbox_weakening(
@@ -185,6 +672,167 @@ mod tests {
     }
 
     #[test]
+    fn interpreter_with_a_wildcard_argument_is_broad() {
+        for entry in [
+            "bash -c *",
+            "sh -c *",
+            "python -c *",
+            "python3 -c *",
+            "python3 scripts/*",
+            "python3 -m pytest *",
+            "node -e *",
+            "node --eval *",
+            "perl -e *",
+            "ruby -e *",
+            "php -r *",
+            "pwsh -Command *",
+            "osascript *",
+            "tsx *",
+            "java -jar *",
+            "node -r ./hook.js *",
+            "bash -lc *",
+            "python3 -W ignore *",
+        ] {
+            assert!(excluded_command_is_broad(entry), "{entry}");
+        }
+        // A fixed script, exact or with free arguments, is one thing.
+        assert!(!excluded_command_is_broad("python3 scripts/release.py *"));
+        assert!(!excluded_command_is_broad("node dist/cli.js *"));
+        assert!(!excluded_command_is_broad("java -jar tool.jar *"));
+        assert!(!excluded_command_is_broad("python3 scripts/release.py"));
+        assert!(!excluded_command_is_broad("bash scripts/setup.sh --check"));
+    }
+
+    #[test]
+    fn program_is_matched_by_name_whatever_its_path_case_or_version() {
+        for entry in [
+            "/bin/bash *",
+            "/usr/bin/python3 *",
+            "./node_modules/.bin/node *",
+            "Bash",
+            "PYTHON*",
+            "python3.12 *",
+            "python3.* *",
+            "php8.4 *",
+            "ruby3.3 *",
+            "lua5.4 *",
+            "C:\\Tools\\node.exe *",
+        ] {
+            assert!(excluded_command_is_broad(entry), "{entry}");
+        }
+        assert!(!excluded_command_is_broad("/usr/bin/gh *"));
+    }
+
+    #[test]
+    fn runner_is_broad_whole_or_through_a_subcommand_that_runs_files() {
+        for entry in [
+            "uv run *",
+            "uv run python *",
+            "uv --directory app run *",
+            "uv tool run *",
+            "uvx *",
+            "uvx --from *",
+            "bun *",
+            "bun run *",
+            "bunx *",
+            "deno run -A *",
+            "docker*",
+            "docker run*",
+            "docker run --rm *",
+            "docker --context remote run *",
+            "docker container run *",
+            "podman exec *",
+            "npm run *",
+            "npm run*",
+            "npm --prefix web run *",
+            "npm exec *",
+            "npx -y *",
+            "npx tsx *",
+            "npx tsx@4 *",
+            "pnpm dlx *",
+            "go run *",
+            "cargo run *",
+            "cargo +nightly run *",
+            "poetry run *",
+            "pipx run *",
+            "nix run *",
+            "mise exec *",
+            "make *",
+            "make",
+            "make -C app *",
+            "make test *",
+            "./gradlew *",
+            "find *",
+            "find . -exec *",
+        ] {
+            assert!(excluded_command_is_broad(entry), "{entry}");
+        }
+        for entry in [
+            "docker compose *",
+            "docker compose up",
+            "docker ps *",
+            "docker",
+            "cargo",
+            "npx prettier *",
+            "npx -y prettier *",
+            "uv run pytest *",
+            "npm run build *",
+            "npm test",
+            "npm run build",
+            "cargo build *",
+            "go build *",
+            "uv sync *",
+            "make test",
+            "kubectl *",
+        ] {
+            assert!(!excluded_command_is_broad(entry), "{entry}");
+        }
+    }
+
+    #[test]
+    fn colon_suffix_is_a_trailing_wildcard() {
+        for entry in [
+            "docker:*",
+            "bash:*",
+            "python3:*",
+            "docker run:*",
+            "npm run:*",
+        ] {
+            assert!(excluded_command_is_broad(entry), "{entry}");
+        }
+        assert!(!excluded_command_is_broad("docker compose:*"));
+        assert!(!excluded_command_is_broad("gh:*"));
+    }
+
+    #[test]
+    fn wildcard_in_a_project_path_is_broad() {
+        assert!(excluded_command_is_broad("./*"));
+        assert!(excluded_command_is_broad("./scripts/*"));
+        assert!(excluded_command_is_broad("scripts/*.sh"));
+        assert!(!excluded_command_is_broad("./scripts/release.sh *"));
+        assert!(!excluded_command_is_broad("/usr/bin/gh*"));
+    }
+
+    #[test]
+    fn wrapper_is_judged_by_the_command_it_runs() {
+        assert!(excluded_command_is_broad("env *"));
+        assert!(!excluded_command_is_broad("env"));
+        assert!(excluded_command_is_broad("env FOO=1 bash -c *"));
+        assert!(excluded_command_is_broad("timeout 30 python3 *"));
+        assert!(excluded_command_is_broad("nohup node *"));
+        assert!(excluded_command_is_broad("env*"));
+        assert!(excluded_command_is_broad("env FOO=*"));
+        assert!(excluded_command_is_broad("env -u FOO bash *"));
+        assert!(excluded_command_is_broad("timeout -s KILL 30 bash *"));
+        assert!(excluded_command_is_broad("ionice -c 2 -n 5 bash *"));
+        assert!(excluded_command_is_broad("flock build.lock bash *"));
+        assert!(excluded_command_is_broad("watch -n 2 *"));
+        assert!(excluded_command_is_broad("NODE_ENV=test node *"));
+        assert!(!excluded_command_is_broad("env FOO=1 docker compose *"));
+        assert!(!excluded_command_is_broad("timeout 30 gh *"));
+    }
+
+    #[test]
     fn risky_write_targets() {
         assert!(risky_write_target("~/.zshrc"));
         assert!(risky_write_target("/usr/local/bin/"));
@@ -192,5 +840,61 @@ mod tests {
         assert!(risky_write_target("~"));
         assert!(!risky_write_target("~/.kube"));
         assert!(!risky_write_target("/tmp/build"));
+    }
+
+    #[test]
+    fn write_targets_that_run_a_command_later() {
+        for target in [
+            "~/.ssh",
+            "~/.ssh/**",
+            "~/.gitconfig",
+            "~/.config/git",
+            "~/.npmrc",
+            "~/Library/LaunchAgents",
+            "~/.config/systemd/user",
+            "~/.claude",
+            "~/.claude/settings.json",
+            "~/.codex",
+            "/sbin",
+            "/usr/sbin",
+        ] {
+            assert!(risky_write_target(target), "{target}");
+        }
+    }
+
+    #[test]
+    fn write_target_inside_or_around_a_risky_one() {
+        // Inside one.
+        assert!(risky_write_target("~/.ssh/authorized_keys"));
+        assert!(risky_write_target("/etc/profile.d"));
+        assert!(risky_write_target("~/.config/fish/conf.d/"));
+        // Containing one.
+        assert!(risky_write_target("~/.config"));
+        assert!(risky_write_target("~/.local"));
+        assert!(risky_write_target("/usr"));
+        assert!(risky_write_target("/opt/homebrew/**"));
+        // The same path written another way.
+        assert!(risky_write_target("//etc"));
+        assert!(risky_write_target("/home/dev/.ssh"));
+        assert!(risky_write_target("/Users/dev/.claude/"));
+        assert!(risky_write_target("/home/dev"));
+        assert!(risky_write_target("/root/.bashrc"));
+        // Every home at once, and wildcards.
+        assert!(risky_write_target("/home"));
+        assert!(risky_write_target("/Users/**"));
+        assert!(risky_write_target("/home/*/.ssh"));
+        assert!(risky_write_target("~/.z*"));
+        assert!(risky_write_target("/home/linuxbrew/.linuxbrew/bin"));
+        assert!(!risky_write_target("~/.cache/*/build"));
+        assert!(!risky_write_target("*/build"));
+        assert!(!risky_write_target("/Users/Shared"));
+        assert!(!risky_write_target("~/.ssh/known_hosts"));
+        // A name that only starts like a risky one is another path.
+        assert!(!risky_write_target("~/.sshfs-cache"));
+        assert!(!risky_write_target("~/binaries"));
+        assert!(!risky_write_target("~/.cache/my-tool"));
+        assert!(!risky_write_target("/home/dev/.cache/build"));
+        assert!(!risky_write_target("./output"));
+        assert!(!risky_write_target("/etcetera"));
     }
 }

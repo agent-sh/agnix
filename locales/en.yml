@@ -3564,7 +3564,7 @@ rules:
     excluded_message: "sandbox.excludedCommands entry '%{command}' runs everything that tool can do outside the sandbox, with full access"
     excluded_suggestion: "Use a narrower pattern, such as 'docker compose *', or allow the extra path or host with allowWrite or allowedDomains instead."
     allow_write_message: "sandbox.filesystem.allowWrite grants writes to '%{target}', where a written file can run code outside the sandbox"
-    allow_write_suggestion: "Grant only the directories the tool needs, never $PATH directories, system configuration, or shell startup files."
+    allow_write_suggestion: "Grant only the directories the tool needs, never $PATH directories, system configuration, shell startup files, login items, or the configuration of ssh, git, npm or a coding agent."
   cc_set_038:
     message: "Claude Code does not read .claudeignore (%{entries} entries), so these paths are not protected"
     suggestion: 'Move the entries into Read deny rules in .claude/settings.json, for example "permissions": {"deny": ["Read(./.env)", "Read(./secrets/**)"]}.'

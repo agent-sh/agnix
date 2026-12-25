@@ -526,6 +526,30 @@ fn cc_set_037_project_sandbox_weakening() {
     assert!(hits(&at(".claude/managed-settings.json", content), "CC-SET-037").is_empty());
 }
 
+#[test]
+fn cc_set_037_interpreter_patterns_and_command_running_write_targets() {
+    let content = r#"{"sandbox": {
+        "excludedCommands": ["bash -c *", "uv run *", "/usr/bin/python3 *", "gh *", "npm test"],
+        "filesystem": {"allowWrite": ["~/.ssh", "~/.gitconfig", "~/.config", "./build"]}
+    }}"#;
+    let diagnostics = project(content);
+    let found = hits(&diagnostics, "CC-SET-037");
+    assert_eq!(found.len(), 6, "{diagnostics:?}");
+    for flagged in [
+        "bash -c *",
+        "uv run *",
+        "/usr/bin/python3 *",
+        "~/.ssh",
+        "~/.gitconfig",
+        "~/.config",
+    ] {
+        assert!(
+            found.iter().any(|d| d.message.contains(flagged)),
+            "{flagged}: {found:?}"
+        );
+    }
+}
+
 // ===== CC-SET-039 =====
 
 #[test]

@@ -5750,9 +5750,11 @@
       "evidence": {
         "source_type": "vendor_docs",
         "source_urls": [
-          "https://code.claude.com/docs/en/sandboxing"
+          "https://code.claude.com/docs/en/sandboxing",
+          "https://code.claude.com/docs/en/settings-reference",
+          "https://code.claude.com/docs/en/sandbox-setup"
         ],
-        "verified_on": "2026-10-17",
+        "verified_on": "2026-12-25",
         "applies_to": {
           "tool": "claude-code"
         },
