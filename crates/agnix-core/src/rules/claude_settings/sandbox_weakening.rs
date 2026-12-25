@@ -42,7 +42,6 @@ const INTERPRETERS: &[&str] = &[
     "java",
     "ksh",
     "lua",
-    "nix-shell",
     "node",
     "nodejs",
     "osascript",
@@ -62,24 +61,6 @@ const INTERPRETERS: &[&str] = &[
     "zsh",
 ];
 
-/// Interpreter options whose argument is the program, in lower case.
-const INLINE_CODE_OPTIONS: &[&str] = &[
-    "-c",
-    "-command",
-    "-e",
-    "-ec",
-    "-encodedcommand",
-    "-lc",
-    "-m",
-    "-p",
-    "-pe",
-    "-r",
-    "--command",
-    "--eval",
-    "--print",
-    "--run",
-];
-
 /// What the words after a tool, or after its subcommand, run.
 #[derive(Clone, Copy)]
 enum Runs {
@@ -89,6 +70,9 @@ enum Runs {
     /// The script or file the first argument names: `npm run *` is broad,
     /// `npm run build *` is not.
     Script,
+    /// The project's own program, up to a `--`, which starts that program's
+    /// arguments: `cargo run *` is broad, `cargo run --bin tool -- *` is not.
+    Project,
     /// The command that follows, so the entry is judged by that command:
     /// `npx *` and `uv run python *` are broad, `npx prettier *` is not.
     Command,
@@ -107,7 +91,7 @@ const RUNNERS: &[(&str, &[(&str, Runs)])] = &[
         ],
     ),
     ("bunx", &[("", Runs::Command)]),
-    ("cargo", &[("run", Runs::Script), ("script", Runs::Script)]),
+    ("cargo", &[("run", Runs::Project), ("script", Runs::Script)]),
     (
         "deno",
         &[
@@ -123,7 +107,7 @@ const RUNNERS: &[(&str, &[(&str, Runs)])] = &[
         "dotnet",
         &[
             ("exec", Runs::Script),
-            ("run", Runs::Script),
+            ("run", Runs::Project),
             ("script", Runs::Script),
         ],
     ),
@@ -147,6 +131,7 @@ const RUNNERS: &[(&str, &[(&str, Runs)])] = &[
             ("shell", Runs::Anything),
         ],
     ),
+    ("nix-shell", &[("", Runs::Anything)]),
     (
         "npm",
         &[
@@ -205,49 +190,125 @@ const WRAPPERS: &[&str] = &[
     "timeout", "watch",
 ];
 
-/// Options that take the next word as their value, for wrappers and for tools
-/// before or after a subcommand.
-const VALUE_OPTIONS: &[&str] = &[
-    "-C",
-    "-F",
-    "-H",
-    "-I",
-    "-O",
-    "-W",
-    "-X",
-    "-classpath",
-    "-cp",
-    "-k",
-    "-n",
-    "-o",
-    "-s",
-    "-u",
-    "-w",
-    "--bin",
-    "--chdir",
-    "--config",
-    "--context",
-    "--cwd",
-    "--directory",
-    "--example",
-    "--filter",
-    "--from",
-    "--host",
-    "--import",
-    "--interval",
-    "--kill-after",
-    "--loader",
-    "--manifest-path",
-    "--package",
-    "--prefix",
-    "--project",
-    "--python",
-    "--require",
-    "--signal",
-    "--unset",
-    "--with",
-    "--workspace",
-];
+/// Tools that also run a file without a subcommand: `bun scripts/build.ts`.
+const RUN_A_FILE_DIRECTLY: &[&str] = &["bun", "deno"];
+
+/// The options of a program that take the next word as their value. The same
+/// letter differs between programs (`nice -n 5`, but `flock -n`), so each has
+/// its own list.
+fn value_options(program: &str) -> &'static [&'static str] {
+    match program {
+        "ash" | "bash" | "csh" | "dash" | "fish" | "ksh" | "sh" | "tcsh" | "zsh" => {
+            &["-o", "-O", "--init-file", "--rcfile"]
+        }
+        "awk" | "gawk" => &["-F", "-v"],
+        "bun" => &["--cwd", "--filter", "-F"],
+        "bunx" | "npx" | "pnpx" => &["-p", "--package", "--prefix", "-w", "--workspace"],
+        "cargo" => &[
+            "-C",
+            "-F",
+            "-j",
+            "-p",
+            "--config",
+            "--features",
+            "--manifest-path",
+            "--package",
+            "--profile",
+            "--target",
+            "--target-dir",
+        ],
+        "deno" => &["-c", "--config"],
+        "docker" | "nerdctl" | "podman" => &["-c", "-H", "-l", "--config", "--context", "--host"],
+        "dotnet" => &["-c", "-f", "--configuration", "--framework", "--project"],
+        "env" => &["-C", "-u", "--chdir", "--unset"],
+        "exec" => &["-a"],
+        "flock" => &["-E", "-w", "--conflict-exit-code", "--timeout"],
+        "go" => &["-C", "-tags"],
+        "hatch" => &["-e", "-p", "--env", "--project"],
+        "ionice" => &["-c", "-n", "--class", "--classdata"],
+        "java" => &["-classpath", "-cp", "-p", "--class-path", "--module-path"],
+        "lua" => &["-l"],
+        "mise" => &["-C", "--cd"],
+        "nice" => &["-n", "--adjustment"],
+        "node" | "nodejs" | "ts-node" | "tsx" => &[
+            "-C",
+            "-P",
+            "-r",
+            "--conditions",
+            "--experimental-loader",
+            "--import",
+            "--loader",
+            "--project",
+            "--require",
+        ],
+        "npm" | "pnpm" | "yarn" => &[
+            "-C",
+            "-F",
+            "-p",
+            "-w",
+            "--cwd",
+            "--dir",
+            "--filter",
+            "--package",
+            "--prefix",
+            "--workspace",
+        ],
+        "osascript" => &["-l"],
+        "pdm" => &["-p", "--project"],
+        "perl" => &["-I"],
+        "php" => &["-c", "-d"],
+        "pipx" => &["--python", "--spec"],
+        "poetry" => &["-C", "-P", "--directory", "--project"],
+        "powershell" | "pwsh" => &["-ep", "-executionpolicy", "-wd", "-workingdirectory"],
+        "python" | "pypy" => &["-W", "-X"],
+        "ruby" => &["-C", "-I", "-r"],
+        "stdbuf" => &["-e", "-i", "-o", "--error", "--input", "--output"],
+        "time" => &["-f", "-o", "--format", "--output"],
+        "timeout" => &["-k", "-s", "--kill-after", "--signal"],
+        "uv" | "uvx" => &[
+            "-p",
+            "--directory",
+            "--env-file",
+            "--extra",
+            "--from",
+            "--group",
+            "--package",
+            "--project",
+            "--python",
+            "--with",
+        ],
+        "watch" => &["-n", "--interval"],
+        _ => &[],
+    }
+}
+
+/// Whether `option` hands an interpreter its program on the command line:
+/// `bash -lc`, `perl -ne`, `node --eval`.
+fn is_inline_code_option(program: &str, option: &str) -> bool {
+    // Short options can be joined, with the one that takes the code last.
+    let short = |letters: &[char]| {
+        option.strip_prefix('-').is_some_and(|flags| {
+            flags.chars().all(|c| c.is_ascii_alphabetic()) && flags.ends_with(letters)
+        })
+    };
+    match program {
+        "ash" | "bash" | "csh" | "dash" | "fish" | "ksh" | "sh" | "tcsh" | "zsh" => {
+            short(&['c']) || option == "--command"
+        }
+        "python" | "pypy" => short(&['c']),
+        "node" | "nodejs" | "ts-node" | "tsx" => {
+            short(&['e', 'p']) || matches!(option, "--eval" | "--print")
+        }
+        "perl" => short(&['e', 'E']),
+        "ruby" | "lua" | "osascript" | "rscript" => short(&['e']),
+        "php" => matches!(option, "-r" | "-B" | "-R" | "-E" | "--run"),
+        "powershell" | "pwsh" => matches!(
+            option.to_ascii_lowercase().as_str(),
+            "-c" | "-command" | "-e" | "-ec" | "-encodedcommand"
+        ),
+        _ => false,
+    }
+}
 
 /// Write targets where a written file later runs outside the sandbox. The
 /// `allowWrite` entry says: "Avoid directories on `$PATH`, system
@@ -374,7 +435,7 @@ fn is_assignment(word: &str) -> bool {
 
 /// Skips leading options with their values. `None` when one of them holds a
 /// wildcard, which then covers everything after it as well.
-fn skip_options<'a, 'w>(mut words: &'a [&'w str]) -> Option<&'a [&'w str]> {
+fn skip_options<'a, 'w>(program: &str, mut words: &'a [&'w str]) -> Option<&'a [&'w str]> {
     while let Some((first, rest)) = words.split_first() {
         // `+nightly` picks a cargo toolchain.
         if !first.starts_with('-') && !first.starts_with('+') {
@@ -384,7 +445,7 @@ fn skip_options<'a, 'w>(mut words: &'a [&'w str]) -> Option<&'a [&'w str]> {
             return None;
         }
         words = rest;
-        if VALUE_OPTIONS.contains(first)
+        if value_options(program).contains(first)
             && let Some((value, rest)) = words.split_first()
         {
             if has_wildcard(value) {
@@ -426,6 +487,10 @@ fn words_are_broad(words: &[&str]) -> bool {
         return true;
     }
     let program = program_name(first);
+    // `/usr/bin/*` is every program there.
+    if program.is_empty() {
+        return has_wildcard(first);
+    }
     // `docker*` covers `docker` with any arguments.
     let any_arguments = first.ends_with('*');
 
@@ -433,7 +498,7 @@ fn words_are_broad(words: &[&str]) -> bool {
         return any_arguments || wrapped_command_is_broad(&program, rest);
     }
     if INTERPRETERS.contains(&program.as_str()) {
-        return any_arguments || rest.is_empty() || interpreter_arguments_are_broad(rest);
+        return any_arguments || rest.is_empty() || interpreter_arguments_are_broad(&program, rest);
     }
     let Some((_, subcommands)) = RUNNERS.iter().find(|(name, _)| *name == program) else {
         return false;
@@ -445,9 +510,9 @@ fn words_are_broad(words: &[&str]) -> bool {
         return RUN_WITHOUT_ARGUMENTS.contains(&program.as_str());
     }
     if let [("", runs)] = subcommands {
-        return arguments_are_broad(*runs, rest);
+        return arguments_are_broad(&program, *runs, rest);
     }
-    let Some(mut rest) = skip_options(rest) else {
+    let Some(mut rest) = skip_options(&program, rest) else {
         return true;
     };
     if let Some((group, inner)) = rest.split_first()
@@ -462,17 +527,32 @@ fn words_are_broad(words: &[&str]) -> bool {
     if name.is_empty() {
         return true;
     }
+    if RUN_A_FILE_DIRECTLY.contains(&program.as_str())
+        && has_wildcard(subcommand)
+        && (subcommand.contains('/') || subcommand.starts_with('*'))
+    {
+        return true;
+    }
     subcommands
         .iter()
         .find(|(known, _)| known.eq_ignore_ascii_case(name))
-        .is_some_and(|(_, runs)| has_wildcard(subcommand) || arguments_are_broad(*runs, arguments))
+        .is_some_and(|(_, runs)| {
+            has_wildcard(subcommand) || arguments_are_broad(&program, *runs, arguments)
+        })
 }
 
-fn arguments_are_broad(runs: Runs, arguments: &[&str]) -> bool {
-    if let Runs::Anything = runs {
-        return arguments.iter().any(|word| has_wildcard(word));
+fn arguments_are_broad(program: &str, runs: Runs, arguments: &[&str]) -> bool {
+    match runs {
+        Runs::Anything => return arguments.iter().any(|word| has_wildcard(word)),
+        Runs::Project => {
+            return arguments
+                .iter()
+                .take_while(|word| **word != "--")
+                .any(|word| has_wildcard(word));
+        }
+        Runs::Script | Runs::Command => {}
     }
-    let Some(rest) = skip_options(arguments) else {
+    let Some(rest) = skip_options(program, arguments) else {
         return true;
     };
     match (runs, rest.first()) {
@@ -484,7 +564,7 @@ fn arguments_are_broad(runs: Runs, arguments: &[&str]) -> bool {
 
 /// An interpreter's arguments are broad when the wildcard can be its script,
 /// an option before it, or inline code.
-fn interpreter_arguments_are_broad(mut words: &[&str]) -> bool {
+fn interpreter_arguments_are_broad(program: &str, mut words: &[&str]) -> bool {
     while let Some((first, rest)) = words.split_first() {
         if has_wildcard(first) {
             return true;
@@ -492,11 +572,15 @@ fn interpreter_arguments_are_broad(mut words: &[&str]) -> bool {
         if !first.starts_with('-') {
             return false;
         }
-        if INLINE_CODE_OPTIONS.contains(&first.to_ascii_lowercase().as_str()) {
+        if is_inline_code_option(program, first) {
             return rest.iter().any(|word| has_wildcard(word));
         }
         words = match rest.split_first() {
-            Some((value, after)) if VALUE_OPTIONS.contains(first) && !has_wildcard(value) => after,
+            Some((value, after))
+                if value_options(program).contains(first) && !has_wildcard(value) =>
+            {
+                after
+            }
             _ => rest,
         };
     }
@@ -506,8 +590,7 @@ fn interpreter_arguments_are_broad(mut words: &[&str]) -> bool {
 /// Judges a wrapper by the command after its options, `NAME=value` settings,
 /// and the duration or lock file it takes. The wrapper alone runs nothing.
 fn wrapped_command_is_broad(wrapper: &str, words: &[&str]) -> bool {
-    // `flock file -c *` and `env -S *` take the command as an option's value.
-    let Some(rest) = skip_options(words) else {
+    let Some(rest) = skip_options(wrapper, words) else {
         return true;
     };
     let rest = match rest.split_first() {
@@ -517,11 +600,9 @@ fn wrapped_command_is_broad(wrapper: &str, words: &[&str]) -> bool {
             }
             after
         }
-        // `ionice -c 2 nice -n 5`: a number left over is an option's value.
-        Some((value, after)) if value.chars().all(|c| c.is_ascii_digit()) => after,
         _ => rest,
     };
-    match skip_options(rest) {
+    match skip_options(wrapper, rest) {
         Some(command) => words_are_broad(command),
         None => true,
     }
@@ -679,7 +760,8 @@ mod tests {
             "python -c *",
             "python3 -c *",
             "python3 scripts/*",
-            "python3 -m pytest *",
+            "python3 -m *",
+            "perl -ne *",
             "node -e *",
             "node --eval *",
             "perl -e *",
@@ -690,6 +772,9 @@ mod tests {
             "tsx *",
             "java -jar *",
             "node -r ./hook.js *",
+            "/usr/bin/*",
+            "/bin/*",
+            "/*",
             "bash -lc *",
             "python3 -W ignore *",
         ] {
@@ -698,7 +783,19 @@ mod tests {
         // A fixed script, exact or with free arguments, is one thing.
         assert!(!excluded_command_is_broad("python3 scripts/release.py *"));
         assert!(!excluded_command_is_broad("node dist/cli.js *"));
-        assert!(!excluded_command_is_broad("java -jar tool.jar *"));
+        for entry in [
+            "java -jar tool.jar *",
+            "python3 -u tools/release.py *",
+            "python3 -E tools/release.py *",
+            "python3 -m pytest *",
+            "bash -e scripts/ci.sh *",
+            "bash -u scripts/ci.sh *",
+            "bash -o pipefail scripts/ci.sh *",
+            "ruby -w tools/x.rb *",
+            "node -r dotenv/config dist/cli.js *",
+        ] {
+            assert!(!excluded_command_is_broad(entry), "{entry}");
+        }
         assert!(!excluded_command_is_broad("python3 scripts/release.py"));
         assert!(!excluded_command_is_broad("bash scripts/setup.sh --check"));
     }
@@ -753,6 +850,8 @@ mod tests {
             "go run *",
             "cargo run *",
             "cargo +nightly run *",
+            "bun scripts/*",
+            "deno scripts/*",
             "poetry run *",
             "pipx run *",
             "nix run *",
@@ -777,6 +876,14 @@ mod tests {
             "npx -y prettier *",
             "uv run pytest *",
             "npm run build *",
+            "npm run -s build *",
+            "npm run build -- *",
+            "uv run -s tools/release.py *",
+            "cargo run --bin tool -- *",
+            "cargo run -- *",
+            "dotnet run -- *",
+            "bun scripts/build.ts *",
+            "bun install *",
             "npm test",
             "npm run build",
             "cargo build *",
@@ -826,6 +933,8 @@ mod tests {
         assert!(excluded_command_is_broad("timeout -s KILL 30 bash *"));
         assert!(excluded_command_is_broad("ionice -c 2 -n 5 bash *"));
         assert!(excluded_command_is_broad("flock build.lock bash *"));
+        assert!(excluded_command_is_broad("flock build.lock -c *"));
+        assert!(!excluded_command_is_broad("flock -n build.lock gh *"));
         assert!(excluded_command_is_broad("watch -n 2 *"));
         assert!(excluded_command_is_broad("NODE_ENV=test node *"));
         assert!(!excluded_command_is_broad("env FOO=1 docker compose *"));
