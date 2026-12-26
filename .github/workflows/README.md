@@ -44,13 +44,13 @@ actions/setup-node@v7.2.0: 8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
 actions/setup-python@v7.1.0: 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
 actions/stale@v11.0.0: 4391f3da665fdf50b6810c1a66712fb9ba21aa93
 actions/upload-artifact@v7.0.2: cf430e030ddbb5b0abf93d22962f4752f3646cd9
-actions/upload-pages-artifact@v5.0.0: fc324d3547104276b827a68afc52ff2a11cc49c9
+actions/upload-pages-artifact@v5.0.1: 184611a949513b20f61dfa428290541c8711cfdf
 rhysd/actionlint@v1.7.12: 914e7df21a07ef503a81201c76d2b11c789d3fca
 
 # Rust Tooling
 Swatinem/rust-cache@v2.9.3: d1527c8f67ef9af357290475d4af4b0fab8f12e0
 dtolnay/rust-toolchain@stable: 4be9e76fd7c4901c61fb841f559994984270fce7
-taiki-e/install-action@v2.91.2: 796b71f44efba433c90f3fb578eeb2fc2e0c364c
+taiki-e/install-action@v2.91.6: cb21635faa06ceaf680d847699fdb2eecaf38b39
 
 # Security
 EmbarkStudios/cargo-deny-action@v2.1.5: bb119f768ea239e765aeaef5769558d4f21213aa
@@ -59,7 +59,7 @@ github/codeql-action/init@v4.39.7: 536ab0cf61cdc964bbc218ac93b5274e7c297b2c
 github/codeql-action/upload-sarif@v4.39.7: 536ab0cf61cdc964bbc218ac93b5274e7c297b2c
 
 # Release
-softprops/action-gh-release@v3.0.6: 76df9a0d4636bcedaa4271df5a97749b18adabf5
+softprops/action-gh-release@v3.1.0: b8fc24e13ab96efed5a0dd7ec0e96411a26065e3
 
 # Claude Code
 anthropics/claude-code-action@v1.0.298: bbf0250c9672175517039bce8e01e0ec1dfc7b23

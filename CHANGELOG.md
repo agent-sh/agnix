@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Dependencies: jsonschema 0.67.0, rmcp 3.17.0, tokio 1.55.0, tracing 0.1.45,
+  granit-parser 3.1.1.
+- Action pins: taiki-e/install-action 2.91.6, action-gh-release 3.1.0,
+  upload-pages-artifact 5.0.1.
+- `agnix-mcp` follows the MCP schema more strictly, through rmcp 3.17.0. A
+  `tools/call` with `"arguments": null` and a `tools/list` with a cursor the
+  server did not issue now return error -32602. Leave out `arguments` for a
+  tool that takes none.
+
 ## [0.67.1] - 2026-12-25
 
 This release widens CC-SET-037, which reports Claude Code sandbox settings that let commands run outside the sandbox.
