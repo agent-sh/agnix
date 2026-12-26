@@ -3376,6 +3376,102 @@ fn test_as_016_invalid_yaml_tabs() {
     );
 }
 
+/// Claude Code quotes a one-line plain value and parses again, so these skills
+/// load with every field set (`claude plugin validate` 2.1.358). Other clients
+/// need strict YAML and keep the error; the Claude Code file gets a warning.
+#[test]
+fn test_as_016_value_claude_recovers_is_not_a_parse_error() {
+    const CLAUDE: &str = ".claude/skills/review/SKILL.md";
+    const OTHER: &str = ".agents/skills/review/SKILL.md";
+    let check = |path: &str, frontmatter: &str| {
+        let content = format!("---\n{frontmatter}\n---\nReview the repository.\n");
+        let diagnostics =
+            SkillValidator.validate(Path::new(path), &content, &LintConfig::default());
+        let parse_error = diagnostics
+            .iter()
+            .any(|d| d.rule == "AS-016" && d.level == DiagnosticLevel::Error);
+        let unknown_tool = diagnostics.iter().any(|d| d.rule == "CC-SK-008");
+        (parse_error, unknown_tool)
+    };
+
+    // A list item, a nested value and a wrapped line are not recovered.
+    for frontmatter in [
+        "name: review\ndescription: Use when editing TypeScript\npaths:\n  - **/*.ts",
+        "name: review\ndescription: ok\nmetadata:\n  note: a: b",
+        "name: review\ndescription: Use when\n  this: that: x",
+    ] {
+        let (parse_error, _) = check(CLAUDE, frontmatter);
+        assert!(
+            parse_error,
+            "Claude Code drops this frontmatter:\n{frontmatter}"
+        );
+    }
+    assert_eq!(
+        check(
+            CLAUDE,
+            "name: review\ndescription: \"Use this when: asked\"\nallowed-tools: UnknownAuditTool"
+        ),
+        (false, true)
+    );
+
+    // A list next to the recovered line stays a list.
+    assert_eq!(
+        check(
+            CLAUDE,
+            "name: review\ndescription: Use when: asked\nallowed-tools: [Read, Grep]"
+        ),
+        (false, false)
+    );
+    // The type check of the boolean fields reads the recovered YAML too, and a
+    // secret in the file is still reported.
+    let content = "---\nname: review\ndescription: Use when: asked\nuser-invocable: maybe\n\
+        mcpServers:\n  api:\n    command: npx\n    env:\n      GITHUB_TOKEN: \
+        ghp_abcdefghijklmnopqrstuvwxyz0123456789\n---\nReview the repository.\n";
+    let diagnostics = SkillValidator.validate(Path::new(CLAUDE), content, &LintConfig::default());
+    for rule in ["CC-SK-015", "XP-SK-003"] {
+        assert!(
+            diagnostics.iter().any(|d| d.rule == rule),
+            "{rule}: {diagnostics:?}"
+        );
+    }
+
+    let fields = [
+        "description: Use this skill when: the user asks. Example: foo",
+        "description: Migrate a file\nargument-hint: [filename] [format]",
+        "description: Use when editing TypeScript\npaths: **/*.ts",
+    ];
+    let frontmatter =
+        |fields: &str| format!("name: review\n{fields}\nallowed-tools: UnknownAuditTool");
+    for fields in fields {
+        assert!(
+            check(OTHER, &frontmatter(fields)).0,
+            "other clients need strict YAML:\n{fields}"
+        );
+    }
+    let wrong: Vec<_> = fields
+        .into_iter()
+        .map(|fields| (fields, check(CLAUDE, &frontmatter(fields))))
+        .filter(|(_, found)| *found != (false, true))
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "Claude Code reads these skills. (fields, (parse error, unknown tool reported)): {wrong:#?}"
+    );
+
+    let content = format!("---\n{}\n---\nReview.\n", frontmatter(fields[0]));
+    let found: Vec<_> = SkillValidator
+        .validate(Path::new(CLAUDE), &content, &LintConfig::default())
+        .into_iter()
+        .filter(|d| d.rule == "AS-016")
+        .collect();
+    assert_eq!(found.len(), 1);
+    assert_eq!(
+        (found[0].level, found[0].line),
+        (DiagnosticLevel::Warning, 3)
+    );
+    assert!(found[0].message.contains("other clients reject"));
+}
+
 #[test]
 fn test_as_016_valid_yaml_no_error() {
     let content = r#"---

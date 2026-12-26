@@ -8,7 +8,7 @@ use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, Fix},
     fs::FileSystem,
-    parsers::frontmatter::{FrontmatterParts, split_frontmatter},
+    parsers::frontmatter::{FrontmatterParts, claude_code_yaml, split_frontmatter},
     rules::hooks::{event_known_to_pin, valid_events_for_pin},
     rules::{Validator, ValidatorMetadata},
     schemas::agent::AgentSchema,
@@ -478,7 +478,8 @@ impl Validator for AgentValidator {
 
         // Parse frontmatter directly to preserve serde_yaml error location
         let parts = split_frontmatter(content);
-        let schema: AgentSchema = match serde_yaml::from_str(&parts.frontmatter) {
+        let schema: AgentSchema = match serde_yaml::from_str(&claude_code_yaml(&parts.frontmatter))
+        {
             Ok(s) => s,
             Err(e) => {
                 if local_agent && config.is_rule_enabled("CC-AG-007") {
@@ -1742,7 +1743,8 @@ fn check_agents_tree(
         let mut chars = 0usize;
         for (_, text) in &agents {
             let fm = split_frontmatter(text);
-            let Ok(agent) = serde_yaml::from_str::<AgentSchema>(&fm.frontmatter) else {
+            let Ok(agent) = serde_yaml::from_str::<AgentSchema>(&claude_code_yaml(&fm.frontmatter))
+            else {
                 continue;
             };
             let Some(name) = agent.name.as_deref().filter(|n| !n.trim().is_empty()) else {
@@ -3004,7 +3006,7 @@ Agent instructions"#;
     #[test]
     fn test_invalid_yaml() {
         let content = r#"---
-name: [invalid yaml
+name: "invalid" yaml
 description: test
 ---
 Body"#;
@@ -3619,7 +3621,7 @@ Agent instructions"#;
         config.rules_mut().disabled_rules = vec!["CC-AG-007".to_string()];
 
         let content = r#"---
-name: [invalid yaml
+name: "invalid" yaml
 ---
 Body"#;
 
@@ -3631,6 +3633,76 @@ Body"#;
         );
 
         assert!(!diagnostics.iter().any(|d| d.rule == "CC-AG-007"));
+    }
+
+    /// Claude Code quotes a one-line plain value and parses again, so an
+    /// unquoted `: ` or a leading `[` does not stop the agent from loading.
+    /// `claude plugin validate` 2.1.358 rejects the first three files, accepts
+    /// the last three and reads their description.
+    #[test]
+    fn test_cc_ag_007_value_claude_recovers_is_not_a_parse_error() {
+        let check = |frontmatter: &str| {
+            let diagnostics = validate(&format!("---\n{frontmatter}\n---\nBody\n"));
+            let parse_error = diagnostics
+                .iter()
+                .any(|d| d.rule == "CC-AG-007" && d.level == DiagnosticLevel::Error);
+            let unknown_tool = diagnostics.iter().any(|d| d.rule == "CC-AG-009");
+            (parse_error, unknown_tool)
+        };
+
+        // A nested value, a wrapped line and a tab indent are not recovered.
+        for frontmatter in [
+            "name: reviewer\ndescription: ok\nmetadata:\n  note: a: b",
+            "name: reviewer\ndescription: Use when\n  this: that: x",
+            "name: reviewer\ndescription: ok\n\tx: y",
+        ] {
+            let (parse_error, _) = check(frontmatter);
+            assert!(parse_error, "Claude Code skips this agent:\n{frontmatter}");
+        }
+        assert_eq!(
+            check(
+                "name: reviewer\ndescription: \"Use this agent when: asked\"\ntools: UnknownAuditTool"
+            ),
+            (false, true)
+        );
+        // A list, or a quoted value with a comment, next to the recovered line
+        // is read as it is written.
+        for field in [
+            "tools: [Read, Grep]",
+            "tools: [Read, Grep] # note",
+            "tools: \"Read\" # note",
+            "skills: [one, two]",
+            "model: \"sonnet\" # fast",
+        ] {
+            let content =
+                format!("---\nname: reviewer\ndescription: Use when: asked\n{field}\n---\nBody\n");
+            for path in [".claude/agents/reviewer.md", "agents/reviewer.md"] {
+                let wrong: Vec<_> = validate_with_path(Path::new(path), &content)
+                    .into_iter()
+                    .filter(|d| matches!(d.rule.as_str(), "CC-AG-003" | "CC-AG-007" | "CC-AG-009"))
+                    .collect();
+                assert!(wrong.is_empty(), "{path}, {field}: {wrong:?}");
+            }
+        }
+
+        let wrong: Vec<_> = [
+            "Use this agent when: the user asks. Example: foo",
+            "[beta] Reviews code: fast",
+            "`rg` wrapper",
+        ]
+        .into_iter()
+        .map(|description| {
+            let found = check(&format!(
+                "name: reviewer\ndescription: {description}\ntools: UnknownAuditTool"
+            ));
+            (description, found)
+        })
+        .filter(|(_, found)| *found != (false, true))
+        .collect();
+        assert!(
+            wrong.is_empty(),
+            "Claude Code loads these agents. (description, (parse error, unknown tool reported)): {wrong:#?}"
+        );
     }
 
     // ===== Additional CC-AG rule edge cases =====
@@ -3728,7 +3800,7 @@ Body"#;
     #[test]
     fn test_cc_ag_007_invalid_yaml_reports_correct_line() {
         // Invalid YAML on line 2
-        let content = "---\nname: [invalid yaml\n---\nBody";
+        let content = "---\nname: \"invalid\" yaml\n---\nBody";
 
         let diagnostics = validate(content);
         let parse_errors: Vec<_> = diagnostics

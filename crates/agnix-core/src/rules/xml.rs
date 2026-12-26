@@ -8,7 +8,7 @@
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, Fix},
-    parsers::frontmatter::split_frontmatter,
+    parsers::frontmatter::{claude_code_yaml, split_frontmatter},
     parsers::markdown::{
         XmlBalanceError, XmlTag, check_xml_balance_with_content_end, extract_xml_tags,
     },
@@ -46,9 +46,10 @@ fn mask_frontmatter(content: &str, body_start: usize) -> String {
 
 /// A leading `---`-delimited block is real YAML frontmatter (vs. Markdown
 /// horizontal rules that happen to bracket a section) only if it parses as a
-/// YAML mapping. Used to avoid masking non-frontmatter content.
+/// YAML mapping. Used to avoid masking non-frontmatter content. A block that
+/// Claude Code recovers is frontmatter too.
 fn is_yaml_frontmatter(frontmatter: &str) -> bool {
-    serde_yaml::from_str::<serde_yaml::Value>(frontmatter)
+    serde_yaml::from_str::<serde_yaml::Value>(&claude_code_yaml(frontmatter))
         .map(|v| v.is_mapping())
         .unwrap_or(false)
 }
@@ -221,6 +222,17 @@ impl Validator for XmlValidator {
 mod tests {
     use super::*;
     use crate::config::LintConfig;
+
+    #[test]
+    fn test_frontmatter_claude_code_recovers_is_not_body() {
+        // The unquoted `: ` is invalid YAML that Claude Code still reads.
+        let content =
+            "---\nname: a\ndescription: Use when: asked. <example>Fix it\n---\n\n<open>\nBody\n";
+        let diagnostics =
+            XmlValidator.validate(Path::new("agents/a.md"), content, &LintConfig::default());
+        let lines: Vec<_> = diagnostics.iter().map(|d| d.line).collect();
+        assert_eq!(lines, [6], "{diagnostics:?}");
+    }
 
     #[test]
     fn test_unclosed_tag() {

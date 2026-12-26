@@ -4,7 +4,7 @@ use crate::schemas::kiro_json::LineIndex;
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, Fix},
-    parsers::frontmatter::{FrontmatterParts, split_frontmatter},
+    parsers::frontmatter::{FrontmatterParts, claude_code_yaml, split_frontmatter},
     regex_util::static_regex,
     rules::hooks::{event_known_to_pin, valid_events_for_pin},
     rules::per_client_skill::{SkillClient, claude_skill_rules_apply, resolve_skill_client},
@@ -17,7 +17,8 @@ use crate::{
 };
 use regex::Regex;
 use rust_i18n::t;
-use serde::Deserialize;
+use serde::{Deserialize, de::IgnoredAny};
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -701,9 +702,19 @@ impl<'a> ValidationContext<'a> {
 
     fn parsed_frontmatter_yaml(&mut self) -> Option<&serde_yaml::Value> {
         if self.frontmatter_yaml.is_none() {
-            self.frontmatter_yaml = serde_yaml::from_str(&self.parts.frontmatter).ok();
+            self.frontmatter_yaml = serde_yaml::from_str(&self.client_yaml()).ok();
         }
         self.frontmatter_yaml.as_ref()
+    }
+
+    /// The frontmatter as the owning client parses it. Claude Code recovers
+    /// some invalid YAML; the other clients get the text as written.
+    fn client_yaml(&self) -> Cow<'_, str> {
+        if self.client == SkillClient::ClaudeCode {
+            claude_code_yaml(&self.parts.frontmatter)
+        } else {
+            Cow::Borrowed(&self.parts.frontmatter)
+        }
     }
 
     /// AS-001, AS-016: Validate frontmatter structure and parse
@@ -735,8 +746,15 @@ impl<'a> ValidationContext<'a> {
         }
 
         if self.parts.has_frontmatter && self.parts.has_closing {
-            let parsed = parse_frontmatter_fields(&self.parts.frontmatter, self.client, self.path)
-                .and_then(|frontmatter| {
+            let yaml = self.client_yaml();
+            // Claude Code reads this skill, but only because it quotes the
+            // value itself. Every other reader of the file rejects it.
+            let recovered_from = match &yaml {
+                Cow::Owned(_) => serde_yaml::from_str::<IgnoredAny>(&self.parts.frontmatter).err(),
+                Cow::Borrowed(_) => None,
+            };
+            let parsed =
+                parse_frontmatter_fields(&yaml, self.client, self.path).and_then(|frontmatter| {
                     if let Some(metadata) = &frontmatter.metadata {
                         let serde_yaml::Value::Mapping(entries) = metadata else {
                             return Err("metadata must be a YAML map".to_string());
@@ -759,6 +777,26 @@ impl<'a> ValidationContext<'a> {
             match parsed {
                 Ok(frontmatter) => {
                     self.frontmatter = Some(frontmatter);
+                    if let Some(error) = recovered_from
+                        && self.config.is_rule_enabled("AS-016")
+                    {
+                        let line = error
+                            .location()
+                            .map_or(frontmatter_line, |at| frontmatter_line + at.line() - 1);
+                        self.diagnostics.push(
+                            Diagnostic::warning(
+                                self.path.to_path_buf(),
+                                line,
+                                1,
+                                "AS-016",
+                                t!(
+                                    "rules.as_016.claude_recovers_yaml",
+                                    error = error.to_string()
+                                ),
+                            )
+                            .with_suggestion(t!("rules.as_016.claude_recovers_yaml_suggestion")),
+                        );
+                    }
                 }
                 Err(e) => {
                     if self.config.is_rule_enabled("AS-016") {
@@ -2104,7 +2142,8 @@ impl<'a> ValidationContext<'a> {
         }
     }
 
-    /// CC-SK-014, CC-SK-015: Validate Claude Code boolean aliases from raw YAML.
+    /// CC-SK-014, CC-SK-015: Validate Claude Code boolean aliases from the YAML
+    /// that Claude Code reads.
     fn validate_cc_boolean_types(&mut self) {
         self.validate_boolean_field("disable-model-invocation", "CC-SK-014", "cc_sk_014");
         self.validate_boolean_field("user-invocable", "CC-SK-015", "cc_sk_015");
@@ -2116,16 +2155,14 @@ impl<'a> ValidationContext<'a> {
             return;
         }
 
-        let Ok(serde_yaml::Value::Mapping(fields)) =
-            serde_yaml::from_str::<serde_yaml::Value>(&self.parts.frontmatter)
+        let Some(value) = self
+            .parsed_frontmatter_yaml()
+            .and_then(|yaml| yaml.get(field_name))
+            .cloned()
         else {
             return;
         };
-        let key = serde_yaml::Value::String(field_name.to_string());
-        let Some(value) = fields.get(&key) else {
-            return;
-        };
-        if is_bool_alias_value(value) {
+        if is_bool_alias_value(&value) {
             return;
         }
 

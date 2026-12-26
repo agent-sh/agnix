@@ -541,17 +541,57 @@ paths:
         assert_eq!(hits[0].line, 2);
     }
 
+    /// Claude Code 2.1.358 scopes a rule with an unquoted one-line glob: it
+    /// loads the rule only after a matching file is read. The same glob as a
+    /// list item is an unresolved alias, and the rule then loads everywhere.
+    #[test]
+    fn test_cc_mem_011_unquoted_one_line_glob_is_valid() {
+        let diagnostics = validate_rule("---\npaths:\n  - **/*.ts\n---\n# Rule\n");
+        assert!(
+            diagnostics.iter().any(|d| d.rule == "CC-MEM-011"),
+            "{diagnostics:?}"
+        );
+
+        let diagnostics = validate_rule("---\npaths: **/*.ts\n---\n# Rule\n");
+        assert!(
+            !diagnostics.iter().any(|d| d.rule == "CC-MEM-011"),
+            "{diagnostics:?}"
+        );
+
+        // A list, or a quoted value with a comment, next to a recovered line is
+        // read as it is written.
+        for paths in ["[src/**/*.ts, \"lib/**\"]", "\"**/*.ts\" # all"] {
+            let diagnostics = validate_rule(&format!(
+                "---\ndescription: Use when: asked\npaths: {paths}\n---\n# Rule\n"
+            ));
+            assert!(
+                !diagnostics.iter().any(|d| d.rule == "CC-MEM-011"),
+                "{paths}: {diagnostics:?}"
+            );
+        }
+
+        // `[` is read as text too, and as a pattern it is invalid.
+        let diagnostics = validate_rule("---\npaths: [\n---\n# Rule\n");
+        assert!(
+            diagnostics
+                .iter()
+                .any(|d| d.rule == "CC-MEM-011" && d.message.contains("Invalid glob pattern")),
+            "{diagnostics:?}"
+        );
+    }
+
     #[test]
     fn test_cc_mem_011_parse_error_respects_disabled_rule() {
         let mut config = LintConfig::default();
         config.rules_mut().disabled_rules = vec!["CC-MEM-011".to_string()];
-        let diagnostics = validate_rule_with_config("---\npaths: [\n---\n# Rule\n", &config);
+        let diagnostics =
+            validate_rule_with_config("---\npaths:\n  - **/*.ts\n---\n# Rule\n", &config);
         assert!(!diagnostics.iter().any(|d| d.rule == "CC-MEM-011"));
     }
 
     #[test]
     fn test_cc_mem_011_parse_error_says_rule_loads_everywhere() {
-        let diagnostics = validate_rule("---\npaths: [\n---\n# Rule\n");
+        let diagnostics = validate_rule("---\npaths:\n  - **/*.ts\n---\n# Rule\n");
         let hit = diagnostics
             .iter()
             .find(|d| d.rule == "CC-MEM-011")

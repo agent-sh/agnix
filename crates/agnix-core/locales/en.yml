@@ -455,6 +455,8 @@ rules:
     message: Skill directory exceeds the Claude API 30MB upload limit (%{size} bytes); local Claude Code has no documented size limit
     suggestion: Remove large assets or split the skill into smaller parts
   as_016:
+    claude_recovers_yaml: "Claude Code reads this skill only because it quotes the value itself; other clients reject the frontmatter: %{error}"
+    claude_recovers_yaml_suggestion: 'Put the value in quotes, for example description: "Use when: ..."'
     kiro_recovers_yaml: "Kiro CLI 3.7.1+ can load this skill despite invalid frontmatter YAML: %{error}"
     message: 'Failed to parse SKILL.md: %{error}'
     suggestion: Check YAML frontmatter syntax -- ensure proper indentation, colon spacing, and matching quotes

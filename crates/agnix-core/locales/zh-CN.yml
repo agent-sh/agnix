@@ -390,6 +390,8 @@ rules:
     message: "目录超过 Claude API 的 30MB 上传限制（%{size} 字节）；本地 Claude Code 没有已公布的大小限制"
     suggestion: "上传到 Claude API 前减少技能资源大小"
   as_016:
+    claude_recovers_yaml: "Claude Code 能读取此 skill，只是因为它会自行为该值加引号；其他客户端会拒绝该 frontmatter: %{error}"
+    claude_recovers_yaml_suggestion: '请给该值加上引号，例如 description: "Use when: ..."'
     message: '解析 SKILL.md 失败: %{error}'
     suggestion: 检查 YAML frontmatter 语法 -- 确保正确的缩进、冒号间距和匹配的引号
   as_017:

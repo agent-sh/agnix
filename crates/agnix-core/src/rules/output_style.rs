@@ -570,6 +570,17 @@ mod tests {
         assert!(diagnostics.iter().any(|d| d.rule == "CC-OS-006"));
     }
 
+    /// Claude Code 2.1.358 finds this style by its `name`, so it read the
+    /// frontmatter: it quotes the value that holds `: ` and parses again.
+    #[test]
+    fn test_cc_os_006_value_claude_recovers_is_not_a_parse_error() {
+        let content =
+            "---\nname: X\ndescription: Use when: asked\nkeep-coding-instructions: 1\n---\nBody";
+        let rules: Vec<_> = validate(content).into_iter().map(|d| d.rule).collect();
+        assert!(!rules.iter().any(|r| r == "CC-OS-006"), "{rules:?}");
+        assert!(rules.iter().any(|r| r == "CC-OS-002"), "{rules:?}");
+    }
+
     #[test]
     fn test_cc_os_006_does_not_use_cc_os_002() {
         // Parse-error path must use CC-OS-006, not the overloaded CC-OS-002.

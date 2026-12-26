@@ -390,6 +390,8 @@ rules:
     message: "El directorio supera el limite de carga de 30MB de la API de Claude (%{size} bytes); Claude Code local no tiene un limite documentado"
     suggestion: "Reduce los recursos antes de cargar el skill a la API de Claude"
   as_016:
+    claude_recovers_yaml: "Claude Code lee este skill solo porque entrecomilla el valor por su cuenta; otros clientes rechazan el frontmatter: %{error}"
+    claude_recovers_yaml_suggestion: 'Pon el valor entre comillas, por ejemplo description: "Use when: ..."'
     message: 'Error al analizar SKILL.md: %{error}'
     suggestion: Verifica la sintaxis YAML del frontmatter -- asegura indentacion adecuada, espacios despues de dos puntos,
       y comillas coincidentes

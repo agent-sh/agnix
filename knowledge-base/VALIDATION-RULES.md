@@ -204,6 +204,7 @@ Rules are active by default. Deprecated rules should include `status`, `deprecat
 **Requirement**: SKILL.md frontmatter MUST be valid YAML and match the Agent Skills field types ("The most common issue is unquoted values containing colons"). `metadata` is "A map from string keys to string values" in the spec. Claude Code takes "Free-form YAML map" metadata, and the Kiro V3 engine checks only that `metadata` is an object, so non-string metadata values are not reported for Claude Code and Kiro skills.
 **Detection**: YAML syntax or typed-frontmatter parse error, including non-string `metadata` keys or values for clients other than Claude Code and Kiro. Gemini CLI 0.66 skill delimiters may carry trailing spaces or tabs; preserve source offsets when extracting that frontmatter. Other clients retain their existing delimiter parsing.
 Kiro CLI 3.7.1 and later can load a skill with invalid YAML frontmatter. Agnix reports that syntax error as a warning for Kiro. Invalid typed metadata, earlier Kiro pins and other clients keep their existing severity.
+Claude Code quotes one-line values when the YAML does not parse, then parses again, so `description: Use when: asked`, `argument-hint: [file] [format]` and `paths: **/*.ts` load with every field set (checked with 2.1.358). It does this for an unindented `key: value` line whose key has only letters, `_` and `-` and whose value holds `: ` or one of ``{}[]*&#!|>%@` `` and is not in quotes. A value that is a list by itself (`[Read, Grep]`), or a quoted value with a comment after it, keeps its meaning next to such a line. For a Claude Code skill that recovers this way AS-016 is a warning, because other clients reject the file, and the other checks run. List items, nested values and wrapped lines are not recovered and stay errors. One case is not reported: in a skill or agent file with CRLF line endings Claude Code does not recover a value that needs quotes for its special character, such as `description: [beta] x`, and drops the frontmatter. agnix reads every file with LF line endings.
 **Fix**: Fix YAML syntax errors and use string keys and values in `metadata`
 **Source**: agentskills.io/specification, agentskills.io/client-implementation/adding-skills-support, code.claude.com/docs/en/skills, kiro.dev/docs/skills
 
@@ -1433,7 +1434,7 @@ Kiro agent rules check `.kiro/agents/**/*.json` and `*.md` against the engines a
 <a id="cc-ag-007"></a>
 ### CC-AG-007 [HIGH] Agent Parse Error
 **Requirement**: Local agent frontmatter MUST begin on the first line and be valid YAML. Vendor text: "YAML that doesn't parse: Claude Code reads no fields from the file, skips it" and "An opening `---` that isn't the file's first line: Claude Code reads the file as having no frontmatter and treats it as documentation." (sub-agents, "Subagent files Claude Code skips"). Plugin agents with missing or malformed frontmatter load under their filename. `tools`/`disallowedTools` accept a comma/space-separated **string** (the canonical sub-agent form `tools: Read, Glob, Grep`) **or** a YAML list - both parse without error.
-**Detection**: YAML parse error on agent frontmatter (error). A local agents-directory file with no frontmatter on its first line, such as `agents/README.md`, gets an info note that Claude Code treats it as documentation.
+**Detection**: YAML parse error on agent frontmatter (error). One-line values that Claude Code quotes and reads on a second try (see AS-016), such as `description: Use when: asked`, are not an error. A local agents-directory file with no frontmatter on its first line, such as `agents/README.md`, gets an info note that Claude Code treats it as documentation.
 **Fix**: Fix YAML syntax errors in agent frontmatter
 **Source**: code.claude.com/docs/en/sub-agents
 
@@ -1572,7 +1573,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 <a id="cc-os-006"></a>
 ### CC-OS-006 [HIGH] Invalid Output Style Frontmatter Syntax
 **Requirement**: Output-style frontmatter MUST be valid YAML between two `---` delimiters: "If the YAML doesn't parse, the style still loads under its file name with no fields set".
-**Detection**: YAML parse error or unclosed frontmatter
+**Detection**: YAML parse error or unclosed frontmatter. One-line values that Claude Code quotes and reads on a second try (see AS-016) are not an error.
 **Fix**: Manual - fix the YAML syntax (close frontmatter, escape special chars, etc.)
 **Source**: code.claude.com/docs/en/output-styles
 
@@ -1625,7 +1626,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 <a id="cc-mem-011"></a>
 ### CC-MEM-011 [HIGH] Invalid Paths Glob in Rules
 **Requirement**: Glob patterns in `.claude/rules/**/*.md` frontmatter `paths` MUST be valid. `paths` "Accepts a YAML list or a comma-separated string". "A pattern with a `[` that can't be read as a bracket expression, such as `photos [2024/**`, is invalid: it matches nothing". Frontmatter that does not parse is reported too: "If the YAML between the markers doesn't parse, Claude Code ignores the frontmatter and loads the rule as if it had no `paths`."
-**Detection**: Parse YAML frontmatter; split a scalar `paths` string on commas outside brace groups; validate each pattern. Backslash escapes such as `photos \[2024/**` are valid.
+**Detection**: Parse YAML frontmatter; split a scalar `paths` string on commas outside brace groups; validate each pattern. Backslash escapes such as `photos \[2024/**` are valid. An unquoted one-line glob such as `paths: **/*.ts` is valid too: Claude Code quotes it and parses again (see AS-016). As a list item (`- **/*.ts`) it is not recovered, and the rule loads everywhere.
 **Fix**: Manual - fix glob syntax
 **Source**: code.claude.com/docs/en/memory
 

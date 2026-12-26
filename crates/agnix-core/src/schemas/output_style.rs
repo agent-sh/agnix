@@ -6,6 +6,7 @@
 //!
 //! Spec: https://code.claude.com/docs/en/output-styles (verified 2026-04-22)
 
+use crate::parsers::frontmatter::claude_code_yaml;
 use serde::{Deserialize, Deserializer};
 use std::collections::HashSet;
 
@@ -159,7 +160,7 @@ fn parse_schema(raw: &str) -> (Option<OutputStyleSchema>, Option<String>) {
         return (Some(OutputStyleSchema::default()), None);
     }
 
-    match serde_yaml::from_str::<OutputStyleSchema>(raw) {
+    match serde_yaml::from_str::<OutputStyleSchema>(&claude_code_yaml(raw)) {
         Ok(schema) => (Some(schema), None),
         Err(e) => (None, Some(e.to_string())),
     }

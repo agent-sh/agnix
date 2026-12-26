@@ -200,6 +200,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `opencode.json`, plain Markdown files and others.
 - Watch mode prints config warnings, such as an unknown rule ID, like a normal
   run does.
+- AS-016, CC-AG-007, CC-MEM-011 and CC-OS-006 no longer report a file whose
+  one-line value is invalid YAML that Claude Code reads anyway, such as
+  `description: Use when: asked`, `argument-hint: [file] [format]` or
+  `paths: **/*.ts`. The other checks now run on these files. AS-016 gives a
+  warning for such a skill, because other clients reject it. Forms that Claude
+  Code drops (list items, nested values, wrapped lines) stay errors.
 
 ## [0.67.1] - 2026-12-25
 

@@ -39,7 +39,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use crate::diagnostics::{CoreError, LintResult, ValidationError};
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, IgnoredAny};
 
 /// Normalize CRLF (`\r\n`) and lone CR (`\r`) line endings to LF (`\n`).
 ///
@@ -294,6 +294,73 @@ fn strip_matching_yaml_key_quotes(key: &str) -> &str {
     unquoted
 }
 
+/// The YAML that Claude Code reads fields from, given raw frontmatter.
+///
+/// When frontmatter does not parse, Claude Code quotes its one-line values and
+/// parses once more, so `description: Use when: asked` and `paths: **/*.ts`
+/// keep their meaning. Returns that quoted text when it is the one that
+/// parses, and `yaml` itself otherwise: when it needs no recovery, and when
+/// recovery does not help and Claude Code drops every field. Quoting keeps
+/// line numbers but moves columns.
+///
+/// Other clients need strict YAML. Use this for Claude Code files only.
+pub(crate) fn claude_code_yaml(yaml: &str) -> Cow<'_, str> {
+    let parses = |yaml: &str| serde_yaml::from_str::<IgnoredAny>(yaml).is_ok();
+    if parses(yaml) {
+        return Cow::Borrowed(yaml);
+    }
+    let quoted = yaml
+        .lines()
+        .map(quote_one_line_value)
+        .collect::<Vec<_>>()
+        .join("\n");
+    if parses(&quoted) {
+        Cow::Owned(quoted)
+    } else {
+        Cow::Borrowed(yaml)
+    }
+}
+
+/// `line` with its value quoted, when Claude Code quotes it.
+///
+/// Observed with `claude plugin validate` and sessions of Claude Code 2.1.358:
+/// the line is `key: value` without indentation, the key has only ASCII
+/// letters, `_` and `-`, and the value holds `: ` or a character with a meaning
+/// in YAML and is not already in quotes. List items, nested values and wrapped
+/// lines stay as they are, and so do a `[a, b]` list and a quoted value with a
+/// comment after it.
+fn quote_one_line_value(line: &str) -> Cow<'_, str> {
+    const SPECIAL: &[char] = &[
+        '{', '}', '[', ']', '*', '&', '#', '!', '|', '>', '%', '@', '`',
+    ];
+    let Some((key, rest)) = line.split_once(':') else {
+        return Cow::Borrowed(line);
+    };
+    let value = rest.trim_start();
+    let in_quotes = |quote: char| value.starts_with(quote) && value.ends_with(quote);
+    if key.is_empty()
+        || !key
+            .bytes()
+            .all(|b| b.is_ascii_alphabetic() || matches!(b, b'_' | b'-'))
+        || value.len() == rest.len()
+        || in_quotes('"')
+        || in_quotes('\'')
+        || !(value.contains(SPECIAL) || value.contains(": "))
+    {
+        return Cow::Borrowed(line);
+    }
+    let reads_as_written = value.starts_with(['[', '"', '\''])
+        && matches!(
+            serde_yaml::from_str(value),
+            Ok(serde_yaml::Value::Sequence(_) | serde_yaml::Value::String(_))
+        );
+    if reads_as_written {
+        return Cow::Borrowed(line);
+    }
+    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+    Cow::Owned(format!("{key}: \"{escaped}\""))
+}
+
 /// Parse YAML frontmatter from markdown content
 ///
 /// Expects content in format:
@@ -513,6 +580,109 @@ description: second-description
             err.contains("Duplicate YAML frontmatter key 'name'"),
             "expected normalized duplicate-key error, got: {err}"
         );
+    }
+
+    /// Each case is what Claude Code 2.1.358 does with the file: `claude plugin
+    /// validate` accepts the first list and rejects the second.
+    #[test]
+    fn test_claude_code_yaml_recovers_what_claude_code_recovers() {
+        let value = |yaml: &str| -> Option<String> {
+            let parsed: serde_yaml::Value = serde_yaml::from_str(&claude_code_yaml(yaml)).ok()?;
+            parsed.get("k")?.as_str().map(str::to_string)
+        };
+        for text in [
+            "a: b: c",
+            "a: b:",
+            "[beta] reads files",
+            "[filename] [format]",
+            "[open",
+            "{a} b",
+            "] a",
+            "**/*.ts",
+            "&a &b c",
+            "!a!b c",
+            "|a",
+            ">a",
+            "%a",
+            "@a b: c",
+            "`rg` wrapper",
+            "\"Q\" then: x",
+            "\"Q\" then # x",
+            "\"unclosed: x",
+            "say \"a: b\" now: c",
+            "a\\b: c\\d \\n",
+            "\u{5e9}\u{5dc}\u{5d5}\u{5dd}: \u{1f600} [x]",
+        ] {
+            assert_eq!(value(&format!("k: {text}")).as_deref(), Some(text));
+        }
+        for key in ["k_a", "k-a", "-k", "_k", "Kab"] {
+            assert!(matches!(
+                claude_code_yaml(&format!("{key}: a: b")),
+                Cow::Owned(_)
+            ));
+        }
+        // The other lines keep their types unless they hold such a character.
+        assert_eq!(
+            claude_code_yaml("a: true\nb: [x, y]\nc: \"q: r\"\nk:   a: b"),
+            "a: true\nb: [x, y]\nc: \"q: r\"\nk: \"a: b\""
+        );
+        // A list, or a quoted value with a comment, is read as it is written.
+        // Anything else that holds such a character is quoted whole.
+        for (value, quoted) in [
+            ("[Read, Grep]", false),
+            (
+                "[Read, \"\u{5e9}\u{5dc}\u{5d5}\u{5dd}: \u{1f600}\"] # note",
+                false,
+            ),
+            ("\"Read\" # note", false),
+            ("'Read' # a: b", false),
+            ("{a: Read}", true),
+            ("Read # only", true),
+            ("[Read] [Grep]", true),
+            ("[*, Read]", true),
+            ("[Read, Grep", true),
+        ] {
+            let yaml = claude_code_yaml(&format!("k: a: b\nv: {value}")).into_owned();
+            let line = if quoted {
+                format!("v: \"{value}\"")
+            } else {
+                format!("v: {value}")
+            };
+            assert_eq!(yaml, format!("k: \"a: b\"\n{line}"));
+        }
+
+        for yaml in [
+            "k: a:",
+            "k: - a",
+            "k: \"Q\" then",
+            "k: \"Q\" and \"R\"",
+            "k: 'it's a: b'",
+            "k: \"Q\" then:x",
+            "k1: a: b",
+            "k.a: a: b",
+            "k a: a: b",
+            "\"k\": a: b",
+            "k : a: b",
+            "\u{5d0}\u{5d1}: a: b",
+            " k: a: b\nz: 1",
+            "k:\n  - a: b: c",
+            "k:\n- [a] b",
+            "k: a: b\n  more text",
+            "k: a: b\n\tx: y",
+            "k: a: b\njunk",
+            "z: |\n  text\nk: a: b",
+            "z: [a,\n b]\nk: a: b",
+        ] {
+            assert!(matches!(claude_code_yaml(yaml), Cow::Borrowed(_)), "{yaml}");
+            assert!(
+                serde_yaml::from_str::<IgnoredAny>(yaml).is_err(),
+                "still an error for Claude Code: {yaml}"
+            );
+        }
+        // Valid YAML is never changed.
+        for yaml in ["k: [a, b]", "k: \"a: b\"", "k: a # b: c", ""] {
+            assert!(matches!(claude_code_yaml(yaml), Cow::Borrowed(_)), "{yaml}");
+        }
     }
 
     #[test]

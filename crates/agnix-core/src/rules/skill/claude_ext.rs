@@ -1160,7 +1160,8 @@ impl ValidationContext<'_> {
             };
             let parts = split_frontmatter(&text);
             let yaml: serde_yaml::Value =
-                serde_yaml::from_str(&parts.frontmatter).unwrap_or(serde_yaml::Value::Null);
+                serde_yaml::from_str(&claude_code_yaml(&parts.frontmatter))
+                    .unwrap_or(serde_yaml::Value::Null);
             let disabled = yaml.get("disable-model-invocation").is_some_and(|v| {
                 v.as_bool() == Some(true)
                     || v.as_str().is_some_and(|s| {
