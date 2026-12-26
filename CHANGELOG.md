@@ -187,6 +187,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   failed. `--dry-run` lists the same files. A file that could not be written
   makes the exit code 1. The `apply_fixes*` functions still return the error,
   after the other files are fixed.
+- Watch mode prints why a run failed, for example a config that does not parse.
+  Before, it cleared the screen and showed nothing.
 
 ## [0.67.1] - 2026-12-25
 

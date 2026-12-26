@@ -1,5 +1,6 @@
 //! Watch mode implementation for continuous validation
 
+use colored::Colorize;
 use notify_debouncer_mini::{
     DebounceEventResult, DebouncedEventBatch, new_debouncer, notify::RecursiveMode,
 };
@@ -53,7 +54,7 @@ where
 
     // Initial validation
     println!("{}\n", t!("cli.watch_starting"));
-    let _ = validate_fn();
+    run_and_report(&mut validate_fn);
 
     // Set up file watcher
     let (tx, rx) = channel::<DebounceEventResult>();
@@ -68,7 +69,7 @@ where
                 if action_for(&batch) == WatchAction::Revalidate {
                     clear_screen();
                     println!("{}\n", t!("cli.watch_changes_detected"));
-                    let _ = validate_fn();
+                    run_and_report(&mut validate_fn);
                 }
             }
             Ok(Err(e)) => {
@@ -85,6 +86,14 @@ where
 
     println!("\n{}", t!("cli.watch_stopped"));
     Ok(())
+}
+
+/// Run validation once. A run that cannot finish, for example because the
+/// config being edited does not parse, prints why. Watching goes on.
+fn run_and_report(validate_fn: &mut impl FnMut() -> anyhow::Result<bool>) {
+    if let Err(error) = validate_fn() {
+        eprintln!("{} {}", t!("cli.error_label").red().bold(), error);
+    }
 }
 
 fn is_relevant_file(path: &Path) -> bool {
