@@ -100,3 +100,25 @@ fn project_findings_are_listed_below_the_folder_the_editor_opened() {
         editor.uris_showing("XP-004")
     );
 }
+
+/// Project-level findings are listed for files nobody opened, so opening and
+/// closing one must not remove them.
+#[test]
+fn closing_a_file_keeps_its_project_findings() {
+    let (_dir, root) = workspace();
+    write_conflicting_project(&root);
+    let uri = file_uri(&root.join("AGENTS.md"));
+    let mut editor = Editor::start(&file_uri(&root));
+    assert!(editor.wait_until(&uri, |shown| shown.rules() == ["XP-004"]));
+
+    editor.open(&uri, ROOT_FILE);
+    assert!(editor.wait_until(&uri, |shown| shown.has("XP-004") && shown.has("XML-001")));
+
+    editor.close(&uri);
+    let kept = editor.wait_until(&uri, |shown| shown.rules() == ["XP-004"]);
+    assert!(
+        kept,
+        "after closing, {uri} shows {:?}",
+        editor.shown(&uri).rules()
+    );
+}

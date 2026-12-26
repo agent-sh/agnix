@@ -138,8 +138,18 @@ impl Backend {
             docs.remove(&uri);
         }
         self.document_versions.write().await.remove(&uri);
-        // Clearing diagnostics for a closed document - version is intentionally None
-        // since the document is no longer tracked.
-        self.client.publish_diagnostics(uri, vec![], None).await;
+        // The findings of the document itself go. Project-level findings are
+        // listed for files that are not open, so they stay.
+        let diagnostics = self.project_diagnostics(&uri).await;
+        if !diagnostics.is_empty() {
+            self.project_diagnostics_uris
+                .write()
+                .await
+                .insert(uri.clone());
+        }
+        // Version is intentionally None since the document is no longer tracked.
+        self.client
+            .publish_diagnostics(uri, diagnostics, None)
+            .await;
     }
 }

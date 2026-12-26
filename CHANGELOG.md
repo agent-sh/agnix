@@ -94,6 +94,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as `my(app)`, `@scope` or `[slug]` in VS Code, or a folder opened through a
   symbolic link. The two kinds replaced each other, or the project-level ones
   were listed under a second path.
+- Closing a file keeps its project-level findings in the list. They were gone
+  until the next project run.
 
 ## [0.67.1] - 2026-12-25
 
