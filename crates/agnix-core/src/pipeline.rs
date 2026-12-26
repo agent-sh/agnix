@@ -551,7 +551,7 @@ fn resolve_with_compiled(
         return detect_with_siblings(path, config, root_dir);
     }
 
-    let rel_path = if let Some(root) = root_dir {
+    let rel_path = if let Some(root) = config.pattern_root().or(root_dir) {
         normalize_rel_path(path, root)
     } else {
         // No root_dir: use filename only
@@ -922,12 +922,53 @@ pub(crate) fn is_excluded_file(path_str: &str, exclude_patterns: &[ExcludePatter
         .any(|p| p.matches(path_str) && p.dir_only_prefix.as_deref() != Some(path_str))
 }
 
+/// The exclude patterns of a project walk.
+///
+/// They are relative to the root, and to the config file's folder where that is
+/// above the root. A match from either one excludes.
+#[cfg(feature = "filesystem")]
+struct ExcludeFilter {
+    bases: Vec<PathBuf>,
+    patterns: Vec<ExcludePattern>,
+}
+
+#[cfg(feature = "filesystem")]
+impl ExcludeFilter {
+    fn new(
+        config: &LintConfig,
+        root: &Path,
+        patterns: Vec<ExcludePattern>,
+    ) -> std::sync::Arc<Self> {
+        let config_dir = config.pattern_root().filter(|dir| *dir != root);
+        let bases = [Some(root), config_dir].into_iter().flatten();
+        std::sync::Arc::new(Self {
+            bases: bases.map(Path::to_path_buf).collect(),
+            patterns,
+        })
+    }
+
+    fn matches(&self, path: &Path, covers: fn(&str, &[ExcludePattern]) -> bool) -> bool {
+        self.bases
+            .iter()
+            .any(|base| covers(&normalize_rel_path(path, base), &self.patterns))
+    }
+
+    fn dir(&self, path: &Path) -> bool {
+        self.matches(path, should_prune_dir)
+    }
+
+    fn file(&self, path: &Path) -> bool {
+        self.matches(path, is_excluded_file)
+    }
+}
+
 /// `paths`, which have to be absolute, without the files that top-level
 /// `exclude` or `[files].exclude` covers, so that naming a file gives the same
 /// answer as a project walk.
 ///
 /// A file is covered when a pattern matches it or a directory above it, below
-/// the configured root. Without a root, patterns see the file name only.
+/// the folder the patterns are relative to. Without one, patterns see the file
+/// name only.
 /// Directories are kept: [`validate_paths_with_registry`] applies the patterns
 /// while it walks them.
 ///
@@ -938,7 +979,7 @@ pub fn without_excluded_files(paths: &[PathBuf], config: &LintConfig) -> LintRes
     patterns.extend(compile_files_exclude_for_walker(
         &config.files_config().exclude,
     ));
-    let below_root = |path: &Path| match config.root_dir() {
+    let below_root = |path: &Path| match config.pattern_root() {
         None => path.file_name().map(PathBuf::from),
         Some(root) => match path.strip_prefix(root) {
             Ok(below) => Some(below.to_path_buf()),
@@ -999,7 +1040,6 @@ pub fn validate_project_rules(root: &Path, config: &LintConfig) -> LintResult<Ve
     exclude_patterns.extend(compile_files_exclude_for_walker(
         &config.files_config().exclude,
     ));
-    let exclude_patterns = Arc::new(exclude_patterns);
 
     // Surface Warning diagnostics for invalid `[files]` patterns. This mirrors
     // what `validate_project_with_registry` does via the same function; the
@@ -1014,6 +1054,7 @@ pub fn validate_project_rules(root: &Path, config: &LintConfig) -> LintResult<Ve
 
     let walk_root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     let root_path = root_dir.clone();
+    let excluded = ExcludeFilter::new(&config, &root_dir, exclude_patterns);
 
     let mut agents_md_paths: Vec<PathBuf> = Vec::new();
     let mut instruction_file_paths: Vec<PathBuf> = Vec::new();
@@ -1028,18 +1069,14 @@ pub fn validate_project_rules(root: &Path, config: &LintConfig) -> LintResult<Ve
         .git_ignore(true)
         .git_exclude(false)
         .filter_entry({
-            let exclude_patterns = Arc::clone(&exclude_patterns);
+            let excluded = Arc::clone(&excluded);
             let root_path = root_path.clone();
             move |entry| {
                 let entry_path = entry.path();
                 if entry_path == root_path {
                     return true;
                 }
-                if entry.file_type().is_some_and(|ft| ft.is_dir()) {
-                    let rel_path = normalize_rel_path(entry_path, &root_path);
-                    return !should_prune_dir(&rel_path, exclude_patterns.as_slice());
-                }
-                true
+                !(entry.file_type().is_some_and(|ft| ft.is_dir()) && excluded.dir(entry_path))
             }
         })
         .build()
@@ -1058,8 +1095,7 @@ pub fn validate_project_rules(root: &Path, config: &LintConfig) -> LintResult<Ve
         }
         let file_path = entry.path().to_path_buf();
 
-        let path_str = normalize_rel_path(&file_path, &root_path);
-        if is_excluded_file(&path_str, exclude_patterns.as_slice()) {
+        if excluded.file(&file_path) {
             continue;
         }
 
@@ -1160,7 +1196,6 @@ pub fn validate_paths_with_registry(
     exclude_patterns.extend(compile_files_exclude_for_walker(
         &config.files_config().exclude,
     ));
-    let exclude_patterns = Arc::new(exclude_patterns);
 
     // Pre-compile files config patterns once for the parallel walk.
     // Invalid `[files]` patterns (including `[files].exclude`) surface as
@@ -1171,6 +1206,7 @@ pub fn validate_paths_with_registry(
     let compiled_files = Arc::new(compiled_files_inner);
 
     let root_path = root_dir.clone();
+    let excluded = ExcludeFilter::new(&config, &root_dir, exclude_patterns);
 
     let walk_paths = paths
         .iter()
@@ -1219,28 +1255,20 @@ pub fn validate_paths_with_registry(
         .git_ignore(true)
         .git_exclude(false)
         .filter_entry({
-            let exclude_patterns = Arc::clone(&exclude_patterns);
+            let excluded = Arc::clone(&excluded);
             let root_path = root_path.clone();
             move |entry| {
                 let entry_path = entry.path();
                 if entry_path == root_path {
                     return true;
                 }
-                if entry.file_type().is_some_and(|ft| ft.is_dir()) {
-                    let rel_path = normalize_rel_path(entry_path, &root_path);
-                    return !should_prune_dir(&rel_path, exclude_patterns.as_slice());
-                }
-                true
+                !(entry.file_type().is_some_and(|ft| ft.is_dir()) && excluded.dir(entry_path))
             }
         })
         .build()
         .filter_map(|entry| entry.ok())
         .filter(|entry| entry.path().is_file())
-        .filter(|entry| {
-            let entry_path = entry.path();
-            let path_str = normalize_rel_path(entry_path, &root_path);
-            !is_excluded_file(&path_str, exclude_patterns.as_slice())
-        })
+        .filter(|entry| !excluded.file(entry.path()))
         .map(|entry| entry.path().to_path_buf())
         .filter(|path| {
             let key = path

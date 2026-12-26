@@ -411,6 +411,7 @@ pub(super) fn directory_size_until(
 ) -> u64 {
     let exclude_patterns = compile_excludes_lenient(config);
     let root_dir = config.root_dir().map(|root| root.as_path()).unwrap_or(path);
+    let pattern_root = config.pattern_root().unwrap_or(path);
 
     let mut total = 0u64;
     let mut stack = vec![path.to_path_buf()];
@@ -437,7 +438,7 @@ pub(super) fn directory_size_until(
             {
                 continue;
             }
-            let relative_path = normalize_rel_path(&entry.path, root_dir);
+            let relative_path = normalize_rel_path(&entry.path, pattern_root);
             if entry.metadata.is_dir {
                 // Match the other bundled-skill scans at every nesting level.
                 let hidden_or_dependency = entry

@@ -4566,6 +4566,300 @@ fn test_config_patterns_do_not_depend_on_the_working_directory() {
     );
 }
 
+/// Write `files` in a new folder. A name that ends in `/` makes a folder.
+fn tree(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let temp_dir = tempfile::tempdir().unwrap();
+    for (name, content) in files {
+        let path = temp_dir.path().join(name);
+        if name.ends_with('/') {
+            std::fs::create_dir_all(path).unwrap();
+        } else {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, content).unwrap();
+        }
+    }
+    temp_dir
+}
+
+/// A nested repository has a root of its own, but the config file that applies
+/// is the outer one. Its patterns are relative to the folder it lies in, so
+/// `--fix` must leave what they exclude alone, whatever else is named.
+#[test]
+fn test_fix_leaves_excluded_files_in_nested_repositories_alone() {
+    let fixable = "---\ndescription: x\nglobs: \"**/*.ts\"\nbogusKey: 1\n---\nUse tabs.\n";
+    let nested = "vendor/lib/.cursor/rules/a.mdc";
+    let mut edited = Vec::new();
+    let mut check = |files: &[(&str, &str)], excluded: &str, args: &[&str]| {
+        let temp_dir = tree(files);
+        let output = agnix()
+            .current_dir(temp_dir.path())
+            .arg("--fix")
+            .args(args)
+            .output()
+            .unwrap();
+        let content = std::fs::read_to_string(temp_dir.path().join(excluded)).unwrap();
+        if content != fixable {
+            edited.push(format!("{args:?}, config: {:?}", files[0]));
+        }
+        assert!(
+            !String::from_utf8_lossy(&output.stderr).contains("rror:"),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+
+    for config in [
+        "[files]\nexclude = [\"vendor/**\"]\n",
+        "exclude = [\"vendor/**\"]\n",
+    ] {
+        for name in [".agnix.toml", "ci/strict.toml"] {
+            let files = [
+                (name, config),
+                (".git/", ""),
+                ("CLAUDE.md", "# Project\n"),
+                ("src/CLAUDE.md", "# Source\n"),
+                ("vendor/lib/.git", "gitdir: ../../.git/modules/lib\n"),
+                (nested, fixable),
+            ];
+            let flags: &[&str] = match name {
+                ".agnix.toml" => &[],
+                _ => &["--config", name],
+            };
+            for paths in [
+                &[nested][..],
+                &["CLAUDE.md", nested],
+                &[nested, "CLAUDE.md"],
+                &[nested, "src"],
+            ] {
+                check(&files, nested, &[flags, paths].concat());
+            }
+            if flags.is_empty() {
+                check(&files, nested, &["vendor/lib"]);
+                check(&files, nested, &["--config", ".agnix.toml", nested]);
+            }
+        }
+    }
+
+    // Two packages, each with its own config file.
+    let drafts = "packages/b/drafts/.cursor/rules/a.mdc";
+    let files = [
+        ("packages/b/.agnix.toml", "exclude = [\"drafts/**\"]\n"),
+        ("packages/a/.agnix.toml", "tools = []\n"),
+        (".git/", ""),
+        ("packages/a/CLAUDE.md", "# A\n"),
+        ("packages/b/CLAUDE.md", "# B\n"),
+        (drafts, fixable),
+    ];
+    for paths in [
+        &[drafts][..],
+        &["packages/a/CLAUDE.md", drafts],
+        &[drafts, "packages/a/CLAUDE.md"],
+        &["packages/b"],
+        &["packages/a", "packages/b"],
+        &["packages/b", "packages/a"],
+        &["packages/a/CLAUDE.md", "packages/b"],
+    ] {
+        check(&files, drafts, paths);
+    }
+
+    assert!(edited.is_empty(), "--fix edited: {edited:#?}");
+}
+
+/// The other patterns of an outer config reach into a nested repository too.
+#[test]
+fn test_outer_config_patterns_reach_a_nested_repository() {
+    use std::path::Path;
+
+    let broken = "# Project\n\n<unclosed>\n";
+    let count = |config: &str, file: &str| {
+        let temp_dir = tree(&[
+            (".agnix.toml", config),
+            (".git/", ""),
+            ("sub/.git", "gitdir: ../.git/modules/sub\n"),
+            ("sub/CLAUDE.md", broken),
+            ("sub/docs/ai.md", broken),
+        ]);
+        diagnostics_for_rule(temp_dir.path(), &[Path::new(file)], "XML-001").len()
+    };
+    let overrides = |path: &str| {
+        format!("[[overrides]]\npaths = [\"{path}\"]\ndisabled_rules = [\"XML-001\"]\n")
+    };
+    assert_eq!(count("tools = []\n", "sub/CLAUDE.md"), 1);
+    assert_eq!(count(&overrides("sub/CLAUDE.md"), "sub/CLAUDE.md"), 0);
+    assert_eq!(count(&overrides("CLAUDE.md"), "sub/CLAUDE.md"), 1);
+    assert_eq!(count("tools = []\n", "sub/docs/ai.md"), 0);
+    let memory = "[files]\ninclude_as_memory = [\"sub/docs/ai.md\"]\n";
+    assert_eq!(count(memory, "sub/docs/ai.md"), 1);
+}
+
+/// SARIF and GitHub paths start at the repository agnix runs in, also when a
+/// file lies in a submodule or the first one is a link to one.
+#[test]
+fn test_report_paths_with_submodules_and_links() {
+    let broken = "# Project\n\n<unclosed>\n";
+    let temp_dir = tree(&[
+        (".git/", ""),
+        ("shared/.git", "gitdir: ../.git/modules/shared\n"),
+        ("shared/AGENTS.md", broken),
+        ("shared/CLAUDE.md", broken),
+        ("CLAUDE.md", broken),
+        ("pkg/CLAUDE.md", broken),
+    ]);
+    let other = tree(&[(".git/", ""), ("AGENTS.md", broken)]);
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut runs = vec![
+        (vec!["shared/CLAUDE.md"], vec!["shared/CLAUDE.md"]),
+        (vec!["shared"], vec!["shared/AGENTS.md", "shared/CLAUDE.md"]),
+    ];
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        symlink("shared/AGENTS.md", temp_dir.path().join("AGENTS.md")).unwrap();
+        symlink(
+            other.path().join("AGENTS.md"),
+            temp_dir.path().join("pkg/AGENTS.md"),
+        )
+        .unwrap();
+        for link in ["AGENTS.md", "pkg/AGENTS.md"] {
+            let files = vec![link, "CLAUDE.md", "pkg/CLAUDE.md"];
+            runs.push((files.clone(), files));
+        }
+    }
+    let _ = &other;
+
+    for (args, mut expected) in runs {
+        let run = |format: &str| {
+            let output = agnix()
+                .current_dir(temp_dir.path())
+                .args(["--format", format])
+                .args(&args)
+                .output()
+                .unwrap();
+            String::from_utf8(output.stdout).unwrap()
+        };
+        expected.sort_unstable();
+
+        let sarif: serde_json::Value = serde_json::from_str(&run("sarif")).unwrap();
+        let mut found: Vec<_> = sarif["runs"][0]["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|result| result["ruleId"] == "XML-001")
+            .map(|result| {
+                result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+                    .as_str()
+                    .unwrap()
+                    .to_string()
+            })
+            .collect();
+        found.sort();
+        assert_eq!(found, expected, "SARIF, {args:?}");
+
+        let github = run("github");
+        let mut found: Vec<_> = github
+            .lines()
+            .filter(|line| line.contains("XML-001"))
+            .map(|line| {
+                let file = line.split_once("file=").unwrap().1;
+                file.split_once(',').unwrap().0.to_string()
+            })
+            .collect();
+        found.sort();
+        assert_eq!(found, expected, "GitHub, {args:?}");
+    }
+}
+
+/// Without `.git` or `.agnix.toml` nothing says where a project starts. The
+/// path as it was typed decides then: `guide.md` is not in a `docs/` folder.
+#[test]
+fn test_folder_of_a_named_file_without_a_project_does_not_hide_it() {
+    use std::path::Path;
+
+    let guide = "---\ntitle: Guide\n---\n# Guide\n\n<unclosed>\n";
+    let count =
+        |cwd: &Path, file: &str| diagnostics_for_rule(cwd, &[Path::new(file)], "XML-001").len();
+    let mut hidden = Vec::new();
+    for folder in ["docs", "wiki", "examples", "licenses", ".github", "plain"] {
+        let guide_in = |path: &str| format!("{folder}/{path}");
+        let temp_dir = tree(&[
+            (&guide_in("guide.md"), guide),
+            (&guide_in("proj/guide.md"), guide),
+            (&guide_in("proj/docs/page.md"), guide),
+        ]);
+        let cwd = temp_dir.path().join(folder);
+        for (dir, file) in [
+            (cwd.clone(), "guide.md"),
+            (cwd.clone(), "./guide.md"),
+            (cwd.clone(), "proj/guide.md"),
+            (cwd.join("proj"), "../guide.md"),
+        ] {
+            if count(&dir, file) != 1 {
+                hidden.push(format!("{file} in {folder}/"));
+            }
+        }
+        assert_eq!(count(&cwd, "proj/docs/page.md"), 0, "docs/ was typed");
+        let absolute = cwd.join("guide.md").canonicalize().unwrap();
+        assert_eq!(
+            count(&cwd, absolute.to_str().unwrap()),
+            usize::from(folder == "plain"),
+            "{folder}/ was typed"
+        );
+    }
+    assert!(hidden.is_empty(), "not checked: {hidden:#?}");
+}
+
+/// Text output names every file from the working directory when files are named
+/// that way, a script that belongs to a named skill included.
+#[test]
+fn test_text_output_names_the_files_of_a_skill_from_the_working_directory() {
+    let skill = "---\nname: demo\ndescription: Use when testing\n---\nRun scripts/run.sh.\n";
+    let temp_dir = tree(&[
+        (".git/", ""),
+        ("skills/demo/SKILL.md", skill),
+        (
+            "skills/demo/scripts/run.sh",
+            "#!/bin/sh\nread -p 'ok? ' x\n",
+        ),
+    ]);
+    let output = agnix()
+        .current_dir(temp_dir.path().join("skills"))
+        .arg("demo/SKILL.md")
+        .output()
+        .unwrap();
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        text.lines()
+            .any(|line| line.starts_with("demo/scripts/run.sh:2:")),
+        "{text}"
+    );
+}
+
+/// KR-SK-002 compares a skill that `.kiro/skills` links to with its original,
+/// so the way through the link has to survive a `..` before it.
+#[cfg(unix)]
+#[test]
+fn test_parent_segments_keep_the_link_after_them() {
+    use std::path::Path;
+
+    let skill = "---\nname: demo\ndescription: Use when testing\n---\nRun it.\n";
+    let temp_dir = tree(&[
+        (".git/", ""),
+        (".agents/skills/demo/SKILL.md", skill),
+        (".kiro/skills/", ""),
+        ("sub/", ""),
+    ]);
+    let root = temp_dir.path();
+    std::os::unix::fs::symlink("../../.agents/skills/demo", root.join(".kiro/skills/demo"))
+        .unwrap();
+    let count = |cwd: &Path, up: &str| {
+        let kiro = format!("{up}.kiro/skills/demo/SKILL.md");
+        let agents = format!("{up}.agents/skills/demo/SKILL.md");
+        diagnostics_for_rule(cwd, &[Path::new(&kiro), Path::new(&agents)], "KR-SK-002").len()
+    };
+    assert_eq!(count(root, ""), 1);
+    assert_eq!(count(&root.join("sub"), "../"), 1);
+}
+
 /// `..` and a link above the project are two more ways to spell a path that
 /// the patterns have to see from the root. Text and JSON output keep the path
 /// as it was typed.

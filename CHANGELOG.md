@@ -218,11 +218,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Files passed by name now follow top-level `exclude` too, and a pattern that
   names a folder covers the files in it. `agnix --fix vendor/a.mdc`, the form
   pre-commit uses, edited files that `exclude = ["vendor/**"]` covers. The
-  default excludes (`node_modules`, `.git`, `target`) apply as well.
+  default excludes (`node_modules`, `.git`, `target`) apply as well. A run that
+  names only excluded files prints "No issues found". An invalid top-level
+  `exclude` pattern stops a run on named files with an error, as it already did
+  for a directory.
+- Config patterns are relative to the folder that holds `.agnix.toml`, also for
+  files in a nested repository or a submodule that has no config of its own.
+  `agnix --fix vendor/lib/a.mdc` edited files that the outer config excludes.
+  When files from several packages are named, the exclude lists of all their
+  configs count, in any order.
 - `agnix CLAUDE.md` in a subfolder reads `[files]` and `[[overrides]]` patterns
-  from the project root, as a run from the root does. SARIF and GitHub output
-  name the file from the repository root. Text and JSON output still show the
-  path as it was typed.
+  from the project root, as a run from the root does. Folder names count from
+  there too: `agnix page.md` in a project's `docs/` skips the file, as a run on
+  the project does. Where no `.git` or `.agnix.toml` marks a project, they count
+  in the path as it was typed.
+- SARIF and GitHub output name every file from the root of the repository agnix
+  runs in, also for a file in a submodule or behind a link. Text and JSON output
+  still name files as they were typed. A path inside a message can be absolute,
+  as in a run on a directory.
 - SARIF fix regions are right for files with CRLF line endings. They pointed at
   the wrong lines, so a tool that applied the fix would damage the file.
 

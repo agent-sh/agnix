@@ -2261,7 +2261,7 @@ impl<'a> ValidationContext<'a> {
         };
 
         let patterns = crate::pipeline::compile_excludes_lenient(self.config);
-        let root = self.config.root_dir().map(PathBuf::as_path).unwrap_or(dir);
+        let root = self.config.pattern_root().unwrap_or(dir);
         // Collect in-scope files first (FS-only), then scan (mutates diagnostics).
         let mut stack = vec![dir.to_path_buf()];
         let mut files: Vec<PathBuf> = Vec::new();

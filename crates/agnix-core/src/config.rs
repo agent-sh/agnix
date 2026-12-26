@@ -288,6 +288,10 @@ struct RuntimeContext {
     /// Whether `root_dir` holds a project marker, found out on first use.
     root_is_project: OnceLock<bool>,
     config_path: Option<PathBuf>,
+    /// Where config patterns start, when that is not `root_dir`.
+    pattern_root: Option<PathBuf>,
+    /// The folder each file passed by name was named from.
+    named_from: Arc<std::collections::HashMap<PathBuf, PathBuf>>,
 
     /// Shared import cache for project-level validation.
     ///
@@ -357,6 +361,8 @@ impl Default for RuntimeContext {
             root_dir: None,
             root_is_project: OnceLock::new(),
             config_path: None,
+            pattern_root: None,
+            named_from: Arc::default(),
             import_cache: None,
             agent_names_cache: None,
             skill_version_cache: None,
@@ -1148,7 +1154,38 @@ impl LintConfig {
     /// and sibling files. Rules use this instead of `detect_file_type`, which
     /// does not know the project root.
     pub(crate) fn detect_file_type(&self, path: &Path) -> crate::FileType {
-        crate::file_types::detect_file_type_in_project(path, self.project_root())
+        let project = self
+            .project_root()
+            .or_else(|| self.runtime.named_from.get(path).map(PathBuf::as_path));
+        crate::file_types::detect_file_type_in_project(path, project)
+    }
+
+    /// The folder that `exclude`, `[files]` and `[[overrides]]` patterns are
+    /// relative to: the root, unless [`set_pattern_root`](Self::set_pattern_root)
+    /// says otherwise.
+    pub(crate) fn pattern_root(&self) -> Option<&Path> {
+        let runtime = &self.runtime;
+        runtime
+            .pattern_root
+            .as_deref()
+            .or(runtime.root_dir.as_deref())
+    }
+
+    /// Match config patterns from `dir` instead of the root directory.
+    ///
+    /// For a config file above the root, which is what a nested repository or a
+    /// submodule has when agnix runs in the outer one.
+    pub fn set_pattern_root(&mut self, dir: PathBuf) {
+        self.runtime.pattern_root = Some(dir);
+    }
+
+    /// Set the folder that each file passed by name was named from.
+    ///
+    /// Where nothing marks a project, folder names such as `docs/` count for
+    /// these files below that folder only: `guide.md` says nothing about the
+    /// folder it was typed in.
+    pub fn set_named_from(&mut self, folders: std::collections::HashMap<PathBuf, PathBuf>) {
+        self.runtime.named_from = Arc::new(folders);
     }
 
     /// Set the shared import cache for project-level validation (not persisted).

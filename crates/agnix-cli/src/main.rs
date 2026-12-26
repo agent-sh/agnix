@@ -32,7 +32,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use colored::*;
 use rust_i18n::t;
 use similar::{ChangeTag, TextDiff};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::path::{Component, Path, PathBuf};
 use std::process;
@@ -438,15 +438,20 @@ fn load_config_or_default(path: Option<&PathBuf>) -> anyhow::Result<LintConfig> 
 /// Before iterating we resolve a workspace root (see [`resolve_batch_root`])
 /// and set it on a cloned `LintConfig` so per-file validators see the same
 /// `[files]` include/exclude semantics they'd see during a full project walk.
-/// Both exclude lists apply to named files too. Paths have to be absolute (see
-/// [`absolute_files`]) for the patterns to match from the root.
+/// Both exclude lists apply to named files too (see [`drop_excluded_files`]).
+/// Files have to be absolute (see [`absolute_files`]) for patterns to match.
 /// The aggregate `files_checked` count is also bounded by
 /// `max_files_to_validate` so a large file list from pre-commit can't bypass
 /// the DoS guard.
+///
+/// `config_path` is the file `config` was loaded from. `config_override` is the
+/// one given with `--config`.
 fn run_validation(
     paths: &[PathBuf],
     config: &LintConfig,
-) -> agnix_core::LintResult<ValidationResult> {
+    config_path: Option<&Path>,
+    config_override: Option<&PathBuf>,
+) -> anyhow::Result<ValidationResult> {
     use agnix_core::{CoreError, ValidationError};
 
     // Surface the same RootNotFound error as validate_project for paths that
@@ -455,17 +460,23 @@ fn run_validation(
         if !path.exists() {
             return Err(CoreError::Validation(ValidationError::RootNotFound {
                 path: path.clone(),
-            }));
+            })
+            .into());
         }
     }
 
     // Resolve a workspace root so per-file validators can apply relative
     // `[files]` patterns and so diagnostics use a stable base path.
     let mut config = config.for_validation_run();
-    config.set_root_dir(resolve_batch_root(paths));
+    let root = resolve_batch_root(paths);
+    let names_files = paths.iter().any(|path| path.is_file());
+    if let Some(dir) = config_path.and_then(|path| resolve_pattern_root(path, &root, names_files)) {
+        config.set_pattern_root(dir);
+    }
+    config.set_root_dir(root);
 
     if paths.len() == 1 && paths[0].is_dir() {
-        return validate_project(&paths[0], &config);
+        return Ok(validate_project(&paths[0], &config)?);
     }
 
     let mut registry = ValidatorRegistry::with_defaults();
@@ -473,9 +484,18 @@ fn run_validation(
         registry.disable_validator_owned(name);
     }
 
-    let paths = &without_excluded_files(paths, &config)?;
+    let exclude_configs = exclude_configs(paths, &config, config_path, config_override)?;
+    let paths = &drop_excluded_files(paths, &exclude_configs)?;
     if paths.iter().any(|path| path.is_dir()) {
-        return validate_paths_with_registry(paths, &config, &registry);
+        let mut result = validate_paths_with_registry(paths, &config, &registry)?;
+        // The walk knows one config. Leave out what the others exclude.
+        let found: HashSet<_> = result.diagnostics.iter().map(|d| d.file.clone()).collect();
+        let found: Vec<_> = found.into_iter().collect();
+        let kept: HashSet<_> = drop_excluded_files(&found, &exclude_configs)?
+            .into_iter()
+            .collect();
+        result.diagnostics.retain(|d| kept.contains(&d.file));
+        return Ok(result);
     }
 
     let max_files = config.max_files_to_validate();
@@ -487,7 +507,8 @@ fn run_validation(
                 return Err(CoreError::Validation(ValidationError::TooManyFiles {
                     count: files_checked,
                     limit,
-                }));
+                })
+                .into());
             }
         }
         match validate_file_with_registry(path, &config, &registry)? {
@@ -500,7 +521,7 @@ fn run_validation(
                 // Propagate so JSON/SARIF consumers see the failure in exit
                 // code and text consumers get a clear error instead of a
                 // silent warning that still exits 0.
-                return Err(CoreError::File(err));
+                return Err(CoreError::File(err).into());
             }
             _ => {}
         }
@@ -554,31 +575,153 @@ fn resolve_batch_root(paths: &[PathBuf]) -> PathBuf {
     find_project_root(&common).unwrap_or(common)
 }
 
+/// The folder that the patterns of the config file `path` are relative to, when
+/// that is not the workspace `root` but holds it.
+///
+/// A nested repository has its own root, while the config file may lie in the
+/// outer one. A config file with another name can be kept anywhere, so its
+/// patterns are read from the project agnix runs in, when files are named.
+fn resolve_pattern_root(path: &Path, root: &Path, names_files: bool) -> Option<PathBuf> {
+    let dir = match config_dir(path) {
+        Some(dir) => dir,
+        None if names_files => find_project_root(&std::fs::canonicalize(".").ok()?)?,
+        None => return None,
+    };
+    root.starts_with(&dir).then_some(dir)
+}
+
+/// The folder of a `.agnix.toml`.
+fn config_dir(path: &Path) -> Option<PathBuf> {
+    if path.file_name()? != ".agnix.toml" {
+        return None;
+    }
+    let dir = path.parent().filter(|dir| !dir.as_os_str().is_empty());
+    std::fs::canonicalize(dir.unwrap_or(Path::new("."))).ok()
+}
+
+/// The configs whose exclude lists count in this run: the one of every path.
+///
+/// Only one config decides which rules run, and which one depends on the first
+/// path. What `--fix` may edit must not, so each exclude list is read from the
+/// folder of its own config file.
+fn exclude_configs(
+    paths: &[PathBuf],
+    config: &LintConfig,
+    config_path: Option<&Path>,
+    config_override: Option<&PathBuf>,
+) -> anyhow::Result<Vec<LintConfig>> {
+    if config_override.is_some() {
+        return Ok(vec![config.clone()]);
+    }
+    let mut folders = HashSet::new();
+    let mut governing: Vec<PathBuf> = Vec::new();
+    for path in paths {
+        let folder = if path.is_dir() {
+            Some(path.as_path())
+        } else {
+            path.parent()
+        };
+        if folders.insert(folder)
+            && let Some(found) = resolve_config_path(path, None)
+            && !governing.contains(&found)
+        {
+            governing.push(found);
+        }
+    }
+
+    // Without a config file the default excludes count, from the root.
+    let mut configs = match config_path {
+        Some(_) => Vec::new(),
+        None => vec![config.clone()],
+    };
+    for path in governing {
+        let mut other = if config_path == Some(&path) {
+            config.clone()
+        } else {
+            load_config_or_default(Some(&path))?
+        };
+        if let Some(dir) = config_dir(&path) {
+            other.set_pattern_root(dir);
+        }
+        configs.push(other);
+    }
+    Ok(configs)
+}
+
+/// `paths` without the files that any of `configs` excludes.
+fn drop_excluded_files(
+    paths: &[PathBuf],
+    configs: &[LintConfig],
+) -> agnix_core::LintResult<Vec<PathBuf>> {
+    configs.iter().try_fold(paths.to_vec(), |kept, config| {
+        without_excluded_files(&kept, config)
+    })
+}
+
 /// `paths` with every file as an absolute path, so that config patterns and
-/// report paths do not depend on the working directory.
+/// report paths do not depend on the working directory. Also returns the folder
+/// that each relative path starts in.
 ///
 /// Links keep their own path, because rules tell a linked copy from the
-/// original. Only a path with `..` is resolved: patterns cannot match it.
-/// Directories are left as given: the walk resolves them itself.
-fn absolute_files(paths: &[PathBuf]) -> Vec<PathBuf> {
+/// original. Only the part up to the last `..` is resolved: patterns cannot
+/// match it. Directories are left as given: the walk resolves them itself.
+fn absolute_files(paths: &[PathBuf]) -> (Vec<PathBuf>, HashMap<PathBuf, PathBuf>) {
     // Canonical like the workspace root, which matters on Windows.
     let cwd = std::fs::canonicalize(".").unwrap_or_default();
-    paths
+    let mut named_from = HashMap::new();
+    let files = paths
         .iter()
         .map(|path| {
             if !path.is_file() {
                 return path.clone();
             }
-            if path.components().any(|part| part == Component::ParentDir)
-                && let (Some(parent), Some(name)) = (path.parent(), path.file_name())
-                && let Ok(parent) = std::fs::canonicalize(parent)
-            {
-                return parent.join(name);
-            }
+            let parts: Vec<_> = path.components().collect();
+            let climb = parts
+                .iter()
+                .rposition(|part| *part == Component::ParentDir)
+                .map_or(0, |last| last + 1);
+            let start = cwd.join(parts[..climb].iter().collect::<PathBuf>());
+            let start = match climb {
+                0 => cwd.clone(),
+                _ => std::fs::canonicalize(&start).unwrap_or(start),
+            };
             // Collecting the components drops `.` in the middle of a path.
-            cwd.join(path).components().collect()
+            let rest: PathBuf = parts[climb..]
+                .iter()
+                .filter(|part| **part != Component::CurDir)
+                .collect();
+            let file = start.join(rest);
+            if path.is_relative() {
+                named_from.insert(file.clone(), start);
+            }
+            file
         })
-        .collect()
+        .collect();
+    (files, named_from)
+}
+
+/// The folder that SARIF and GitHub paths are relative to: the repository agnix
+/// runs in when it holds all `paths`, else the one of the first path.
+///
+/// A path counts where it is spelled. A link in this repository belongs to it,
+/// wherever its target is.
+fn resolve_report_root(paths: &[PathBuf]) -> PathBuf {
+    let cwd = std::fs::canonicalize(".").unwrap_or_else(|_| PathBuf::from("."));
+    let holds = |repo: &Path, path: &PathBuf| match path.is_dir() {
+        true => std::fs::canonicalize(path).is_ok_and(|dir| dir.starts_with(repo)),
+        false => path.starts_with(repo),
+    };
+    if let Some(repo) = sarif::find_git_root(&cwd)
+        && paths.iter().all(|path| holds(&repo, path))
+    {
+        return repo;
+    }
+    let first = primary_path(paths);
+    let dir = match first.is_file() {
+        true => first.parent().unwrap_or(first),
+        false => first,
+    };
+    sarif::find_git_root(dir).unwrap_or(cwd)
 }
 
 /// Deepest directory that is an ancestor of, or equal to, both paths.
@@ -796,12 +939,14 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
         return Err(anyhow::anyhow!("{}", t!("cli.fix_error_text_only")));
     }
 
+    let (files, named_from) = absolute_files(paths);
+    config.set_named_from(named_from.clone());
+
     // Resolve absolute path for consistent relative output.
     // SARIF uses the git repository root so artifact URIs are relative to the
     // workspace root, which IDEs expect. Text/JSON use CWD for backwards compatibility.
     let base_path = if matches!(cli.format, OutputFormat::Sarif | OutputFormat::Github) {
-        sarif::find_git_root(primary)
-            .unwrap_or_else(|| std::fs::canonicalize(".").unwrap_or_else(|_| PathBuf::from(".")))
+        resolve_report_root(&files)
     } else {
         std::fs::canonicalize(".").unwrap_or_else(|_| PathBuf::from("."))
     };
@@ -832,21 +977,24 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
     // Time the validation for telemetry
     let validation_start = Instant::now();
 
-    let files = absolute_files(paths);
     let ValidationResult {
         mut diagnostics,
         files_checked,
         ..
-    } = run_validation(&files, &config)?;
+    } = run_validation(&files, &config, config_path.as_deref(), cli.config.as_ref())?;
 
-    // Text and JSON name a file as it was passed. SARIF and GitHub need the
-    // path from the repository root.
+    // Text and JSON name a file as it was passed, and other files from the
+    // working directory. SARIF and GitHub need the path from the repository root.
     if matches!(cli.format, OutputFormat::Text | OutputFormat::Json)
         && paths.iter().all(|path| path.is_file())
     {
         let given: HashMap<_, _> = files.iter().zip(paths).collect();
         for diag in &mut diagnostics {
             if let Some(path) = given.get(&diag.file) {
+                diag.file = path.to_path_buf();
+            } else if !named_from.is_empty()
+                && let Ok(path) = diag.file.strip_prefix(&base_path)
+            {
                 diag.file = path.to_path_buf();
             }
         }
@@ -1201,7 +1349,7 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
             let ValidationResult {
                 diagnostics: post_fix_diagnostics,
                 ..
-            } = run_validation(&files, &config)?;
+            } = run_validation(&files, &config, config_path.as_deref(), cli.config.as_ref())?;
 
             (final_errors, final_warnings) = count_errors_warnings(&post_fix_diagnostics);
         }
@@ -1251,7 +1399,14 @@ fn run_single_validation(
         config.set_ignore_inline_suppressions(true);
     }
     print_config_warnings(&config);
-    config.set_root_dir(resolve_batch_root(&[path.to_path_buf()]));
+    let root = resolve_batch_root(&[path.to_path_buf()]);
+    if let Some(dir) = config_path
+        .as_deref()
+        .and_then(|path| resolve_pattern_root(path, &root, false))
+    {
+        config.set_pattern_root(dir);
+    }
+    config.set_root_dir(root);
 
     let ValidationResult {
         diagnostics,

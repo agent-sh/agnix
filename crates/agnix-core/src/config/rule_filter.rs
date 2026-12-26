@@ -257,7 +257,7 @@ impl LintConfig {
             };
         }
 
-        let rel_path = if let Some(root) = self.runtime.root_dir.as_ref() {
+        let rel_path = if let Some(root) = self.pattern_root() {
             let direct = normalize_rel_path(path, root);
             // `strip_prefix` failure leaves `direct` absolute. Common cause:
             // the caller canonicalized `root_dir` (e.g. the CLI canonicalizes
