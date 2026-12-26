@@ -1590,7 +1590,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 <a id="cc-mem-001"></a>
 ### CC-MEM-001 [HIGH] Invalid Import Path
 **Requirement**: @import paths MUST exist on filesystem. Both relative and absolute paths are allowed, including home-directory imports such as `@~/.claude/my-project-instructions.md` (the documented way to share personal instructions across worktrees); Claude Code gates external imports behind a one-time approval dialog rather than rejecting them. Path shape is only rejected for non-memory files (REF-001), where no spec sanctions escaping the project root. A relative path that leaves the project by `..` or through a symlink is an external import too: "An import in a project-level memory file is external when its path resolves outside your working directory". A backslash-escaped space is part of the path: "To import a file whose path contains spaces, put a backslash before each space."
-**Detection**: Extract `@path` references (code spans and fences skipped, `\ ` read as a space), check existence. For a target outside the project this rule and REF-001 check only that it exists. CC-MEM-014 and CC-MEM-022 read it to measure its size.
+**Detection**: Extract `@path` references (code spans and fences skipped, `\ ` read as a space), check existence. A relative path is resolved from the folder of the importing file only: "Relative paths resolve relative to the file containing the import, not the working directory." For a target outside the project this rule and REF-001 check only that it exists. CC-MEM-014 and CC-MEM-022 read it to measure its size.
 **Fix**: Show error with resolved path
 **Source**: code.claude.com/docs/en/memory
 
@@ -5336,7 +5336,7 @@ Rules for `REVIEW_RULES.yaml`, the rule file of Kiro reviewer (Preview, Kiro CLI
 <a id="ref-001"></a>
 ### REF-001 [HIGH] Import File Not Found
 **Requirement**: `@path` references MUST point to existing files: Claude Code, Gemini CLI ("importing content from other files using the `@file.md` syntax"), Amp ("@-mention them in agent files") and Copilot CLI load the referenced file, so a missing target loses the content. CLAUDE.md imports are CC-MEM-001.
-**Detection**: Resolve the path (relative to the file, then the project root) and check existence. Absolute paths and paths that leave the project are reported, except in GEMINI.md and GEMINI.local.md, where Gemini allows them ("The import processor supports both relative and absolute paths"; its path formats include `@../file.md` and `@/absolute/path/to/file.md`): there only a missing target is reported. Rule files under `.claude/rules/` are checked when a CLAUDE.md imports them. They are Claude Code memory, so there also only a missing target is reported.
+**Detection**: Resolve the path (relative to the file, then the project root) and check existence. Absolute paths and paths that leave the project are reported, except in GEMINI.md and GEMINI.local.md, where Gemini allows them ("The import processor supports both relative and absolute paths"; its path formats include `@../file.md` and `@/absolute/path/to/file.md`): there only a missing target is reported. Rule files under `.claude/rules/` are checked when a CLAUDE.md imports them. They are Claude Code memory, so there also only a missing target is reported, and the project root is not tried.
 **Fix**: Show resolved path, suggest alternatives
 **Source**: code.claude.com/docs/en/memory, geminicli.com/docs/reference/memport, ampcode.com/docs/customize/agents-md, docs.github.com Copilot CLI custom instructions
 

@@ -40,6 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   absolute paths, in a `.claude/rules/` file that a CLAUDE.md imports.
   CC-MEM-001 and REF-001 only check that a file outside the project exists.
   REF-001 could read one before, on its second try from the project root.
+- CC-MEM-001 reports a CLAUDE.md import that exists only when read from the
+  project root. Claude Code resolves the path from the folder of the importing
+  file and loads nothing, so `@docs/a.md` in `docs/sub/CLAUDE.md` was a missed
+  error. REF-001 does the same for a `.claude/rules/` file that a CLAUDE.md
+  imports.
 
 ## [0.67.1] - 2026-12-25
 

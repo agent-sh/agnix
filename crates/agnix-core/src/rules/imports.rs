@@ -708,16 +708,19 @@ fn visit_imports(
             resolved
         };
 
-        // Try file-relative resolution first, then project-root resolution.
-        // Claude Code resolves @imports relative to the project root, not
-        // the importing file's directory.
+        // REF-001 tries the project root after the file's own folder. Claude
+        // Code does not: "Relative paths resolve relative to the file
+        // containing the import, not the working directory."
+        let mut at_project_root = false;
         let normalized = if fs.exists(&normalized) {
             normalized
         } else {
-            // Fallback: try resolving relative to project root
             let root_resolved =
                 normalize_existing_path(&normalize_join(project_root, &import.path), fs);
             if !fs.exists(&root_resolved) {
+                normalized
+            } else if is_claude_memory {
+                at_project_root = true;
                 normalized
             } else if root_resolved.starts_with(project_root) {
                 root_resolved
@@ -732,6 +735,17 @@ fn visit_imports(
 
         if !import_exists {
             if check_not_found {
+                let suggestion = match normalized_base.strip_prefix(project_root) {
+                    Ok(below_root) if at_project_root => {
+                        let up = "../".repeat(below_root.components().count());
+                        t!(
+                            "rules.cc_mem_001.from_file_suggestion",
+                            path = format!("{up}{}", import.path.trim_start_matches("./"))
+                        )
+                        .into_owned()
+                    }
+                    _ => format!("Check that the file exists: {}", normalized.display()),
+                };
                 push_unique_diagnostic(
                     diagnostics,
                     seen_diagnostics,
@@ -742,10 +756,7 @@ fn visit_imports(
                         rule_not_found,
                         t!("rules.cc_mem_001.not_found", path = import.path.as_str()),
                     )
-                    .with_suggestion(format!(
-                        "Check that the file exists: {}",
-                        normalized.display()
-                    )),
+                    .with_suggestion(suggestion),
                 );
             }
             continue;
@@ -1680,6 +1691,51 @@ mod tests {
             .flat_map(|import| messages("CLAUDE.md", "CC-MEM-001", import))
             .collect();
         assert!(wrong.is_empty(), "both files exist: {wrong:#?}");
+    }
+
+    /// "Relative paths resolve relative to the file containing the import, not
+    /// the working directory." Claude Code does not try the project root, so
+    /// this import loads nothing. For the other files REF-001 documents the
+    /// root as a second try.
+    #[test]
+    fn test_nested_claude_md_import_does_not_fall_back_to_the_project_root() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("repo");
+        fs::create_dir_all(root.join("docs/sub")).unwrap();
+        fs::write(root.join("docs/a.md"), "A").unwrap();
+        fs::write(root.join("docs/sub/local.md"), "Local").unwrap();
+        let mut config = LintConfig::default();
+        config.set_root_dir(root.clone());
+        let count = |file: &str, rule: &str, import: &str| {
+            let path = root.join("docs/sub").join(file);
+            let content = format!("# Rules\n\n@{import}\n");
+            fs::write(&path, &content).unwrap();
+            ImportsValidator
+                .validate(&path, &content, &config)
+                .iter()
+                .filter(|d| d.rule == rule)
+                .count()
+        };
+
+        assert_eq!(count("CLAUDE.md", "CC-MEM-001", "local.md"), 0);
+        assert_eq!(count("CLAUDE.md", "CC-MEM-001", "../a.md"), 0);
+        assert_eq!(count("AGENTS.md", "REF-001", "docs/a.md"), 0);
+        assert_eq!(
+            count("CLAUDE.md", "CC-MEM-001", "docs/a.md"),
+            1,
+            "docs/sub/docs/a.md does not exist"
+        );
+
+        // A rule file follows the same rule, and the suggestion says what to
+        // write instead.
+        let path = root.join(".claude/rules/api.md");
+        fs::create_dir_all(root.join(".claude/rules")).unwrap();
+        fs::write(&path, "See @docs/a.md\n").unwrap();
+        let diagnostics = ImportsValidator.validate(&path, "See @docs/a.md\n", &config);
+        assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+        assert_eq!(diagnostics[0].rule, "REF-001");
+        let suggestion = diagnostics[0].suggestion.as_deref().unwrap();
+        assert!(suggestion.contains("@../../docs/a.md"), "{suggestion}");
     }
 
     // ===== Helper Function Tests =====

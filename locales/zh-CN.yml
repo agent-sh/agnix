@@ -556,6 +556,7 @@ rules:
     escapes: '导入路径超出项目根目录: @%{path}'
     absolute_suggestion: 仅使用相对路径
     escapes_suggestion: 使用保持在项目根目录内的相对路径
+    from_file_suggestion: "Claude Code 从导入文件所在的目录解析该路径，而不是从项目根目录。请写成 @%{path}"
   cc_mem_002:
     message: '检测到循环导入: %{chain}'
     suggestion: 打断循环导入链以防止无限递归

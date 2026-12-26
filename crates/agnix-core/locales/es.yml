@@ -566,6 +566,7 @@ rules:
     escapes: 'La ruta de importacion escapa de la raiz del proyecto: @%{path}'
     absolute_suggestion: Usa solo rutas relativas
     escapes_suggestion: Usa rutas relativas que permanezcan dentro de la raiz del proyecto
+    from_file_suggestion: "Claude Code resuelve la ruta desde la carpeta del archivo que importa, no desde la raiz del proyecto. Escribe @%{path}"
   cc_mem_002:
     message: 'Importacion circular detectada: %{chain}'
     suggestion: Rompe la cadena de importacion circular para prevenir recursion infinita

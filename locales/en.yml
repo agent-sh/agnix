@@ -1021,6 +1021,7 @@ rules:
     escapes: 'Import path escapes project root: @%{path}'
     absolute_suggestion: Use relative paths only
     escapes_suggestion: Use relative paths that stay within the project root
+    from_file_suggestion: "Claude Code resolves the path from the folder of the importing file, not from the project root. Write @%{path}"
   cc_mem_002:
     message: 'Circular import detected: %{chain}'
     suggestion: Break the circular import chain to prevent infinite recursion
