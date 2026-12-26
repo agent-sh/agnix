@@ -158,7 +158,7 @@ impl Validator for CrossPlatformValidator {
         // its data. Tool directories (`.claude/`, `.cursor/`) are not
         // reported: vendors document them and ask for them by name.
         if config.is_rule_enabled("XP-003")
-            && crate::file_types::detect_file_type(path) != crate::FileType::GenericMarkdown
+            && config.detect_file_type(path) != crate::FileType::GenericMarkdown
         {
             for path_issue in find_hard_coded_paths(content) {
                 diagnostics.push(

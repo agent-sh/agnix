@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// Maximum number of file patterns per list (include_as_memory, include_as_generic, exclude).
 /// Exceeding this limit produces a configuration warning.
@@ -284,6 +284,8 @@ struct RuntimeContext {
     /// When set, validators can use this to resolve relative paths and
     /// detect project-escape attempts in import validation.
     root_dir: Option<PathBuf>,
+    /// Whether `root_dir` holds a project marker, found out on first use.
+    root_is_project: OnceLock<bool>,
     config_path: Option<PathBuf>,
 
     /// Shared import cache for project-level validation.
@@ -352,6 +354,7 @@ impl Default for RuntimeContext {
     fn default() -> Self {
         Self {
             root_dir: None,
+            root_is_project: OnceLock::new(),
             config_path: None,
             import_cache: None,
             agent_names_cache: None,
@@ -1088,6 +1091,27 @@ impl LintConfig {
     /// Set the runtime validation root directory (not persisted).
     pub fn set_root_dir(&mut self, root_dir: PathBuf) {
         self.runtime.root_dir = Some(root_dir);
+        self.runtime.root_is_project = OnceLock::new();
+    }
+
+    /// The root directory when it is known to be a project root, because it
+    /// holds `.git` or `.agnix.toml`. A plain directory passed to agnix, such
+    /// as `plugin/agents`, may be a part of a project.
+    pub(crate) fn project_root(&self) -> Option<&Path> {
+        let root = self.runtime.root_dir.as_deref()?;
+        let is_project = *self.runtime.root_is_project.get_or_init(|| {
+            [".git", ".agnix.toml"]
+                .iter()
+                .any(|marker| self.runtime.fs.exists(&root.join(marker)))
+        });
+        is_project.then_some(root)
+    }
+
+    /// The type of a file as the pipeline sees it before `[files]` overrides
+    /// and sibling files. Rules use this instead of `detect_file_type`, which
+    /// does not know the project root.
+    pub(crate) fn detect_file_type(&self, path: &Path) -> crate::FileType {
+        crate::file_types::detect_file_type_in_project(path, self.project_root())
     }
 
     /// Set the shared import cache for project-level validation (not persisted).
@@ -1122,6 +1146,7 @@ impl LintConfig {
     #[must_use]
     pub fn for_validation_run(&self) -> Self {
         let mut config = self.clone();
+        config.runtime.root_is_project = OnceLock::new();
         config.runtime.agent_names_cache = Some(Arc::default());
         config.runtime.skill_version_cache = Some(Arc::default());
         config.runtime.kiro_project_cache = Some(Arc::default());
@@ -1162,6 +1187,7 @@ impl LintConfig {
     /// results if validators have already cached file state.
     pub fn set_fs(&mut self, fs: Arc<dyn FileSystem>) {
         self.runtime.fs = fs;
+        self.runtime.root_is_project = OnceLock::new();
         self.runtime.agent_names_cache = None;
         self.runtime.skill_version_cache = None;
         self.runtime.kiro_project_cache = None;

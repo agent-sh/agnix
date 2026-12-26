@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Top-level `exclude` still crosses directories, and the docs now say so.
 - An exclude such as `**/_*` hid every folder. agnix now skips a folder only
   when the pattern matches the folder or everything in it.
+- The name of the folder a project is cloned into no longer changes what is
+  checked. A repository in a folder named `docs`, `examples` or `wiki` had its
+  Markdown skipped, `agents` made every Markdown file an agent, and `.github`
+  hid the files in its root. These names now count below the project root,
+  which `.git` or `.agnix.toml` marks.
 
 ## [0.67.1] - 2026-12-25
 

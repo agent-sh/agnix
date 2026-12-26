@@ -2009,7 +2009,7 @@ impl Validator for CopilotValidator {
     ) -> Vec<Diagnostic> {
         let mut diagnostics = Vec::new();
 
-        let file_type = crate::detect_file_type(path);
+        let file_type = config.detect_file_type(path);
         match file_type {
             FileType::CopilotAgent => return validate_custom_agent(path, content, config),
             FileType::CopilotPrompt => return validate_reusable_prompt(path, content, config),

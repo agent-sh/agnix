@@ -27,9 +27,9 @@ pub use types::FileType;
 // New public API
 pub use detection::{DOCUMENTATION_DIRECTORIES, EXCLUDED_FILENAMES, EXCLUDED_PARENT_DIRECTORIES};
 pub(crate) use detection::{
-    KIRO_WORKFLOW_SUFFIXES, KiroNotLoadedReason, is_claude_managed_settings_path,
-    is_claude_system_managed_settings_path, is_inside_kiro_dir, is_kiro_power_skill,
-    kiro_not_loaded_reason, path_contains_consecutive_components,
+    KIRO_WORKFLOW_SUFFIXES, KiroNotLoadedReason, detect_file_type_in_project,
+    is_claude_managed_settings_path, is_claude_system_managed_settings_path, is_inside_kiro_dir,
+    is_kiro_power_skill, kiro_not_loaded_reason, path_contains_consecutive_components,
 };
 // Sibling-file refinement applied by the pipeline after path detection.
 pub(crate) use detection::refine_file_type;

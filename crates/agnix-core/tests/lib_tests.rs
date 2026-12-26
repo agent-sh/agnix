@@ -923,6 +923,119 @@ fn test_subtree_validation_preserves_configured_workspace_root() {
     assert!(validate_project_rules(&missing, &config).is_err());
 }
 
+// Folder names such as `docs/` and `agents/` say something about files inside a
+// project. The folder a project is cloned into says nothing: a GitHub runner
+// checks out `owner/docs` at `/home/runner/work/docs/docs`.
+#[test]
+fn test_folder_names_above_the_project_do_not_change_results() {
+    let check = |parent: &str| {
+        let temp = tempfile::TempDir::new().unwrap();
+        let root = temp
+            .path()
+            .canonicalize()
+            .unwrap()
+            .join(parent)
+            .join(parent);
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(root.join("README.md"), "# Readme\n\n<unclosed>\n").unwrap();
+        std::fs::write(root.join("docs/page.md"), "# Page\n\n<unclosed>\n").unwrap();
+        std::fs::write(
+            root.join("guide.md"),
+            "---\ntitle: Guide\n---\n# Guide\n\n<unclosed>\n",
+        )
+        .unwrap();
+
+        let result = validate_project(&root, &LintConfig::default()).unwrap();
+        let mut found: Vec<_> = result
+            .diagnostics
+            .iter()
+            .filter(|d| d.level != DiagnosticLevel::Info)
+            .map(|d| {
+                let file = d.file.strip_prefix(&root).unwrap_or(&d.file);
+                (d.rule.clone(), file.display().to_string())
+            })
+            .collect();
+        found.sort();
+        (result.files_checked, found)
+    };
+
+    let plain = check("plain");
+    assert_eq!(
+        plain,
+        (1, vec![("XML-001".to_string(), "guide.md".to_string())]),
+        "only guide.md is checked, README.md and the project's own docs/ are not"
+    );
+
+    let changed: Vec<_> = ["docs", "examples", "wiki", "agents", ".github"]
+        .into_iter()
+        .map(|parent| (parent, check(parent)))
+        .filter(|(_, result)| *result != plain)
+        .collect();
+    assert!(
+        changed.is_empty(),
+        "the same project must give {plain:?} wherever it is cloned, got: {changed:#?}"
+    );
+}
+
+// `agnix plugin/agents` resolves to that folder as the root when nothing above
+// it marks a project. The folder name still says what the files are.
+#[test]
+fn test_agents_folder_without_a_project_marker_holds_agents() {
+    let temp = tempfile::TempDir::new().unwrap();
+    let agents = temp.path().canonicalize().unwrap().join("plugin/agents");
+    std::fs::create_dir_all(&agents).unwrap();
+    std::fs::write(
+        agents.join("review.md"),
+        "---\ntitle: Review\n---\nReview the change.\n",
+    )
+    .unwrap();
+    let reported = || {
+        validate_project(&agents, &LintConfig::default())
+            .unwrap()
+            .diagnostics
+            .iter()
+            .any(|d| d.rule == "CC-AG-002")
+    };
+    assert!(reported(), "review.md is checked as an agent");
+
+    std::fs::create_dir(agents.join(".git")).unwrap();
+    assert!(!reported(), "a repository named agents is a project");
+}
+
+// Two rules read the file type again, so they need the project root as well.
+#[test]
+fn test_rules_do_not_read_folder_names_above_the_project() {
+    let check = |parent: &str| {
+        let temp = tempfile::TempDir::new().unwrap();
+        let root = temp.path().canonicalize().unwrap().join(parent);
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        // XP-003 skips home paths in generic Markdown.
+        std::fs::write(root.join("guide.md"), "Logs are in /Users/alice/logs.\n").unwrap();
+        // A Copilot agent without the required description.
+        std::fs::write(root.join("review.agent.md"), "Review the change.\n").unwrap();
+        let mut config = LintConfig::default();
+        config.set_root_dir(root.clone());
+        ["guide.md", "review.agent.md"].map(|file| {
+            let path = root.join(file);
+            let outcome = agnix_core::validate_file(&path, &config).unwrap();
+            let rules: Vec<_> = outcome
+                .into_diagnostics()
+                .into_iter()
+                .map(|d| d.rule)
+                .collect();
+            (agnix_core::resolve_file_type(&path, &config), rules)
+        })
+    };
+
+    let plain = check("plain");
+    assert!(
+        !plain[1].1.is_empty(),
+        "the agent file is reported: {plain:?}"
+    );
+    assert_eq!(check("docs"), plain);
+}
+
 // ===== MCP Validation Integration Tests =====
 
 #[test]

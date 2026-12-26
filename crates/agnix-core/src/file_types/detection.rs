@@ -227,7 +227,10 @@ fn is_under_github_instructions(path: &Path) -> bool {
 /// `*.chatmode.md` files elsewhere, which only Copilot uses. Claude Code
 /// agent directories and documentation folders keep their own handling, and
 /// project files such as README.md are not agents unless named `*.agent.md`.
-fn is_copilot_agent_path(path: &Path, filename: &str) -> bool {
+///
+/// `inside` is the path below the project root, see
+/// [`detect_file_type_in_project`].
+fn is_copilot_agent_path(path: &Path, inside: &Path, filename: &str) -> bool {
     if !ends_with_ignore_ascii_case(filename, ".md") {
         return false;
     }
@@ -240,7 +243,24 @@ fn is_copilot_agent_path(path: &Path, filename: &str) -> bool {
     }
     copilot_suffix
         && !path_contains_consecutive_components(path, ".claude", "agents")
-        && !is_documentation_directory(path)
+        && !is_documentation_directory(inside)
+}
+
+/// Returns true for a file in an `agents/` directory or one level below it.
+///
+/// At or above the project root only `.claude/agents/` counts: a repository
+/// cloned there holds subagents, one that is itself named `agents` need not.
+fn is_in_agents_directory(path: &Path, inside: &Path) -> bool {
+    let is_named = |path: &Path, depth: usize, name: &str| {
+        path.ancestors()
+            .nth(depth)
+            .and_then(Path::file_name)
+            .is_some_and(|dir| dir == name)
+    };
+    [1, 2].into_iter().any(|depth| {
+        is_named(inside, depth, "agents")
+            || is_named(path, depth, "agents") && is_named(path, depth + 1, ".claude")
+    })
 }
 
 /// Returns true for a Copilot hook file: any `*.json` directly in
@@ -936,7 +956,13 @@ fn classify_in_kiro_dir(rel_dirs: &[&str], filename: &str) -> Option<KiroClass> 
 
 /// Classify Kiro files that are recognised without a `.kiro` directory:
 /// published powers and the V2 `.amazonq/cli-agents` fallback.
-fn classify_outside_kiro_dir(dirs: &[&str], filename: &str) -> Option<KiroClass> {
+///
+/// `inside_dirs` are the directories below the project root.
+fn classify_outside_kiro_dir(
+    dirs: &[&str],
+    inside_dirs: &[&str],
+    filename: &str,
+) -> Option<KiroClass> {
     use KiroClass::Type;
 
     // POWER.md is Kiro's legacy power manifest, and installing a power from a
@@ -945,7 +971,7 @@ fn classify_outside_kiro_dir(dirs: &[&str], filename: &str) -> Option<KiroClass>
     // the signal. Documentation folders are skipped as for other Markdown;
     // `examples/` is not, since a POWER.md there is an example power.
     if filename == "POWER.md"
-        && !dirs.iter().any(|dir| {
+        && !inside_dirs.iter().any(|dir| {
             !dir.eq_ignore_ascii_case("examples")
                 && DOCUMENTATION_DIRECTORIES
                     .iter()
@@ -988,9 +1014,11 @@ fn classify_outside_kiro_dir(dirs: &[&str], filename: &str) -> Option<KiroClass>
     None
 }
 
-fn classify_kiro(path: &Path) -> Option<KiroClass> {
+fn classify_kiro(path: &Path, inside: &Path) -> Option<KiroClass> {
     let comps = normal_components(path);
     let (filename, dirs) = comps.split_last()?;
+    let inside_comps = normal_components(inside);
+    let (_, inside_dirs) = inside_comps.split_last()?;
     let kiro_idx = kiro_dir_index(dirs);
 
     // `.kiroignore` applies in the workspace root and in any subdirectory.
@@ -1003,7 +1031,7 @@ fn classify_kiro(path: &Path) -> Option<KiroClass> {
     {
         return Some(class);
     }
-    if let Some(class) = classify_outside_kiro_dir(dirs, filename) {
+    if let Some(class) = classify_outside_kiro_dir(dirs, inside_dirs, filename) {
         return Some(class);
     }
 
@@ -1041,7 +1069,11 @@ fn is_kiro_managed_settings_path(path: &Path) -> bool {
 
 /// Detect a Kiro file type, or `None` when the path is not a Kiro location.
 fn detect_kiro_file_type(path: &Path) -> Option<FileType> {
-    match classify_kiro(path)? {
+    detect_kiro_file_type_in_project(path, path)
+}
+
+fn detect_kiro_file_type_in_project(path: &Path, inside: &Path) -> Option<FileType> {
+    match classify_kiro(path, inside)? {
         KiroClass::Type(file_type) => Some(file_type),
         KiroClass::NotLoaded(_) => Some(FileType::KiroNotLoaded),
     }
@@ -1049,7 +1081,7 @@ fn detect_kiro_file_type(path: &Path) -> Option<FileType> {
 
 /// The reason a `FileType::KiroNotLoaded` file is never loaded.
 pub(crate) fn kiro_not_loaded_reason(path: &Path) -> Option<KiroNotLoadedReason> {
-    match classify_kiro(path)? {
+    match classify_kiro(path, path)? {
         KiroClass::NotLoaded(reason) => Some(reason),
         KiroClass::Type(_) => None,
     }
@@ -1090,8 +1122,9 @@ fn is_excluded_filename(name: &str) -> bool {
         .any(|&excl| excl.eq_ignore_ascii_case(name))
 }
 
-fn is_excluded_parent(parent: Option<&str>) -> bool {
-    parent.is_some_and(|p| {
+fn is_excluded_parent(parent: Option<&Path>) -> bool {
+    let name = parent.and_then(|p| p.file_name()).and_then(|n| n.to_str());
+    name.is_some_and(|p| {
         EXCLUDED_PARENT_DIRECTORIES
             .iter()
             .any(|&excl| p.eq_ignore_ascii_case(excl))
@@ -1295,6 +1328,21 @@ pub(crate) fn gemini_policy_extension_root<'p>(
 /// [`FileType`] determines which validators the pipeline dispatches for
 /// the file.
 pub fn detect_file_type(path: &Path) -> FileType {
+    detect_file_type_in_project(path, None)
+}
+
+/// [`detect_file_type`] for a file of the project whose root is `project`.
+///
+/// Generic folder names (`docs/`, `agents/`, `.github/` as the folder a file
+/// is in) describe files inside a project, so they count below its root only.
+/// The folder a project is cloned into says nothing about it. Tool locations
+/// such as `.claude/rules/` or `~/.codex/` count anywhere in the path.
+///
+/// Without a project root, or for a path outside it, every name counts.
+pub(crate) fn detect_file_type_in_project(path: &Path, project: Option<&Path>) -> FileType {
+    let inside = project
+        .and_then(|root| path.strip_prefix(root).ok())
+        .unwrap_or(path);
     if let Some(file_type) = super::native::detect(path) {
         return file_type;
     }
@@ -1318,7 +1366,7 @@ pub fn detect_file_type(path: &Path) -> FileType {
     // Kiro files take precedence over filename-based matches
     // (e.g., .kiro/steering/AGENTS.md is KiroSteering, not ClaudeMd, and
     // .kiro/agents/mcp-manager.md is a Kiro agent, not a Claude agent).
-    if let Some(file_type) = detect_kiro_file_type(path) {
+    if let Some(file_type) = detect_kiro_file_type_in_project(path, inside) {
         return file_type;
     }
 
@@ -1448,7 +1496,7 @@ pub fn detect_file_type(path: &Path) -> FileType {
         }
         // GitHub Copilot custom agents (.github/agents/**/*.md,
         // ~/.copilot/agents/**/*.md, *.agent.md and legacy *.chatmode.md)
-        name if is_copilot_agent_path(path, name) => FileType::CopilotAgent,
+        name if is_copilot_agent_path(path, inside, name) => FileType::CopilotAgent,
         // README.md and other project files in those folders are not agents
         // (and not Claude Code subagents either).
         name if ends_with_ignore_ascii_case(name, ".md")
@@ -1654,7 +1702,7 @@ pub fn detect_file_type(path: &Path) -> FileType {
                 // pi subagent definitions (`~/.pi/agent/agents/`, project
                 // `.pi/agents/`) use pi's own fields and tool names.
                 FileType::Unknown
-            } else if parent == Some("agents") || grandparent == Some("agents") {
+            } else if is_in_agents_directory(path, inside) {
                 FileType::Agent
             } else {
                 // Exclude common project files that are not agent configurations.
@@ -1662,10 +1710,10 @@ pub fn detect_file_type(path: &Path) -> FileType {
                 // references that would produce false positives if validated.
                 if is_excluded_filename(name) {
                     FileType::Unknown
-                } else if is_documentation_directory(path) {
+                } else if is_documentation_directory(inside) {
                     // Markdown files in documentation directories are not agent configs
                     FileType::Unknown
-                } else if is_excluded_parent(parent) {
+                } else if is_excluded_parent(inside.parent()) {
                     FileType::Unknown
                 } else {
                     FileType::GenericMarkdown
@@ -1683,6 +1731,46 @@ pub fn detect_file_type(path: &Path) -> FileType {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Generic folder names count below the project root, tool folders anywhere.
+    #[test]
+    fn folder_names_at_or_above_the_project_root() {
+        use FileType::*;
+        for (root, file, expected) in [
+            ("/work/docs", "guide.md", GenericMarkdown),
+            ("/work/docs", "docs/guide.md", Unknown),
+            ("/work/docs", "POWER.md", KiroPower),
+            ("/work/docs", "docs/POWER.md", Unknown),
+            ("/work/docs", "review.agent.md", CopilotAgent),
+            ("/work/docs", "docs/review.agent.md", Unknown),
+            ("/work/agents", "guide.md", GenericMarkdown),
+            ("/work/agents", "README.md", Unknown),
+            ("/work/agents", "team/guide.md", GenericMarkdown),
+            ("/work/agents", "agents/guide.md", Agent),
+            ("/work/.cache/agents", "guide.md", GenericMarkdown),
+            ("/work/.github", "guide.md", GenericMarkdown),
+            ("/work/.github", "ISSUE_TEMPLATE/bug.md", Unknown),
+            ("/work/.github", "agents/review.md", CopilotAgent),
+            // A tool's own directory may be a repository.
+            ("/home/me/.claude", "agents/review.md", Agent),
+            ("/home/me/.claude/agents", "review.md", Agent),
+            ("/home/me/.claude/agents/team", "review.md", Agent),
+            ("/home/me/.codex", "config.toml", CodexConfig),
+            ("/home/me/.codex", "prompts/ship.md", CodexPrompt),
+        ] {
+            let path = Path::new(root).join(file);
+            assert_eq!(
+                detect_file_type_in_project(&path, Some(Path::new(root))),
+                expected,
+                "{file} of the project {root}"
+            );
+        }
+
+        // Without a project root the names above the file are all there is.
+        for path in ["/work/plugin/agents/review.md", "plugin/agents/review.md"] {
+            assert_eq!(detect_file_type(Path::new(path)), Agent, "{path}");
+        }
+    }
 
     // ---- Named constant completeness ----
 

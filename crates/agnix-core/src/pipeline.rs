@@ -18,7 +18,7 @@ use crate::config::LintConfig;
 use crate::diagnostics::Diagnostic;
 #[cfg(feature = "filesystem")]
 use crate::diagnostics::{ConfigError, CoreError, LintResult, ValidationError, ValidationOutcome};
-use crate::file_types::{FileType, detect_file_type};
+use crate::file_types::FileType;
 #[cfg(feature = "filesystem")]
 use crate::file_utils;
 use crate::parsers::frontmatter::normalize_line_endings;
@@ -513,13 +513,17 @@ pub(crate) const FILES_MATCH_OPTIONS: glob::MatchOptions = glob::MatchOptions {
     require_literal_leading_dot: false,
 };
 
-/// Built-in detection for a real file: [`detect_file_type`] (path-only) plus
-/// the sibling-file refinement of `file_types::refine_file_type` (for
+/// Built-in detection for a real file: [`detect_file_type`](crate::detect_file_type) (path-only, with
+/// generic folder names read below the project root) plus the sibling-file
+/// refinement of `file_types::refine_file_type` (for
 /// example a Gemini CLI extension's `hooks/hooks.json` next to
 /// `gemini-extension.json`). Not used for `[files]` override results.
 fn detect_with_siblings(path: &Path, config: &LintConfig, project_root: Option<&Path>) -> FileType {
-    let detected =
-        crate::file_types::refine_file_type(path, detect_file_type(path), config.fs().as_ref());
+    let detected = crate::file_types::refine_file_type(
+        path,
+        config.detect_file_type(path),
+        config.fs().as_ref(),
+    );
     let detected = crate::file_types::native::refine(path, detected, config, project_root);
     // REVIEW.md is review instructions only where a reviewer reads it: any
     // REVIEW.md where Claude Code is in use, the root one where only Kiro is.
@@ -574,11 +578,11 @@ fn resolve_with_compiled(
 
 /// Resolve file type with config-based overrides.
 ///
-/// Applies `[files]` config patterns on top of [`detect_file_type`]:
+/// Applies `[files]` config patterns on top of [`detect_file_type`](crate::detect_file_type):
 /// - `files.exclude` patterns map to [`FileType::Unknown`] (skip validation)
 /// - `files.include_as_memory` patterns map to [`FileType::ClaudeMd`]
 /// - `files.include_as_generic` patterns map to [`FileType::GenericMarkdown`]
-/// - Otherwise falls through to [`detect_file_type`]
+/// - Otherwise falls through to [`detect_file_type`](crate::detect_file_type)
 ///
 /// Priority: exclude > include_as_memory > include_as_generic > built-in detection.
 ///
