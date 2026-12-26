@@ -154,6 +154,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - npm: `lint()` honours its documented `format` option, so `sarif` returns a
   SARIF report. It always returned the JSON one.
 - npm: the installer's list of supported platforms names linux-arm64.
+- GitHub Action: a finding without a file, such as VER-001, keeps its message.
+  The annotation showed the line number as the file and no text.
+- GitHub Action: annotations show colons and commas in a message as they are,
+  not as `%3A` and `%2C`.
 
 ## [0.67.1] - 2026-12-25
 

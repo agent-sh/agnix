@@ -12,18 +12,24 @@ set -euo pipefail
 #
 # Dependencies: jq (for JSON parsing)
 
-# Sanitize string for GitHub workflow commands
-# Escapes special characters that could be used for command injection
-# Per GitHub docs: %, CR, LF, :, and , must be URL-encoded
+# Escape text for GitHub workflow commands, so a linted file cannot inject one.
 # Uses bash parameter substitution for portability (sed is line-oriented)
-sanitize_workflow_value() {
+
+# The text after the last :: needs %, CR and LF encoded.
+escape_message() {
     local value="${1-}"
     # Encode % first to avoid double-encoding
     value=${value//'%'/%25}
     # Replace actual CR and LF characters
     value=${value//$'\r'/%0D}
     value=${value//$'\n'/%0A}
-    # Encode additional special characters
+    printf '%s' "$value"
+}
+
+# A property such as file= also needs : and , encoded.
+escape_property() {
+    local value
+    value=$(escape_message "${1-}")
     value=${value//:/%3A}
     value=${value//,/%2C}
     printf '%s' "$value"
@@ -102,25 +108,22 @@ fi
 } >> "${GITHUB_OUTPUT:-/dev/stdout}"
 
 # Generate GitHub annotations from diagnostics
-# Use tab delimiter to handle Windows paths that contain colons (e.g., C:/path)
-# Sanitize all fields to prevent workflow command injection
+# The delimiter is a control character: paths can contain colons (C:/path), and
+# read joins repeated tabs, which drops an empty field.
+# Escape all fields to prevent workflow command injection
 if echo "${OUTPUT}" | jq -e '.diagnostics' > /dev/null 2>&1; then
-    echo "${OUTPUT}" | jq -r '.diagnostics[] | "\(.level)\t\(.file)\t\(.line)\t\(.column)\t\(.message) [\(.rule)]"' | while IFS=$'\t' read -r level file line col msg; do
-        safe_file=$(sanitize_workflow_value "${file}")
-        safe_line=$(sanitize_workflow_value "${line}")
-        safe_col=$(sanitize_workflow_value "${col}")
-        safe_msg=$(sanitize_workflow_value "${msg}")
+    echo "${OUTPUT}" | jq -r '.diagnostics[] | [.level, .file, .line, .column, "\(.message) [\(.rule)]"] | map(tostring | split("\n") | join(" ")) | join("\u001f")' | while IFS=$'\x1f' read -r level file line col msg; do
         case "${level}" in
-            error)
-                echo "::error file=${safe_file},line=${safe_line},col=${safe_col}::${safe_msg}"
-                ;;
-            warning)
-                echo "::warning file=${safe_file},line=${safe_line},col=${safe_col}::${safe_msg}"
-                ;;
-            info)
-                echo "::notice file=${safe_file},line=${safe_line},col=${safe_col}::${safe_msg}"
-                ;;
+            error|warning) command="${level}" ;;
+            info) command="notice" ;;
+            *) continue ;;
         esac
+        # A project-level finding can come without a file
+        location=""
+        if [ -n "${file}" ]; then
+            location=" file=$(escape_property "${file}"),line=$(escape_property "${line}"),col=$(escape_property "${col}")"
+        fi
+        echo "::${command}${location}::$(escape_message "${msg}")"
     done
 fi
 

@@ -120,12 +120,14 @@ jobs:
       - name: Release install path tests
         if: matrix.os == 'ubuntu-latest'
         # Covers the glibc floor gate the release build runs, the npm
-        # installer's static-build fallback, the PyPI wheel builder, and the
-        # watcher's GLM client. None of them ship inside the Rust workspace, so
-        # nothing else exercises them (see #1371).
+        # installer's static-build fallback, the PyPI wheel builder, the
+        # GitHub Action's scripts, and the watcher's GLM client. None of them
+        # ship inside the Rust workspace, so nothing else exercises them (see
+        # #1371).
         run: |
           bash scripts/check-glibc-floor.test.sh
           bash scripts/package-unix-lsp.test.sh
+          bash scripts/run.test.sh
           node npm/test/install-helpers.test.js
           node npm/test/wrapper.test.js
           python3 -m unittest discover -s pypi/test
