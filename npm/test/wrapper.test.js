@@ -8,6 +8,7 @@
  */
 
 const assert = require('assert');
+const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -79,6 +80,27 @@ async function withStub(script, fn) {
           outcome.message.includes(message),
           `the error must carry the reason, got: ${outcome.message}`
         );
+      });
+    });
+  }
+
+  // An exit status is null when a signal ended the process: out of memory, an
+  // abort, a cancelled job. Nothing was checked, so that is not a success.
+  for (const [ending, script, ok] of [
+    ['exits 0', 'exit 0', (code) => code === 0],
+    ['exits 1', 'exit 1', (code) => code === 1],
+    ['is killed', 'kill -9 $$', (code) => Boolean(code)],
+  ]) {
+    await test(`the agnix command and run() agree when the binary ${ending}`, async () => {
+      await withStub(script, async (dir) => {
+        const command = spawnSync(process.execPath, [path.join(dir, 'bin', 'agnix'), '.']);
+        const codes = {
+          command: command.signal || command.status,
+          runSync: require(dir).runSync(['.']).exitCode,
+          run: (await require(dir).run(['.'])).exitCode,
+        };
+        const wrong = Object.entries(codes).filter(([, code]) => !ok(code));
+        assert.deepStrictEqual(wrong, [], `the binary ${ending}, exit codes: ${JSON.stringify(codes)}`);
       });
     });
   }

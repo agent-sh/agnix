@@ -147,6 +147,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   agnix printed no report, for example on a missing path, a broken config or a
   rejected `target`. It returned an empty report, which read as a clean lint.
   Callers that passed over a missing path must now handle the rejection.
+- npm: the `agnix` command, `run()` and `runSync()` report 128 plus the signal
+  number when the binary is killed, for example 137 when it runs out of memory.
+  They reported 0, so a CI job passed.
 
 ## [0.67.1] - 2026-12-25
 

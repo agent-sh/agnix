@@ -23,6 +23,8 @@ child.on('error', (err) => {
   process.exit(1);
 });
 
-child.on('exit', (code) => {
-  process.exit(code || 0);
+child.on('exit', (code, signal) => {
+  // A signal leaves no exit code. Nothing was checked then, so do not exit 0:
+  // report 128 plus the signal number, as shells do.
+  process.exit(code === null ? 128 + os.constants.signals[signal] : code);
 });

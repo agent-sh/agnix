@@ -13,6 +13,14 @@ const binaryName = os.platform() === 'win32' ? 'agnix-binary.exe' : 'agnix-binar
 const binaryPath = path.join(binDir, binaryName);
 
 /**
+ * Exit code of a finished process. A process ended by a signal has none, so
+ * report 128 plus the signal number, as shells do.
+ */
+function exitCodeOf(code, signal) {
+  return code === null ? 128 + os.constants.signals[signal] : code;
+}
+
+/**
  * Run agnix synchronously and return the result.
  *
  * @param {string[]} args - Command line arguments
@@ -32,7 +40,7 @@ function runSync(args = [], options = {}) {
   return {
     stdout: result.stdout || '',
     stderr: result.stderr || '',
-    exitCode: result.status || 0,
+    exitCode: exitCodeOf(result.status, result.signal),
   };
 }
 
@@ -63,11 +71,11 @@ function run(args = [], options = {}) {
 
     child.on('error', reject);
 
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       resolve({
         stdout,
         stderr,
-        exitCode: code || 0,
+        exitCode: exitCodeOf(code, signal),
       });
     });
   });
