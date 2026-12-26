@@ -3643,6 +3643,78 @@ fn test_text_output_says_how_many_files_were_checked() {
     );
 }
 
+/// The numbers in the summary are the numbers of fixes the flags then apply.
+#[test]
+fn test_fixable_count_is_what_each_flag_fixes() {
+    use std::fs;
+
+    const SAFE: [(&str, &str); 2] = [
+        (
+            ".claude/skills/review/SKILL.md",
+            "---\nname: Review-Code\ndescription: Use when reviewing code\n---\n# Review\n",
+        ),
+        (
+            ".github/instructions/api.instructions.md",
+            "---\napplyTo: \"**/*.ts\"\nsomeUnknownKey: x\n---\nUse strict TypeScript.\n",
+        ),
+    ];
+    const UNSAFE: [(&str, &str); 1] = [("CLAUDE.md", "# Project\n\n<example>\nfoo\n")];
+
+    let run = |files: &[(&str, &str)], flag: Option<&str>| {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let root = temp_dir.path();
+        for (path, content) in files {
+            let path = root.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, content).unwrap();
+        }
+        let output = agnix()
+            .current_dir(root)
+            .args(flag)
+            .arg(".")
+            .output()
+            .unwrap();
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let fixed_with = |files: &[(&str, &str)], flag| {
+        run(files, Some(flag))
+            .lines()
+            .filter(|line| line.starts_with("    - "))
+            .count()
+    };
+
+    let both = [&SAFE[..], &UNSAFE[..]].concat();
+    for (files, safe, all, summary, hint) in [
+        (
+            &both[..],
+            2,
+            3,
+            "  3 issues are automatically fixable: 2 with --fix, 1 more with --fix-unsafe\n",
+            "Run with --fix / --fix-unsafe to",
+        ),
+        (
+            &SAFE,
+            2,
+            2,
+            "  2 issues are automatically fixable with --fix\n",
+            "Run with --fix to",
+        ),
+        (
+            &UNSAFE,
+            0,
+            1,
+            "  1 issue is automatically fixable with --fix-unsafe\n",
+            "Run with --fix-unsafe to",
+        ),
+    ] {
+        let stdout = run(files, None);
+        assert!(stdout.contains(summary), "expected {summary:?}: {stdout}");
+        assert!(stdout.contains(hint), "expected {hint:?}: {stdout}");
+        assert_eq!(fixed_with(files, "--fix"), safe);
+        assert_eq!(fixed_with(files, "--fix-unsafe"), all);
+    }
+}
+
 /// Verify that all major autofix rule families produce fixable diagnostics
 /// when run through the CLI.  This is a cross-crate end-to-end smoke test:
 /// agnix-rules  ->  agnix-core (validators + fix generation)  ->  agnix-cli.

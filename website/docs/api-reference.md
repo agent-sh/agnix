@@ -17,10 +17,10 @@ agnix [OPTIONS] [PATH]
 |------|-------------|
 | `[PATH]` | Directory or file to validate (default: `.`) |
 | `--target <TOOL>` | Single tool focus (`generic`, `claude-code`, `cursor`, `codex`, `kiro`) |
-| `--fix` | Apply HIGH and MEDIUM confidence fixes |
+| `--fix` | Apply only HIGH confidence fixes |
 | `--dry-run` | Preview fixes without modifying files |
-| `--fix-safe` | Apply only HIGH confidence fixes |
-| `--fix-unsafe` | Apply all fixes, including LOW confidence fixes |
+| `--fix-safe` | Same as `--fix`, stated explicitly |
+| `--fix-unsafe` | Apply all fixes, including MEDIUM and LOW confidence fixes |
 | `--show-fixes` | Show proposed fix diffs in text output |
 | `--format <FMT>` | Output format: `text` (default), `json`, `sarif` |
 | `--strict` | Treat warnings as errors (exit code 1) |

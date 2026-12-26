@@ -1218,7 +1218,8 @@ cli:
   info_messages: '  %{count} mensajes informativos'
   files_checked: 'archivos comprobados: %{count}'
   no_files_checked: No se comprobó ningún archivo. agnix no encontró aquí nada que validar, o la configuración lo excluye.
-  fixable_issues: '  %{count} %{word} corregibles automaticamente'
+  fixable_issues: '  %{count} %{word} corregibles automaticamente con %{flag}'
+  fixable_issues_split: '  %{count} %{word} corregibles automaticamente: %{safe} con --fix, %{more} más con --fix-unsafe'
   issue_is: problema es
   issues_are: problemas son
   error_singular: error

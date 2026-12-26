@@ -62,9 +62,9 @@ CLAUDE.md:15:1 warning: Generic instruction 'Be helpful and accurate' [fixable]
 
 Found 1 error, 1 warning
   2 files checked
-  2 issues are automatically fixable
+  2 issues are automatically fixable: 1 with --fix, 1 more with --fix-unsafe
 
-hint: Run with --fix, --fix-safe, or --fix-unsafe to apply fixes
+hint: Run with --fix / --fix-unsafe to apply fixes
 ```
 
 https://github.com/user-attachments/assets/72d5fe7c-476f-46ea-be64-5785cf6d5600

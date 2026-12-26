@@ -30,9 +30,9 @@ CLAUDE.md:15:1 warning: Generic instruction 'Be helpful and accurate' [fixable]
 
 Found 1 error, 1 warning
   2 files checked
-  2 issues are automatically fixable
+  2 issues are automatically fixable: 1 with --fix, 1 more with --fix-unsafe
 
-hint: Run with --fix to apply fixes
+hint: Run with --fix / --fix-unsafe to apply fixes
 ```
 
 ## 2. Auto-fix issues
@@ -41,7 +41,7 @@ hint: Run with --fix to apply fixes
 npx @avifen/agnix --fix .
 ```
 
-agnix applies safe fixes automatically and reports what changed.
+agnix applies safe fixes automatically and reports what changed. `--fix-unsafe` also applies fixes that need a review.
 
 ## 3. Install globally (optional)
 

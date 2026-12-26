@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Text output says how many files were checked, also in watch mode. When there
   were none, it says "No files were checked" and not "No issues found". The
   exit code stays 0.
+- The text summary says how many issues `--fix` fixes and how many more
+  `--fix-unsafe` does. Before, it counted every fix as automatic, and `--fix`
+  could answer "No fixes to apply". JSON and SARIF output do not change.
 
 ### Fixed
 - `[files].exclude` hid more files than documented. In a directory run `*` also

@@ -643,6 +643,40 @@ fn print_clean_result(files_checked: usize) {
     }
 }
 
+/// Number of diagnostics that applying fixes in this mode would change a file
+/// for. It asks the fix engine, which picks between alternatives, drops fixes
+/// that depend on others and never writes through a symlink.
+fn count_fixable(diagnostics: &[Diagnostic], mode: FixApplyMode) -> usize {
+    let candidates: Vec<Diagnostic> = diagnostics
+        .iter()
+        .filter(|diag| diag.has_fixes() && !diag.file.is_symlink())
+        .cloned()
+        .collect();
+    let options = FixApplyOptions::new(true, mode);
+    let results = agnix_core::apply_fixes_with_options(&candidates, options).unwrap_or_default();
+
+    let mut applied: HashMap<(&Path, &str), usize> = HashMap::new();
+    for result in &results {
+        for description in &result.applied {
+            *applied.entry((&result.path, description)).or_default() += 1;
+        }
+    }
+    candidates
+        .iter()
+        .filter(|diag| {
+            diag.fixes.iter().any(|fix| {
+                match applied.get_mut(&(diag.file.as_path(), fix.description.as_str())) {
+                    Some(left) if *left > 0 => {
+                        *left -= 1;
+                        true
+                    }
+                    _ => false,
+                }
+            })
+        })
+        .count()
+}
+
 #[tracing::instrument(skip(cli), fields(paths_count = paths.len()))]
 fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
     tracing::debug!("Starting validation");
@@ -848,7 +882,8 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
         .iter()
         .filter(|d| d.level == DiagnosticLevel::Info)
         .count();
-    let fixable = diagnostics.iter().filter(|d| d.has_fixes()).count();
+    let fixable_safe = count_fixable(&diagnostics, FixApplyMode::SafeOnly);
+    let fixable = count_fixable(&diagnostics, FixApplyMode::All).max(fixable_safe);
 
     for diag in &diagnostics {
         let level_str = match diag.level {
@@ -957,18 +992,32 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
     print_files_checked(files_checked);
 
     if fixable > 0 {
-        println!(
-            "{}",
+        let word = if fixable == 1 {
+            t!("cli.issue_is")
+        } else {
+            t!("cli.issues_are")
+        };
+        let text = if fixable_safe == 0 || fixable_safe == fixable {
             t!(
                 "cli.fixable_issues",
                 count = fixable,
-                word = if fixable == 1 {
-                    t!("cli.issue_is")
+                word = word,
+                flag = if fixable_safe == 0 {
+                    "--fix-unsafe"
                 } else {
-                    t!("cli.issues_are")
+                    "--fix"
                 }
             )
-        );
+        } else {
+            t!(
+                "cli.fixable_issues_split",
+                count = fixable,
+                word = word,
+                safe = fixable_safe,
+                more = fixable - fixable_safe
+            )
+        };
+        println!("{text}");
     }
 
     let mut final_errors = errors;
@@ -1108,7 +1157,14 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
             t!("cli.hint_label").cyan(),
             t!(
                 "cli.hint_run_fix",
-                flag = "--fix / --fix-safe / --fix-unsafe".bold()
+                flag = if fixable_safe == 0 {
+                    "--fix-unsafe"
+                } else if fixable_safe == fixable {
+                    "--fix"
+                } else {
+                    "--fix / --fix-unsafe"
+                }
+                .bold()
             )
         );
     }

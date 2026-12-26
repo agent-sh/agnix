@@ -197,10 +197,10 @@ All rules in `knowledge-base/VALIDATION-RULES.md`
 agnix .                    # Validate directory
 agnix --strict .           # Warnings = errors
 agnix --target claude-code # Claude-specific rules
-agnix --fix .              # Apply HIGH and MEDIUM confidence fixes
+agnix --fix .              # Only apply HIGH confidence fixes
 agnix --dry-run .          # Preview fixes without modifying files (respects fix mode flags)
-agnix --fix-safe .         # Only apply HIGH confidence fixes
-agnix --fix-unsafe .       # Apply all fixes, including LOW confidence
+agnix --fix-safe .         # Same as --fix, stated explicitly
+agnix --fix-unsafe .       # Apply all fixes, including MEDIUM and LOW confidence
 agnix --show-fixes .       # Show inline proposed fix diffs in text output
 agnix --format json .      # JSON output for programmatic consumption
 agnix --format sarif .     # SARIF 2.1.0 output for CI/CD

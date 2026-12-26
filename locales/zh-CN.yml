@@ -1181,7 +1181,8 @@ cli:
   info_messages: '  %{count} 条信息消息'
   files_checked: '已检查 %{count} 个%{word}'
   no_files_checked: 未检查任何文件。agnix 在此处没有找到可验证的内容，或配置将其排除。
-  fixable_issues: '  %{count} 个%{word}可自动修复'
+  fixable_issues: '  %{count} 个%{word}可使用 %{flag} 自动修复'
+  fixable_issues_split: '  %{count} 个%{word}可自动修复：%{safe} 个使用 --fix，另外 %{more} 个使用 --fix-unsafe'
   issue_is: 问题
   issues_are: 问题
   error_singular: 错误

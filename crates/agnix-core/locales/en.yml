@@ -3771,7 +3771,8 @@ cli:
   info_messages: '  %{count} info messages'
   files_checked: '%{count} %{word} checked'
   no_files_checked: No files were checked. agnix found nothing to validate here, or the config excludes it.
-  fixable_issues: '  %{count} %{word} automatically fixable'
+  fixable_issues: '  %{count} %{word} automatically fixable with %{flag}'
+  fixable_issues_split: '  %{count} %{word} automatically fixable: %{safe} with --fix, %{more} more with --fix-unsafe'
   issue_is: issue is
   issues_are: issues are
   error_singular: error
