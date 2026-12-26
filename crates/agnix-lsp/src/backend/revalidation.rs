@@ -13,6 +13,16 @@ pub(crate) struct ConfigSources {
     pub(crate) client: VsCodeConfig,
 }
 
+/// The configuration from `.agnix.toml` in `root`, or the defaults without one.
+pub(crate) fn read_config_file(root: &std::path::Path) -> anyhow::Result<agnix_core::LintConfig> {
+    let path = root.join(".agnix.toml");
+    if path.exists() {
+        agnix_core::LintConfig::load(&path)
+    } else {
+        Ok(agnix_core::LintConfig::default())
+    }
+}
+
 pub(crate) const MAX_CONFIG_REVALIDATION_CONCURRENCY: usize = 8;
 
 pub(crate) fn config_revalidation_concurrency(document_count: usize) -> usize {
@@ -292,11 +302,7 @@ impl Backend {
         let revalidation_generation = {
             let mut sources = self.config_sources.lock().await;
             sources.client = vscode_config;
-            // Invalidate in-flight config-revalidation batches first.
-            // This prevents older batches from publishing after a newer config update starts.
-            let generation = self.config_generation.fetch_add(1, Ordering::SeqCst) + 1;
-            self.merge_config(&sources).await;
-            generation
+            self.apply_config_change(&sources).await
         };
 
         self.client
@@ -306,7 +312,52 @@ impl Backend {
             )
             .await;
 
-        // Re-validate all open documents with new config
+        self.revalidate_all(revalidation_generation).await;
+    }
+
+    /// Read `.agnix.toml` again after it changed. A file that does not load
+    /// leaves the configuration as it was, and the user is told.
+    pub(crate) async fn reload_config_file(&self) {
+        let Some(root) = self.workspace_root.read().await.clone() else {
+            return;
+        };
+        let applied = {
+            let mut sources = self.config_sources.lock().await;
+            match read_config_file(&root) {
+                Ok(config) => {
+                    sources.file = config;
+                    Ok(self.apply_config_change(&sources).await)
+                }
+                Err(e) => Err(e),
+            }
+        };
+        match applied {
+            Ok(generation) => self.revalidate_all(generation).await,
+            Err(e) => {
+                self.client
+                    .show_message(
+                        MessageType::WARNING,
+                        format!(
+                            "agnix keeps its previous configuration, because .agnix.toml did not load: {e}"
+                        ),
+                    )
+                    .await;
+            }
+        }
+    }
+
+    /// Merge the sources after one of them changed. Returns the generation for
+    /// the revalidation that has to follow.
+    async fn apply_config_change(&self, sources: &ConfigSources) -> u64 {
+        // Invalidate in-flight config-revalidation batches first.
+        // This prevents older batches from publishing after a newer config update starts.
+        let generation = self.config_generation.fetch_add(1, Ordering::SeqCst) + 1;
+        self.merge_config(sources).await;
+        generation
+    }
+
+    /// Re-validate all open documents and the project rules with a new config.
+    async fn revalidate_all(&self, revalidation_generation: u64) {
         let documents: Vec<Url> = {
             let docs = self.documents.read().await;
             docs.keys().cloned().collect()

@@ -82,6 +82,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value from `.agnix.toml` or the default now returns at once. `null` clears a
   version pin, a spec pin and the locale, as it already did for Pi,
   Antigravity and Grok Code.
+- `agnix-lsp` applies a changed `.agnix.toml` without a restart, also one that
+  you create or delete. It asks the editor to report changes of the file, and
+  the Neovim plugin reports a save itself where Neovim does not watch files. A
+  file that does not load leaves the last configuration in use, with a message.
 
 ## [0.67.1] - 2026-12-25
 

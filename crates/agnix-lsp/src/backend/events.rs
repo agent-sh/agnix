@@ -107,6 +107,11 @@ impl Backend {
         self.validate_from_content_and_publish(uri.clone(), None)
             .await;
 
+        if Self::is_config_file(&uri) {
+            self.reload_config_file().await;
+            return;
+        }
+
         // Re-run project-level validation when a relevant file is saved
         if let Ok(path) = uri.to_file_path() {
             if Self::is_project_level_trigger(&path) {

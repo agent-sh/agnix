@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use arc_swap::ArcSwap;
 use tokio::sync::{Mutex, RwLock};
@@ -26,7 +26,7 @@ pub(crate) mod helpers;
 pub(crate) mod revalidation;
 
 use helpers::{create_error_diagnostic, normalize_path};
-use revalidation::ConfigSources;
+use revalidation::{ConfigSources, read_config_file};
 #[cfg(test)]
 use revalidation::{
     MAX_CONFIG_REVALIDATION_CONCURRENCY, config_revalidation_concurrency, for_each_bounded,
@@ -50,6 +50,8 @@ pub struct Backend {
     pub(crate) config: Arc<ArcSwap<agnix_core::LintConfig>>,
     /// What `config` is merged from.
     pub(crate) config_sources: Arc<Mutex<ConfigSources>>,
+    /// Whether the client can watch files for the server. Set by initialize().
+    pub(crate) client_watches_files: Arc<AtomicBool>,
     /// Workspace root path for boundary validation (security).
     /// Set during initialize() from the client's root_uri.
     pub(crate) workspace_root: Arc<RwLock<Option<PathBuf>>>,
@@ -82,6 +84,7 @@ impl Backend {
             client,
             config: Arc::new(ArcSwap::from_pointee(agnix_core::LintConfig::default())),
             config_sources: Arc::new(Mutex::new(ConfigSources::default())),
+            client_watches_files: Arc::new(AtomicBool::new(false)),
             workspace_root: Arc::new(RwLock::new(None)),
             workspace_root_canonical: Arc::new(RwLock::new(None)),
             documents: Arc::new(RwLock::new(HashMap::new())),
@@ -110,6 +113,35 @@ impl Backend {
                     .log_message(
                         MessageType::ERROR,
                         format!("Project-level validation task panicked: {}", e),
+                    )
+                    .await;
+            }
+        });
+    }
+
+    /// Ask the client to report changes of `.agnix.toml`, which editors do not
+    /// open in this server.
+    ///
+    /// The request runs in its own task: a handler that waits for the client
+    /// would hold one of the few handler slots.
+    fn spawn_config_file_watch(&self) {
+        // A configuration can `extend` another one, which has its own name.
+        let watchers = ["**/.agnix.toml", "**/*.agnix.toml"].map(|pattern| FileSystemWatcher {
+            glob_pattern: GlobPattern::String(pattern.to_string()),
+            kind: None,
+        });
+        let registration = Registration {
+            id: "agnix-config-file".to_string(),
+            method: "workspace/didChangeWatchedFiles".to_string(),
+            register_options: Some(serde_json::json!({ "watchers": watchers })),
+        };
+        let client = self.client.clone();
+        tokio::spawn(async move {
+            if let Err(e) = client.register_capability(vec![registration]).await {
+                client
+                    .log_message(
+                        MessageType::WARNING,
+                        format!("The editor does not report changes of .agnix.toml: {e}"),
                     )
                     .await;
             }
@@ -387,6 +419,15 @@ impl Backend {
 #[tower_lsp::async_trait]
 impl LanguageServer for Backend {
     async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
+        let watches_files = params
+            .capabilities
+            .workspace
+            .and_then(|workspace| workspace.did_change_watched_files)
+            .and_then(|watched| watched.dynamic_registration)
+            .unwrap_or(false);
+        self.client_watches_files
+            .store(watches_files, Ordering::SeqCst);
+
         // Capture workspace root for path boundary validation
         if let Some(root_uri) = params.root_uri {
             if let Ok(root_path) = root_uri.to_file_path() {
@@ -400,23 +441,20 @@ impl LanguageServer for Backend {
                 // Applied even without a file: the default configuration needs
                 // the workspace root for steering references and other
                 // workspace-relative validation.
-                let config_path = root_path.join(".agnix.toml");
-                let mut file_config = agnix_core::LintConfig::default();
-                if config_path.exists() {
-                    match agnix_core::LintConfig::load(&config_path) {
-                        Ok(loaded) => file_config = loaded,
-                        Err(e) => {
-                            tracing::warn!(error = %e, path = %config_path.display(), "failed to load workspace .agnix.toml");
-                            // Log error but continue with default config
-                            self.client
-                                .log_message(
-                                    MessageType::WARNING,
-                                    format!("Failed to load .agnix.toml: {}", e),
-                                )
-                                .await;
-                        }
+                let file_config = match read_config_file(&root_path) {
+                    Ok(config) => config,
+                    Err(e) => {
+                        tracing::warn!(error = %e, root = %root_path.display(), "failed to load workspace .agnix.toml");
+                        // Log error but continue with default config
+                        self.client
+                            .log_message(
+                                MessageType::WARNING,
+                                format!("Failed to load .agnix.toml: {}", e),
+                            )
+                            .await;
+                        agnix_core::LintConfig::default()
                     }
-                }
+                };
                 let mut sources = self.config_sources.lock().await;
                 sources.file = file_config;
                 self.merge_config(&sources).await;
@@ -461,6 +499,9 @@ impl LanguageServer for Backend {
         self.client
             .log_message(MessageType::INFO, "agnix-lsp initialized")
             .await;
+        if self.client_watches_files.load(Ordering::SeqCst) {
+            self.spawn_config_file_watch();
+        }
     }
 
     async fn shutdown(&self) -> Result<()> {
@@ -478,6 +519,11 @@ impl LanguageServer for Backend {
     }
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
         self.handle_did_close(params).await;
+    }
+    async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
+        if params.changes.iter().any(|c| Self::is_config_file(&c.uri)) {
+            self.reload_config_file().await;
+        }
     }
     async fn code_action(&self, params: CodeActionParams) -> Result<Option<CodeActionResponse>> {
         let uri = &params.text_document.uri;

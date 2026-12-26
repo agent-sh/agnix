@@ -246,6 +246,36 @@ local function test_client_methods(modern)
   assert(#calls == 3 and #calls[3] == 0)
 end
 
+local function test_saved_config_file_reaches_the_server()
+  config.setup({})
+  lsp.setup_autocommands()
+  local sent = {}
+  local notify, get_clients = lsp.notify, vim.lsp.get_clients
+  lsp.notify = function(_, method, params)
+    sent[#sent + 1] = { method = method, params = params }
+  end
+  vim.lsp.get_clients = function(filter)
+    assert(filter.name == 'agnix')
+    return { {} }
+  end
+  local dir = vim.fn.tempname()
+  vim.fn.mkdir(dir)
+  local path = dir .. '/.agnix.toml'
+  local ok, err = pcall(function()
+    vim.cmd('edit ' .. vim.fn.fnameescape(path))
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { '[rules]' })
+    vim.cmd('write')
+    vim.cmd('bdelete!')
+  end)
+  lsp.notify, vim.lsp.get_clients = notify, get_clients
+  vim.fn.delete(dir, 'rf')
+  config.current = nil
+  assert(ok, err)
+  assert(#sent == 1, 'the server should hear of a saved .agnix.toml once, got ' .. #sent)
+  assert(sent[1].method == 'workspace/didChangeWatchedFiles')
+  assert(sent[1].params.changes[1].uri:match('/%.agnix%.toml$'), sent[1].params.changes[1].uri)
+end
+
 -- Run all tests
 test_build_lsp_settings_empty()
 test_build_lsp_settings_with_severity()
@@ -257,5 +287,6 @@ test_setup_autocommands_creates_augroup()
 test_mdc_filetype_registered()
 test_start_warns_when_binary_not_found()
 test_stop_is_safe_when_not_started()
+test_saved_config_file_reaches_the_server()
 test_client_methods(false)
 test_client_methods(true)

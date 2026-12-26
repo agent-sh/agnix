@@ -121,6 +121,18 @@ function M.restart()
   end, 200)
 end
 
+--- Tell the running servers that a configuration file changed.
+--- Neovim watches files for a server only on macOS and Windows, and
+--- .agnix.toml is not attached, so the server cannot see the change itself.
+--- @param path string Path of the file
+function M.config_file_changed(path)
+  local uri = vim.uri_from_fname(vim.fn.fnamemodify(path, ':p'))
+  local get_clients = vim.lsp.get_clients or vim.lsp.get_active_clients
+  for _, client in ipairs(get_clients({ name = 'agnix' })) do
+    M.notify(client, 'workspace/didChangeWatchedFiles', { changes = { { uri = uri, type = 2 } } })
+  end
+end
+
 --- Set up autocommands that attach the LSP client to matching buffers.
 --- Creates the 'agnix' augroup.
 function M.setup_autocommands()
@@ -168,6 +180,15 @@ function M.setup_autocommands()
       M.start(ev.buf)
     end,
     desc = 'Attach agnix LSP to agnix-supported files',
+  })
+
+  vim.api.nvim_create_autocmd('BufWritePost', {
+    group = group,
+    pattern = '*.agnix.toml',
+    callback = function(ev)
+      M.config_file_changed(ev.match)
+    end,
+    desc = 'Apply a saved .agnix.toml',
   })
 end
 

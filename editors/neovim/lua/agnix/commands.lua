@@ -262,6 +262,7 @@ function M._ignore_rule(rule_id)
     return
   end
 
+  lsp.config_file_changed(toml_path)
   vim.notify('[agnix] Disabled rule ' .. rule_id .. ' in .agnix.toml', vim.log.levels.INFO)
 end
 

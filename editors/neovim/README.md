@@ -152,6 +152,8 @@ require('agnix').setup({
 })
 ```
 
+The plugin also reads `.agnix.toml` in the project root. The settings above win over it. A change saved in Neovim applies without a restart. A file with an error in it changes nothing, and a message says so.
+
 ## Commands
 
 | Command | Description |

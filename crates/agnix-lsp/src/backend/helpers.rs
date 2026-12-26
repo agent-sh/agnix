@@ -49,6 +49,11 @@ pub(crate) fn normalize_path(path: &Path) -> PathBuf {
 }
 
 impl Backend {
+    /// Whether `uri` is `.agnix.toml`, or a `base.agnix.toml` it can extend.
+    pub(crate) fn is_config_file(uri: &Url) -> bool {
+        uri.path().to_ascii_lowercase().ends_with(".agnix.toml")
+    }
+
     /// Check if a file path is relevant to project-level rules.
     ///
     /// Returns true for instruction files (CLAUDE.md, AGENTS.md, .clinerules,

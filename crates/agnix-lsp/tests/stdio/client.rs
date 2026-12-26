@@ -19,12 +19,21 @@ pub struct Editor {
     messages: Receiver<Value>,
     /// The last list published for each URI.
     published: HashMap<String, Value>,
+    /// What the server asked the editor for, such as watching files.
+    pub asked: Vec<Value>,
+    /// The messages the server showed to the user.
+    pub told: Vec<String>,
     last_id: i64,
 }
 
 impl Editor {
     /// Start the server and open `root_uri` as the workspace.
     pub fn start(root_uri: &str) -> Self {
+        Self::start_with(root_uri, json!({}))
+    }
+
+    /// Start as an editor with these client capabilities.
+    pub fn start_with(root_uri: &str, capabilities: Value) -> Self {
         let mut server = Command::new(env!("CARGO_BIN_EXE_agnix-lsp"))
             .env("AGNIX_LOCALE", "en")
             .stdin(Stdio::piped())
@@ -47,11 +56,13 @@ impl Editor {
             input,
             messages,
             published: HashMap::new(),
+            asked: Vec::new(),
+            told: Vec::new(),
             last_id: 0,
         };
         editor.request(
             "initialize",
-            json!({"processId": null, "rootUri": root_uri, "capabilities": {}}),
+            json!({"processId": null, "rootUri": root_uri, "capabilities": capabilities}),
         );
         editor.notify("initialized", json!({}));
         editor
@@ -157,6 +168,18 @@ impl Editor {
         }
     }
 
+    /// Wait until the server has said or asked something that satisfies
+    /// `expected`. Returns whether that happened in time.
+    pub fn wait_for(&mut self, expected: impl Fn(&Self) -> bool) -> bool {
+        let deadline = Instant::now() + PATIENCE;
+        while !expected(self) {
+            if self.receive(deadline).is_none() {
+                return false;
+            }
+        }
+        true
+    }
+
     /// What an editor shows for `uri`: the last list published for it.
     pub fn shown(&self, uri: &str) -> Shown {
         let last = self.published.get(uri);
@@ -218,8 +241,12 @@ impl Editor {
             let uri = message["params"]["uri"].as_str().unwrap().to_string();
             self.published.insert(uri, message["params"].clone());
         } else if message.get("method").is_some() && message.get("id").is_some() {
-            // The server asks for something, such as watching files. Agree.
+            // The server asks for something. Agree.
             self.send(json!({"jsonrpc": "2.0", "id": message["id"], "result": null}));
+            self.asked.push(message.clone());
+        } else if message["method"] == "window/showMessage" {
+            let text = message["params"]["message"].as_str().unwrap();
+            self.told.push(text.to_string());
         }
         Some(message)
     }

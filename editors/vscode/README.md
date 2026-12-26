@@ -168,7 +168,7 @@ VS Code settings take priority over `.agnix.toml`:
 
 ## File-Based Configuration
 
-Create `.agnix.toml` in your workspace for team-shared config:
+Create `.agnix.toml` in your workspace for team-shared config. A saved change applies without a restart. A file with an error in it changes nothing, and a message says so:
 
 ```toml
 target = "ClaudeCode"

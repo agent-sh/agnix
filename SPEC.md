@@ -99,7 +99,7 @@ Cross-file validation rules (XP-004/005/006, VER-001) require analysis across mu
 
 Project-level validation runs:
 - On workspace open (LSP `initialized` event)
-- After any configuration change (LSP `didChangeConfiguration`)
+- After any configuration change (LSP `didChangeConfiguration`, or a saved `.agnix.toml`)
 - After file save events (LSP `didSave`)
 - Explicitly via `agnix.validateProjectRules` LSP command (VS Code `Validate Workspace`)
 
