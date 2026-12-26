@@ -1061,90 +1061,87 @@ fn line_col_at(offset: usize, line_starts: &[usize]) -> (usize, usize) {
     (low + 1, offset - line_start + 1)
 }
 
+/// True when an `@` after `c` starts an import. Claude Code 2.1.358 loads
+/// imports after whitespace, after an emphasis marker (`**@a.md**`) and after
+/// an HTML tag. After any other character the `@` is plain text: a quote, a
+/// bracket, a letter, or the backslash of `\@`.
+fn can_precede_import(c: char) -> bool {
+    c.is_whitespace() || matches!(c, '*' | '>' | '\u{feff}')
+}
+
+/// Length of the import path at the start of `text`, `\ ` escapes included.
+///
+/// The path runs to whitespace or to an ASCII character no import path has
+/// here (`)`, `,`, `#`, a quote). Letters outside ASCII belong to it, as in
+/// `docs/\u{fc}ber.md`, but not when they follow the file extension: in
+/// `docs/a.md\u{2014}then` or `docs/a.md\u{3002}` the path is `docs/a.md`.
+fn import_path_len(text: &str) -> usize {
+    let mut len = 0;
+    let mut chars = text.char_indices().peekable();
+    while let Some((at, c)) = chars.next() {
+        // Claude Code: "To import a file whose path contains spaces, put a
+        // backslash before each space."
+        if c == '\\'
+            && let Some((space, _)) = chars.next_if(|&(_, next)| next == ' ')
+        {
+            len = space + 1;
+            continue;
+        }
+        if c.is_whitespace()
+            || c.is_ascii()
+                && !c.is_ascii_alphanumeric()
+                && !matches!(c, '_' | '-' | '.' | '/' | '\\' | ':' | '~')
+        {
+            break;
+        }
+        len = at + c.len_utf8();
+    }
+
+    let trim = |path: &str| path.trim_end_matches(['.', ':']).len();
+    let path = &text[..trim(&text[..len])];
+    let name = path.rfind(['/', '\\']).map_or(0, |at| at + 1);
+    let extension = path[name..].rfind('.').map_or(0, |dot| name + dot);
+    match path[extension..].find(|c: char| !c.is_ascii()) {
+        Some(at) => trim(&path[..extension + at]),
+        None => path.len(),
+    }
+}
+
 fn scan_imports_in_text(
     text: &str,
     range: Range<usize>,
     line_starts: &[usize],
     imports: &mut Vec<Import>,
 ) {
-    let bytes = text.as_bytes();
-    let mut i = 0usize;
-    while i < bytes.len() {
-        if bytes[i] == b'@' {
-            let prev_ok = if i == 0 {
-                true
-            } else {
-                // next_back() decodes the preceding char in O(1) from the end.
-                // chars().last() would rescan the whole prefix, making this loop
-                // O(n^2) on inputs with many '@' bytes (up to the 1 MiB file cap).
-                let prev = text[..i].chars().next_back().unwrap_or(' ');
-                !prev.is_alphanumeric() && !matches!(prev, '_' | '-' | '.')
-            };
-            if !prev_ok {
-                i += 1;
-                continue;
-            }
-
-            let start = i + 1;
-            let mut j = start;
-            while j < bytes.len() {
-                let b = bytes[j];
-                // Claude Code: "To import a file whose path contains spaces,
-                // put a backslash before each space."
-                if b == b'\\' && bytes.get(j + 1) == Some(&b' ') {
-                    j += 2;
-                    continue;
-                }
-                let allowed = b.is_ascii_alphanumeric()
-                    || matches!(b, b'_' | b'-' | b'.' | b'/' | b'\\' | b':' | b'~');
-                if !allowed {
-                    break;
-                }
-                j += 1;
-            }
-
-            if j == start {
-                i += 1;
-                continue;
-            }
-
-            let mut end = j;
-            while end > start {
-                let b = bytes[end - 1];
-                if matches!(b, b'.' | b',' | b';' | b':') {
-                    end -= 1;
-                } else {
-                    break;
-                }
-            }
-
-            if end == start {
-                i = j;
-                continue;
-            }
-
-            let path = text[start..end].replace("\\ ", " ");
-            if !is_probable_import_path(&path) {
-                i = j;
-                continue;
-            }
-            let start_byte = range.start + i;
-            let end_byte = range.start + end;
-            let (line, column) = line_col_at(start_byte, line_starts);
-
-            imports.push(Import {
-                path,
-                line,
-                column,
-                start_byte,
-                end_byte,
-            });
-
-            i = j;
+    let mut from = 0;
+    while let Some(found) = text[from..].find('@') {
+        let at = from + found;
+        from = at + 1;
+        // next_back() decodes the preceding char in O(1) from the end.
+        // chars().last() would rescan the whole prefix, making this loop
+        // O(n^2) on inputs with many '@' bytes (up to the 1 MiB file cap).
+        if text[..at]
+            .chars()
+            .next_back()
+            .is_some_and(|c| !can_precede_import(c))
+        {
             continue;
         }
-
-        i += 1;
+        let end = from + import_path_len(&text[from..]);
+        let path = text[from..end].replace("\\ ", " ");
+        from = end;
+        if path.is_empty() || !is_probable_import_path(&path) {
+            continue;
+        }
+        let start_byte = range.start + at;
+        let (line, column) = line_col_at(start_byte, line_starts);
+        imports.push(Import {
+            path,
+            line,
+            column,
+            start_byte,
+            end_byte: range.start + end,
+        });
     }
 }
 
@@ -1614,14 +1611,109 @@ mod tests {
         assert!(imports.is_empty());
     }
 
+    /// What Claude Code 2.1.358 loads. "A path wrapped in quotes isn't imported
+    /// at all". An `@` starts an import after whitespace or an emphasis marker,
+    /// not after a quote, a bracket or a word. The path may hold any letter;
+    /// trailing punctuation and a `#fragment` are not part of it.
+    #[test]
+    fn test_extract_imports_reads_the_paths_claude_loads() {
+        let paths = |content: &str| -> Vec<String> {
+            extract_imports(content)
+                .into_iter()
+                .map(|i| i.path)
+                .collect()
+        };
+        for content in [
+            "- see @docs/a.md, then go on",
+            "see @docs/a.md: the rest",
+            "(see @docs/a.md)",
+            "**@docs/a.md** first",
+            "| @docs/a.md |",
+            "> @docs/a.md#top",
+        ] {
+            assert_eq!(paths(content), ["docs/a.md"], "{content}");
+        }
+
+        let none = Vec::<String>::new();
+        let wrong: Vec<_> = [
+            ("the \"@babel/plugin.js\" entry", none.clone()),
+            ("the '@docs/a.md' entry", none.clone()),
+            ("(@docs/a.md)", none.clone()),
+            ("mail foo+@bar.md", none.clone()),
+            ("escaped \\@docs/a.md", none.clone()),
+            ("in ~~@docs/a.md~~", none.clone()),
+            ("node_modules/@babel/plugin.js", none.clone()),
+            (
+                "see @docs/v1.2-\u{fc}ber.md now",
+                vec!["docs/v1.2-\u{fc}ber.md".to_string()],
+            ),
+        ]
+        .into_iter()
+        .filter(|(content, expected)| paths(content) != *expected)
+        .map(|(content, _)| (content, paths(content)))
+        .collect();
+        assert!(
+            wrong.is_empty(),
+            "text and the imports read from it: {wrong:#?}"
+        );
+    }
+
     #[test]
     fn test_extract_imports_after_multibyte_char() {
-        // The char immediately preceding '@' is multibyte punctuation; the
-        // preceding-char check must decode it correctly across the UTF-8 prefix.
-        let content = "\u{00bb}@real.md";
-        let imports = extract_imports(content);
-        assert_eq!(imports.len(), 1);
-        assert_eq!(imports[0].path, "real.md");
+        // The char immediately preceding '@' can be multibyte; the
+        // preceding-char check must decode it correctly across the UTF-8
+        // prefix. Claude Code 2.1.358 loads the import after a no-break or an
+        // ideographic space and not after punctuation or a letter.
+        for space in ['\u{a0}', '\u{3000}'] {
+            let imports = extract_imports(&format!("\u{5e8}\u{5d0}\u{5d4}{space}@real.md"));
+            assert_eq!(imports.len(), 1, "{space:?}");
+            assert_eq!(imports[0].path, "real.md");
+        }
+        for text in ["\u{bb}@real.md", "\u{2014}@real.md", "\u{5d1}@real.md"] {
+            assert!(extract_imports(text).is_empty(), "{text}");
+        }
+    }
+
+    /// Text glued to the file name is not part of the path, whatever script it
+    /// is in, and every cut is on a character boundary.
+    #[test]
+    fn test_extract_imports_ends_the_path_at_the_extension() {
+        for (text, expected) in [
+            (
+                "@docs/\u{5e9}\u{5dc}\u{5d5}\u{5dd}.md",
+                "docs/\u{5e9}\u{5dc}\u{5d5}\u{5dd}.md",
+            ),
+            ("@docs/\u{1f600}.md, x", "docs/\u{1f600}.md"),
+            (
+                "@\u{5ea}\u{5d9}\u{5e7}/a-\u{5e9}.md.",
+                "\u{5ea}\u{5d9}\u{5e7}/a-\u{5e9}.md",
+            ),
+            ("@docs/u\u{308}ber.md", "docs/u\u{308}ber.md"),
+            ("@docs/a.md\u{2014}then", "docs/a.md"),
+            ("@docs/a.md\u{3002}", "docs/a.md"),
+            ("@docs/a.md\u{2026}.", "docs/a.md"),
+            ("@docs/a.md\u{3092}\u{8aad}\u{3080}", "docs/a.md"),
+            ("\u{201c}see @docs/a.md\u{201d}", "docs/a.md"),
+            ("@docs/a.md's", "docs/a.md"),
+            (
+                "@Design\\ \u{5de}\u{5e1}\u{5de}\u{5db}\u{5d9}\u{5dd}/a.md\u{1f600}",
+                "Design \u{5de}\u{5e1}\u{5de}\u{5db}\u{5d9}\u{5dd}/a.md",
+            ),
+        ] {
+            let imports = extract_imports(text);
+            assert_eq!(imports.len(), 1, "{text}");
+            assert_eq!(imports[0].path, expected, "{text}");
+            let written = &text[imports[0].start_byte..imports[0].end_byte];
+            assert_eq!(written.replace("\\ ", " "), format!("@{expected}"));
+        }
+        for text in [
+            "@",
+            "@\u{5e9}\u{5dc}\u{5d5}\u{5dd}",
+            "@\u{1f600}",
+            "@...\u{2026}",
+        ] {
+            assert!(extract_imports(text).is_empty(), "{text}");
+        }
     }
 
     #[test]

@@ -53,6 +53,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the text below it as code and the next code block as text, up to the next
   fence. This covers imports, links, XML tags, the prompt rules, XP-002,
   XP-SK-004, CDX-AG-005, COP-038, CUR-029, CUR-036 and WS-008.
+- An `@` after a quote, a bracket or other punctuation (`"@babel/plugin.js"`,
+  `(@docs/a.md)`, `\@docs/a.md`) is no longer read as an import. Claude Code
+  does not load it, and CC-MEM-001 reported a missing file.
+- An import path may hold letters outside ASCII. `@docs/über.md` was read as
+  `docs/`, so a missing file was not reported.
 
 ## [0.67.1] - 2026-12-25
 
