@@ -456,5 +456,16 @@ async fn validate_file_says_when_it_did_not_validate() {
         let skipped = report["skipped"].as_str().unwrap_or_default();
         assert!(skipped.contains("exclude"), "{config}: {report}");
     }
+
+    // A link counts where it lies, not where it leads.
+    #[cfg(unix)]
+    {
+        std::fs::write(root.join(".agnix.toml"), "exclude = [\"vendor/**\"]\n").unwrap();
+        std::os::unix::fs::symlink("vendor/CLAUDE.md", root.join("AGENTS.md")).unwrap();
+        let report = peer
+            .report(18, "validate_file", json!({"path": "AGENTS.md"}))
+            .await;
+        assert_eq!(report["files_checked"], 1, "{report}");
+    }
     peer.finish().await;
 }

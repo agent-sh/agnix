@@ -425,6 +425,9 @@ fn resolve_path_within_workspace(
 
 struct ResolvedMcpPath {
     canonical_path: PathBuf,
+    /// The path as the client named it, below the workspace. A link keeps its
+    /// own name, because the exclude lists count where it lies.
+    named_path: PathBuf,
     workspace_root: PathBuf,
 }
 
@@ -522,11 +525,11 @@ fn validate_file_in_workspace(
     config: &LintConfig,
 ) -> agnix_core::LintResult<agnix_core::ValidationOutcome> {
     let config = with_project_root(resolved, config);
-    let path = &resolved.canonical_path;
-    if agnix_core::without_excluded_files(std::slice::from_ref(path), &config)?.is_empty() {
+    let named = std::slice::from_ref(&resolved.named_path);
+    if agnix_core::without_excluded_files(named, &config)?.is_empty() {
         return Ok(agnix_core::ValidationOutcome::Skipped);
     }
-    core_validate_file(path, &config)
+    core_validate_file(&resolved.canonical_path, &config)
 }
 
 /// Why `validate_file` skipped a path: it has no file type, or it is excluded.
@@ -565,9 +568,20 @@ fn resolve_mcp_path_with_root(input_path: &str) -> Result<ResolvedMcpPath, McpEr
         resolve_path_within_workspace(input_path, &workspace_root).map_err(make_invalid_params)?;
 
     Ok(ResolvedMcpPath {
+        named_path: named_path(input_path, &workspace_root)
+            .unwrap_or_else(|| canonical_path.clone()),
         canonical_path,
         workspace_root,
     })
+}
+
+/// `input_path` with only its folder resolved, when that is in the workspace.
+fn named_path(input_path: &str, workspace_root: &Path) -> Option<PathBuf> {
+    let path = workspace_root.join(input_path);
+    let folder = path.parent()?.canonicalize().ok()?;
+    folder
+        .starts_with(workspace_root)
+        .then(|| path.file_name().map(|name| folder.join(name)))?
 }
 
 fn display_path_for_client(path: &Path, workspace_root: &Path) -> String {
@@ -847,6 +861,7 @@ mod tests {
         )
         .unwrap();
         let resolved = super::ResolvedMcpPath {
+            named_path: steering.clone(),
             canonical_path: steering,
             workspace_root: root,
         };
@@ -880,6 +895,7 @@ mod tests {
         )
         .unwrap();
         let resolved = super::ResolvedMcpPath {
+            named_path: commands.clone(),
             canonical_path: commands,
             workspace_root: root,
         };
@@ -909,6 +925,7 @@ mod tests {
         let workspace_root = outer.path().join("workspace").canonicalize().unwrap();
         let resolved = super::ResolvedMcpPath {
             canonical_path: resolve_path_within_workspace(path, &workspace_root).unwrap(),
+            named_path: workspace_root.join(path),
             workspace_root,
         };
         (outer, resolved)
@@ -1277,6 +1294,7 @@ mod tests {
             1,
             &super::ResolvedMcpPath {
                 workspace_root: workspace.path().canonicalize().unwrap(),
+                named_path: canonical_skill.clone(),
                 canonical_path: canonical_skill,
             },
         );
