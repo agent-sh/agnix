@@ -775,13 +775,7 @@ impl ValidationContext<'_> {
         if !fs.is_file(self.path) {
             return Vec::new();
         }
-        let patterns = self
-            .config
-            .exclude()
-            .iter()
-            .chain(self.config.files_config().exclude.iter())
-            .filter_map(|pattern| crate::pipeline::compile_single_exclude_pattern(pattern).ok())
-            .collect::<Vec<_>>();
+        let patterns = crate::pipeline::compile_excludes_lenient(self.config);
         let root = self.config.root_dir().map(PathBuf::as_path).unwrap_or(dir);
         let mut stack = vec![dir.to_path_buf()];
         let mut files = Vec::new();

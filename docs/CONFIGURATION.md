@@ -139,6 +139,12 @@ validation. This includes the AS-015 skill-directory size total. Use a
 payload-specific pattern such as `skills/catalog/data/**` to omit inert data
 while keeping `SKILL.md` and prompt-facing resources in scope.
 
+The two lists read `*` differently. In `[files].exclude` it stays within one
+directory, as in [Glob semantics](#glob-semantics): `*.md` covers the Markdown
+files in the project root. In top-level `exclude` it also crosses directories:
+`*.md` covers every Markdown file in the project. In both lists, a pattern that
+matches a directory covers everything below it.
+
 ## Schema Validation
 
 agnix automatically validates `.agnix.toml` files for:

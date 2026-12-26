@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   server did not issue now return error -32602. Leave out `arguments` for a
   tool that takes none.
 
+### Fixed
+- `[files].exclude` hid more files than documented. In a directory run `*` also
+  crossed directories, so `*.md` hid every Markdown file in the project and the
+  run passed. It now stays within one directory, as when a file is passed by
+  name. Skill and REVIEW.md checks that list files read it the same way.
+  Top-level `exclude` still crosses directories, and the docs now say so.
+
 ## [0.67.1] - 2026-12-25
 
 This release widens CC-SET-037, which reports Claude Code sandbox settings that let commands run outside the sandbox.

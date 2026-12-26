@@ -441,13 +441,10 @@ struct ExcludedDirectories<'a> {
 
 impl<'a> ExcludedDirectories<'a> {
     fn new(root: &'a Path, config: &LintConfig) -> Self {
-        let patterns = config
-            .exclude()
-            .iter()
-            .chain(&config.files_config().exclude)
-            .filter_map(|pattern| crate::pipeline::compile_single_exclude_pattern(pattern).ok())
-            .collect();
-        Self { root, patterns }
+        Self {
+            root,
+            patterns: crate::pipeline::compile_excludes_lenient(config),
+        }
     }
 
     fn contains(&self, dir: &Path) -> bool {
@@ -1471,6 +1468,13 @@ mod tests {
         let (_, mut config) = repo(&["archive/app/.kiro"], &[]);
         config.files_mut().exclude = vec!["archive/**".to_string()];
         assert!(!has_kiro_project_below(Path::new(ROOT), &config));
+
+        // `*` stays in one directory in `[files].exclude`, as in the walk.
+        let (_, mut config) = repo(&["archive/old/app/.kiro"], &[]);
+        config.files_mut().exclude = vec!["archive/*/app/.kiro".to_string()];
+        assert!(!has_kiro_project_below(Path::new(ROOT), &config));
+        config.files_mut().exclude = vec!["archive/*/.kiro".to_string()];
+        assert!(has_kiro_project_below(Path::new(ROOT), &config));
 
         // A pattern for another directory changes nothing.
         let (_, mut config) = repo(&["packages/api/.kiro"], &[]);

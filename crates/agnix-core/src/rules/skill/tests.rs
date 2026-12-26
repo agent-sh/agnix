@@ -3250,6 +3250,46 @@ fn test_as_015_respects_configured_excludes() {
     }
 }
 
+// The skill rules list bundled files themselves and must read both exclude
+// lists as the project walk does: `*` stays in one directory in
+// `[files].exclude` and crosses directories in top-level `exclude`.
+#[test]
+fn test_bundled_files_read_exclude_patterns_as_the_walk_does() {
+    let temp_dir = tempfile::tempdir().expect("Failed to create temp dir");
+    let skill_dir = temp_dir.path().join("skills").join("demo");
+    let script = skill_dir.join("scripts").join("run.sh");
+    fs::create_dir_all(script.parent().unwrap()).expect("Failed to create scripts");
+    let skill_path = skill_dir.join("SKILL.md");
+    let skill = "---\nname: demo\ndescription: Use when testing\n---\nRun scripts/run.sh.\n";
+    fs::write(&skill_path, skill).expect("Failed to write SKILL.md");
+    let body = "#!/bin/sh\nread -p 'ok? ' x\ncat /Users/alice/data\n";
+    fs::write(&script, body).expect("Failed to write script");
+
+    for (key, kept) in [("[files].exclude", true), ("exclude", false)] {
+        let mut config = LintConfig::default();
+        config.set_root_dir(temp_dir.path().to_path_buf());
+        let patterns = vec!["skills/demo/*.sh".to_string()];
+        if key == "exclude" {
+            config.set_exclude(patterns);
+        } else {
+            config.files_mut().exclude = patterns;
+        }
+
+        let size = directory_size_until(&skill_dir, u64::MAX, &RealFileSystem, &config);
+        let expected = skill.len() + if kept { body.len() } else { 0 };
+        assert_eq!(size, expected as u64, "AS-015 size, {key}");
+
+        let diagnostics = SkillValidator.validate(&skill_path, skill, &config);
+        for rule in ["AS-022", "CC-SK-021"] {
+            assert_eq!(
+                diagnostics.iter().any(|d| d.rule == rule),
+                kept,
+                "{rule} on scripts/run.sh, {key}: {diagnostics:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn test_as_015_boundary_exactly_30mb() {
     let temp_dir = tempfile::tempdir().expect("Failed to create temp dir");

@@ -4380,6 +4380,58 @@ fn test_files_config_exclude_also_filters_project_level_rules() {
     );
 }
 
+/// Root-relative paths of `files` that `validate_project` still checks when
+/// `[files].exclude` holds `pattern`. Every file carries an unclosed tag, so a
+/// checked file always has a diagnostic.
+fn checked_with_files_exclude(files: &[&str], pattern: &str) -> Vec<String> {
+    let temp = tempfile::TempDir::new().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    for file in files {
+        let path = root.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "# Project\n\n<unclosed>\n").unwrap();
+    }
+
+    let mut config = LintConfig::default();
+    config.files_mut().exclude = vec![pattern.to_string()];
+    let result = validate_project(&root, &config).unwrap();
+
+    files
+        .iter()
+        .filter(|file| {
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.file == root.join(file) && d.rule.starts_with("XML-"))
+        })
+        .map(|file| file.to_string())
+        .collect()
+}
+
+// docs/CONFIGURATION.md "Glob semantics": `*` stays within one path component,
+// so `*.md` matches `README.md` but not `docs/README.md`. The directory walk
+// must read `[files].exclude` the same way, or it hides files nobody excluded.
+#[test]
+fn test_files_config_exclude_star_stays_in_one_directory() {
+    let files = ["CLAUDE.md", "team/CLAUDE.md", "team/api/CLAUDE.md"];
+
+    assert_eq!(
+        checked_with_files_exclude(&files, "team/**"),
+        ["CLAUDE.md"],
+        "** crosses directories"
+    );
+    assert_eq!(
+        checked_with_files_exclude(&files, "team/*.md"),
+        ["CLAUDE.md", "team/api/CLAUDE.md"],
+        "team/*.md must leave team/api/ alone"
+    );
+    assert_eq!(
+        checked_with_files_exclude(&files, "*.md"),
+        ["team/CLAUDE.md", "team/api/CLAUDE.md"],
+        "*.md must only cover the project root"
+    );
+}
+
 #[test]
 fn test_validate_file_respects_files_config_exclude() {
     let temp = tempfile::TempDir::new().unwrap();

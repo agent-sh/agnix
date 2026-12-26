@@ -798,9 +798,24 @@ pub fn validate_project(path: &Path, config: &LintConfig) -> LintResult<Validati
 
 pub(crate) struct ExcludePattern {
     pattern: glob::Pattern,
+    options: glob::MatchOptions,
     dir_only_prefix: Option<String>,
     allow_probe: bool,
 }
+
+impl ExcludePattern {
+    fn matches(&self, rel_path: &str) -> bool {
+        self.pattern.matches_with(rel_path, self.options)
+    }
+}
+
+/// Match options for the top-level `exclude` list, where `*` also matches `/`.
+/// `[files].exclude` is read with [`FILES_MATCH_OPTIONS`], as documented.
+const TOP_LEVEL_EXCLUDE_MATCH_OPTIONS: glob::MatchOptions = glob::MatchOptions {
+    case_sensitive: true,
+    require_literal_separator: false,
+    require_literal_leading_dot: false,
+};
 
 pub(crate) fn normalize_rel_path(entry_path: &Path, root: &Path) -> String {
     let rel_path = entry_path.strip_prefix(root).unwrap_or(entry_path);
@@ -811,7 +826,10 @@ pub(crate) fn normalize_rel_path(entry_path: &Path, root: &Path) -> String {
     }
 }
 
-pub(crate) fn compile_single_exclude_pattern(pattern: &str) -> Result<ExcludePattern, String> {
+fn compile_single_exclude_pattern(
+    pattern: &str,
+    options: glob::MatchOptions,
+) -> Result<ExcludePattern, String> {
     let normalized = pattern.replace('\\', "/");
     let (glob_str, dir_only_prefix) = if let Some(prefix) = normalized.strip_suffix('/') {
         (format!("{}/**", prefix), Some(prefix.to_string()))
@@ -822,6 +840,7 @@ pub(crate) fn compile_single_exclude_pattern(pattern: &str) -> Result<ExcludePat
     let compiled = glob::Pattern::new(&glob_str).map_err(|e| e.to_string())?;
     Ok(ExcludePattern {
         pattern: compiled,
+        options,
         dir_only_prefix,
         allow_probe,
     })
@@ -832,12 +851,14 @@ fn compile_exclude_patterns(excludes: &[String]) -> LintResult<Vec<ExcludePatter
     excludes
         .iter()
         .map(|pattern| {
-            compile_single_exclude_pattern(pattern).map_err(|message| {
-                CoreError::Config(ConfigError::InvalidExcludePattern {
-                    pattern: pattern.clone(),
-                    message,
-                })
-            })
+            compile_single_exclude_pattern(pattern, TOP_LEVEL_EXCLUDE_MATCH_OPTIONS).map_err(
+                |message| {
+                    CoreError::Config(ConfigError::InvalidExcludePattern {
+                        pattern: pattern.clone(),
+                        message,
+                    })
+                },
+            )
         })
         .collect()
 }
@@ -850,12 +871,26 @@ fn compile_exclude_patterns(excludes: &[String]) -> LintResult<Vec<ExcludePatter
 /// to match the rest of `[files]` handling - invalid patterns are surfaced as
 /// Warning diagnostics by [`compile_files_config_with_diagnostics`], which runs
 /// alongside this function, so emitting the same warning here would double it.
-#[cfg(feature = "filesystem")]
 fn compile_files_exclude_for_walker(excludes: &[String]) -> Vec<ExcludePattern> {
     excludes
         .iter()
-        .filter_map(|p| compile_single_exclude_pattern(p).ok())
+        .filter_map(|p| compile_single_exclude_pattern(p, FILES_MATCH_OPTIONS).ok())
         .collect()
+}
+
+/// Top-level `exclude` and `[files].exclude` as the walker reads them, for
+/// rules that list files themselves. Invalid patterns are skipped: the project
+/// walk reports them.
+pub(crate) fn compile_excludes_lenient(config: &LintConfig) -> Vec<ExcludePattern> {
+    let mut patterns: Vec<_> = config
+        .exclude()
+        .iter()
+        .filter_map(|p| compile_single_exclude_pattern(p, TOP_LEVEL_EXCLUDE_MATCH_OPTIONS).ok())
+        .collect();
+    patterns.extend(compile_files_exclude_for_walker(
+        &config.files_config().exclude,
+    ));
+    patterns
 }
 
 pub(crate) fn should_prune_dir(rel_dir: &str, exclude_patterns: &[ExcludePattern]) -> bool {
@@ -867,13 +902,13 @@ pub(crate) fn should_prune_dir(rel_dir: &str, exclude_patterns: &[ExcludePattern
     let probe = format!("{}/__agnix_probe__", rel_dir.trim_end_matches('/'));
     exclude_patterns
         .iter()
-        .any(|p| p.pattern.matches(rel_dir) || (p.allow_probe && p.pattern.matches(&probe)))
+        .any(|p| p.matches(rel_dir) || (p.allow_probe && p.matches(&probe)))
 }
 
 pub(crate) fn is_excluded_file(path_str: &str, exclude_patterns: &[ExcludePattern]) -> bool {
     exclude_patterns
         .iter()
-        .any(|p| p.pattern.matches(path_str) && p.dir_only_prefix.as_deref() != Some(path_str))
+        .any(|p| p.matches(path_str) && p.dir_only_prefix.as_deref() != Some(path_str))
 }
 
 /// Run only project-level validation checks without per-file validation.

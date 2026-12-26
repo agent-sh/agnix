@@ -4,7 +4,7 @@ use crate::parsers::frontmatter::{
     FrontmatterParts, check_yaml_depth, check_yaml_duplicate_top_level_keys,
 };
 use crate::pipeline::{
-    compile_single_exclude_pattern, is_excluded_file, normalize_rel_path, should_prune_dir,
+    compile_excludes_lenient, is_excluded_file, normalize_rel_path, should_prune_dir,
 };
 use regex::Regex;
 use std::collections::HashSet;
@@ -433,12 +433,7 @@ pub(super) fn directory_size_until(
     fs: &dyn FileSystem,
     config: &LintConfig,
 ) -> u64 {
-    let exclude_patterns = config
-        .exclude()
-        .iter()
-        .chain(config.files_config().exclude.iter())
-        .filter_map(|pattern| compile_single_exclude_pattern(pattern).ok())
-        .collect::<Vec<_>>();
+    let exclude_patterns = compile_excludes_lenient(config);
     let root_dir = config.root_dir().map(|root| root.as_path()).unwrap_or(path);
 
     let mut total = 0u64;
