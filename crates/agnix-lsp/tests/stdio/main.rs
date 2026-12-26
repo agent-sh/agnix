@@ -2,6 +2,7 @@
 //! diagnostics are visible here, which the backend unit tests cannot see.
 
 mod client;
+mod lifecycle;
 
 use client::{Editor, file_uri, workspace};
 

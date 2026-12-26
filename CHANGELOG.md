@@ -72,6 +72,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `files_checked` is 0 and `skipped` holds the reason. It answered
   `files_checked: 1, errors: 0` for a `notes.txt` or a file under
   `[files] exclude`, which read as clean.
+- `agnix-lsp` ends on the `exit` notification. It kept running while the editor
+  held the pipe open, so `:AgnixStop` and a restart in Neovim left a server
+  behind, and one more message after `exit` or an editor crash during
+  validation left it running for good. The exit code is 0 after a `shutdown`
+  request and 1 otherwise.
 
 ## [0.67.1] - 2026-12-25
 

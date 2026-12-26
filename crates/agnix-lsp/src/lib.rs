@@ -34,6 +34,7 @@ pub(crate) mod diagnostic_mapper;
 pub(crate) mod hover_provider;
 pub(crate) mod locale;
 pub(crate) mod position;
+pub(crate) mod stdio;
 pub(crate) mod vscode_config;
 
 pub use backend::Backend;
@@ -41,26 +42,43 @@ pub use vscode_config::{VsCodeConfig, VsCodeRules, VsCodeSpecs, VsCodeVersions};
 
 use tower_lsp::{LspService, Server};
 
+/// How long the server may still answer once its input has ended. A handler
+/// that waits for the editor would otherwise keep it running.
+const LAST_REPLIES: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// Start the LSP server.
 ///
 /// This function sets up stdin/stdout communication and runs the server
-/// until shutdown is requested. Locale is initialized from environment
-/// variables before the server starts.
+/// until the `exit` notification or the end of stdin. Locale is initialized
+/// from environment variables before the server starts.
+///
+/// The thread that reads stdin may still be blocked when this returns. End the
+/// process with [`std::process::exit`]: dropping the tokio runtime waits for
+/// that thread.
 ///
 /// # Errors
 ///
-/// Returns an error if the server fails to start or encounters a fatal error.
+/// Returns an error if the client ended the session without a `shutdown`
+/// request.
 pub async fn start_server() -> anyhow::Result<()> {
     // Initialize locale from environment variables (AGNIX_LOCALE > LANG/LC_ALL > system > "en")
     locale::init_from_env();
     tracing::debug!("agnix-lsp locale initialized");
 
-    let stdin = tokio::io::stdin();
+    let (to_server, input) = tokio::io::duplex(64 * 1024);
     let stdout = tokio::io::stdout();
 
     let (service, socket) = LspService::new(Backend::new);
     tracing::info!("agnix-lsp server ready on stdio");
-    Server::new(stdin, stdout, socket).serve(service).await;
+    let server = Server::new(input, stdout, socket).serve(service);
+    tokio::pin!(server);
+    let shut_down = tokio::select! {
+        shut_down = stdio::forward_until_exit(tokio::io::stdin(), to_server) => shut_down,
+        () = &mut server => anyhow::bail!("the server stopped before its input ended"),
+    };
+    // Returns once the last replies are written.
+    let _ = tokio::time::timeout(LAST_REPLIES, server).await;
+    anyhow::ensure!(shut_down, "the session ended without a shutdown request");
     Ok(())
 }
 

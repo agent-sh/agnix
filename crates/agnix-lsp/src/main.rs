@@ -2,6 +2,8 @@
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+use std::io::Write;
+
 #[tokio::main]
 async fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -13,11 +15,17 @@ async fn main() {
     init_tracing();
     tracing::debug!("starting agnix-lsp");
 
-    if let Err(e) = agnix_lsp::start_server().await {
-        tracing::error!(error = %e, "LSP server failed");
-        eprintln!("LSP server error: {e}");
-        std::process::exit(1);
-    }
+    let code = match agnix_lsp::start_server().await {
+        Ok(()) => 0,
+        Err(e) => {
+            // Stderr may be closed too when the editor is gone.
+            let _ = writeln!(std::io::stderr(), "LSP server error: {e}");
+            1
+        }
+    };
+    // A return would wait for the thread that reads stdin, for as long as the
+    // editor keeps the pipe open.
+    std::process::exit(code);
 }
 
 fn init_tracing() {
