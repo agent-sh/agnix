@@ -4703,57 +4703,98 @@ fn test_cli_nested_imports_use_workspace_root() {
 // only thing the user has to go on.
 #[test]
 fn test_cli_watch_shows_why_a_run_failed() {
-    use std::process::{Command, Stdio};
-    use std::time::{Duration, Instant};
-
     let temp_dir = tempfile::tempdir().unwrap();
-    let root = temp_dir.path();
-    let config = root.join(".agnix.toml");
-    std::fs::write(root.join("CLAUDE.md"), "# Project\n").unwrap();
+    let config = temp_dir.path().join(".agnix.toml");
+    std::fs::write(temp_dir.path().join("CLAUDE.md"), "# Project\n").unwrap();
     std::fs::write(&config, "tools = []\n").unwrap();
-
-    let log_dir = tempfile::tempdir().unwrap();
-    let log_path = log_dir.path().join("watch.log");
-    let log = std::fs::File::create(&log_path).unwrap();
-    let mut watch = Command::new(env!("CARGO_BIN_EXE_agnix"))
-        .current_dir(root)
-        .args(["--watch", "."])
-        .stdin(Stdio::null())
-        .stdout(log.try_clone().unwrap())
-        .stderr(log)
-        .spawn()
-        .unwrap();
-    let wait_for = |text: &str, limit: u64| {
-        let deadline = Instant::now() + Duration::from_secs(limit);
-        loop {
-            let seen = std::fs::read_to_string(&log_path).unwrap().contains(text);
-            if seen || Instant::now() > deadline {
-                return seen;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-    };
+    let watch = WatchRun::start(temp_dir.path());
 
     // The watcher starts right after the first run, so write until it reacts.
-    let first_run = wait_for("Validating:", 20);
-    let mut reacted = false;
-    for _ in 0..5 {
+    let first_run = watch.wait_for("Validating:", 20);
+    let reacted = (0..5).any(|_| {
         std::fs::write(&config, "tools = [\n").unwrap();
-        reacted = wait_for("Changes detected", 4);
-        if reacted {
-            break;
-        }
-    }
-    let explained = wait_for("Failed to parse config", 3);
-    watch.kill().unwrap();
-    watch.wait().unwrap();
+        watch.wait_for("Changes detected", 4)
+    });
+    let explained = watch.wait_for("Failed to parse config", 3);
 
-    let log = std::fs::read_to_string(&log_path).unwrap();
+    let log = watch.log();
     assert!(first_run && reacted, "watch mode must react, log: {log:?}");
     assert!(
         explained,
         "watch mode must print why the run failed, log: {log:?}"
     );
+}
+
+/// A config that loads can still hold a mistake, such as an unknown rule ID.
+/// Watch mode reports it like a normal run does.
+#[test]
+fn test_cli_watch_shows_config_warnings() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    std::fs::write(temp_dir.path().join("CLAUDE.md"), "# Project\n").unwrap();
+    std::fs::write(
+        temp_dir.path().join(".agnix.toml"),
+        "[rules]\ndisabled_rules = [\"NOPE-001\"]\n",
+    )
+    .unwrap();
+
+    agnix()
+        .current_dir(temp_dir.path())
+        .arg(".")
+        .assert()
+        .stderr(predicate::str::contains("NOPE-001"));
+
+    let watch = WatchRun::start(temp_dir.path());
+    let first_run = watch.wait_for("Validating:", 20);
+    let log = watch.log();
+    assert!(first_run, "watch mode must run, log: {log:?}");
+    assert!(
+        log.contains("NOPE-001"),
+        "watch mode must print config warnings, log: {log:?}"
+    );
+}
+
+/// `agnix --watch .` in `root`, with both outputs in one log. Stops on drop.
+struct WatchRun {
+    child: std::process::Child,
+    log_dir: tempfile::TempDir,
+}
+
+impl WatchRun {
+    fn start(root: &std::path::Path) -> Self {
+        let log_dir = tempfile::tempdir().unwrap();
+        let log = std::fs::File::create(log_dir.path().join("watch.log")).unwrap();
+        let child = std::process::Command::new(env!("CARGO_BIN_EXE_agnix"))
+            .current_dir(root)
+            .args(["--watch", "."])
+            .stdin(std::process::Stdio::null())
+            .stdout(log.try_clone().unwrap())
+            .stderr(log)
+            .spawn()
+            .unwrap();
+        Self { child, log_dir }
+    }
+
+    fn log(&self) -> String {
+        std::fs::read_to_string(self.log_dir.path().join("watch.log")).unwrap()
+    }
+
+    fn wait_for(&self, text: &str, seconds: u64) -> bool {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
+        loop {
+            let seen = self.log().contains(text);
+            if seen || std::time::Instant::now() > deadline {
+                return seen;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+}
+
+impl Drop for WatchRun {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
 }
 
 // --watch with more than one path should be rejected with the localized error,

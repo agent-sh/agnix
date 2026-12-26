@@ -192,6 +192,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Watch mode runs again when any file that agnix validates is saved. It missed
   `.claude/commands/`, `.claude/rules/`, `.cursor/mcp.json`, `hooks/hooks.json`,
   `opencode.json`, plain Markdown files and others.
+- Watch mode prints config warnings, such as an unknown rule ID, like a normal
+  run does.
 
 ## [0.67.1] - 2026-12-25
 

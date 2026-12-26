@@ -574,6 +574,26 @@ fn find_project_root(dir: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
+/// Print what is wrong in a config that loads, such as an unknown rule ID.
+fn print_config_warnings(config: &LintConfig) {
+    let config_warnings = config.validate();
+    if config_warnings.is_empty() {
+        return;
+    }
+    for warning in &config_warnings {
+        eprintln!(
+            "{} [{}] {}",
+            t!("cli.config_warning_label").yellow().bold(),
+            warning.field.dimmed(),
+            warning.message
+        );
+        if let Some(suggestion) = &warning.suggestion {
+            eprintln!("  {} {}", t!("cli.hint_label").cyan(), suggestion);
+        }
+    }
+    eprintln!();
+}
+
 fn count_errors_warnings(diagnostics: &[Diagnostic]) -> (usize, usize) {
     let errors = diagnostics
         .iter()
@@ -643,21 +663,7 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
 
     // Validate config semantics and display warnings (only for text output)
     if matches!(cli.format, OutputFormat::Text) {
-        let config_warnings = config.validate();
-        if !config_warnings.is_empty() {
-            for warning in &config_warnings {
-                eprintln!(
-                    "{} [{}] {}",
-                    t!("cli.config_warning_label").yellow().bold(),
-                    warning.field.dimmed(),
-                    warning.message
-                );
-                if let Some(suggestion) = &warning.suggestion {
-                    eprintln!("  {} {}", t!("cli.hint_label").cyan(), suggestion);
-                }
-            }
-            eprintln!();
-        }
+        print_config_warnings(&config);
     }
 
     // Apply --max-files override if specified
@@ -1094,6 +1100,7 @@ fn run_single_validation(
     if ignore_inline_suppressions {
         config.set_ignore_inline_suppressions(true);
     }
+    print_config_warnings(&config);
     config.set_root_dir(resolve_batch_root(&[path.to_path_buf()]));
 
     let ValidationResult { diagnostics, .. } = validate_project(path, &config)?;
