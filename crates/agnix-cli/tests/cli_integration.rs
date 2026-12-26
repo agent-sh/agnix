@@ -3593,6 +3593,56 @@ fn test_help_shows_locale_flags() {
 // Cross-Crate Autofix Consistency Tests (Issue #285)
 // ============================================================================
 
+/// "No issues found" must not be the answer when nothing was checked.
+#[test]
+fn test_text_output_says_how_many_files_were_checked() {
+    use std::fs;
+
+    let temp_dir = tempfile::tempdir().unwrap();
+    let root = temp_dir.path();
+    fs::write(
+        root.join(".agnix.toml"),
+        "[rules]\ndisabled_rules = [\"VER-001\"]\n",
+    )
+    .unwrap();
+    fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
+    let run = |args: &[&str]| {
+        let output = agnix().current_dir(root).args(args).output().unwrap();
+        (
+            String::from_utf8(output.stdout).unwrap(),
+            output.status.code(),
+        )
+    };
+
+    // Exit 0 stays: pre-commit passes whatever file was changed.
+    for target in ["main.rs", "."] {
+        let (stdout, code) = run(&[target]);
+        assert!(
+            stdout.contains("No files were checked") && !stdout.contains("No issues found"),
+            "{target}: {stdout}"
+        );
+        assert_eq!(code, Some(0));
+    }
+
+    fs::write(root.join("CLAUDE.md"), "# Project\n\nRun `make test`.\n").unwrap();
+    assert!(run(&["."]).0.contains("No issues found (1 file checked)"));
+
+    fs::write(root.join("AGENTS.md"), "# Project\n\n<example>\nfoo\n").unwrap();
+    let (stdout, _) = run(&["."]);
+    assert!(
+        stdout.contains("Found 0 errors, 1 warning\n") && stdout.contains("\n  2 files checked\n"),
+        "{stdout}"
+    );
+
+    // Findings about the project as a whole do not hide that no file was read.
+    fs::write(root.join(".agnix.toml"), "exclude = [\"*.md\"]\n").unwrap();
+    let (stdout, _) = run(&["."]);
+    assert!(
+        stdout.contains("info messages") && stdout.contains("\n  No files were checked"),
+        "{stdout}"
+    );
+}
+
 /// Verify that all major autofix rule families produce fixable diagnostics
 /// when run through the CLI.  This is a cross-crate end-to-end smoke test:
 /// agnix-rules  ->  agnix-core (validators + fix generation)  ->  agnix-cli.

@@ -606,6 +606,43 @@ fn count_errors_warnings(diagnostics: &[Diagnostic]) -> (usize, usize) {
     (errors, warnings)
 }
 
+fn files_checked_text(files_checked: usize) -> std::borrow::Cow<'static, str> {
+    if files_checked == 0 {
+        t!("cli.no_files_checked")
+    } else {
+        t!(
+            "cli.files_checked",
+            count = files_checked,
+            word = if files_checked == 1 {
+                t!("cli.file_singular")
+            } else {
+                t!("cli.file_plural")
+            }
+        )
+    }
+}
+
+/// The summary line that says how many files the findings come from.
+fn print_files_checked(files_checked: usize) {
+    let text = files_checked_text(files_checked);
+    if files_checked == 0 {
+        println!("  {}", text.yellow());
+    } else {
+        println!("  {text}");
+    }
+}
+
+/// Text output for a run without findings. A run that checked nothing must not
+/// read as a clean one.
+fn print_clean_result(files_checked: usize) {
+    let text = files_checked_text(files_checked);
+    if files_checked == 0 {
+        println!("{}", text.yellow().bold());
+    } else {
+        println!("{} ({text})", t!("cli.no_issues_found").green().bold());
+    }
+}
+
 #[tracing::instrument(skip(cli), fields(paths_count = paths.len()))]
 fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
     tracing::debug!("Starting validation");
@@ -802,7 +839,7 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
     println!();
 
     if diagnostics.is_empty() {
-        println!("{}", t!("cli.no_issues_found").green().bold());
+        print_clean_result(files_checked);
         return Ok(());
     }
 
@@ -916,6 +953,8 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
     if infos > 0 {
         println!("{}", t!("cli.info_messages", count = infos));
     }
+
+    print_files_checked(files_checked);
 
     if fixable > 0 {
         println!(
@@ -1103,13 +1142,17 @@ fn run_single_validation(
     print_config_warnings(&config);
     config.set_root_dir(resolve_batch_root(&[path.to_path_buf()]));
 
-    let ValidationResult { diagnostics, .. } = validate_project(path, &config)?;
+    let ValidationResult {
+        diagnostics,
+        files_checked,
+        ..
+    } = validate_project(path, &config)?;
 
     println!("{} {}", t!("cli.validating").cyan().bold(), path.display());
     println!();
 
     if diagnostics.is_empty() {
-        println!("{}", t!("cli.no_issues_found").green().bold());
+        print_clean_result(files_checked);
         return Ok(false);
     }
 
@@ -1166,6 +1209,7 @@ fn run_single_validation(
             }
         )
     );
+    print_files_checked(files_checked);
 
     Ok(errors > 0 || (strict && warnings > 0))
 }

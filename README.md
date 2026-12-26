@@ -61,6 +61,7 @@ CLAUDE.md:15:1 warning: Generic instruction 'Be helpful and accurate' [fixable]
   help: Use lowercase letters and hyphens only (e.g., 'code-review')
 
 Found 1 error, 1 warning
+  2 files checked
   2 issues are automatically fixable
 
 hint: Run with --fix, --fix-safe, or --fix-unsafe to apply fixes

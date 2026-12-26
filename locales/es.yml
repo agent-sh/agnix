@@ -1216,6 +1216,8 @@ cli:
   no_issues_found: No se encontraron problemas
   found_errors_warnings: Encontrados %{errors} %{error_word}, %{warnings} %{warning_word}
   info_messages: '  %{count} mensajes informativos'
+  files_checked: 'archivos comprobados: %{count}'
+  no_files_checked: No se comprobó ningún archivo. agnix no encontró aquí nada que validar, o la configuración lo excluye.
   fixable_issues: '  %{count} %{word} corregibles automaticamente'
   issue_is: problema es
   issues_are: problemas son

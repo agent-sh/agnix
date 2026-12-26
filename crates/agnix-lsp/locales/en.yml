@@ -3769,6 +3769,8 @@ cli:
   no_issues_found: No issues found
   found_errors_warnings: Found %{errors} %{error_word}, %{warnings} %{warning_word}
   info_messages: '  %{count} info messages'
+  files_checked: '%{count} %{word} checked'
+  no_files_checked: No files were checked. agnix found nothing to validate here, or the config excludes it.
   fixable_issues: '  %{count} %{word} automatically fixable'
   issue_is: issue is
   issues_are: issues are

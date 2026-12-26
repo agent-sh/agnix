@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which read as a clean lint. Migration: catch the rejection where a path can
   be missing. The error has the message of agnix, and its exit code in
   `exitCode`. Findings still resolve, as before.
+- Text output says how many files were checked, also in watch mode. When there
+  were none, it says "No files were checked" and not "No issues found". The
+  exit code stays 0.
 
 ### Fixed
 - `[files].exclude` hid more files than documented. In a directory run `*` also

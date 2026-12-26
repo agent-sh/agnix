@@ -1179,6 +1179,8 @@ cli:
   no_issues_found: 未发现问题
   found_errors_warnings: 发现 %{errors} 个%{error_word}, %{warnings} 个%{warning_word}
   info_messages: '  %{count} 条信息消息'
+  files_checked: '已检查 %{count} 个%{word}'
+  no_files_checked: 未检查任何文件。agnix 在此处没有找到可验证的内容，或配置将其排除。
   fixable_issues: '  %{count} 个%{word}可自动修复'
   issue_is: 问题
   issues_are: 问题
