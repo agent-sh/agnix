@@ -51,6 +51,21 @@ describe('extension commands', function () {
       assert.ok(written.includes('disabled_rules = ["XML-001"]'), written);
     });
 
+    it('Ignore Rule in Project says that the list replaces the one of an extended config', async () => {
+      const config = path.join(editor.workspace, '.agnix.toml');
+      for (const [content, told] of [
+        ['[rules]\n', false],
+        ['extend = "../base.agnix.toml"\n', true],
+      ] as const) {
+        fs.writeFileSync(config, content);
+        editor.shown.length = 0;
+        await editor.run('agnix.ignoreRule');
+        const shown = editor.shown.join(' | ');
+        assert.ok(shown.includes('XML-001 disabled'), shown);
+        assert.strictEqual(shown.includes('of the config it extends'), told, shown);
+      }
+    });
+
     it('Show Rule Documentation does not fail', async () => {
       await editor.run('agnix.showRuleDoc');
       assert.deepStrictEqual(editor.openedUrls, [

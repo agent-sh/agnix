@@ -1708,6 +1708,7 @@ async function ignoreRule(rule?: string): Promise<void> {
     return;
   }
 
+  let note = '';
   try {
     const content = fs.existsSync(configPath)
       ? fs.readFileSync(configPath, 'utf-8')
@@ -1718,6 +1719,9 @@ async function ignoreRule(rule?: string): Promise<void> {
       return;
     }
     fs.writeFileSync(configPath, updated);
+    if (/^\s*extend\s*=/m.test(content)) {
+      note = '. The list there replaces disabled_rules of the config it extends';
+    }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     vscode.window.showErrorMessage(
@@ -1725,7 +1729,7 @@ async function ignoreRule(rule?: string): Promise<void> {
     );
     return;
   }
-  vscode.window.showInformationMessage(`Rule ${ruleId} disabled in .agnix.toml`);
+  vscode.window.showInformationMessage(`Rule ${ruleId} disabled in .agnix.toml${note}`);
 
   // Trigger revalidation
   if (client) {

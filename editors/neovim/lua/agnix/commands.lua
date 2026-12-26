@@ -213,6 +213,7 @@ function M._ignore_rule(rule_id)
   local root = util.get_root_dir(vim.fn.expand('%:p')) or vim.fn.getcwd()
   local toml_path = root .. util.path_sep .. '.agnix.toml'
 
+  local note = ''
   local ok, result = pcall(function()
     local content = ''
     if vim.loop.fs_stat(toml_path) then
@@ -225,6 +226,9 @@ function M._ignore_rule(rule_id)
       local out = assert(io.open(toml_path, 'wb'))
       out:write(updated)
       out:close()
+      if ('\n' .. content):find('\n%s*extend%s*=') then
+        note = '. The list there replaces disabled_rules of the config it extends'
+      end
     end
     return updated ~= nil
   end)
@@ -236,7 +240,7 @@ function M._ignore_rule(rule_id)
     )
   elseif result then
     lsp.config_file_changed(toml_path)
-    vim.notify('[agnix] Disabled rule ' .. rule_id .. ' in .agnix.toml', vim.log.levels.INFO)
+    vim.notify('[agnix] Disabled rule ' .. rule_id .. ' in .agnix.toml' .. note, vim.log.levels.INFO)
   else
     vim.notify('[agnix] Rule ' .. rule_id .. ' is already disabled', vim.log.levels.INFO)
   end

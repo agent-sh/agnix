@@ -302,7 +302,7 @@ local function disabled_rules_in(content)
 end
 
 --- Run `_ignore_rule(rule_id)` on a project whose .agnix.toml is `before`, and
---- return the new content.
+--- return the new content and the message.
 local function ignore_rule_in(before, rule_id)
   local tmp = vim.fn.tempname()
   vim.fn.mkdir(tmp, 'p')
@@ -316,7 +316,10 @@ local function ignore_rule_in(before, rule_id)
   util.get_root_dir = function()
     return tmp
   end
-  vim.notify = function() end
+  local message
+  vim.notify = function(text)
+    message = text
+  end
   commands._ignore_rule(rule_id)
   vim.notify = orig_notify
   util.get_root_dir = orig_get_root_dir
@@ -325,7 +328,7 @@ local function ignore_rule_in(before, rule_id)
   local content = out:read('*a')
   out:close()
   vim.fn.delete(tmp, 'rf')
-  return content
+  return content, message
 end
 
 local function test_ignore_rule_writes_into_the_rules_table()
@@ -368,6 +371,17 @@ local function test_ignore_rule_keeps_the_layout()
   end
 end
 
+local function test_ignore_rule_says_that_an_extended_list_is_replaced()
+  for before, told in pairs({
+    ['[rules]\n'] = false,
+    ['extend = "../base.agnix.toml"\n'] = true,
+  }) do
+    local _, message = ignore_rule_in(before, 'XML-001')
+    assert(message:find('Disabled rule XML-001', 1, true), message)
+    assert((message:find('of the config it extends', 1, true) ~= nil) == told, message)
+  end
+end
+
 -- Run all tests
 test_setup_registers_user_commands()
 test_rule_categories_count()
@@ -379,5 +393,6 @@ test_ignore_rule_appends_to_existing_disabled_rules()
 test_ignore_rule_no_duplicate()
 test_ignore_rule_writes_into_the_rules_table()
 test_ignore_rule_keeps_the_layout()
+test_ignore_rule_says_that_an_extended_list_is_replaced()
 test_show_rules_fallback_callable()
 test_show_rules_fallback_selection()
