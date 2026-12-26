@@ -21,6 +21,7 @@
 
 use crate::rules::codex_hooks::{HookCheck, HookLayer, HookSpans, check_hook_events};
 use crate::rules::config_span::{Seg, TomlSpans, YamlSpans, json_offset, line_col};
+use crate::span_utils::json_error_column;
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, Fix},
@@ -2945,7 +2946,7 @@ fn parse_codex_config_value(path: &Path, content: &str) -> Result<Value, CodexCo
         }
         "json" => serde_json::from_str::<Value>(content).map_err(|error| CodexConfigParseError {
             line: error.line().max(1),
-            column: error.column(),
+            column: json_error_column(content, &error),
             message: error.to_string(),
         }),
         "yaml" | "yml" => {

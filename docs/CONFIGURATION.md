@@ -366,6 +366,8 @@ agnix --format json . > results.json
 
 Note: category, rule_severity, and applies_to_tool are optional fields included when rule metadata is present.
 
+`line` and `column` start at 1. A column counts characters (Unicode code points), so `é` and an emoji each take one. The text output, the GitHub annotations and SARIF (`columnKind: "unicodeCodePoints"`) use the same unit.
+
 ### SARIF
 
 ```bash

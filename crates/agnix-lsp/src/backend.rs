@@ -161,13 +161,21 @@ impl Backend {
         let registry = Arc::clone(&self.registry);
         let document = path.clone();
         let result = tokio::task::spawn_blocking(move || {
-            agnix_core::validate_file_with_registry(&path, &config, &registry)
+            let outcome = agnix_core::validate_file_with_registry(&path, &config, &registry)?;
+            // The columns need the text of the lines they are in.
+            let text = if outcome.diagnostics().is_empty() {
+                String::new()
+            } else {
+                std::fs::read_to_string(&path).unwrap_or_default()
+            };
+            Ok::<_, agnix_core::LintError>((outcome, text))
         })
         .await;
 
         match result {
-            Ok(Ok(outcome)) => document_diagnostics(
+            Ok(Ok((outcome, text))) => document_diagnostics(
                 &document,
+                &text,
                 self.editor_diagnostics(&document, outcome.into_diagnostics()),
             ),
             Ok(Err(e)) => vec![create_error_diagnostic(
@@ -347,6 +355,7 @@ impl Backend {
         let config = self.config.load_full();
         let registry = Arc::clone(&self.registry);
         let document = file_path.clone();
+        let text = Arc::clone(&content);
         let result = tokio::task::spawn_blocking(move || {
             Ok::<_, agnix_core::LintError>(agnix_core::validate_content(
                 &file_path,
@@ -358,9 +367,11 @@ impl Backend {
         .await;
 
         match result {
-            Ok(Ok(diagnostics)) => {
-                document_diagnostics(&document, self.editor_diagnostics(&document, diagnostics))
-            }
+            Ok(Ok(diagnostics)) => document_diagnostics(
+                &document,
+                &text,
+                self.editor_diagnostics(&document, diagnostics),
+            ),
             Ok(Err(e)) => vec![create_error_diagnostic(
                 "agnix::validation-error",
                 format!("Validation error: {}", e),
@@ -373,7 +384,8 @@ impl Backend {
     }
 }
 
-/// The diagnostics to publish for the document at `document`.
+/// The diagnostics to publish for the document at `document`, which holds
+/// `text`.
 ///
 /// A validator can report on a file other than the one it validates: AMP-003
 /// reports invalid `globs` in the file an AGENTS.md @-mentions, and XP-SK-003
@@ -385,13 +397,14 @@ impl Backend {
 /// file's own diagnostics.
 pub(crate) fn document_diagnostics(
     document: &std::path::Path,
+    text: &str,
     diagnostics: Vec<agnix_core::Diagnostic>,
 ) -> Vec<Diagnostic> {
     let own: Vec<agnix_core::Diagnostic> = diagnostics
         .into_iter()
         .filter(|diagnostic| same_file(&diagnostic.file, document))
         .collect();
-    to_lsp_diagnostics(own)
+    to_lsp_diagnostics(own, text)
 }
 
 /// Whether two paths name the same file: equal, equal after resolving `.`

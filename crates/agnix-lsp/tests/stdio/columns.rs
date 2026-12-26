@@ -34,6 +34,33 @@ fn position_of(text: &str, needle: &str) -> (u64, u64) {
     )
 }
 
+/// Check the start of `rule` when its line is `before` followed by `marked`.
+fn assert_starts_at(before: &str, marked: &str, rule: &str) {
+    let text = format!("# Project\n\n{before}{marked} now\n");
+    assert_eq!(
+        start_of("CLAUDE.md", &text, rule),
+        position_of(&text, marked),
+        "{rule} after {before:?}"
+    );
+}
+
+/// Core counted the columns of this rule in bytes.
+#[test]
+fn a_missing_import_after_non_ascii_text_starts_at_its_own_column() {
+    for before in ["See ", "ראה ", "😀 "] {
+        assert_starts_at(before, "@missing.md", "CC-MEM-001");
+    }
+}
+
+/// Core counts columns in characters. An emoji is one character and two UTF-16
+/// units, so its column has to be converted.
+#[test]
+fn a_quoted_import_after_an_emoji_starts_at_its_own_column() {
+    for before in ["See ", "ראה ", "😀 "] {
+        assert_starts_at(before, "@\"setup.md\"", "CC-MEM-019");
+    }
+}
+
 /// The MCP rules reported a column from 0 where the other rules report it from
 /// 1, so these findings started one column early even in plain ASCII.
 #[test]

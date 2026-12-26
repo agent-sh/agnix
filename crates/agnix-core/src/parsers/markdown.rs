@@ -11,6 +11,7 @@ use std::ops::Range;
 use std::panic::{self, AssertUnwindSafe};
 
 use crate::regex_util::static_regex;
+use crate::schemas::kiro_json::LineIndex;
 
 static_regex!(fn xml_tag_regex, r"<(/?)([a-zA-Z_][a-zA-Z0-9_-]*)(?:\s+[^>]*?)?(/?)>");
 
@@ -52,12 +53,12 @@ pub fn extract_imports(content: &str) -> Vec<Import> {
 }
 
 fn extract_imports_inner(content: &str) -> Vec<Import> {
-    let line_starts = compute_line_starts(content);
+    let lines = LineIndex::new(content);
     let mut imports = Vec::new();
 
     scan_non_code_spans(content, HtmlCommentMode::Skip, |span, span_start| {
         let range = span_start..span_start + span.len();
-        scan_imports_in_text(span, range, &line_starts, &mut imports);
+        scan_imports_in_text(span, range, &lines, &mut imports);
     });
 
     imports
@@ -90,11 +91,12 @@ pub fn extract_xml_tags(content: &str) -> Vec<XmlTag> {
 
 fn extract_xml_tags_inner(content: &str) -> Vec<XmlTag> {
     let line_starts = compute_line_starts(content);
+    let lines = LineIndex::new(content);
     let mut tags = Vec::new();
 
     scan_non_code_spans(content, HtmlCommentMode::Skip, |span, span_start| {
         let range = span_start..span_start + span.len();
-        scan_xml_tags_in_text(span, range, &line_starts, &mut tags);
+        scan_xml_tags_in_text(span, range, &lines, &mut tags);
     });
 
     // A prose placeholder such as `ssh <host> 'df -h'`, `run_key=<date>)` or
@@ -199,7 +201,7 @@ pub fn extract_markdown_links(content: &str) -> Vec<MarkdownLink> {
 }
 
 fn extract_markdown_links_inner(content: &str) -> Vec<MarkdownLink> {
-    let line_starts = compute_line_starts(content);
+    let lines = LineIndex::new(content);
     let mut links = Vec::new();
 
     // Regex for inline links: optional `!` (image), then [text](destination)
@@ -228,7 +230,7 @@ fn extract_markdown_links_inner(content: &str) -> Vec<MarkdownLink> {
         let Some(url) = link_destination(cap.get(3).unwrap().as_str()) else {
             continue;
         };
-        let (line, column) = line_col_at(full.start(), &line_starts);
+        let (line, column) = lines.line_col(full.start());
         links.push(MarkdownLink {
             url: url.to_string(),
             text: content[text.range()].to_string(),
@@ -248,7 +250,7 @@ fn extract_markdown_links_inner(content: &str) -> Vec<MarkdownLink> {
         };
         // Report the position of the `[`, past any indentation.
         let start = label.start() - 1;
-        let (line, column) = line_col_at(start, &line_starts);
+        let (line, column) = lines.line_col(start);
         links.push(MarkdownLink {
             url: url.to_string(),
             text: content[label.range()].to_string(),
@@ -1046,21 +1048,6 @@ fn compute_line_starts(content: &str) -> Vec<usize> {
     starts
 }
 
-fn line_col_at(offset: usize, line_starts: &[usize]) -> (usize, usize) {
-    let mut low = 0usize;
-    let mut high = line_starts.len();
-    while low + 1 < high {
-        let mid = (low + high) / 2;
-        if line_starts[mid] <= offset {
-            low = mid;
-        } else {
-            high = mid;
-        }
-    }
-    let line_start = line_starts[low];
-    (low + 1, offset - line_start + 1)
-}
-
 /// True when an `@` after `c` starts an import. Claude Code 2.1.358 loads
 /// imports after whitespace, after an emphasis marker (`**@a.md**`) and after
 /// an HTML tag. After any other character the `@` is plain text: a quote, a
@@ -1110,7 +1097,7 @@ fn import_path_len(text: &str) -> usize {
 fn scan_imports_in_text(
     text: &str,
     range: Range<usize>,
-    line_starts: &[usize],
+    lines: &LineIndex<'_>,
     imports: &mut Vec<Import>,
 ) {
     let mut from = 0;
@@ -1134,7 +1121,7 @@ fn scan_imports_in_text(
             continue;
         }
         let start_byte = range.start + at;
-        let (line, column) = line_col_at(start_byte, line_starts);
+        let (line, column) = lines.line_col(start_byte);
         imports.push(Import {
             path,
             line,
@@ -1304,7 +1291,7 @@ fn is_markdown_safe_html(name: &str) -> bool {
 fn scan_xml_tags_in_text(
     text: &str,
     range: Range<usize>,
-    line_starts: &[usize],
+    lines: &LineIndex<'_>,
     tags: &mut Vec<XmlTag>,
 ) {
     // Regex to match XML/HTML tags:
@@ -1367,7 +1354,7 @@ fn scan_xml_tags_in_text(
             let end = cap.get(0).unwrap().end();
             let start_byte = range.start + start;
             let end_byte = range.start + end;
-            let (line, column) = line_col_at(start_byte, line_starts);
+            let (line, column) = lines.line_col(start_byte);
             tags.push(XmlTag {
                 name,
                 is_closing,

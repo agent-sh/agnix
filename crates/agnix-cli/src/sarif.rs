@@ -28,6 +28,9 @@ pub struct SarifLog {
 #[derive(Debug, Serialize)]
 pub struct Run {
     pub tool: Tool,
+    /// The unit of every column in the run.
+    #[serde(rename = "columnKind")]
+    pub column_kind: &'static str,
     pub results: Vec<SarifResult>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub taxonomies: Option<Vec<Taxonomy>>,
@@ -399,6 +402,7 @@ pub fn diagnostics_to_sarif(diagnostics: &[Diagnostic], base_path: &Path) -> Sar
         schema: SARIF_SCHEMA.to_string(),
         version: SARIF_VERSION.to_string(),
         runs: vec![Run {
+            column_kind: "unicodeCodePoints",
             tool: Tool {
                 driver: Driver {
                     name: TOOL_NAME.to_string(),
@@ -664,6 +668,32 @@ mod tests {
             result.locations[0].physical_location.region.end_column,
             Some(6)
         );
+    }
+
+    /// SARIF requires `columnKind` with results. A fix region and a finding
+    /// on the same text have to agree on the unit.
+    #[test]
+    fn test_sarif_names_the_column_unit() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let file = temp.path().join("test.md");
+        std::fs::write(&file, "\u{1F600} bad\n").unwrap();
+        let start = "\u{1F600} ".len();
+        let diag = Diagnostic::error(file, 1, 3, "AS-001", "bad").with_fix(Fix::replace(
+            start,
+            start + 3,
+            "good",
+            "replace",
+            true,
+        ));
+
+        let sarif = diagnostics_to_sarif(&[diag], temp.path());
+        let json = serde_json::to_value(&sarif).unwrap();
+        let run = &json["runs"][0];
+        assert_eq!(run["columnKind"], "unicodeCodePoints");
+        let result = &run["results"][0];
+        let found = &result["locations"][0]["physicalLocation"]["region"]["startColumn"];
+        let fix = &result["fixes"][0]["artifactChanges"][0]["replacements"][0];
+        assert_eq!(found, &fix["deletedRegion"]["startColumn"]);
     }
 
     #[test]

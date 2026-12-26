@@ -682,7 +682,10 @@ fn check_generic_instructions(
     let mut per_line: std::collections::BTreeMap<usize, Vec<(usize, usize)>> =
         std::collections::BTreeMap::new();
     for found in find_redundant_instructions(content) {
-        let start = found.column.saturating_sub(1);
+        let line_start = content[..found.byte_offset]
+            .rfind('\n')
+            .map_or(0, |at| at + 1);
+        let start = found.byte_offset - line_start;
         per_line
             .entry(found.line)
             .or_default()

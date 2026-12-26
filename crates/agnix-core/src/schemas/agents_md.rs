@@ -9,6 +9,7 @@
 use regex::Regex;
 
 use crate::regex_util::static_regex;
+use crate::span_utils::column_at;
 
 static_regex!(fn link_pattern, r"\[([^\]]*)\](?:\(([^)]*)\)?|\[([^\]]*)\]?)");
 static_regex!(fn markdown_header_pattern, r"^#+\s+.+");
@@ -109,7 +110,7 @@ pub fn check_markdown_validity(content: &str) -> Vec<MarkdownValidityIssue> {
                         if !has_close_paren {
                             results.push(MarkdownValidityIssue {
                                 line: line_num + 1,
-                                column: mat.start() + 1,
+                                column: column_at(line, mat.start()),
                                 issue_type: MarkdownIssueType::MalformedLink,
                                 description:
                                     "Malformed markdown link (missing closing parenthesis)"
@@ -126,7 +127,7 @@ pub fn check_markdown_validity(content: &str) -> Vec<MarkdownValidityIssue> {
                     if !has_close_bracket {
                         results.push(MarkdownValidityIssue {
                             line: line_num + 1,
-                            column: mat.start() + 1,
+                            column: column_at(line, mat.start()),
                             issue_type: MarkdownIssueType::MalformedLink,
                             description:
                                 "Malformed markdown link reference (missing closing bracket)"

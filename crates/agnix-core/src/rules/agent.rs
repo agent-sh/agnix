@@ -1396,8 +1396,7 @@ impl Validator for AgentValidator {
             )
         {
             let offset = parts.body_start.min(content.len()) + pos;
-            let line = content[..offset].bytes().filter(|&b| b == b'\n').count() + 1;
-            let col = offset - content[..offset].rfind('\n').map_or(0, |i| i + 1) + 1;
+            let (line, col) = crate::rules::line_col_at_offset(content, offset);
             let braced = format!("${{{}}}", &spelling[1..]);
             diagnostics.push(
                 Diagnostic::warning(

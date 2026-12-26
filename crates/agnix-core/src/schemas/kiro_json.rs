@@ -13,8 +13,10 @@
 //! comments and trailing commas outside strings are overwritten with spaces,
 //! which keeps every byte offset and line number of the original text.
 
+use crate::span_utils::json_error_column;
 use serde::Deserialize;
 use serde_json::Number;
+use std::cell::Cell;
 
 #[cfg(test)]
 mod onboarding_depth_regression {
@@ -95,7 +97,8 @@ pub(crate) struct JsonSyntaxError {
 }
 
 impl JsonSyntaxError {
-    fn from_serde(error: &serde_json::Error) -> Self {
+    /// `content` is the parsed text, or one with the same byte offsets.
+    fn from_serde(content: &str, error: &serde_json::Error) -> Self {
         let full = error.to_string();
         // serde_json appends " at line L column C"; the location is kept
         // separately, so strip it from the message.
@@ -106,7 +109,7 @@ impl JsonSyntaxError {
         Self {
             message,
             line: error.line().max(1),
-            column: error.column(),
+            column: json_error_column(content, error),
         }
     }
 }
@@ -190,7 +193,7 @@ pub(crate) fn parse_json_document(
                 strict_error: None,
             });
         }
-        Err(error) => JsonSyntaxError::from_serde(&error),
+        Err(error) => JsonSyntaxError::from_serde(content, &error),
     };
     if !allow_jsonc {
         return Err(strict_error);
@@ -209,7 +212,7 @@ pub(crate) fn parse_json_document(
             })
         }
         // Report the real syntax error, not the first comment.
-        Err(error) => Err(JsonSyntaxError::from_serde(&error)),
+        Err(error) => Err(JsonSyntaxError::from_serde(content, &error)),
     }
 }
 
@@ -474,6 +477,9 @@ fn edit_distance(a: &str, b: &str) -> usize {
 pub(crate) struct LineIndex<'a> {
     content: &'a str,
     line_starts: Vec<usize>,
+    /// The last offset and its column. The next offset on that line counts
+    /// from there, so many findings on one long line stay cheap.
+    last: Cell<(usize, usize)>,
 }
 
 impl<'a> LineIndex<'a> {
@@ -487,6 +493,7 @@ impl<'a> LineIndex<'a> {
         Self {
             content,
             line_starts,
+            last: Cell::new((0, 1)),
         }
     }
 
@@ -494,11 +501,18 @@ impl<'a> LineIndex<'a> {
         let offset = offset.min(self.content.len());
         let line = self.line_starts.partition_point(|&start| start <= offset);
         let line_start = self.line_starts[line - 1];
-        let column = self
-            .content
-            .get(line_start..offset)
-            .map_or(offset - line_start, |prefix| prefix.chars().count())
-            + 1;
+        let (from, column) = match self.last.get() {
+            last if (line_start..=offset).contains(&last.0) => last,
+            _ => (line_start, 1),
+        };
+        let column = column
+            + self
+                .content
+                .get(from..offset)
+                .map_or(offset - from, |between| between.chars().count());
+        if self.content.is_char_boundary(offset) {
+            self.last.set((offset, column));
+        }
         (line, column)
     }
 }
@@ -509,6 +523,20 @@ mod tests {
 
     fn strict(content: &str) -> JsonDocument {
         parse_json_document(content, false).expect("valid JSON")
+    }
+
+    #[test]
+    fn line_index_counts_characters_in_any_order() {
+        let content = "ab\n\u{e9}\u{1F600}cd\nef";
+        let index = LineIndex::new(content);
+        let at = |needle: &str| index.line_col(content.find(needle).unwrap());
+        assert_eq!(at("d"), (2, 4));
+        index.line_col(content.find('\u{1F600}').unwrap() + 1); // Inside the emoji.
+        assert_eq!(at("d"), (2, 4));
+        assert_eq!(at("c"), (2, 3));
+        assert_eq!(at("f"), (3, 2));
+        assert_eq!(at("b"), (1, 2));
+        assert_eq!(index.line_col(content.len()), (3, 3));
     }
 
     #[test]

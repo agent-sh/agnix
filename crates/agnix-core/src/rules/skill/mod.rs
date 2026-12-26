@@ -1,5 +1,6 @@
 //! Skill file validation
 
+use crate::schemas::kiro_json::LineIndex;
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, Fix},
@@ -607,7 +608,7 @@ struct ValidationContext<'a> {
     /// Parsed frontmatter sections (header, body, byte positions)
     parts: FrontmatterParts,
     /// Byte offsets of line starts for position tracking
-    line_starts: Vec<usize>,
+    lines: LineIndex<'a>,
     /// Parsed frontmatter YAML (populated by validate_frontmatter_structure, consumed after)
     frontmatter: Option<SkillFrontmatter>,
     /// Parsed generic YAML frontmatter (lazily populated when rules need key-level access)
@@ -629,13 +630,13 @@ impl<'a> ValidationContext<'a> {
         } else {
             split_frontmatter(content)
         };
-        let line_starts = compute_line_starts(content);
+        let lines = LineIndex::new(content);
         Self {
             path,
             content,
             config,
             parts,
-            line_starts,
+            lines,
             frontmatter: None,
             frontmatter_yaml: None,
             diagnostics: Vec::new(),
@@ -644,11 +645,11 @@ impl<'a> ValidationContext<'a> {
     }
 
     fn line_col_at(&self, offset: usize) -> (usize, usize) {
-        line_col_at(offset, &self.line_starts)
+        self.lines.line_col(offset)
     }
 
     fn frontmatter_key_line_col(&self, key: &str) -> (usize, usize) {
-        frontmatter_key_line_col(&self.parts, key, &self.line_starts)
+        frontmatter_key_line_col(&self.parts, key, &self.lines)
     }
 
     fn frontmatter_value_byte_range(&self, key: &str) -> Option<(usize, usize)> {
@@ -2317,9 +2318,9 @@ impl<'a> ValidationContext<'a> {
         if hits.is_empty() {
             return;
         }
-        let line_starts = compute_line_starts(content);
+        let lines = LineIndex::new(content);
         for hit in hits {
-            let (line, col) = line_col_at(region_start + hit.offset, &line_starts);
+            let (line, col) = lines.line_col(region_start + hit.offset);
             self.diagnostics.push(
                 Diagnostic::warning(
                     file.to_path_buf(),

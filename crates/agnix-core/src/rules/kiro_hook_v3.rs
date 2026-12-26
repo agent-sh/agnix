@@ -36,6 +36,7 @@
 //! with kiro-cli 2.32.1 (hook file loader and zod schema).
 
 use super::kiro_engine::{KiroEngine, kiro_cli_below, pinned_engine, subagent_stop_needs_upgrade};
+use crate::span_utils::json_error_column;
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, DiagnosticLevel, Fix},
@@ -144,7 +145,7 @@ impl Validator for KiroV3HookValidator {
                         Diagnostic::error(
                             path.to_path_buf(),
                             error.line().max(1),
-                            error.column(),
+                            json_error_column(content, &error),
                             "KR-HK-012",
                             t!("rules.kr_hk_012.parse_error", error = error.to_string()),
                         )

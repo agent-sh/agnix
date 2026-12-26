@@ -11,13 +11,14 @@
 //! Gemini skills best practices and Cline config docs (secrets), Anthropic
 //! skill best practices and VS Code agent skills (forward slashes).
 
-use super::helpers::{compute_line_starts, extract_reference_paths, line_col_at};
+use super::helpers::extract_reference_paths;
 use super::{SkillFrontmatter, ValidationContext};
 use crate::diagnostics::Diagnostic;
 #[cfg(feature = "filesystem")]
 use crate::parsers::frontmatter::split_frontmatter;
 use crate::parsers::markdown::FenceTracker;
 use crate::rules::per_client_skill::SkillClient;
+use crate::schemas::kiro_json::LineIndex;
 use regex::Regex;
 use rust_i18n::t;
 use std::collections::HashSet;
@@ -888,14 +889,14 @@ impl ValidationContext<'_> {
                 )
             })
             .unwrap_or_default();
-        let line_starts = compute_line_starts(text);
+        let lines = LineIndex::new(text);
         let hits: Vec<usize> = secret_pattern()
             .find_iter(text)
             .filter(|m| !mcp_reported.iter().any(|value| value.contains(m.as_str())))
             .map(|m| m.start())
             .collect();
         for hit in hits {
-            let (line, col) = line_col_at(hit, &line_starts);
+            let (line, col) = lines.line_col(hit);
             self.diagnostics.push(
                 Diagnostic::warning(
                     file.clone(),

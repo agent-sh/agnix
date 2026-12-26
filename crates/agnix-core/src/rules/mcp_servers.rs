@@ -23,6 +23,7 @@
 //! ... never your home directory"), and each client's MCP page, which tells
 //! users to reference environment variables for secrets.
 
+use crate::schemas::kiro_json::LineIndex;
 use crate::{config::PerFileLintConfig, diagnostics::Diagnostic, file_types::FileType};
 use regex::Regex;
 use rust_i18n::t;
@@ -688,7 +689,7 @@ pub(crate) fn home_or_root_argument(argv: &[String]) -> Option<String> {
 /// Where an MCP server entry sits in the file, for diagnostic positions.
 pub(crate) struct Locator<'a> {
     content: &'a str,
-    line_starts: Vec<usize>,
+    lines: LineIndex<'a>,
     /// Byte range that holds the server map; lookups stay inside it.
     start: usize,
     end: usize,
@@ -710,21 +711,14 @@ impl<'a> Locator<'a> {
         end: usize,
         server_keys: Vec<(String, usize)>,
     ) -> Self {
-        let mut line_starts = vec![0];
-        line_starts.extend(content.match_indices('\n').map(|(i, _)| i + 1));
         let end = end.min(content.len());
         Self {
             content,
-            line_starts,
+            lines: LineIndex::new(content),
             start: start.min(end),
             end,
             server_keys,
         }
-    }
-
-    fn line_col(&self, offset: usize) -> (usize, usize) {
-        let idx = self.line_starts.partition_point(|&s| s <= offset) - 1;
-        (idx + 1, offset - self.line_starts[idx] + 1)
     }
 
     /// Offset of the server's name: its known key offset, or else a quoted
@@ -765,7 +759,7 @@ impl<'a> Locator<'a> {
             })
             .flatten()
             .unwrap_or(start);
-        self.line_col(offset)
+        self.lines.line_col(offset)
     }
 }
 

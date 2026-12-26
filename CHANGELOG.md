@@ -102,6 +102,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Copilot, Cursor, Claude Code rule and output style files, start at their own
   column. They were one column early: an editor marked the character before
   the key, and the CLI printed column 0 for a key at the start of a line.
+- Every rule counts columns in characters. Many rules counted bytes, so on a
+  line with Hebrew, accents or an emoji before the finding the column was too
+  high in the text, JSON, GitHub and SARIF output. Columns on plain ASCII
+  lines are unchanged.
+- SARIF output names its column unit (`columnKind: "unicodeCodePoints"`), as
+  the format requires for a run with findings.
+- `agnix-lsp` converts columns to the UTF-16 units of the protocol, so a
+  finding after an emoji is underlined where it is.
 
 ## [0.67.1] - 2026-12-25
 

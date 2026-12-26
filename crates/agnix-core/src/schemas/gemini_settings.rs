@@ -9,6 +9,7 @@
 //! The `hooks` and `hooksConfig` blocks are validated by
 //! `rules::gemini_hooks`, which also reads extension `hooks/hooks.json`.
 
+use crate::span_utils::json_error_column;
 use serde_json::Value;
 
 /// Hook events Gemini CLI fires (geminicli.com/docs/hooks "Hook events";
@@ -188,7 +189,7 @@ pub fn parse_gemini_settings(content: &str) -> ParsedGeminiSettings {
                 parse_error: Some(ParseError {
                     message: e.to_string(),
                     line: e.line(),
-                    column: e.column(),
+                    column: json_error_column(&stripped, &e),
                 }),
                 schema: None,
                 unknown_top_keys: Vec::new(),

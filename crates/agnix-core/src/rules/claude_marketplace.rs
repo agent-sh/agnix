@@ -16,6 +16,7 @@
 //!   an entry version that differs from `plugin.json`, and headers that only
 //!   apply to archive sources
 
+use crate::span_utils::json_error_column;
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, DiagnosticLevel},
@@ -278,7 +279,7 @@ impl Validator for ClaudeMarketplaceValidator {
                         Diagnostic::error(
                             path.to_path_buf(),
                             line,
-                            e.column(),
+                            json_error_column(content, &e),
                             "CC-MP-001",
                             t!("rules.cc_mp_001.parse", error = e.to_string()),
                         )

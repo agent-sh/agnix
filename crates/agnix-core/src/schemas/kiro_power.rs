@@ -10,6 +10,7 @@
 
 use crate::parsers::frontmatter::split_frontmatter;
 use crate::schemas::common::ParseError;
+use crate::span_utils::json_error_column;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -272,8 +273,10 @@ pub struct ParsedPluginManifest {
 /// Parse plugin.json strictly (Kiro uses `JSON.parse`: no comments, no
 /// trailing commas). `Err` carries the message and 1-based line and column.
 pub fn parse_plugin_manifest(content: &str) -> Result<ParsedPluginManifest, ParseError> {
-    let value: Value = serde_json::from_str(content)
-        .map_err(|e| ParseError::new(e.to_string(), e.line().max(1), e.column().max(1)))?;
+    let value: Value = serde_json::from_str(content).map_err(|e| {
+        let column = json_error_column(content, &e).max(1);
+        ParseError::new(e.to_string(), e.line().max(1), column)
+    })?;
     let trimmed_start = content.len() - content.trim_start().len();
     let trimmed_end = content.trim_end().len();
     let members = if value.is_object() {

@@ -81,6 +81,7 @@ use crate::schemas::kiro_hook_v3::{
     trigger_case_insensitive_match,
 };
 use crate::schemas::kiro_permissions::VALID_PERMISSION_CAPABILITIES;
+use crate::span_utils::json_error_column;
 
 use DiagnosticLevel::{Error, Info, Warning};
 use PathSegment::{Index as I, Key as K};
@@ -252,7 +253,7 @@ fn load_json<'a>(path: &'a Path, content: &'a str) -> Result<Loaded<'a>, LoadFai
                         .unwrap_or(strict_error);
                     return Err(LoadFailure::Syntax {
                         line: error.line().max(1),
-                        column: error.column().max(1),
+                        column: json_error_column(content, &error).max(1),
                         error: error.to_string(),
                     });
                 }

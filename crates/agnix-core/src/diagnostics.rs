@@ -433,12 +433,18 @@ pub struct Diagnostic {
     pub level: DiagnosticLevel,
     pub message: String,
     pub file: PathBuf,
+    /// 1-based line. 0 when the finding has no position in the file.
     pub line: usize,
+    /// 1-based column, counted in characters (Unicode scalar values), not in
+    /// bytes or UTF-16 code units. A client that counts in another unit, as
+    /// LSP does, converts it with the text of the line. 0 when the finding is
+    /// about the whole line.
     pub column: usize,
     /// Optional inclusive end line for diagnostics that cover a range.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_line: Option<usize>,
-    /// Optional inclusive end column for diagnostics that cover a range.
+    /// Optional end column for diagnostics that cover a range, in the unit of
+    /// `column`: the column after the last character.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_column: Option<usize>,
     pub rule: String,

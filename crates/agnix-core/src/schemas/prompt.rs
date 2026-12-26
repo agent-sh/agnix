@@ -16,6 +16,7 @@ use regex::Regex;
 
 use crate::parsers::markdown::{FenceTracker, MAX_REGEX_INPUT_SIZE};
 use crate::regex_util::static_regex;
+use crate::span_utils::column_at;
 
 static_regex!(fn cot_phrase_pattern, r"(?i)\b(think\s+step\s+by\s+step|let'?s\s+think|reason\s+through|break\s+(?:it\s+)?down\s+into\s+steps|work\s+through\s+this\s+(?:step\s+by\s+step|systematically))\b");
 static_regex!(fn simple_task_indicator_pattern, r"(?i)\b(read\s+(?:the\s+)?file|write\s+(?:the\s+)?file|copy\s+(?:the\s+)?file|move\s+(?:the\s+)?file|delete\s+(?:the\s+)?file|list\s+files|run\s+(?:the\s+)?(?:command|script)|execute\s+(?:the\s+)?(?:command|script)|format\s+(?:the\s+)?(?:code|output)|rename\s+(?:the\s+)?file|create\s+(?:a\s+)?(?:file|directory|folder)|check\s+(?:if|whether)\s+(?:file|directory)\s+exists)\b");
@@ -94,7 +95,7 @@ pub fn find_cot_on_simple_tasks(content: &str) -> Vec<CotOnSimpleTask> {
                 if distance <= 5 {
                     results.push(CotOnSimpleTask {
                         line: line_num + 1,
-                        column: mat.start() + 1,
+                        column: column_at(line, mat.start()),
                         phrase: mat.as_str().to_string(),
                         task_indicator: task.clone(),
                     });
@@ -207,7 +208,7 @@ pub fn find_ambiguous_instructions(content: &str) -> Vec<AmbiguousInstruction> {
 
             results.push(AmbiguousInstruction {
                 line: line_num + 1,
-                column: mat.start() + 1,
+                column: column_at(line, mat.start()),
                 term: mat.as_str().to_string(),
                 context,
             });
@@ -281,7 +282,7 @@ pub fn find_redundant_instructions(content: &str) -> Vec<RedundantInstruction> {
         for mat in pattern.find_iter(line) {
             results.push(RedundantInstruction {
                 line: line_num + 1,
-                column: mat.start() + 1,
+                column: column_at(line, mat.start()),
                 phrase: mat.as_str().to_string(),
                 byte_offset: byte_pos + mat.start(),
                 byte_len: mat.as_str().len(),
@@ -382,7 +383,7 @@ pub fn find_negative_only_instructions(content: &str) -> Vec<NegativeOnlyInstruc
             if !has_positive {
                 results.push(NegativeOnlyInstruction {
                     line: line_num + 1,
-                    column: mat.start() + 1,
+                    column: column_at(line, mat.start()),
                     text: line.trim().to_string(),
                 });
             }

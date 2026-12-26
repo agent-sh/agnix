@@ -8,6 +8,7 @@ use std::collections::HashSet;
 
 use crate::parsers::markdown::{mask_code_and_html_comments, opening_fence};
 use crate::regex_util::static_regex;
+use crate::span_utils::column_at;
 
 static_regex!(fn npm_run_pattern, r"npm\s+run\s+([a-zA-Z0-9_:-]+)");
 static_regex!(fn emphasis_token_pattern, r"\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS|MANDATORY|DO NOT)\b");
@@ -198,7 +199,7 @@ pub fn extract_npm_scripts(content: &str) -> Vec<NpmScriptReference> {
             if let Some(script_match) = cap.get(1) {
                 results.push(NpmScriptReference {
                     line: line_num + 1,
-                    column: cap.get(0).map(|m| m.start() + 1).unwrap_or(1),
+                    column: cap.get(0).map_or(1, |m| column_at(line, m.start())),
                     script_name: script_match.as_str().to_string(),
                 });
             }

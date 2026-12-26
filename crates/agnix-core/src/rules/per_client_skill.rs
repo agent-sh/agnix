@@ -12,6 +12,7 @@ use crate::rules::kiro_steering::{
     yaml_top_level_entries,
 };
 use crate::rules::{Validator, ValidatorMetadata};
+use crate::schemas::kiro_json::LineIndex;
 use rust_i18n::t;
 use std::path::{Component, Path, PathBuf};
 
@@ -707,33 +708,6 @@ fn client_display_name(client: SkillClient) -> &'static str {
     }
 }
 
-/// Compute line starts for position tracking.
-fn compute_line_starts(content: &str) -> Vec<usize> {
-    let mut starts = vec![0];
-    for (idx, ch) in content.char_indices() {
-        if ch == '\n' {
-            starts.push(idx + 1);
-        }
-    }
-    starts
-}
-
-/// Convert a byte offset to (line, column), both 1-indexed.
-fn line_col_at(offset: usize, line_starts: &[usize]) -> (usize, usize) {
-    let mut low = 0usize;
-    let mut high = line_starts.len();
-    while low + 1 < high {
-        let mid = (low + high) / 2;
-        if line_starts[mid] <= offset {
-            low = mid;
-        } else {
-            high = mid;
-        }
-    }
-    let line_start = line_starts[low];
-    (low + 1, offset.saturating_sub(line_start) + 1)
-}
-
 const RULE_IDS: &[&str] = &[
     "AMP-SK-001",
     "CL-SK-001",
@@ -961,7 +935,7 @@ fn validate_kiro_skill(
         return;
     };
     let entries = yaml_top_level_entries(&parts.frontmatter);
-    let line_starts = compute_line_starts(content);
+    let lines = LineIndex::new(content);
     for (key, value) in mapping {
         let Some(field) = key.as_str() else {
             continue;
@@ -971,7 +945,7 @@ fn validate_kiro_skill(
         }
         let entry = entries.iter().find(|entry| entry.key == field);
         let offset = parts.frontmatter_start + entry.map_or(0, |entry| entry.start);
-        let (line, col) = line_col_at(offset, &line_starts);
+        let (line, col) = lines.line_col(offset);
         let other_client_field = OTHER_CLIENT_SKILL_FIELDS.contains(&field);
         let message_key = if field == "allowed-tools" || field == "disallowed-tools" {
             "kr_sk_001_tools"
@@ -1021,7 +995,7 @@ fn validate_kiro_skill(
                 .iter()
                 .find(|entry| entry.key == "description")
                 .map_or(0, |entry| entry.start);
-        let (line, col) = line_col_at(offset, &line_starts);
+        let (line, col) = lines.line_col(offset);
         diagnostics.push(
             Diagnostic::info(
                 path.to_path_buf(),
@@ -1101,7 +1075,7 @@ impl Validator for PerClientSkillValidator {
             return diagnostics;
         };
         let entries = yaml_top_level_entries(&parts.frontmatter);
-        let line_starts = compute_line_starts(content);
+        let lines = LineIndex::new(content);
         let client_name = client_display_name(client);
         // CC-SK-017 reports fields Claude Code does not know on skills Claude
         // Code reads; XP-SK-001 leaves those fields to it.
@@ -1119,7 +1093,7 @@ impl Validator for PerClientSkillValidator {
             }
             let entry = entries.iter().find(|entry| entry.key == field);
             let offset = parts.frontmatter_start + entry.map_or(0, |entry| entry.start);
-            let (line_num, col) = line_col_at(offset, &line_starts);
+            let (line_num, col) = lines.line_col(offset);
 
             // Per-client rule: the client ignores this field.
             let reported_by_client_rule = has_per_client && !supported && per_client_rule.is_some();

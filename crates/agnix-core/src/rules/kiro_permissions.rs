@@ -14,6 +14,7 @@
 //! tool call is denied until the file is fixed. An unknown capability and an
 //! unknown preset only skip that entry.
 //! Sources: spec section 6.3 (kiro.dev/docs/permissions, V3 policy parser).
+use crate::span_utils::json_error_column;
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, DiagnosticLevel},
@@ -109,7 +110,10 @@ impl Validator for KiroPermissionsValidator {
             })
         } else {
             serde_json::from_str::<serde_json::Value>(content)
-                .map_err(|e| (e.to_string(), e.line().max(1), e.column()))
+                .map_err(|e| {
+                    let column = json_error_column(content, &e);
+                    (e.to_string(), e.line().max(1), column)
+                })
                 .and_then(|json| serde_yaml::to_value(json).map_err(|e| (e.to_string(), 1, 0)))
         };
         let policy = match parsed {

@@ -26,6 +26,7 @@
 //!   `cursor_hooks`, `cursor_cli` and `cursor_plugin`, project hooks, CLI
 //!   configuration, permissions.json and plugin manifests)
 
+use crate::span_utils::json_error_column;
 use crate::{
     FileType,
     config::PerFileLintConfig,
@@ -1053,7 +1054,7 @@ fn validate_cursor_environment_file(
         Ok(value) => value,
         Err(error) => {
             let line = error.line();
-            let column = error.column();
+            let column = json_error_column(&stripped, &error);
             diagnostics.push(
                 Diagnostic::error(
                     path_buf.clone(),

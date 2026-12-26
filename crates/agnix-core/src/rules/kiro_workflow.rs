@@ -11,6 +11,7 @@
 //! by Kiro before validation; its target cannot be read here, so references
 //! that may come from an included recipe are not reported.
 
+use crate::span_utils::json_error_column;
 use crate::{
     config::PerFileLintConfig,
     diagnostics::Diagnostic,
@@ -287,8 +288,10 @@ impl Checker<'_, '_> {
                 (e.to_string(), line, column)
             })
         } else {
-            serde_json::from_str::<Value>(self.content)
-                .map_err(|e| (e.to_string(), e.line().max(1), e.column()))
+            serde_json::from_str::<Value>(self.content).map_err(|e| {
+                let column = json_error_column(self.content, &e);
+                (e.to_string(), e.line().max(1), column)
+            })
         };
         match parsed {
             Ok(value) => Some(value),

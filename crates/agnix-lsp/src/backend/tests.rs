@@ -4010,7 +4010,7 @@ fn test_document_diagnostics_keeps_only_the_documents_own() {
     );
     let other =
         agnix_core::Diagnostic::warning(dir.path().join("doc/ts.md"), 2, 1, "AMP-003", "other");
-    let published = crate::backend::document_diagnostics(&document, vec![own, other, dotted]);
+    let published = crate::backend::document_diagnostics(&document, "", vec![own, other, dotted]);
     let messages: Vec<&str> = published.iter().map(|d| d.message.as_str()).collect();
     assert_eq!(messages, ["own", "dotted"]);
 }

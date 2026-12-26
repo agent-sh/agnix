@@ -6,6 +6,7 @@ use crate::parsers::frontmatter::{
 use crate::pipeline::{
     compile_excludes_lenient, is_excluded_file, normalize_rel_path, should_prune_dir,
 };
+use crate::schemas::kiro_json::LineIndex;
 use regex::Regex;
 use std::collections::HashSet;
 use std::path::Path;
@@ -102,41 +103,16 @@ pub(super) fn trim_path_token_with_offset(token: &str) -> Option<(String, usize)
     Some((trimmed.to_string(), offset))
 }
 
-pub(super) fn compute_line_starts(content: &str) -> Vec<usize> {
-    let mut starts = vec![0];
-    for (idx, ch) in content.char_indices() {
-        if ch == '\n' {
-            starts.push(idx + 1);
-        }
-    }
-    starts
-}
-
-pub(super) fn line_col_at(offset: usize, line_starts: &[usize]) -> (usize, usize) {
-    let mut low = 0usize;
-    let mut high = line_starts.len();
-    while low + 1 < high {
-        let mid = (low + high) / 2;
-        if line_starts[mid] <= offset {
-            low = mid;
-        } else {
-            high = mid;
-        }
-    }
-    let line_start = line_starts[low];
-    (low + 1, offset.saturating_sub(line_start) + 1)
-}
-
 pub(super) fn frontmatter_key_line_col(
     parts: &FrontmatterParts,
     key: &str,
-    line_starts: &[usize],
+    lines: &LineIndex<'_>,
 ) -> (usize, usize) {
     let offset = top_level_key_offset(&parts.frontmatter, key)
         .or_else(|| frontmatter_key_offset(&parts.frontmatter, key))
         .map(|local| parts.frontmatter_start + local)
         .unwrap_or(parts.frontmatter_start);
-    line_col_at(offset, line_starts)
+    lines.line_col(offset)
 }
 
 /// Offset of the top-level `key` in the frontmatter, so that a nested key of

@@ -60,6 +60,10 @@ pub fn deserialize_fixes(data: Option<&JsonValue>) -> Vec<Fix> {
 
 /// Convert an agnix-core diagnostic to an LSP diagnostic.
 ///
+/// The column is still counted in characters, as in core. That is right for
+/// the project-level rules, which report whole lines. Use
+/// [`to_lsp_diagnostics`] for the findings of a document.
+///
 /// Handles the mapping of:
 /// - Severity levels (Error, Warning, Info)
 /// - Line/column positions (1-indexed to 0-indexed)
@@ -120,9 +124,32 @@ pub fn to_lsp_diagnostic(diag: &Diagnostic) -> LspDiagnostic {
     }
 }
 
-/// Convert a vector of agnix-core diagnostics to LSP diagnostics.
-pub fn to_lsp_diagnostics(diagnostics: Vec<Diagnostic>) -> Vec<LspDiagnostic> {
-    diagnostics.iter().map(to_lsp_diagnostic).collect()
+/// Convert the agnix-core diagnostics of a document to LSP diagnostics.
+///
+/// `text` is the text that was validated. Core counts columns in characters
+/// and LSP in UTF-16 code units, so an emoji takes one column in core and two
+/// here.
+pub fn to_lsp_diagnostics(diagnostics: Vec<Diagnostic>, text: &str) -> Vec<LspDiagnostic> {
+    let text = agnix_core::normalize_line_endings(text);
+    let lines: Vec<&str> = text.split('\n').collect();
+    let mut converted: Vec<LspDiagnostic> = diagnostics.iter().map(to_lsp_diagnostic).collect();
+    for diagnostic in &mut converted {
+        for position in [&mut diagnostic.range.start, &mut diagnostic.range.end] {
+            if let Some(line) = lines.get(position.line as usize) {
+                position.character = utf16_units(line, position.character);
+            }
+        }
+    }
+    converted
+}
+
+/// The UTF-16 code units in the first `characters` characters of `line`. A
+/// column past the end of the line keeps its distance from the end.
+fn utf16_units(line: &str, characters: u32) -> u32 {
+    let mut chars = line.chars();
+    (0..characters)
+        .map(|_| chars.next().map_or(1, |c| c.len_utf16() as u32))
+        .sum()
 }
 
 #[cfg(test)]
@@ -323,8 +350,20 @@ mod tests {
     #[test]
     fn test_to_lsp_diagnostics_empty() {
         let diagnostics: Vec<Diagnostic> = vec![];
-        let lsp_diagnostics = to_lsp_diagnostics(diagnostics);
+        let lsp_diagnostics = to_lsp_diagnostics(diagnostics, "");
         assert!(lsp_diagnostics.is_empty());
+    }
+
+    #[test]
+    fn test_to_lsp_diagnostics_counts_utf16_units() {
+        // Characters 3 to 6 of the second line; the end is past the text.
+        let diagnostic =
+            make_diagnostic(DiagnosticLevel::Error, "Error", 2, 3, "AS-001", None).with_span(2, 6);
+        for text in ["one\n\u{1F600} ab", "one\r\u{1F600} ab"] {
+            let range = to_lsp_diagnostics(vec![diagnostic.clone()], text)[0].range;
+            assert_eq!(range.start, Position::new(1, 3));
+            assert_eq!(range.end, Position::new(1, 6));
+        }
     }
 
     #[test]
@@ -334,7 +373,7 @@ mod tests {
             make_diagnostic(DiagnosticLevel::Warning, "Warning 1", 2, 1, "AS-002", None),
             make_diagnostic(DiagnosticLevel::Info, "Info 1", 3, 1, "AS-003", None),
         ];
-        let lsp_diagnostics = to_lsp_diagnostics(diagnostics);
+        let lsp_diagnostics = to_lsp_diagnostics(diagnostics, "");
         assert_eq!(lsp_diagnostics.len(), 3);
         assert_eq!(lsp_diagnostics[0].severity, Some(DiagnosticSeverity::ERROR));
         assert_eq!(

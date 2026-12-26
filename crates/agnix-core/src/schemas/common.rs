@@ -1,5 +1,6 @@
 //! Shared schema parsing helpers.
 
+use crate::span_utils::json_error_column;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -20,8 +21,12 @@ impl ParseError {
         }
     }
 
-    pub fn from_json(err: serde_json::Error) -> Self {
-        Self::new(err.to_string(), err.line(), err.column())
+    pub fn from_json(content: &str, err: serde_json::Error) -> Self {
+        Self::new(
+            err.to_string(),
+            err.line(),
+            json_error_column(content, &err),
+        )
     }
 }
 
@@ -34,7 +39,7 @@ pub fn parse_json_with_raw<T: DeserializeOwned>(
 ) -> (Option<T>, Option<ParseError>, Option<Value>) {
     let raw = match serde_json::from_str::<Value>(content) {
         Ok(value) => value,
-        Err(err) => return (None, Some(ParseError::from_json(err)), None),
+        Err(err) => return (None, Some(ParseError::from_json(content, err)), None),
     };
 
     match serde_json::from_value::<T>(raw.clone()) {
@@ -42,7 +47,7 @@ pub fn parse_json_with_raw<T: DeserializeOwned>(
         Err(err) => {
             let parse_error = serde_json::from_str::<T>(content)
                 .err()
-                .map(ParseError::from_json)
+                .map(|err| ParseError::from_json(content, err))
                 .unwrap_or_else(|| ParseError::new(err.to_string(), 0, 0));
             (None, Some(parse_error), Some(raw))
         }

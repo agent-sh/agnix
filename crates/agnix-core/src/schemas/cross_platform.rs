@@ -17,6 +17,8 @@ use std::path::Path;
 
 use crate::parsers::markdown::{FenceTracker, MAX_REGEX_INPUT_SIZE, mask_code_spans};
 use crate::regex_util::static_regex;
+use crate::schemas::kiro_json::LineIndex;
+use crate::span_utils::column_at;
 
 // XP-001: Claude-specific feature patterns
 static_regex!(fn claude_hooks_pattern, r"(?im)^\s*-?\s*(?:type|event):\s*(?:PreToolUse|PostToolUse|PreToolExecution|PostToolExecution|UserPromptSubmit|SessionStart|SessionEnd|PreCompact|Notification|Stop|SubagentStop)\b");
@@ -143,7 +145,7 @@ pub fn find_claude_specific_features(content: &str) -> Vec<ClaudeSpecificFeature
         if let Some(mat) = claude_hooks_pattern().find(line) {
             results.push(ClaudeSpecificFeature {
                 line: line_num + 1,
-                column: mat.start() + 1,
+                column: column_at(line, mat.start()),
                 feature: "hooks".to_string(),
                 description:
                     "no tool loads hook definitions from an instruction file; hooks belong in the tool's settings or hooks file"
@@ -157,7 +159,7 @@ pub fn find_claude_specific_features(content: &str) -> Vec<ClaudeSpecificFeature
         if let Some(mat) = context_fork_pattern().find(line) {
             results.push(ClaudeSpecificFeature {
                 line: line_num + 1,
-                column: mat.start() + 1,
+                column: column_at(line, mat.start()),
                 feature: "context:fork".to_string(),
                 description:
                     "'context' is a Claude Code skill and subagent frontmatter field; no tool reads it from an instruction file"
@@ -171,7 +173,7 @@ pub fn find_claude_specific_features(content: &str) -> Vec<ClaudeSpecificFeature
         if let Some(mat) = agent_field_pattern().find(line) {
             results.push(ClaudeSpecificFeature {
                 line: line_num + 1,
-                column: mat.start() + 1,
+                column: column_at(line, mat.start()),
                 feature: "agent".to_string(),
                 description:
                     "'agent' is a Claude Code skill frontmatter field; no tool reads it from an instruction file"
@@ -185,7 +187,7 @@ pub fn find_claude_specific_features(content: &str) -> Vec<ClaudeSpecificFeature
         if let Some(mat) = allowed_tools_pattern().find(line) {
             results.push(ClaudeSpecificFeature {
                 line: line_num + 1,
-                column: mat.start() + 1,
+                column: column_at(line, mat.start()),
                 feature: "allowed-tools".to_string(),
                 description:
                     "'allowed-tools' is a skill frontmatter field; no tool reads it from an instruction file"
@@ -202,7 +204,7 @@ pub fn find_claude_specific_features(content: &str) -> Vec<ClaudeSpecificFeature
             if matched.starts_with('@') && matched.matches('@').count() == 1 {
                 results.push(ClaudeSpecificFeature {
                     line: line_num + 1,
-                    column: mat.start() + 1,
+                    column: column_at(line, mat.start()),
                     feature: "@import".to_string(),
                     description:
                         "Codex, Cursor and OpenCode do not expand @file references in AGENTS.md (Amp, Copilot CLI and Claude Code do)"
@@ -381,12 +383,11 @@ pub fn find_hard_coded_paths(content: &str) -> Vec<HardCodedPath> {
         return Vec::new();
     }
 
-    let mut line_starts = vec![0usize];
-    line_starts.extend(content.match_indices('\n').map(|(i, _)| i + 1));
+    let lines = LineIndex::new(content);
     find_user_home_paths(content)
         .into_iter()
         .map(|hit| {
-            let line_idx = line_starts.partition_point(|&start| start <= hit.offset) - 1;
+            let (line, column) = lines.line_col(hit.offset);
             let platform = if !hit.posix {
                 "Windows home directory"
             } else if hit.text.starts_with("/Users/") {
@@ -395,8 +396,8 @@ pub fn find_hard_coded_paths(content: &str) -> Vec<HardCodedPath> {
                 "Linux home directory"
             };
             HardCodedPath {
-                line: line_idx + 1,
-                column: hit.offset - line_starts[line_idx] + 1,
+                line,
+                column,
                 path: hit.text,
                 platform: platform.to_string(),
             }
@@ -678,7 +679,7 @@ pub fn extract_tool_constraints(content: &str) -> Vec<ToolConstraint> {
                         if let Some(canonical) = normalize_tool_name(tool_cap.as_str()) {
                             results.push(ToolConstraint {
                                 line: line_num + 1,
-                                column: mat.start() + 1,
+                                column: column_at(line, mat.start()),
                                 tool_name: canonical,
                                 constraint_type: ConstraintType::Allow,
                                 source_context: matched.to_string(),
@@ -693,7 +694,7 @@ pub fn extract_tool_constraints(content: &str) -> Vec<ToolConstraint> {
             for tool in tools {
                 results.push(ToolConstraint {
                     line: line_num + 1,
-                    column: mat.start() + 1,
+                    column: column_at(line, mat.start()),
                     tool_name: tool,
                     constraint_type: ConstraintType::Allow,
                     source_context: matched.to_string(),
@@ -713,7 +714,7 @@ pub fn extract_tool_constraints(content: &str) -> Vec<ToolConstraint> {
                         if let Some(canonical) = normalize_tool_name(tool_cap.as_str()) {
                             results.push(ToolConstraint {
                                 line: line_num + 1,
-                                column: mat.start() + 1,
+                                column: column_at(line, mat.start()),
                                 tool_name: canonical,
                                 constraint_type: ConstraintType::Disallow,
                                 source_context: matched.to_string(),
@@ -728,7 +729,7 @@ pub fn extract_tool_constraints(content: &str) -> Vec<ToolConstraint> {
             for tool in tools {
                 results.push(ToolConstraint {
                     line: line_num + 1,
-                    column: mat.start() + 1,
+                    column: column_at(line, mat.start()),
                     tool_name: tool,
                     constraint_type: ConstraintType::Disallow,
                     source_context: matched.to_string(),

@@ -1,7 +1,11 @@
-//! Where a finding starts on its line. Columns start at 1.
+//! Where a finding starts on its line. Every rule counts characters, from 1.
 
 use agnix_core::{LintConfig, ValidatorRegistry, validate_content};
 use std::path::Path;
+
+/// A two-byte letter and an emoji: a byte, a UTF-16 unit and a character give
+/// three different columns after it.
+const BEFORE: &str = "\u{e9} \u{1F600} ";
 
 /// Where `rule` reports in `text`, and where `marked` starts.
 type Case<'a> = (&'a str, String, &'a str, &'a str);
@@ -31,6 +35,30 @@ fn assert_columns(cases: &[Case]) {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+#[test]
+fn markdown_rules_count_characters() {
+    let cases = [
+        ("CLAUDE.md", "XML-003", "</example>"),
+        ("CLAUDE.md", "CC-MEM-001", "@missing.md"),
+        ("AGENTS.md", "XP-003", "/Users/jane/notes"),
+        (
+            ".claude/skills/demo/SKILL.md",
+            "XP-SK-004",
+            "scripts\\run.py",
+        ),
+    ];
+    assert_columns(&cases.map(|(name, rule, marked)| {
+        let front = "---\nname: demo\ndescription: Use when testing columns\n---\n";
+        let front = if name.ends_with("SKILL.md") {
+            front
+        } else {
+            ""
+        };
+        let text = format!("{front}# Project\n\n{BEFORE}{marked} now\n");
+        (name, text, rule, marked)
+    }));
+}
+
 /// An unknown frontmatter key starts at column 1, like any other finding at the
 /// start of a line.
 #[test]
@@ -47,4 +75,17 @@ fn frontmatter_keys_start_at_column_one() {
         let text = "---\ndescription: Rules\nunheard_of: 1\n---\n# Rules\n".to_string();
         (name, text, rule, "unheard_of")
     }));
+}
+
+/// `serde_json` counts the bytes of the line in a syntax error.
+#[test]
+fn json_rules_count_characters() {
+    let syntax_error = format!("{{\n  \"note\": \"{BEFORE}\" x\n}}\n");
+    let version =
+        format!("{{\"note\": \"{BEFORE}\", \"jsonrpc\": \"1.0\", \"mcpServers\": {{}}}}\n");
+    assert_columns(&[
+        (".mcp.json", version, "MCP-001", "\"jsonrpc\""),
+        (".gemini/settings.json", syntax_error.clone(), "GM-009", "x"),
+        (".codex/hooks.json", syntax_error, "CDX-HK-000", "x"),
+    ]);
 }

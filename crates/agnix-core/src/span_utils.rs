@@ -11,6 +11,28 @@
 //! matching the behavior of the regex patterns these functions replace.
 //! This is correct for agent configuration files which don't use escaped quotes.
 
+/// 1-based column of byte `offset` in `line`, in characters, the unit of
+/// [`Diagnostic::column`](crate::Diagnostic::column).
+pub(crate) fn column_at(line: &str, offset: usize) -> usize {
+    line.get(..offset)
+        .map_or(offset, |before| before.chars().count())
+        + 1
+}
+
+/// The column of a JSON error in characters. `serde_json` counts the bytes of
+/// the line up to and with the one it stopped at. `text` is the parsed text.
+/// 0 when the error has no column.
+pub(crate) fn json_error_column(text: &str, error: &serde_json::Error) -> usize {
+    text.split('\n')
+        .nth(error.line().saturating_sub(1))
+        .map_or(error.column(), |line| {
+            line.bytes()
+                .take(error.column())
+                .filter(|byte| !matches!(byte, 0x80..=0xBF))
+                .count()
+        })
+}
+
 /// Advance past ASCII whitespace (space, tab, newline, carriage return).
 /// Returns the first position that is not whitespace, or `content.len()`.
 /// Skip inline whitespace (space and tab only, not newlines).

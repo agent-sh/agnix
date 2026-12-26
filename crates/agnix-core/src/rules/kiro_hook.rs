@@ -14,6 +14,7 @@
 //! KR-HK-010 (secrets in a hook command) covers both hook formats, so the V3
 //! validator owns it; see `validate_legacy_migration`.
 
+use crate::span_utils::json_error_column;
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, Fix},
@@ -330,7 +331,7 @@ impl Validator for KiroHookValidator {
                         Diagnostic::error(
                             path.to_path_buf(),
                             error.line().max(1),
-                            error.column(),
+                            json_error_column(content, &error),
                             "KR-HK-026",
                             t!("rules.kr_hk_026.parse_error", error = error.to_string()),
                         )

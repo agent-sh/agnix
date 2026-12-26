@@ -168,6 +168,16 @@ function decodeCode(s) {
  * }} WasmDiagnostic
  */
 
+/**
+ * String index of a 1-based column. The linter counts characters, a
+ * JavaScript string counts UTF-16 units: an emoji is one and two.
+ * @param {string} line
+ * @param {number} column
+ */
+function columnIndex(line, column) {
+  return Array.from(line).slice(0, Math.max(0, (column || 1) - 1)).join('').length;
+}
+
 export default function PlaygroundPage() {
   return (
     <Layout
@@ -423,7 +433,7 @@ function PlaygroundInner() {
             const cmDiags = result.diagnostics.map((d) => {
               const line = Math.max(1, Math.min(d.line, doc.lines));
               const lineObj = doc.line(line);
-              const from = lineObj.from + Math.max(0, (d.column || 1) - 1);
+              const from = lineObj.from + columnIndex(lineObj.text, d.column);
               const to = lineObj.to;
               const severity =
                 d.level === 'error' ? 'error' :
@@ -476,7 +486,7 @@ function PlaygroundInner() {
             const cmDiags = result.diagnostics.map((d) => {
               const line = Math.max(1, Math.min(d.line, doc.lines));
               const lineObj = doc.line(line);
-              const from = lineObj.from + Math.max(0, (d.column || 1) - 1);
+              const from = lineObj.from + columnIndex(lineObj.text, d.column);
               const to = lineObj.to;
               const severity =
                 d.level === 'error' ? 'error' :

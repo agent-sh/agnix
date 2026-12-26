@@ -27,6 +27,7 @@
 //! - A layer with both `hooks.json` and inline `[hooks]` loads both and warns
 //!   (CDX-HK-003).
 
+use crate::span_utils::json_error_column;
 use crate::{
     config::PerFileLintConfig,
     diagnostics::Diagnostic,
@@ -222,7 +223,7 @@ impl Validator for CodexHooksValidator {
                         Diagnostic::error(
                             path.to_path_buf(),
                             error.line().max(1),
-                            error.column(),
+                            json_error_column(content, &error),
                             "CDX-HK-000",
                             t!("rules.cdx_hk_000.parse_error", error = error.to_string()),
                         )
