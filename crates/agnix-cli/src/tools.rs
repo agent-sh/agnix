@@ -478,8 +478,15 @@ fn apply_tool_versions_section(
         return Ok(content.to_string());
     }
 
-    // `toml_edit` writes LF only.
-    Ok(document.to_string().replace('\n', line_ending))
+    // `toml_edit` ends its own lines with LF and leaves the line breaks inside a
+    // multi-line string as they were.
+    let mut out = document.to_string();
+    if line_ending == "\r\n" {
+        out = out.replace("\r\n", "\n").replace('\n', "\r\n");
+    }
+    // Never hand back a config that no longer loads.
+    out.parse::<DocumentMut>()?;
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -887,6 +894,19 @@ xml = false
             apply_tool_versions_section(existing, &detected).unwrap(),
             existing.replace("1.0.0", "2.1.119")
         );
+    }
+
+    #[test]
+    fn apply_tool_versions_section_keeps_crlf_in_a_multi_line_string() {
+        let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
+        for quotes in ["'''", "\"\"\""] {
+            let existing = format!(
+                "[tool_versions]\r\nclaude_code = \"1.0.0\"\r\n\r\n[notes]\r\ntext = {quotes}\r\none\r\ntwo\r\n{quotes}\r\n"
+            );
+            let result = apply_tool_versions_section(&existing, &detected).unwrap();
+            assert_eq!(result, existing.replace("1.0.0", "2.1.119"));
+            assert!(result.parse::<DocumentMut>().is_ok());
+        }
     }
 
     #[test]
