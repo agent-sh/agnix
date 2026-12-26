@@ -25,6 +25,19 @@ describe('extension commands', function () {
     ]);
   });
 
+  it('Validate Current File asks the server to validate', async () => {
+    editor.installDownloadedServer();
+    await editor.activate();
+    editor.text = '# Rules\n';
+    editor.sent.length = 0;
+    await editor.run('agnix.validateFile');
+    assert.notDeepStrictEqual(
+      editor.sent,
+      [],
+      `the server gets nothing, and the user is told: ${editor.shown.join(' | ')}`
+    );
+  });
+
   // The command palette passes no rule.
   describe('from the command palette', () => {
     beforeEach(async () => {

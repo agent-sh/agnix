@@ -110,6 +110,8 @@ export class FakeEditor {
   readonly openedUrls: string[] = [];
   /** The server binaries the language client was started with. */
   readonly started: string[] = [];
+  /** The methods of the notifications the server got. */
+  readonly sent: string[] = [];
 
   private currentText = '';
   private textVersion = 0;
@@ -345,6 +347,7 @@ export class FakeEditor {
       return actions;
     };
     const sendNotification = (method: string, params: { settings: unknown }) => {
+      this.sent.push(method);
       if (method === 'workspace/didChangeConfiguration') {
         this.sentSettings = params.settings;
       }

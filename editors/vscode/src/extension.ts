@@ -919,7 +919,7 @@ function checkLspExists(lspPath: string): boolean {
 }
 
 /**
- * Validate the currently open file by triggering LSP diagnostics refresh.
+ * Validate the currently open file, saved or not.
  */
 async function validateCurrentFile(): Promise<void> {
   const editor = vscode.window.activeTextEditor;
@@ -935,15 +935,15 @@ async function validateCurrentFile(): Promise<void> {
     return;
   }
 
-  // Force a document change to trigger re-validation
   const document = editor.document;
   outputChannel.appendLine(`Validating: ${document.fileName}`);
 
-  // Touch the document to trigger diagnostics
-  const edit = new vscode.WorkspaceEdit();
-  const lastLine = document.lineAt(document.lineCount - 1);
-  edit.insert(document.uri, lastLine.range.end, '');
-  await vscode.workspace.applyEdit(edit);
+  // On this notification the server validates the text it holds for the file,
+  // and the project rules when the file has a part in them. VS Code drops an
+  // edit that changes nothing, so touching the document would not reach it.
+  await client.sendNotification('textDocument/didSave', {
+    textDocument: { uri: document.uri.toString() },
+  });
 
   vscode.window.showInformationMessage(
     `Validating ${path.basename(document.fileName)}...`

@@ -128,6 +128,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   extension used its own download whenever it had one, or when the version of
   your server differed. It now runs your server and tells you when the
   versions differ or the path is not a program.
+- VS Code: "Validate Current File" validates the file. It announced a
+  validation and sent the server nothing.
 
 ## [0.67.1] - 2026-12-25
 
