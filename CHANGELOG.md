@@ -60,6 +60,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/`, so a missing file was not reported.
 - A label with a colon and no file extension (`@claude:review`) is no longer
   reported as a missing import.
+- `agnix-mcp` follows the project's `.agnix.toml`, as the CLI and the editors
+  do. `validate_file` and `validate_project` used the defaults and reported
+  rules and tools the project had turned off. The config is read on every
+  call. `tools` and `target` override it only when given, and a config that
+  does not load is an error with its line. An `extend` outside the server's
+  working directory is refused.
 
 ## [0.67.1] - 2026-12-25
 

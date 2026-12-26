@@ -43,6 +43,8 @@ const TOOL_ALIASES: &[(&str, &str)] =
 
 const COMPAT_TOOL_NAMES: &[&str] = &["generic", "codex"];
 
+const CONFIG_FILE: &str = ".agnix.toml";
+
 /// Input for validate_file tool.
 ///
 /// The `path` field accepts paths inside the server working directory. Path
@@ -57,12 +59,12 @@ pub struct ValidateFileInput {
     pub path: String,
     /// Tools to validate for (preferred over legacy target)
     #[schemars(
-        description = "Tools to validate for. Preferred: JSON array of tool names (e.g. [\"claude-code\", \"cursor\"]). Also accepts comma-separated string (e.g. \"claude-code,cursor\") as a fallback. Uses canonical agnix tool names (case-insensitive), plus compatibility aliases (e.g. \"copilot\", \"claudecode\"). When non-empty, this overrides legacy target."
+        description = "Tools to validate for. Preferred: JSON array of tool names (e.g. [\"claude-code\", \"cursor\"]). Also accepts comma-separated string (e.g. \"claude-code,cursor\") as a fallback. Uses canonical agnix tool names (case-insensitive), plus compatibility aliases (e.g. \"copilot\", \"claudecode\"). When non-empty, this overrides legacy target. Omit it to use the tools set in the project's .agnix.toml."
     )]
     pub tools: Option<ToolsInput>,
     /// Target tool for validation rules
     #[schemars(
-        description = "Legacy single target for validation rules (deprecated). Options: 'generic' (default), 'claude-code', 'cursor', 'codex', 'kiro'. Used only when 'tools' is missing or empty."
+        description = "Legacy single target for validation rules (deprecated). Options: 'generic' (every rule), 'claude-code', 'cursor', 'codex', 'kiro'. Used only when 'tools' is missing or empty. Omit both to use the project's .agnix.toml, or every rule when it names no tool."
     )]
     pub target: Option<String>,
 }
@@ -78,12 +80,12 @@ pub struct ValidateProjectInput {
     pub path: String,
     /// Tools to validate for (preferred over legacy target)
     #[schemars(
-        description = "Tools to validate for. Preferred: JSON array of tool names (e.g. [\"claude-code\", \"cursor\"]). Also accepts comma-separated string (e.g. \"claude-code,cursor\") as a fallback. Uses canonical agnix tool names (case-insensitive), plus compatibility aliases (e.g. \"copilot\", \"claudecode\"). When non-empty, this overrides legacy target."
+        description = "Tools to validate for. Preferred: JSON array of tool names (e.g. [\"claude-code\", \"cursor\"]). Also accepts comma-separated string (e.g. \"claude-code,cursor\") as a fallback. Uses canonical agnix tool names (case-insensitive), plus compatibility aliases (e.g. \"copilot\", \"claudecode\"). When non-empty, this overrides legacy target. Omit it to use the tools set in the project's .agnix.toml."
     )]
     pub tools: Option<ToolsInput>,
     /// Target tool for validation rules
     #[schemars(
-        description = "Legacy single target for validation rules (deprecated). Options: 'generic' (default), 'claude-code', 'cursor', 'codex', 'kiro'. Used only when 'tools' is missing or empty."
+        description = "Legacy single target for validation rules (deprecated). Options: 'generic' (every rule), 'claude-code', 'cursor', 'codex', 'kiro'. Used only when 'tools' is missing or empty. Omit both to use the project's .agnix.toml, or every rule when it names no tool."
     )]
     pub target: Option<String>,
 }
@@ -332,18 +334,20 @@ fn parse_tools(tools: Option<ToolsInput>) -> Result<Vec<String>, McpError> {
     Ok(normalized)
 }
 
+/// Let the call's own `tools` or `target` override the project config. Blank
+/// values count as not given, so the config's selection stays.
 fn apply_tool_selection(
     config: &mut LintConfig,
     tools: Option<ToolsInput>,
     target: Option<String>,
 ) -> Result<(), McpError> {
     let parsed_tools = parse_tools(tools)?;
-    if parsed_tools.is_empty() {
-        config.tools_mut().clear();
-        config.set_target(parse_target(target));
-    } else {
+    if !parsed_tools.is_empty() {
         config.set_target(agnix_core::config::TargetTool::Generic);
         config.set_tools(parsed_tools);
+    } else if target.as_deref().is_some_and(|t| !t.trim().is_empty()) {
+        config.tools_mut().clear();
+        config.set_target(parse_target(target));
     }
 
     Ok(())
@@ -415,12 +419,66 @@ struct ResolvedMcpPath {
     workspace_root: PathBuf,
 }
 
+/// The `.agnix.toml` that governs `path`, as the CLI picks it: the nearest one
+/// from the path up to its repository root, else the workspace's own. The
+/// search never leaves the workspace.
+fn find_project_config(resolved: &ResolvedMcpPath) -> Option<PathBuf> {
+    let path = &resolved.canonical_path;
+    let start = if path.is_dir() {
+        path.as_path()
+    } else {
+        path.parent()?
+    };
+    for dir in start
+        .ancestors()
+        .take_while(|dir| dir.starts_with(&resolved.workspace_root))
+    {
+        let candidate = dir.join(CONFIG_FILE);
+        if candidate.exists() {
+            return Some(candidate);
+        }
+        if dir.join(".git").exists() {
+            break;
+        }
+    }
+    let candidate = resolved.workspace_root.join(CONFIG_FILE);
+    candidate.exists().then_some(candidate)
+}
+
+/// Load the config that governs the requested path, or the defaults when there
+/// is none. Read on every call, so a change applies without a restart.
+fn load_project_config(resolved: &ResolvedMcpPath) -> Result<LintConfig, McpError> {
+    let workspace_root = &resolved.workspace_root;
+    let Some(path) = find_project_config(resolved) else {
+        return Ok(LintConfig::default());
+    };
+    LintConfig::load_within(&path, workspace_root).map_err(|error| {
+        make_invalid_params(format!(
+            "Failed to load config '{}': {}",
+            display_path_for_client(&path, workspace_root),
+            sanitize_error_message(error, workspace_root)
+        ))
+    })
+}
+
+/// Set the project root: the folder of the loaded config, since its patterns
+/// are relative to that folder, or the workspace when there is no config.
+fn with_project_root(resolved: &ResolvedMcpPath, config: &LintConfig) -> LintConfig {
+    let root = config
+        .config_path()
+        .and_then(Path::parent)
+        .unwrap_or(&resolved.workspace_root)
+        .to_path_buf();
+    let mut config = config.clone();
+    config.set_root_dir(root);
+    config
+}
+
 fn validate_file_in_workspace(
     resolved: &ResolvedMcpPath,
     config: &LintConfig,
 ) -> agnix_core::LintResult<agnix_core::ValidationOutcome> {
-    let mut config = config.clone();
-    config.set_root_dir(resolved.workspace_root.clone());
+    let config = with_project_root(resolved, config);
     core_validate_file(&resolved.canonical_path, &config)
 }
 
@@ -431,8 +489,7 @@ fn validate_project_in_workspace(
     resolved: &ResolvedMcpPath,
     config: &LintConfig,
 ) -> agnix_core::LintResult<agnix_core::ValidationResult> {
-    let mut config = config.clone();
-    config.set_root_dir(resolved.workspace_root.clone());
+    let config = with_project_root(resolved, config);
     core_validate_project(&resolved.canonical_path, &config)
 }
 
@@ -530,16 +587,15 @@ impl AgnixServer {
 
     /// Validate a single agent configuration file
     #[tool(
-        description = "Validate a single agent configuration file against agnix rules. Supports SKILL.md, CLAUDE.md, AGENTS.md, hooks.json, *.mcp.json, .cursor/rules/*.mdc, and other agent config files. Returns diagnostics with errors, warnings, auto-fix suggestions, and rule IDs for lookup."
+        description = "Validate a single agent configuration file against agnix rules. Supports SKILL.md, CLAUDE.md, AGENTS.md, hooks.json, *.mcp.json, .cursor/rules/*.mdc, and other agent config files. Follows the project's .agnix.toml. Returns diagnostics with errors, warnings, auto-fix suggestions, and rule IDs for lookup."
     )]
     async fn validate_file(
         &self,
         Parameters(input): Parameters<ValidateFileInput>,
     ) -> Result<CallToolResult, McpError> {
-        let mut config = LintConfig::default();
-        apply_tool_selection(&mut config, input.tools, input.target)?;
-
         let resolved_path = resolve_mcp_path_with_root(&input.path)?;
+        let mut config = load_project_config(&resolved_path)?;
+        apply_tool_selection(&mut config, input.tools, input.target)?;
 
         let outcome = run_validation_guarded(
             "validate file",
@@ -559,16 +615,15 @@ impl AgnixServer {
 
     /// Validate all agent configuration files in a project directory
     #[tool(
-        description = "Validate all agent configuration files in a project directory. Recursively finds and validates SKILL.md, CLAUDE.md, AGENTS.md, hooks, MCP configs, Cursor rules, and more. Returns aggregated diagnostics for all files."
+        description = "Validate all agent configuration files in a project directory. Recursively finds and validates SKILL.md, CLAUDE.md, AGENTS.md, hooks, MCP configs, Cursor rules, and more. Follows the project's .agnix.toml. Returns aggregated diagnostics for all files."
     )]
     async fn validate_project(
         &self,
         Parameters(input): Parameters<ValidateProjectInput>,
     ) -> Result<CallToolResult, McpError> {
-        let mut config = LintConfig::default();
-        apply_tool_selection(&mut config, input.tools, input.target)?;
-
         let resolved_path = resolve_mcp_path_with_root(&input.path)?;
+        let mut config = load_project_config(&resolved_path)?;
+        apply_tool_selection(&mut config, input.tools, input.target)?;
 
         let validation_result = run_validation_guarded(
             "validate project",
@@ -661,6 +716,7 @@ impl ServerHandler for AgnixServer {
              - validate_file: Validate a single config file\n\
              - get_rules: List all {rule_count} validation rules\n\
              - get_rule_docs: Get details about a specific rule\n\n\
+             The project's .agnix.toml applies to every validation. Name tools only to override it.\n\
              Preferred input: tools (array of tool names, or comma-separated string as fallback)\n\
              Legacy fallback: target\n\
              Supported tools are derived from agnix rule metadata"
@@ -695,8 +751,9 @@ async fn main() -> anyhow::Result<()> {
 mod tests {
     use super::{
         ToolsInput, ValidateFileInput, ValidateProjectInput, apply_tool_selection,
-        diagnostics_to_result, display_path_for_client, make_internal_error, make_invalid_params,
-        parse_tools, resolve_path_within_workspace, run_validation_guarded, sanitize_error_message,
+        diagnostics_to_result, display_path_for_client, load_project_config, make_internal_error,
+        make_invalid_params, parse_tools, resolve_path_within_workspace, run_validation_guarded,
+        sanitize_error_message,
     };
     use agnix_core::LintConfig;
     use agnix_core::config::TargetTool;
@@ -764,6 +821,96 @@ mod tests {
             .collect();
         assert_eq!(missing.len(), 1, "{missing:?}");
         assert!(missing[0].message.contains("missing.md"));
+    }
+
+    /// Write `files` into a new folder and resolve `path` in its `workspace`
+    /// subfolder, the working directory of the server.
+    fn resolved_in_workspace(
+        path: &str,
+        files: &[(&str, &str)],
+    ) -> (tempfile::TempDir, super::ResolvedMcpPath) {
+        let outer = tempfile::tempdir().unwrap();
+        for (name, content) in files {
+            let file = outer.path().join(name);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, content).unwrap();
+        }
+        let workspace_root = outer.path().join("workspace").canonicalize().unwrap();
+        let resolved = super::ResolvedMcpPath {
+            canonical_path: resolve_path_within_workspace(path, &workspace_root).unwrap(),
+            workspace_root,
+        };
+        (outer, resolved)
+    }
+
+    #[test]
+    fn test_project_config_is_the_nearest_one_inside_the_workspace() {
+        let files = [
+            (".agnix.toml", "tools = [\"kiro\"]\n"),
+            ("workspace/CLAUDE.md", "# Root\n"),
+            ("workspace/app/.agnix.toml", "tools = [\"cursor\"]\n"),
+            ("workspace/app/docs/CLAUDE.md", "# App\n"),
+        ];
+        let (_dir, nested) = resolved_in_workspace("app/docs/CLAUDE.md", &files);
+        let config = load_project_config(&nested).unwrap();
+        assert_eq!(config.tools(), &["cursor"]);
+        assert_eq!(
+            super::with_project_root(&nested, &config).root_dir(),
+            Some(&nested.workspace_root.join("app"))
+        );
+
+        // The folder above the workspace is not the server's to read.
+        let (_dir, root) = resolved_in_workspace("CLAUDE.md", &files);
+        let config = load_project_config(&root).unwrap();
+        assert!(config.config_path().is_none(), "{:?}", config.config_path());
+    }
+
+    #[test]
+    fn test_project_config_of_a_nested_repository_falls_back_to_the_workspace() {
+        let (_dir, resolved) = resolved_in_workspace(
+            "group/repo/CLAUDE.md",
+            &[
+                ("workspace/.agnix.toml", "tools = [\"cursor\"]\n"),
+                ("workspace/group/.agnix.toml", "tools = [\"kiro\"]\n"),
+                ("workspace/group/repo/.git/HEAD", ""),
+                ("workspace/group/repo/CLAUDE.md", "# Repo\n"),
+            ],
+        );
+        let config = load_project_config(&resolved).unwrap();
+        assert_eq!(config.tools(), &["cursor"]);
+    }
+
+    #[test]
+    fn test_project_config_does_not_read_a_base_outside_the_workspace() {
+        let outside = "secret-value\n";
+        for extend in ["../base.toml", "inner.toml"] {
+            let (_dir, resolved) = resolved_in_workspace(
+                "CLAUDE.md",
+                &[
+                    ("base.toml", outside),
+                    ("workspace/inner.toml", "extend = \"../base.toml\"\n"),
+                    ("workspace/.agnix.toml", &format!("extend = \"{extend}\"\n")),
+                    ("workspace/CLAUDE.md", "# Root\n"),
+                ],
+            );
+            let error = load_project_config(&resolved).unwrap_err();
+            assert_eq!(error.code, ErrorCode::INVALID_PARAMS);
+            assert!(error.message.contains("outside the workspace"), "{error:?}");
+            assert!(!error.message.contains("secret-value"), "{error:?}");
+        }
+    }
+
+    #[test]
+    fn test_apply_tool_selection_keeps_the_config_when_nothing_is_given() {
+        let mut config = LintConfig::default();
+        config.set_tools(vec!["cursor".to_string()]);
+        config.set_target(TargetTool::Kiro);
+        for (tools, target) in [(None, None), (Some(" , "), Some(" "))] {
+            let tools = tools.map(|csv: &str| ToolsInput::Csv(csv.to_string()));
+            apply_tool_selection(&mut config, tools, target.map(str::to_string)).unwrap();
+            assert_eq!(config.tools(), &["cursor"]);
+            assert_eq!(config.target(), TargetTool::Kiro);
+        }
     }
 
     #[test]

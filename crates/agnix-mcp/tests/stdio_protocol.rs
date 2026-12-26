@@ -18,7 +18,7 @@ struct Peer {
     input: Option<ChildStdin>,
     output: Lines<BufReader<ChildStdout>>,
     stderr: JoinHandle<String>,
-    _project: tempfile::TempDir,
+    project: tempfile::TempDir,
 }
 
 impl Peer {
@@ -51,7 +51,7 @@ impl Peer {
             input,
             output,
             stderr,
-            _project: project,
+            project,
         };
         peer.send(json!({
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -105,6 +105,24 @@ impl Peer {
         ] {
             assert!(tools.iter().any(|tool| tool["name"] == name), "{response}");
         }
+    }
+
+    /// Run a validation tool on `arguments` and return the rules it reports.
+    async fn reported_rules(&mut self, id: i64, tool: &str, arguments: Value) -> Vec<String> {
+        self.send(json!({"jsonrpc":"2.0", "id":id, "method":"tools/call",
+            "params":{"name":tool, "arguments":arguments}}))
+            .await;
+        let response = self.next().await;
+        assert_eq!(response["id"], id, "{response}");
+        assert_ne!(response["result"]["isError"], true, "{response}");
+        let text = response["result"]["content"][0]["text"].as_str().unwrap();
+        let report: Value = serde_json::from_str(text).unwrap();
+        report["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|diagnostic| diagnostic["rule"].as_str().unwrap().to_string())
+            .collect()
     }
 
     async fn finish(mut self) -> String {
@@ -194,4 +212,82 @@ async fn stdio_bounds_lines_and_recovers_before_eof() {
         stderr.contains("Incoming message exceeded the maximum line length, discarding it"),
         "{stderr}"
     );
+}
+
+/// A team turns a rule off in `.agnix.toml`, and the CLI and the editors obey.
+/// An agent that asks the MCP server has to get the same answer.
+#[tokio::test]
+async fn validation_follows_the_project_config() {
+    let mut peer = Peer::start().await;
+    let root = peer.project.path().to_path_buf();
+    std::fs::write(root.join("CLAUDE.md"), "# Project\n\n<unclosed>\n").unwrap();
+    let calls = [
+        ("validate_project", json!({"path": "."})),
+        ("validate_file", json!({"path": "CLAUDE.md"})),
+    ];
+    for (tool, arguments) in &calls {
+        let rules = peer.reported_rules(10, tool, arguments.clone()).await;
+        assert!(rules.contains(&"XML-001".to_string()), "{tool}: {rules:?}");
+    }
+
+    std::fs::write(
+        root.join(".agnix.toml"),
+        "[rules]\ndisabled_rules = [\"XML-001\"]\n",
+    )
+    .unwrap();
+    for (tool, arguments) in &calls {
+        let rules = peer.reported_rules(11, tool, arguments.clone()).await;
+        assert!(
+            !rules.contains(&"XML-001".to_string()),
+            "{tool} reports a rule the project disabled: {rules:?}"
+        );
+    }
+    peer.finish().await;
+}
+
+/// `tools` in the project config applies until a call names its own tools.
+#[tokio::test]
+async fn validation_uses_the_configured_tools_unless_a_call_names_some() {
+    let mut peer = Peer::start().await;
+    let root = peer.project.path().to_path_buf();
+    std::fs::write(root.join("CLAUDE.md"), "# Project\n\nSee @missing.md\n").unwrap();
+    std::fs::write(root.join(".agnix.toml"), "tools = [\"cursor\"]\n").unwrap();
+    let claude_rule = "CC-MEM-001".to_string();
+
+    let named = json!({"path": "CLAUDE.md", "tools": ["claude-code"]});
+    let rules = peer.reported_rules(12, "validate_file", named).await;
+    assert!(rules.contains(&claude_rule), "{rules:?}");
+
+    let unnamed = json!({"path": "CLAUDE.md"});
+    let rules = peer.reported_rules(13, "validate_file", unnamed).await;
+    assert!(
+        !rules.contains(&claude_rule),
+        "a Claude Code rule is reported for a project that lints for Cursor: {rules:?}"
+    );
+    peer.finish().await;
+}
+
+/// A config that does not load is reported to the client. Falling back to the
+/// defaults would return findings the project turned off.
+#[tokio::test]
+async fn a_broken_project_config_is_an_error_the_client_can_read() {
+    let mut peer = Peer::start().await;
+    let root = peer.project.path().to_path_buf();
+    std::fs::write(root.join("CLAUDE.md"), "# Project\n").unwrap();
+    std::fs::write(
+        root.join(".agnix.toml"),
+        "[rules]\ndisabled_rules = [\"XML-001\"\n",
+    )
+    .unwrap();
+    for (tool, path) in [("validate_project", "."), ("validate_file", "CLAUDE.md")] {
+        peer.send(json!({"jsonrpc":"2.0", "id":14, "method":"tools/call",
+            "params":{"name":tool, "arguments":{"path":path}}}))
+            .await;
+        let response = peer.next().await;
+        assert_eq!(response["error"]["code"], -32602, "{response}");
+        let message = response["error"]["message"].as_str().unwrap();
+        assert!(message.contains("'.agnix.toml'"), "{message}");
+        assert!(message.contains("line 2"), "{message}");
+    }
+    peer.finish().await;
 }

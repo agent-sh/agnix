@@ -67,6 +67,8 @@ The MCP server exposes these tools:
 | `get_rules` | List all available validation rules |
 | `get_rule_docs` | Get documentation for a specific rule |
 
+Both validation tools read the project's `.agnix.toml` on every call: the nearest one from the requested path up to its repository root, else the one in the server's working directory. The `tools` and `target` arguments override it only when given. A config that does not load is returned as an error. The server reads no config outside its working directory, so an `extend` that points outside it is an error too.
+
 ## LSP server
 
 ```bash

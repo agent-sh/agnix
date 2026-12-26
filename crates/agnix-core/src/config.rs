@@ -520,13 +520,24 @@ impl Default for ConfigData {
 
 const MAX_CONFIG_EXTENDS_DEPTH: usize = 8;
 
-fn load_config_value_with_extends(path: &Path, depth: usize) -> anyhow::Result<toml::Value> {
+fn load_config_value_with_extends(
+    path: &Path,
+    depth: usize,
+    workspace: Option<&Path>,
+) -> anyhow::Result<toml::Value> {
     if depth > MAX_CONFIG_EXTENDS_DEPTH {
         anyhow::bail!(
             "config extend depth exceeded {} while loading {}",
             MAX_CONFIG_EXTENDS_DEPTH,
             path.display()
         );
+    }
+    // A path that does not resolve is left to the read below, which names it.
+    if let Some(workspace) = workspace
+        && let Ok(resolved) = std::fs::canonicalize(path)
+        && !resolved.starts_with(workspace)
+    {
+        anyhow::bail!("config file {} is outside the workspace", path.display());
     }
 
     let content = safe_read_file(path)?;
@@ -540,7 +551,7 @@ fn load_config_value_with_extends(path: &Path, depth: usize) -> anyhow::Result<t
     let mut merged = toml::Value::Table(toml::map::Map::new());
     for extend_path in extend_paths {
         let base_path = base_dir.join(&extend_path);
-        let base_value = load_config_value_with_extends(&base_path, depth + 1)?;
+        let base_value = load_config_value_with_extends(&base_path, depth + 1, workspace)?;
         merge_toml_values(&mut merged, base_value);
     }
     remove_extend_key(&mut current);
@@ -1024,8 +1035,21 @@ impl TargetTool {
 impl LintConfig {
     /// Load config from file
     pub fn load<P: AsRef<Path>>(path: P) -> anyhow::Result<Self> {
-        let path = path.as_ref();
-        let merged = load_config_value_with_extends(path, 0)?;
+        Self::load_from(path.as_ref(), None)
+    }
+
+    /// Load config from file, and read no file outside `workspace`.
+    ///
+    /// Works like [`load`](Self::load), but fails when the file, or a file it
+    /// names in `extend`, is outside `workspace`. For servers whose clients
+    /// may only see that folder: a parse error quotes the file it is about.
+    pub fn load_within<P: AsRef<Path>>(path: P, workspace: &Path) -> anyhow::Result<Self> {
+        let workspace = std::fs::canonicalize(workspace)?;
+        Self::load_from(path.as_ref(), Some(&workspace))
+    }
+
+    fn load_from(path: &Path, workspace: Option<&Path>) -> anyhow::Result<Self> {
+        let merged = load_config_value_with_extends(path, 0, workspace)?;
         let mut config: Self = merged.try_into()?;
         config.runtime.config_path = Some(std::fs::canonicalize(path)?);
         Ok(config)
