@@ -302,25 +302,9 @@ pub fn parse_codex_toml(content: &str) -> ParsedCodexConfig {
         Ok(v) => v,
         Err(e) => {
             // toml crate provides span info; extract line/column
-            let (line, column) = e
-                .span()
-                .map(|span| {
-                    let mut l = 1usize;
-                    let mut c = 1usize;
-                    for (i, ch) in content.char_indices() {
-                        if i >= span.start {
-                            break;
-                        }
-                        if ch == '\n' {
-                            l += 1;
-                            c = 1;
-                        } else {
-                            c += 1;
-                        }
-                    }
-                    (l, c)
-                })
-                .unwrap_or((1, 0));
+            let (line, column) = e.span().map_or((1, 0), |span| {
+                crate::rules::config_span::line_col(content, span.start)
+            });
 
             return ParsedCodexConfig {
                 schema: None,

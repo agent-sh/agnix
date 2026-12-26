@@ -416,25 +416,9 @@ fn managed_hook_paths(
 /// 1-indexed and the column 1-indexed when a span is available; the fallback
 /// `(1, 0)` (column 0) is used only when the error carries no span.
 fn toml_error_location(content: &str, error: &toml::de::Error) -> (usize, usize) {
-    error
-        .span()
-        .map(|span| {
-            let mut line = 1usize;
-            let mut column = 1usize;
-            for (idx, ch) in content.char_indices() {
-                if idx >= span.start {
-                    break;
-                }
-                if ch == '\n' {
-                    line += 1;
-                    column = 1;
-                } else {
-                    column += 1;
-                }
-            }
-            (line, column)
-        })
-        .unwrap_or((1, 0))
+    error.span().map_or((1, 0), |span| {
+        crate::rules::config_span::line_col(content, span.start)
+    })
 }
 
 /// Find the 1-indexed line of a top-level TOML key. Matches the table-header
