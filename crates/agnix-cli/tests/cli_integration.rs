@@ -4667,13 +4667,13 @@ fn test_fix_leaves_excluded_files_in_nested_repositories_alone() {
             let files = [
                 ("proj/.agnix.toml", config),
                 (marker, ""),
+                ("CLAUDE.md", "# Project\n"),
                 (generated, fixable),
             ];
-            check(
-                &files,
-                generated,
-                &["--config", "proj/.agnix.toml", generated],
-            );
+            for paths in [&[generated][..], &[generated, "CLAUDE.md"]] {
+                let flags = &["--config", "proj/.agnix.toml"][..];
+                check(&files, generated, &[flags, paths].concat());
+            }
         }
     }
 
@@ -4765,6 +4765,40 @@ fn test_outer_config_patterns_reach_a_nested_repository() {
     assert_eq!(count("tools = []\n", "sub/docs/ai.md"), 0);
     let memory = "[files]\ninclude_as_memory = [\"sub/docs/ai.md\"]\n";
     assert_eq!(count(memory, "sub/docs/ai.md"), 1);
+}
+
+/// A config given with `--config` that is not above the named file is read as
+/// in a run on the project agnix runs in, not from the package of the file.
+#[test]
+fn test_given_config_patterns_count_from_the_project() {
+    use std::path::Path;
+
+    let broken = "# Project\n\n<unclosed>\n";
+    let mut wrong = Vec::new();
+    for (name, marker) in [
+        ("ci/.agnix.toml", "packages/a/.git/"),
+        ("ci/strict.toml", "src/"),
+    ] {
+        for (config, expected) in [
+            ("[files]\nexclude = [\"CLAUDE.md\"]\n", 1),
+            (
+                "[[overrides]]\npaths = [\"packages/a/CLAUDE.md\"]\ndisabled_rules = [\"XML-001\"]\n",
+                0,
+            ),
+        ] {
+            let temp_dir = tree(&[
+                (name, config),
+                (marker, ""),
+                ("packages/a/CLAUDE.md", broken),
+            ]);
+            let args = ["--config", name, "packages/a/CLAUDE.md"].map(Path::new);
+            let found = diagnostics_for_rule(temp_dir.path(), &args, "XML-001").len();
+            if found != expected {
+                wrong.push(format!("{name}: {found}, not {expected}, with {config}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 /// SARIF and GitHub paths start at the repository agnix runs in, also when a

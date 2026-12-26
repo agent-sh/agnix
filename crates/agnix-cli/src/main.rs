@@ -470,7 +470,8 @@ fn run_validation(
     let mut config = config.for_validation_run();
     let root = resolve_batch_root(paths);
     let names_files = paths.iter().any(|path| path.is_file());
-    if let Some(dir) = config_path.and_then(|path| resolve_pattern_root(path, &root, names_files)) {
+    let given = names_files && config_override.is_some();
+    if let Some(dir) = config_path.and_then(|path| resolve_pattern_root(path, &root, given)) {
         config.set_pattern_root(dir);
     }
     config.set_root_dir(root);
@@ -584,15 +585,19 @@ fn resolve_batch_root(paths: &[PathBuf]) -> PathBuf {
 /// that is not the workspace `root` but holds it.
 ///
 /// A nested repository has its own root, while the config file may lie in the
-/// outer one. A config file with another name can be kept anywhere, so its
-/// patterns are read from the project agnix runs in, when files are named.
-fn resolve_pattern_root(path: &Path, root: &Path, names_files: bool) -> Option<PathBuf> {
-    let dir = match config_dir(path) {
-        Some(dir) => dir,
-        None if names_files => find_project_root(&std::fs::canonicalize(".").ok()?)?,
-        None => return None,
-    };
-    root.starts_with(&dir).then_some(dir)
+/// outer one. A config file `given` with `--config` for named files can be kept
+/// anywhere. When its folder does not hold them, its patterns are read from the
+/// project agnix runs in.
+fn resolve_pattern_root(path: &Path, root: &Path, given: bool) -> Option<PathBuf> {
+    let holds_root = |dir: &PathBuf| root.starts_with(dir);
+    let own = config_dir(path).filter(holds_root);
+    own.or_else(|| running_project().filter(|dir| given && holds_root(dir)))
+}
+
+/// The project agnix runs in, or the working directory without a marker.
+fn running_project() -> Option<PathBuf> {
+    let cwd = std::fs::canonicalize(".").ok()?;
+    Some(find_project_root(&cwd).unwrap_or(cwd))
 }
 
 /// The folder of a `.agnix.toml`.
@@ -632,8 +637,11 @@ impl ExcludeLists {
             // patterns count from its own folder and from the project agnix
             // runs in, as in the walk of that project.
             let mut in_project = config.clone();
-            if let Ok(cwd) = std::fs::canonicalize(".") {
-                in_project.set_pattern_root(find_project_root(&cwd).unwrap_or(cwd));
+            if let Some(project) = running_project() {
+                in_project.set_pattern_root(project);
+            }
+            if let Some(dir) = config_path.and_then(config_dir) {
+                run_config.set_pattern_root(dir);
             }
             return Ok(Self {
                 configs: vec![vec![run_config, in_project]],
