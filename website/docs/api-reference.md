@@ -69,6 +69,8 @@ The MCP server exposes these tools:
 
 Both validation tools read the project's `.agnix.toml` on every call: the nearest one from the requested path up to its repository root, else the one in the server's working directory. The `tools` and `target` arguments override it only when given. A config that does not load is returned as an error. The server reads no config outside its working directory, so an `extend` that points outside it is an error too.
 
+When `validate_file` did not validate the file, `files_checked` is 0 and `skipped` says why: agnix has no rules for that kind of file, `[files] exclude` covers it, or the path is a folder.
+
 ## LSP server
 
 ```bash

@@ -229,6 +229,9 @@ struct ValidationResult {
     fixable: usize,
     /// List of diagnostics
     diagnostics: Vec<DiagnosticOutput>,
+    /// Why the file was not validated. Missing when it was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    skipped: Option<String>,
 }
 
 /// Rule info for listing
@@ -379,6 +382,7 @@ fn diagnostics_to_result(
             .iter()
             .map(|d| DiagnosticOutput::from_diagnostic(d, Some(workspace_root)))
             .collect(),
+        skipped: None,
     }
 }
 
@@ -480,6 +484,21 @@ fn validate_file_in_workspace(
 ) -> agnix_core::LintResult<agnix_core::ValidationOutcome> {
     let config = with_project_root(resolved, config);
     core_validate_file(&resolved.canonical_path, &config)
+}
+
+/// Why `validate_file` skipped a path that has no file type under `config`.
+fn skip_reason(resolved: &ResolvedMcpPath, config: &LintConfig) -> &'static str {
+    let path = &resolved.canonical_path;
+    if path.is_dir() {
+        return "This is a folder, so nothing was validated. Use validate_project for a folder.";
+    }
+    let mut config = with_project_root(resolved, config);
+    config.files_mut().exclude.clear();
+    if agnix_core::resolve_file_type(path, &config) == agnix_core::FileType::Unknown {
+        "agnix has no rules for this kind of file, so it was not validated."
+    } else {
+        "[files] exclude in the project's .agnix.toml covers this file, so it was not validated."
+    }
 }
 
 /// Validates a folder inside the MCP workspace with the workspace as the
@@ -587,7 +606,7 @@ impl AgnixServer {
 
     /// Validate a single agent configuration file
     #[tool(
-        description = "Validate a single agent configuration file against agnix rules. Supports SKILL.md, CLAUDE.md, AGENTS.md, hooks.json, *.mcp.json, .cursor/rules/*.mdc, and other agent config files. Follows the project's .agnix.toml. Returns diagnostics with errors, warnings, auto-fix suggestions, and rule IDs for lookup."
+        description = "Validate a single agent configuration file against agnix rules. Supports SKILL.md, CLAUDE.md, AGENTS.md, hooks.json, *.mcp.json, .cursor/rules/*.mdc, and other agent config files. Follows the project's .agnix.toml. Returns diagnostics with errors, warnings, auto-fix suggestions, and rule IDs for lookup. When the file was not validated, files_checked is 0 and 'skipped' says why."
     )]
     async fn validate_file(
         &self,
@@ -604,9 +623,17 @@ impl AgnixServer {
             || validate_file_in_workspace(&resolved_path, &config),
         )?;
 
-        let diagnostics = outcome.into_diagnostics();
-        let result =
-            diagnostics_to_result(&input.path, diagnostics, 1, &resolved_path.workspace_root);
+        let skipped = outcome
+            .is_skipped()
+            .then(|| skip_reason(&resolved_path, &config).to_string());
+        let files_checked = usize::from(outcome.is_success());
+        let mut result = diagnostics_to_result(
+            &input.path,
+            outcome.into_diagnostics(),
+            files_checked,
+            &resolved_path.workspace_root,
+        );
+        result.skipped = skipped;
         let json = serde_json::to_string_pretty(&result)
             .map_err(|e| make_internal_error(format!("Failed to serialize result: {}", e)))?;
 

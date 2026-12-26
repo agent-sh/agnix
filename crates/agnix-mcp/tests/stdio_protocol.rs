@@ -107,8 +107,8 @@ impl Peer {
         }
     }
 
-    /// Run a validation tool on `arguments` and return the rules it reports.
-    async fn reported_rules(&mut self, id: i64, tool: &str, arguments: Value) -> Vec<String> {
+    /// Run a validation tool on `arguments` and return its result.
+    async fn report(&mut self, id: i64, tool: &str, arguments: Value) -> Value {
         self.send(json!({"jsonrpc":"2.0", "id":id, "method":"tools/call",
             "params":{"name":tool, "arguments":arguments}}))
             .await;
@@ -116,7 +116,12 @@ impl Peer {
         assert_eq!(response["id"], id, "{response}");
         assert_ne!(response["result"]["isError"], true, "{response}");
         let text = response["result"]["content"][0]["text"].as_str().unwrap();
-        let report: Value = serde_json::from_str(text).unwrap();
+        serde_json::from_str(text).unwrap()
+    }
+
+    /// Run a validation tool on `arguments` and return the rules it reports.
+    async fn reported_rules(&mut self, id: i64, tool: &str, arguments: Value) -> Vec<String> {
+        let report = self.report(id, tool, arguments).await;
         report["diagnostics"]
             .as_array()
             .unwrap()
@@ -288,6 +293,41 @@ async fn a_broken_project_config_is_an_error_the_client_can_read() {
         let message = response["error"]["message"].as_str().unwrap();
         assert!(message.contains("'.agnix.toml'"), "{message}");
         assert!(message.contains("line 2"), "{message}");
+    }
+    peer.finish().await;
+}
+
+/// Without this an agent reads "0 errors" for a file nobody looked at.
+#[tokio::test]
+async fn validate_file_says_when_it_did_not_validate() {
+    let mut peer = Peer::start().await;
+    let root = peer.project.path().to_path_buf();
+    std::fs::create_dir(root.join("docs")).unwrap();
+    std::fs::write(root.join("notes.txt"), "notes\n").unwrap();
+    std::fs::write(root.join("CLAUDE.md"), "# Project\n").unwrap();
+
+    let report = peer
+        .report(15, "validate_file", json!({"path": "CLAUDE.md"}))
+        .await;
+    assert_eq!(report["files_checked"], 1, "{report}");
+    assert!(report.get("skipped").is_none(), "{report}");
+
+    std::fs::write(
+        root.join(".agnix.toml"),
+        "[files]\nexclude = [\"CLAUDE.md\"]\n",
+    )
+    .unwrap();
+    for (path, reason) in [
+        ("notes.txt", "no rules for this kind of file"),
+        ("CLAUDE.md", "exclude"),
+        ("docs", "Use validate_project"),
+    ] {
+        let report = peer
+            .report(16, "validate_file", json!({"path": path}))
+            .await;
+        assert_eq!(report["files_checked"], 0, "{report}");
+        let skipped = report["skipped"].as_str().unwrap_or_default();
+        assert!(skipped.contains(reason), "{path}: {report}");
     }
     peer.finish().await;
 }
