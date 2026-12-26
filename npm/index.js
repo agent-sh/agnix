@@ -86,7 +86,8 @@ function run(args = [], options = {}) {
  *
  * Rejects when agnix printed no report, which is what a rejected argument, a
  * missing path or a broken config looks like. An empty report there would read
- * as a clean lint. Findings do not reject: read them from the result.
+ * as a clean lint. The error has agnix's exit code in `exitCode`. Findings do
+ * not reject: read them from the result.
  *
  * @param {string} target - Path to file or directory to lint
  * @param {object} options - Lint options
@@ -109,9 +110,11 @@ async function lint(target, options = {}) {
     return JSON.parse(result.stdout);
   } catch {
     const reason = result.stderr.trim();
-    throw new Error(
+    const error = new Error(
       `agnix exited ${result.exitCode} without JSON output${reason ? `: ${reason}` : ''}`
     );
+    error.exitCode = result.exitCode;
+    throw error;
   }
 }
 

@@ -45,6 +45,7 @@ agnix --target cursor .
 const agnix = require('@avifen/agnix');
 
 // Async lint. Rejects when agnix could not lint, for example on a missing path.
+// The error carries the message of agnix and its exit code in error.exitCode.
 const result = await agnix.lint('./', { target: 'claude-code' });
 console.log(result.summary.errors, result.diagnostics);
 

@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tools/call` with `"arguments": null` and a `tools/list` with a cursor the
   server did not issue now return error -32602. Leave out `arguments` for a
   tool that takes none.
+- npm: `lint()` rejects when agnix printed no report, for example on a missing
+  path, a broken config or a rejected `target`. It returned an empty report,
+  which read as a clean lint. Migration: catch the rejection where a path can
+  be missing. The error has the message of agnix, and its exit code in
+  `exitCode`. Findings still resolve, as before.
 
 ### Fixed
 - `[files].exclude` hid more files than documented. In a directory run `*` also
@@ -143,10 +148,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   finds a key inside an array (`args = ["--api-key", "sk-..."]`).
 - MCP-018 and MCP-028 report a literal secret that holds a `$` or `%`
   (`pa$sword9912`). They took `$sword9912` for a variable and skipped it.
-- npm: `lint()` rejects with the exit code and the message from stderr when
-  agnix printed no report, for example on a missing path, a broken config or a
-  rejected `target`. It returned an empty report, which read as a clean lint.
-  Callers that passed over a missing path must now handle the rejection.
 - npm: the `agnix` command, `run()` and `runSync()` report 128 plus the signal
   number when the binary is killed, for example 137 when it runs out of memory.
   They reported 0, so a CI job passed.

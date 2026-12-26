@@ -94,6 +94,7 @@ async function withStub(script, fn) {
           outcome.message.includes(message),
           `the error must carry the reason, got: ${outcome.message}`
         );
+        assert.strictEqual(outcome.exitCode, exitCode, 'the error must carry the exit code');
       });
     });
   }
