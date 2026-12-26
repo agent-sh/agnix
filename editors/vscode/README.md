@@ -93,7 +93,7 @@ All settings can be configured via VS Code's Settings UI or `settings.json`. Cha
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `agnix.lspPath` | `agnix-lsp` | Path to LSP binary |
+| `agnix.lspPath` | `agnix-lsp` | Path to your own `agnix-lsp`. When set, the extension runs it instead of the version it downloads |
 | `agnix.enable` | `true` | Enable/disable validation |
 | `agnix.codeLens.enable` | `true` | Show CodeLens with rule info |
 | `agnix.trace.server` | `off` | Server communication tracing |
@@ -194,6 +194,8 @@ cargo install agnix-lsp
 ```
 
 The auto-downloaded binary is stored in the extension's global storage directory.
+
+A server you set in `agnix.lspPath` always runs, also when its version is not the extension's. The extension tells you when the two differ, because a different version can report other findings and lack some settings.
 
 ### No diagnostics appearing
 

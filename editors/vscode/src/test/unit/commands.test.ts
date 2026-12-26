@@ -82,4 +82,50 @@ describe('extension commands', function () {
       assert.deepStrictEqual(editor.openedUrls, []);
     });
   });
+
+  describe('agnix.lspPath', () => {
+    it('wins over the downloaded server', async () => {
+      editor.installDownloadedServer();
+      const own = editor.installServer(path.join(editor.root, 'own'), editor.version);
+      editor.settings.lspPath = own;
+      await editor.activate();
+      assert.deepStrictEqual(editor.started, [own]);
+    });
+
+    it('is used when no server can be downloaded', async () => {
+      const own = editor.installServer(path.join(editor.root, 'own'), '1.2.2');
+      editor.settings.lspPath = own;
+      await editor.activate();
+      assert.deepStrictEqual(
+        editor.started,
+        [own],
+        `the user is told: ${editor.shown.join(' | ')}`
+      );
+    });
+
+    it('comes with a message when its version differs', async () => {
+      editor.installDownloadedServer();
+      const own = editor.installServer(path.join(editor.root, 'own'), editor.version);
+      editor.settings.lspPath = own;
+      await editor.activate();
+      assert.strictEqual(editor.shown.join(' | '), '');
+
+      editor.installServer(path.join(editor.root, 'own'), '1.2.2');
+      await editor.run('agnix.restart');
+      await editor.run('agnix.restart');
+      assert.deepStrictEqual(editor.started, [own, own, own]);
+      assert.strictEqual(editor.shown.length, 1, editor.shown.join(' | '));
+      for (const part of [own, '1.2.2', editor.version]) {
+        assert.ok(editor.shown[0].includes(part), editor.shown[0]);
+      }
+    });
+
+    it('gives way to the downloaded server when there is no such program', async () => {
+      const downloaded = editor.installDownloadedServer();
+      editor.settings.lspPath = path.join(editor.root, 'missing', 'agnix-lsp');
+      await editor.activate();
+      assert.deepStrictEqual(editor.started, [downloaded]);
+      assert.ok(editor.shown.join().includes('missing'), editor.shown.join(' | '));
+    });
+  });
 });

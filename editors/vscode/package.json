@@ -179,7 +179,7 @@
         "agnix.lspPath": {
           "type": "string",
           "default": "agnix-lsp",
-          "description": "Path to agnix-lsp executable",
+          "description": "Path to your own agnix-lsp. When set, the extension runs it instead of the version it downloads",
           "scope": "machine"
         },
         "agnix.enable": {

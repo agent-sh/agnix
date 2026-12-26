@@ -124,6 +124,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the rule at the end of the file, which put it in another table when one
   followed `[rules]`, joined it to a last line without a line end, and took a
   rule disabled in an `[[overrides]]` table for one the project disables.
+- VS Code: a path in `agnix.lspPath` wins over the downloaded server. The
+  extension used its own download whenever it had one, or when the version of
+  your server differed. It now runs your server and tells you when the
+  versions differ or the path is not a program.
 
 ## [0.67.1] - 2026-12-25
 

@@ -492,10 +492,44 @@ async function probeBinaryVersion(
   }
 }
 
+/** The last message about `agnix.lspPath`, to show each one once. */
+let lspPathWarning = '';
+
+/**
+ * The server the user set in `agnix.lspPath`. It wins over the downloaded one,
+ * whatever its version. Returns null when the setting has its default, the
+ * bare name `agnix-lsp`, or names no program.
+ */
+async function findConfiguredServer(): Promise<string | null> {
+  const lspPath = vscode.workspace.getConfiguration('agnix').get<string>('lspPath', '').trim();
+  if (lspPath === '' || lspPath === 'agnix-lsp') {
+    return null;
+  }
+
+  const expected: string = extensionContext.extension.packageJSON.version;
+  const exists = checkLspExists(lspPath);
+  const version = exists ? await probeBinaryVersion(lspPath) : null;
+  let warning = '';
+  if (!exists) {
+    warning = `agnix.lspPath is set to ${lspPath}, which is not a program agnix can run. It uses its own agnix-lsp ${expected} instead.`;
+  } else if (version !== expected) {
+    const found = version ? `is version ${version}` : 'does not tell its version';
+    warning = `The server set in agnix.lspPath (${lspPath}) ${found}. This extension is made for ${expected}. Clear the setting to use that version.`;
+  }
+  if (warning) {
+    outputChannel.appendLine(warning);
+    if (warning !== lspPathWarning) {
+      vscode.window.showWarningMessage(warning);
+    }
+  }
+  lspPathWarning = warning;
+  return exists ? lspPath : null;
+}
+
 /**
  * Check if a binary matches the extension version.
  * For downloaded binaries: checks the version marker file (fast).
- * For PATH/other binaries: runs --version to probe (spawns process).
+ * For PATH binaries: runs --version to probe (spawns process).
  * Returns the binary path if up-to-date, downloads a matching binary if stale,
  * or null on failure.
  */
@@ -526,7 +560,7 @@ async function ensureBinaryVersionMatch(
     return downloadAndInstallLsp(extensionVersion);
   }
 
-  // PATH or user-configured binary: probe with --version
+  // PATH binary: probe with --version
   const binaryVersion = await probeBinaryVersion(lspPath);
 
   if (binaryVersion === extensionVersion) {
@@ -547,11 +581,12 @@ async function ensureBinaryVersionMatch(
 }
 
 /**
- * Get the path to agnix-lsp, checking settings, PATH, and global storage.
+ * Get the path to agnix-lsp when the user set none, checking PATH and global
+ * storage.
  *
  * Priority:
  * 1. Downloaded binary with matching version marker (fast, no probe)
- * 2. Configured path or PATH binary
+ * 2. PATH binary
  * 3. Downloaded binary without matching marker (will be version-checked later)
  */
 function findLspBinary(): string | null {
@@ -575,11 +610,9 @@ function findLspBinary(): string | null {
     }
   }
 
-  // Check configured path / PATH
-  const config = vscode.workspace.getConfiguration('agnix');
-  const configuredPath = config.get<string>('lspPath', 'agnix-lsp');
-  if (checkLspExists(configuredPath)) {
-    return configuredPath;
+  // Check PATH
+  if (checkLspExists('agnix-lsp')) {
+    return 'agnix-lsp';
   }
 
   // Fall back to downloaded binary even without matching marker (will be updated later)
@@ -724,11 +757,13 @@ async function startClient(): Promise<void> {
 }
 
 async function startClientInternal(): Promise<LanguageClient | undefined> {
-  let lspPath = findLspBinary();
-
-  // Check version for auto-downloaded binaries and re-download if stale
-  if (lspPath) {
-    lspPath = await ensureBinaryVersionMatch(lspPath);
+  let lspPath = await findConfiguredServer();
+  if (!lspPath) {
+    lspPath = findLspBinary();
+    // Check version for auto-downloaded binaries and re-download if stale
+    if (lspPath) {
+      lspPath = await ensureBinaryVersionMatch(lspPath);
+    }
   }
 
   if (!lspPath) {
