@@ -76,10 +76,13 @@ function run(args = [], options = {}) {
 /**
  * Lint files and return diagnostics as JSON.
  *
+ * Rejects when agnix printed no report, which is what a rejected argument, a
+ * missing path or a broken config looks like. An empty report there would read
+ * as a clean lint. Findings do not reject: read them from the result.
+ *
  * @param {string} target - Path to file or directory to lint
  * @param {object} options - Lint options
- * @param {string} options.target - Target tool (ClaudeCode, Cursor, etc.)
- * @param {string} options.format - Output format (json, sarif)
+ * @param {string} options.target - Target tool (claude-code, cursor, etc.)
  * @returns {Promise<object>} - Parsed JSON diagnostics
  */
 async function lint(target, options = {}) {
@@ -96,11 +99,10 @@ async function lint(target, options = {}) {
   try {
     return JSON.parse(result.stdout);
   } catch {
-    return {
-      files: [],
-      summary: { errors: 0, warnings: 0, fixable: 0 },
-      raw: result.stdout,
-    };
+    const reason = result.stderr.trim();
+    throw new Error(
+      `agnix exited ${result.exitCode} without JSON output${reason ? `: ${reason}` : ''}`
+    );
   }
 }
 

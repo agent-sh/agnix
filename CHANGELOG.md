@@ -143,6 +143,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   finds a key inside an array (`args = ["--api-key", "sk-..."]`).
 - MCP-018 and MCP-028 report a literal secret that holds a `$` or `%`
   (`pa$sword9912`). They took `$sword9912` for a variable and skipped it.
+- npm: `lint()` rejects with the exit code and the message from stderr when
+  agnix printed no report, for example on a missing path, a broken config or a
+  rejected `target`. It returned an empty report, which read as a clean lint.
+  Callers that passed over a missing path must now handle the rejection.
 
 ## [0.67.1] - 2026-12-25
 

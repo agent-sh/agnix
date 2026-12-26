@@ -44,9 +44,9 @@ agnix --target cursor .
 ```javascript
 const agnix = require('@avifen/agnix');
 
-// Async lint
-const result = await agnix.lint('./');
-console.log(result);
+// Async lint. Rejects when agnix could not lint, for example on a missing path.
+const result = await agnix.lint('./', { target: 'claude-code' });
+console.log(result.summary.errors, result.diagnostics);
 
 // Sync run
 const { stdout, exitCode } = agnix.runSync(['--version']);
