@@ -346,7 +346,13 @@ async fn a_base_config_outside_the_working_directory_applies_unquoted() {
         let response = peer.next().await;
         assert_eq!(response["error"]["code"], -32602, "{response}");
         let message = response["error"]["message"].as_str().unwrap();
-        assert!(message.contains("../base.agnix.toml"), "{message}");
+        // Windows resolves the `..` in a canonical path.
+        let named = if cfg!(windows) {
+            "base.agnix.toml"
+        } else {
+            "../base.agnix.toml"
+        };
+        assert!(message.contains(named), "{message}");
         assert!(message.contains("agnix on the command line"), "{message}");
         assert!(!message.contains("private-value"), "{message}");
     }

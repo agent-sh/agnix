@@ -987,7 +987,13 @@ mod tests {
             );
             let error = load_project_config(&resolved).unwrap_err();
             assert_eq!(error.code, ErrorCode::INVALID_PARAMS);
-            assert!(error.message.contains("./../base.toml"), "{error:?}");
+            // Windows resolves the `..` in a canonical path.
+            let named = if cfg!(windows) {
+                "base.toml"
+            } else {
+                "./../base.toml"
+            };
+            assert!(error.message.contains(named), "{error:?}");
             assert!(!error.message.contains("secret-value"), "{error:?}");
         }
     }
