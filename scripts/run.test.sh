@@ -116,6 +116,14 @@ run_action "$(report error CLAUDE.md "Broken link")" "Warning: unknown tool" 1
 assert_log "a report beside a message on stderr is still read" "Errors: 1"
 assert_log "a message on stderr beside a report is shown" "::warning::Warning: unknown tool"
 
+# Config warnings are part of the report.
+with_config_warning=$(report error CLAUDE.md "Broken link" | jq \
+    '. + {config_warnings: [{field: "tools", message: "Unknown tool: claude", suggestion: "Use claude-code"}]}')
+run_action "$with_config_warning" "" 1
+assert_log "a config warning in the report becomes an annotation" \
+    "::warning::Config warning: [tools] Unknown tool: claude (Use claude-code)"
+assert_log "a report with a config warning is still counted" "Errors: 1"
+
 # An empty SARIF file fails the upload step with an unrelated error.
 export INPUT_FORMAT=sarif
 run_action "" "$reason" 1

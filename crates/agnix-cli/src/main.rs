@@ -732,8 +732,10 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
         config.set_ignore_inline_suppressions(true);
     }
 
-    // Validate config semantics and display warnings (only for text output)
-    if matches!(cli.format, OutputFormat::Text) {
+    // Validate config semantics and display warnings on stderr. JSON carries
+    // them in the report instead: released versions of the GitHub Action parse
+    // stdout and stderr together, so one line here would cost them the report.
+    if !matches!(cli.format, OutputFormat::Json) {
         print_config_warnings(&config);
     }
 
@@ -789,6 +791,13 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
         None
     };
 
+    // In English like the rest of the report
+    let json_config_warnings = if matches!(cli.format, OutputFormat::Json) {
+        config.validate()
+    } else {
+        Vec::new()
+    };
+
     // Time the validation for telemetry
     let validation_start = Instant::now();
 
@@ -816,7 +825,8 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
 
     // Handle JSON output format
     if matches!(cli.format, OutputFormat::Json) {
-        let json_output = json::diagnostics_to_json(&diagnostics, &base_path, files_checked);
+        let mut json_output = json::diagnostics_to_json(&diagnostics, &base_path, files_checked);
+        json_output.config_warnings = json_config_warnings.into_iter().map(Into::into).collect();
         let json_str = serde_json::to_string_pretty(&json_output)?;
         println!("{}", json_str);
 

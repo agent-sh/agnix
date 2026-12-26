@@ -2815,11 +2815,13 @@ fn test_valid_config_no_semantic_warnings() {
     );
 }
 
+// A misspelled tool or rule switches checks off, so a CI job that reads one of
+// the machine formats must hear about it too.
 #[test]
-fn test_config_semantic_warnings_go_to_stderr_with_json_output() {
-    // Semantic warnings should go to stderr, not corrupt JSON output
-    let mut cmd = agnix();
-    let output = cmd
+fn test_config_semantic_warnings_are_in_the_json_report() {
+    let output = agnix()
+        .arg("--locale")
+        .arg("es")
         .arg("--config")
         .arg("tests/fixtures/config_validation/invalid_rules.toml")
         .arg("tests/fixtures/valid")
@@ -2828,21 +2830,53 @@ fn test_config_semantic_warnings_go_to_stderr_with_json_output() {
         .output()
         .unwrap();
 
-    let _stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr = String::from_utf8_lossy(&output.stderr);
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    // Note: Semantic warnings only display for text output per main.rs line 273
-    // JSON output suppresses them to avoid corrupting the JSON
-    // So this test verifies JSON is still valid
     let json: Result<serde_json::Value, _> = serde_json::from_str(&stdout);
     assert!(
         json.is_ok(),
-        "JSON output should be valid even with config that has semantic issues, got: {}",
-        stdout
+        "JSON output should be valid even with config that has semantic issues, got: {stdout}"
+    );
+    let warnings = json.unwrap()["config_warnings"].clone();
+    assert_eq!(warnings[0]["field"], "rules.disabled_rules", "{warnings}");
+    let message = warnings[0]["message"].as_str().unwrap();
+    // The report is in English in every locale.
+    assert!(
+        message.starts_with("Unknown rule ID pattern 'INVALID-001'"),
+        "{message}"
     );
 
-    // The parse warning (if any) goes to stderr, but semantic warnings are suppressed for JSON
-    // This is intentional behavior per the implementation
+    // Released versions of the GitHub Action read the report from stdout and
+    // stderr together, with whatever agnix version is the latest. One line on
+    // stderr makes them count 0 errors.
+    assert_eq!(stderr, "", "a JSON run must keep stderr quiet");
+}
+
+#[test]
+fn test_config_semantic_warnings_go_to_stderr_with_sarif_and_github_output() {
+    for format in ["sarif", "github"] {
+        let output = agnix()
+            .arg("--config")
+            .arg("tests/fixtures/config_validation/invalid_rules.toml")
+            .arg("tests/fixtures/valid")
+            .arg("--format")
+            .arg(format)
+            .output()
+            .unwrap();
+
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+
+        assert!(
+            stderr.contains("Config warning") && stderr.contains("INVALID-001"),
+            "{format} output must warn on stderr, got: {stderr}"
+        );
+        assert!(
+            !stdout.contains("Config warning") && !stdout.contains("INVALID-001"),
+            "{format} output must keep the warning out of stdout, got: {stdout}"
+        );
+    }
 }
 
 // ============================================================================

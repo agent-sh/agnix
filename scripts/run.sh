@@ -138,6 +138,11 @@ if echo "${OUTPUT}" | jq -e '.diagnostics' > /dev/null 2>&1; then
         fi
         echo "::${command}${location}::$(escape_message "${msg}")"
     done
+
+    # Problems in the config itself, such as an unknown tool name
+    echo "${OUTPUT}" | jq -r '.config_warnings[]? | "Config warning: [\(.field)] \(.message)" + (if .suggestion then " (\(.suggestion))" else "" end) | split("\n") | join(" ")' | while IFS= read -r msg; do
+        echo "::warning::$(escape_message "${msg}")"
+    done
 fi
 
 # Handle SARIF output

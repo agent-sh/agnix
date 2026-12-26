@@ -2,6 +2,7 @@
 //!
 //! Provides a simple, human-readable JSON output format for agnix diagnostics.
 
+use agnix_core::ConfigWarning;
 use agnix_core::diagnostics::{Diagnostic, DiagnosticLevel};
 use serde::Serialize;
 use std::path::Path;
@@ -15,8 +16,34 @@ pub struct JsonOutput {
     pub files_checked: usize,
     /// List of diagnostics found.
     pub diagnostics: Vec<JsonDiagnostic>,
+    /// Problems in the config itself, such as an unknown tool name. Not part
+    /// of the summary counts, and left out when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub config_warnings: Vec<JsonConfigWarning>,
     /// Summary counts by level.
     pub summary: JsonSummary,
+}
+
+/// A problem in the config file in JSON format.
+#[derive(Debug, Serialize)]
+pub struct JsonConfigWarning {
+    /// Config key the warning is about (e.g., "tools").
+    pub field: String,
+    /// What is wrong.
+    pub message: String,
+    /// Optional suggestion for fixing it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggestion: Option<String>,
+}
+
+impl From<ConfigWarning> for JsonConfigWarning {
+    fn from(warning: ConfigWarning) -> Self {
+        Self {
+            field: warning.field,
+            message: warning.message,
+            suggestion: warning.suggestion,
+        }
+    }
 }
 
 /// A single diagnostic in JSON format.
@@ -131,6 +158,7 @@ pub fn diagnostics_to_json(
         version: env!("CARGO_PKG_VERSION").to_string(),
         files_checked,
         diagnostics: json_diagnostics,
+        config_warnings: Vec::new(),
         summary: JsonSummary {
             errors,
             warnings,

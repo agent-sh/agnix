@@ -209,6 +209,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Balanced tags named like a type (`<Context>...</Context>`, `<list>`) or next
   to a slash (`<path>/etc/hosts</path>`) are no longer reported as XML-003.
   With `--fix-unsafe` the closing tag was deleted or renamed.
+- Config warnings, such as an unknown name in `tools`, show with every
+  `--format`. JSON, SARIF and GitHub output left them out, so a misspelled tool
+  switched its rules off without a word. The JSON report has them in
+  `config_warnings`, a field it leaves out when there are none. SARIF and
+  GitHub output print them on stderr, as text output does. The GitHub Action
+  shows them as a warning annotation.
 
 ## [0.67.1] - 2026-12-25
 

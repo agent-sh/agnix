@@ -368,6 +368,11 @@ Note: category, rule_severity, and applies_to_tool are optional fields included 
 
 `line` and `column` start at 1. A column counts characters (Unicode code points), so `é` and an emoji each take one. A byte order mark at the start of the file does not count. `column` is 0 when a finding is about the whole line; SARIF then says 1. The text output, the GitHub annotations and SARIF (`columnKind: "unicodeCodePoints"`) use the same unit.
 
+`config_warnings` is present when the config itself has a problem, such as an
+unknown name in `tools`. Each entry has a `field`, a `message` and mostly a
+`suggestion`. They do not count in `summary` or change the exit code. Every
+other format prints them on stderr.
+
 ### SARIF
 
 ```bash
