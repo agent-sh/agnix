@@ -5,6 +5,7 @@
  */
 
 const assert = require('assert');
+const { spawnSync } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
@@ -213,6 +214,21 @@ async function withTempDir(fn) {
         `${platform}-${arch} must not claim a fallback asset that is not published`
       );
     }
+  });
+
+  await test('an unsupported platform is told every supported one', () => {
+    const installer = path.join(__dirname, '..', 'install.js');
+    const script = `require(${JSON.stringify(installer)}).getPlatformInfo('sunos', 'x64')`;
+    const result = spawnSync(process.execPath, ['-e', script], { encoding: 'utf-8' });
+
+    assert.strictEqual(result.status, 1);
+    assert.match(result.stderr, /Unsupported platform: sunos-x64/);
+    const [, listed] = result.stderr.match(/Supported platforms: (.*)/);
+    for (const key of listed.split(', ')) {
+      const [platform, arch] = key.split('-');
+      assert.ok(getPlatformInfo(platform, arch).asset, `${key} must have an asset`);
+    }
+    assert.ok(listed.includes('linux-arm64'), `linux-arm64 is missing from: ${listed}`);
   });
 
   console.log(`\nResults: ${passed} passed, ${failed} failed`);

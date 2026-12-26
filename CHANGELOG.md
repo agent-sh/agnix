@@ -152,6 +152,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   They reported 0, so a CI job passed.
 - npm: `lint()` honours its documented `format` option, so `sarif` returns a
   SARIF report. It always returned the JSON one.
+- npm: the installer's list of supported platforms names linux-arm64.
 
 ## [0.67.1] - 2026-12-25
 

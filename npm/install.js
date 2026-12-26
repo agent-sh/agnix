@@ -76,7 +76,7 @@ function getPlatformInfo(platform = os.platform(), arch = os.arch()) {
 
   if (!info) {
     console.error(`Unsupported platform: ${platform}-${arch}`);
-    console.error('Supported platforms: darwin-arm64, darwin-x64, linux-x64, win32-x64');
+    console.error(`Supported platforms: ${Object.keys(mapping).join(', ')}`);
     process.exit(1);
   }
 
