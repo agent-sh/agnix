@@ -404,7 +404,8 @@ function M.is_agnix_file(path)
   return false
 end
 
---- Find the project root directory by walking up from the given path.
+--- Find the project root directory: the nearest one above the given path that
+--- holds a marker, a file or a folder such as `.git`.
 --- Uses config.root_markers if available, else defaults.
 --- @param path string Starting file path
 --- @return string|nil root The project root directory, or nil
@@ -416,18 +417,7 @@ function M.get_root_dir(path)
     path = path,
     upward = true,
     stop = vim.loop.os_homedir(),
-    type = 'file',
   })
-
-  -- vim.fs.find may return directory matches for .git
-  if #found == 0 then
-    found = vim.fs.find(markers, {
-      path = path,
-      upward = true,
-      stop = vim.loop.os_homedir(),
-      type = 'directory',
-    })
-  end
 
   if #found > 0 then
     return vim.fn.fnamemodify(found[1], ':h')

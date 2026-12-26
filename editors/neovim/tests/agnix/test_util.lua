@@ -578,14 +578,7 @@ local function test_get_root_dir_finds_git_marker()
   -- its parent (the project root). We mock vim.fs.find to avoid interference
   -- from .git directories elsewhere in the filesystem.
   local orig_find = vim.fs.find
-  local call_count = 0
-  vim.fs.find = function(markers, opts)
-    call_count = call_count + 1
-    if call_count == 1 then
-      -- First call searches for type='file'; .git is a directory, so no match
-      return {}
-    end
-    -- Second call searches for type='directory'; return .git path
+  vim.fs.find = function()
     return { '/mock/project/.git' }
   end
 
@@ -602,14 +595,11 @@ local function test_get_root_dir_finds_git_marker()
 end
 
 local function test_get_root_dir_finds_file_marker()
-  -- When vim.fs.find returns a file marker (e.g. .agnix.toml) on the first
-  -- call (type='file'), get_root_dir should return its parent directory.
+  -- When vim.fs.find returns a file marker (e.g. .agnix.toml), get_root_dir
+  -- should return its parent directory.
   local orig_find = vim.fs.find
-  vim.fs.find = function(markers, opts)
-    if opts and opts.type == 'file' then
-      return { '/mock/project/.agnix.toml' }
-    end
-    return {}
+  vim.fs.find = function()
+    return { '/mock/project/.agnix.toml' }
   end
 
   local result = util.get_root_dir('/mock/project/nested')
@@ -628,11 +618,8 @@ local function test_get_root_dir_finds_claude_md_marker()
   -- When vim.fs.find returns a CLAUDE.md file, get_root_dir should return
   -- its parent directory.
   local orig_find = vim.fs.find
-  vim.fs.find = function(markers, opts)
-    if opts and opts.type == 'file' then
-      return { '/mock/project/CLAUDE.md' }
-    end
-    return {}
+  vim.fs.find = function()
+    return { '/mock/project/CLAUDE.md' }
   end
 
   local result = util.get_root_dir('/mock/project/lib')
@@ -647,31 +634,45 @@ local function test_get_root_dir_finds_claude_md_marker()
   )
 end
 
-local function test_get_root_dir_prefers_file_over_directory()
-  -- When a file marker is found on the first call, the directory search
-  -- should not be needed.
+local function test_get_root_dir_searches_files_and_folders_together()
+  -- One search for every marker finds the nearest. A search for files and a
+  -- second one for folders would take a farther file over a nearer folder.
   local orig_find = vim.fs.find
   local calls = {}
-  vim.fs.find = function(markers, opts)
-    calls[#calls + 1] = opts and opts.type or 'unknown'
-    if opts and opts.type == 'file' then
-      return { '/mock/project/AGENTS.md' }
-    end
-    return { '/mock/other/.git' }
+  vim.fs.find = function(_, opts)
+    calls[#calls + 1] = opts.type or 'any'
+    return { '/mock/project/AGENTS.md' }
   end
 
   local result = util.get_root_dir('/mock/project/src')
 
   vim.fs.find = orig_find
 
-  assert(result ~= nil, 'get_root_dir should find file marker')
-  -- The file search found a result, so only one call should have been made
-  assert(#calls == 1, 'should only call vim.fs.find once when file marker found, got: ' .. #calls)
+  assert(vim.deep_equal(calls, { 'any' }), 'searched for: ' .. table.concat(calls, ', '))
+  assert(result ~= nil, 'get_root_dir should find AGENTS.md marker')
   local normalized = result:gsub('\\', '/')
   assert(
     normalized == '/mock/project',
     'get_root_dir should return parent of AGENTS.md, got: ' .. tostring(result)
   )
+end
+
+local function test_get_root_dir_is_the_nearest_marker()
+  -- The README promises the nearest directory that holds a marker, whether
+  -- the marker is a file or a folder such as .git.
+  local outer = vim.fn.tempname()
+  local repo = outer .. '/repo'
+  vim.fn.mkdir(repo .. '/.git', 'p')
+  vim.fn.mkdir(repo .. '/docs', 'p')
+
+  local alone = util.get_root_dir(repo .. '/docs/SKILL.md')
+  vim.fn.writefile({ '# Outer' }, outer .. '/AGENTS.md')
+  local below_outer = util.get_root_dir(repo .. '/docs/SKILL.md')
+  vim.fn.delete(outer, 'rf')
+
+  assert(alone == repo, 'expected ' .. repo .. ', got: ' .. tostring(alone))
+  assert(below_outer == repo,
+    'with an AGENTS.md above the repository, expected ' .. repo .. ', got: ' .. tostring(below_outer))
 end
 
 -- Run all tests
@@ -689,4 +690,5 @@ test_get_root_dir_returns_nil_for_path_with_no_markers()
 test_get_root_dir_finds_git_marker()
 test_get_root_dir_finds_file_marker()
 test_get_root_dir_finds_claude_md_marker()
-test_get_root_dir_prefers_file_over_directory()
+test_get_root_dir_searches_files_and_folders_together()
+test_get_root_dir_is_the_nearest_marker()

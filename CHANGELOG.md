@@ -130,6 +130,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   versions differ or the path is not a program.
 - VS Code: "Validate Current File" validates the file. It announced a
   validation and sent the server nothing.
+- Neovim: the project root is the nearest directory with a marker, as the
+  README says. A `CLAUDE.md`, `AGENTS.md` or `.agnix.toml` anywhere above the
+  repository won over the repository's own `.git`, so the server read the
+  wrong configuration and worked on every project under that directory.
 
 ## [0.67.1] - 2026-12-25
 
