@@ -507,10 +507,10 @@ async function findConfiguredServer(): Promise<string | null> {
   }
 
   const expected: string = extensionContext.extension.packageJSON.version;
-  const exists = checkLspExists(lspPath);
-  const version = exists ? await probeBinaryVersion(lspPath) : null;
+  const program = findProgram(lspPath);
+  const version = program ? await probeBinaryVersion(program) : null;
   let warning = '';
-  if (!exists) {
+  if (!program) {
     warning = `agnix.lspPath is set to ${lspPath}, which is not a program agnix can run. It uses its own agnix-lsp ${expected} instead.`;
   } else if (version !== expected) {
     const found = version ? `is version ${version}` : 'does not tell its version';
@@ -523,7 +523,7 @@ async function findConfiguredServer(): Promise<string | null> {
     }
   }
   lspPathWarning = warning;
-  return exists ? lspPath : null;
+  return program;
 }
 
 /**
@@ -611,7 +611,7 @@ function findLspBinary(): string | null {
   }
 
   // Check PATH
-  if (checkLspExists('agnix-lsp')) {
+  if (findProgram('agnix-lsp')) {
     return 'agnix-lsp';
   }
 
@@ -874,48 +874,32 @@ async function restartClient(): Promise<void> {
 }
 
 /**
- * Check if the LSP binary exists and is executable.
+ * Find a program: a bare name in PATH, or an absolute or relative path.
+ * Returns its absolute path, so it does not depend on the folder the server
+ * starts in, or null when there is no such program. A folder is none.
  * Uses safe filesystem checks instead of shell commands to prevent command injection.
  */
-function checkLspExists(lspPath: string): boolean {
-  // If it's a simple command name (no path separators), check PATH
-  if (!lspPath.includes(path.sep) && !lspPath.includes('/')) {
-    const pathEnv = process.env.PATH || '';
-    const pathDirs = pathEnv.split(path.delimiter);
-    const extensions =
-      process.platform === 'win32' ? ['', '.exe', '.cmd', '.bat'] : [''];
-
-    for (const dir of pathDirs) {
-      for (const ext of extensions) {
-        const fullPath = path.join(dir, lspPath + ext);
-        try {
-          fs.accessSync(fullPath, fs.constants.X_OK);
-          return true;
-        } catch {
-          continue;
-        }
-      }
-    }
-    return false;
+function findProgram(name: string): string | null {
+  const bare = !name.includes(path.sep) && !name.includes('/');
+  const folders = bare ? (process.env.PATH || '').split(path.delimiter) : [''];
+  const extensions = [''];
+  if (process.platform === 'win32') {
+    extensions.push(...(bare ? ['.exe', '.cmd', '.bat'] : ['.exe']));
   }
-
-  // Absolute or relative path - check directly
-  try {
-    const resolvedPath = path.resolve(lspPath);
-    fs.accessSync(resolvedPath, fs.constants.X_OK);
-    return true;
-  } catch {
-    // On Windows, try with .exe extension
-    if (process.platform === 'win32' && !lspPath.endsWith('.exe')) {
+  for (const folder of folders) {
+    for (const extension of extensions) {
+      const program = path.resolve(folder, name + extension);
       try {
-        fs.accessSync(path.resolve(lspPath + '.exe'), fs.constants.X_OK);
-        return true;
+        fs.accessSync(program, fs.constants.X_OK);
+        if (fs.statSync(program).isFile()) {
+          return program;
+        }
       } catch {
-        return false;
+        // Not there, or not executable.
       }
     }
-    return false;
   }
+  return null;
 }
 
 /**

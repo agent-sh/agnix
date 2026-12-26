@@ -133,12 +133,29 @@ describe('extension commands', function () {
       }
     });
 
+    it('starts the program it checked when the path is relative', async () => {
+      const own = editor.installServer(path.join(editor.root, 'own'), editor.version);
+      // The language client starts a server in the workspace folder, where a
+      // relative path can name another program.
+      editor.settings.lspPath = path.relative(process.cwd(), own);
+      await editor.activate();
+      assert.deepStrictEqual(editor.started, [own]);
+    });
+
     it('gives way to the downloaded server when there is no such program', async () => {
       const downloaded = editor.installDownloadedServer();
       editor.settings.lspPath = path.join(editor.root, 'missing', 'agnix-lsp');
       await editor.activate();
       assert.deepStrictEqual(editor.started, [downloaded]);
       assert.ok(editor.shown.join().includes('missing'), editor.shown.join(' | '));
+    });
+
+    it('gives way to the downloaded server when it is a folder', async () => {
+      const downloaded = editor.installDownloadedServer();
+      editor.settings.lspPath = path.join(editor.root, 'project');
+      await editor.activate();
+      assert.deepStrictEqual(editor.started, [downloaded]);
+      assert.ok(editor.shown.join().includes('not a program'), editor.shown.join(' | '));
     });
   });
 });

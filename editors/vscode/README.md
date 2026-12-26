@@ -93,7 +93,7 @@ All settings can be configured via VS Code's Settings UI or `settings.json`. Cha
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `agnix.lspPath` | `agnix-lsp` | Path to your own `agnix-lsp`. When set, the extension runs it instead of the version it downloads |
+| `agnix.lspPath` | `agnix-lsp` | Path to your own `agnix-lsp`. When set, the extension runs it instead of the version it downloads. Use an absolute path: a relative one starts at the folder VS Code runs in |
 | `agnix.enable` | `true` | Enable/disable validation |
 | `agnix.codeLens.enable` | `true` | Show CodeLens with rule info |
 | `agnix.trace.server` | `off` | Server communication tracing |
