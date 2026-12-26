@@ -223,6 +223,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the project root, as a run from the root does. SARIF and GitHub output
   name the file from the repository root. Text and JSON output still show the
   path as it was typed.
+- SARIF fix regions are right for files with CRLF line endings. They pointed at
+  the wrong lines, so a tool that applied the fix would damage the file.
 
 ## [0.67.1] - 2026-12-25
 

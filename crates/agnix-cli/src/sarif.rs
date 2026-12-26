@@ -271,7 +271,11 @@ fn diagnostic_fixes_to_sarif(
     }
     let content = content_cache
         .entry(diag.file.clone())
-        .or_insert_with(|| std::fs::read_to_string(&diag.file).ok())
+        .or_insert_with(|| {
+            // Fix offsets count bytes in the text with LF endings.
+            let content = std::fs::read_to_string(&diag.file).ok()?;
+            Some(agnix_core::normalize_line_endings(&content).into_owned())
+        })
         .as_deref()?;
     let fixes: Vec<SarifFix> = diag
         .fixes
@@ -784,6 +788,42 @@ mod tests {
 
         assert!(sarif.runs[0].results[0].fixes.is_some());
         assert!(sarif.runs[0].results[1].fixes.is_some());
+    }
+
+    // Fix offsets point into the text with LF endings that the rules read. The
+    // region is in lines and columns, so it must be the same for a CRLF file.
+    #[test]
+    fn test_sarif_fix_region_does_not_depend_on_line_endings() {
+        let region = |content: &str| {
+            let temp = tempfile::tempdir().unwrap();
+            let dir = temp.path().join(".github").join("instructions");
+            std::fs::create_dir_all(&dir).unwrap();
+            let file = dir.join("api.instructions.md");
+            std::fs::write(&file, content).unwrap();
+
+            let diagnostics: Vec<_> =
+                agnix_core::validate_file(&file, &agnix_core::config::LintConfig::default())
+                    .unwrap()
+                    .into_diagnostics()
+                    .into_iter()
+                    .filter(|diag| diag.rule == "COP-004")
+                    .collect();
+            let sarif = diagnostics_to_sarif(&diagnostics, temp.path());
+            let fixes = sarif.runs[0].results[0].fixes.as_ref().unwrap();
+            let region = &fixes[0].artifact_changes[0].replacements[0].deleted_region;
+            (
+                (region.start_line, region.start_column),
+                (region.end_line.unwrap(), region.end_column.unwrap()),
+            )
+        };
+
+        let lf = "---\napplyTo: \"**/*.ts\"\ndescription: x\nunknownKey: y\n---\nUse tabs.\n";
+        assert_eq!(region(lf), ((4, 1), (5, 1)), "the fix deletes line 4");
+        assert_eq!(
+            region(&lf.replace('\n', "\r\n")),
+            ((4, 1), (5, 1)),
+            "the same fix for the same file with CRLF endings"
+        );
     }
 
     #[test]
