@@ -138,7 +138,9 @@ pub struct FilesConfig {
     /// Files matching these patterns will be skipped entirely, even if they
     /// would otherwise be recognized by built-in detection.
     #[serde(default)]
-    #[schemars(description = "Glob patterns for files to exclude from validation")]
+    #[schemars(
+        description = "Glob patterns for files to exclude from validation. `*` stays within one directory: `*.md` covers the Markdown files in the project root, `**/*.md` all of them. A pattern that matches a directory covers everything below it."
+    )]
     pub exclude: Vec<String>,
 }
 
@@ -409,7 +411,7 @@ pub(in crate::config) struct ConfigData {
 
     /// Paths to exclude
     #[schemars(
-        description = "Glob patterns for paths to exclude from validation (e.g., [\"node_modules/**\", \"dist/**\"])"
+        description = "Glob patterns for paths to exclude from validation (e.g., [\"node_modules/**\", \"dist/**\"]). `*` also crosses directories: `*.md` covers every Markdown file. A pattern that matches a directory covers everything below it."
     )]
     exclude: Vec<String>,
 

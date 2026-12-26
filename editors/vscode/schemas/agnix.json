@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "exclude": {
-      "description": "Glob patterns for paths to exclude from validation (e.g., [\"node_modules/**\", \"dist/**\"])",
+      "description": "Glob patterns for paths to exclude from validation (e.g., [\"node_modules/**\", \"dist/**\"]). `*` also crosses directories: `*.md` covers every Markdown file. A pattern that matches a directory covers everything below it.",
       "type": "array",
       "default": [
         "node_modules/**",
@@ -163,7 +163,7 @@
       "type": "object",
       "properties": {
         "exclude": {
-          "description": "Glob patterns for files to exclude from validation",
+          "description": "Glob patterns for files to exclude from validation. `*` stays within one directory: `*.md` covers the Markdown files in the project root, `**/*.md` all of them. A pattern that matches a directory covers everything below it.",
           "type": "array",
           "default": [],
           "items": {
