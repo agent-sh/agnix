@@ -4688,28 +4688,36 @@ fn test_fix_leaves_excluded_files_in_nested_repositories_alone() {
 #[test]
 fn test_another_named_file_does_not_hide_findings() {
     let named = "pkg/.cursor/rules/a.mdc";
-    let temp_dir = tree(&[
-        (".agnix.toml", "exclude = [\"pkg/**\"]\n"),
-        (".git/", ""),
-        ("CLAUDE.md", "# Project\n"),
-        ("pkg/.agnix.toml", "tools = []\n"),
-        (named, "---\ndescription: x\nbogusKey: 1\n---\nUse tabs.\n"),
-    ]);
-    let mut passed = vec![
-        vec![named],
-        vec!["CLAUDE.md", named],
-        vec![named, "CLAUDE.md"],
-    ];
-    passed.retain(|paths| {
-        let output = agnix()
-            .current_dir(temp_dir.path())
-            .arg("--strict")
-            .args(paths)
-            .output()
-            .unwrap();
-        output.status.success()
-    });
-    assert!(passed.is_empty(), "no finding in {named} with {passed:?}");
+    for config in [
+        "exclude = [\"pkg/**\"]\n",
+        "[files]\nexclude = [\"pkg/**\"]\n",
+    ] {
+        let temp_dir = tree(&[
+            (".agnix.toml", config),
+            (".git/", ""),
+            ("CLAUDE.md", "# Project\n"),
+            ("pkg/.agnix.toml", "tools = []\n"),
+            (named, "---\ndescription: x\nbogusKey: 1\n---\nUse tabs.\n"),
+        ]);
+        let mut passed = vec![
+            vec![named],
+            vec!["CLAUDE.md", named],
+            vec![named, "CLAUDE.md"],
+        ];
+        passed.retain(|paths| {
+            let output = agnix()
+                .current_dir(temp_dir.path())
+                .arg("--strict")
+                .args(paths)
+                .output()
+                .unwrap();
+            output.status.success()
+        });
+        assert!(
+            passed.is_empty(),
+            "no finding in {named} with {passed:?}, config: {config}"
+        );
+    }
 }
 
 /// The other patterns of an outer config reach into a nested repository too.
@@ -4875,8 +4883,9 @@ fn test_text_output_names_the_files_of_a_skill_from_the_working_directory() {
         .unwrap();
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(
-        text.lines()
-            .any(|line| line.starts_with("demo/scripts/run.sh:2:")),
+        text.lines().any(|line| line
+            .replace('\\', "/")
+            .starts_with("demo/scripts/run.sh:2:")),
         "{text}"
     );
 }

@@ -498,10 +498,18 @@ fn run_validation(
         return Ok(result);
     }
 
+    // The exclude lists have been applied. The one of the run's config must not
+    // hide a file that another config governs.
+    let mut other_config = config.clone();
+    other_config.files_mut().exclude.clear();
     let max_files = config.max_files_to_validate();
     let mut diagnostics = Vec::new();
     let mut files_checked = 0usize;
     for path in paths {
+        let config = match exclude_lists.governed_by_run_config(path) {
+            true => &config,
+            false => &other_config,
+        };
         if let Some(limit) = max_files {
             if files_checked >= limit {
                 return Err(CoreError::Validation(ValidationError::TooManyFiles {
@@ -511,7 +519,7 @@ fn run_validation(
                 .into());
             }
         }
-        match validate_file_with_registry(path, &config, &registry)? {
+        match validate_file_with_registry(path, config, &registry)? {
             ValidationOutcome::Success(d) => {
                 files_checked += 1;
                 diagnostics.extend(d);
@@ -673,6 +681,13 @@ impl ExcludeLists {
             governed.push((path.clone(), index));
         }
         Ok(Self { configs, governed })
+    }
+
+    /// Whether the config of the run is the one that governs this named path.
+    fn governed_by_run_config(&self, path: &Path) -> bool {
+        self.governed
+            .iter()
+            .any(|(named, index)| *index == 0 && named == path)
     }
 
     /// The named paths without the files that are excluded.
