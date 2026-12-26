@@ -141,8 +141,14 @@ impl Backend {
         }
         self.document_versions.write().await.remove(&uri);
         // The findings of the document itself go. Project-level findings are
-        // listed for files that are not open, so they stay.
-        let diagnostics = self.project_diagnostics(&uri).await;
+        // listed for files that are not open, so they stay, unless the file is
+        // gone. Then the files it was compared with have to be checked again.
+        let mut diagnostics = self.project_diagnostics(&uri).await;
+        let gone = uri.to_file_path().is_ok_and(|path| !path.exists());
+        let run_project_rules = gone && !diagnostics.is_empty();
+        if gone {
+            diagnostics.clear();
+        }
         if !diagnostics.is_empty() {
             self.project_diagnostics_uris
                 .write()
@@ -153,5 +159,8 @@ impl Backend {
         self.client
             .publish_diagnostics(uri, diagnostics, None)
             .await;
+        if run_project_rules {
+            self.spawn_project_validation();
+        }
     }
 }

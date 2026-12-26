@@ -122,3 +122,32 @@ fn closing_a_file_keeps_its_project_findings() {
         editor.shown(&uri).rules()
     );
 }
+
+/// A file that is gone has no findings, whether it was open or not.
+#[test]
+fn findings_of_a_deleted_file_go() {
+    for opened in [true, false] {
+        let (_dir, root) = workspace();
+        write_conflicting_project(&root);
+        let uri = file_uri(&root.join("AGENTS.md"));
+        let mut editor = Editor::start(&file_uri(&root));
+        assert!(editor.wait_until(&uri, |shown| shown.rules() == ["XP-004"]));
+
+        if opened {
+            editor.open(&uri, ROOT_FILE);
+            assert!(editor.wait_until(&uri, |shown| shown.has("XP-004") && shown.has("XML-001")));
+        }
+        std::fs::remove_file(root.join("AGENTS.md")).unwrap();
+        if opened {
+            editor.close(&uri);
+        } else {
+            let deleted = serde_json::json!({"changes": [{"uri": uri, "type": 3}]});
+            editor.notify("workspace/didChangeWatchedFiles", deleted);
+        }
+        assert!(
+            editor.wait_until(&uri, |shown| shown.rules().is_empty()),
+            "opened: {opened}, {uri} shows {:?}",
+            editor.shown(&uri).rules()
+        );
+    }
+}

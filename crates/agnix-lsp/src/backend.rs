@@ -539,7 +539,21 @@ impl LanguageServer for Backend {
         if params.changes.iter().any(|c| Self::is_config_file(&c.uri)) {
             self.reload_config_file().await;
         }
+        // A file that comes or goes changes what the project rules compare.
+        // Saves arrive as `didSave`.
+        let project_file_moved = params.changes.iter().any(|change| {
+            change.typ != FileChangeType::CHANGED
+                && !Self::is_config_file(&change.uri)
+                && change
+                    .uri
+                    .to_file_path()
+                    .is_ok_and(|path| Self::is_project_level_trigger(&path))
+        });
+        if project_file_moved {
+            self.spawn_project_validation();
+        }
     }
+
     async fn code_action(&self, params: CodeActionParams) -> Result<Option<CodeActionResponse>> {
         let uri = &params.text_document.uri;
 
