@@ -138,13 +138,13 @@ impl Backend {
             None => return,
         };
 
-        let config = self.config.load_full();
-
-        // Capture generation to detect stale runs
+        // Capture generation to detect stale runs. The config is read after it:
+        // the newest run must not be one with an older config.
         let expected_generation = self
             .project_validation_generation
             .fetch_add(1, Ordering::SeqCst)
             + 1;
+        let config = self.config.load_full();
         let result = tokio::task::spawn_blocking(move || {
             agnix_core::validate_project_rules(&workspace_root, &config)
         })
@@ -362,10 +362,6 @@ impl Backend {
             let docs = self.documents.read().await;
             docs.keys().cloned().collect()
         };
-
-        if documents.is_empty() {
-            return;
-        }
 
         let max_concurrency = config_revalidation_concurrency(documents.len());
         let backend = self.clone();

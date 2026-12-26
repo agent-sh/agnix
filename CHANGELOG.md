@@ -86,6 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   you create or delete. It asks the editor to report changes of the file, and
   the Neovim plugin reports a save itself where Neovim does not watch files. A
   file that does not load leaves the last configuration in use, with a message.
+- `agnix-lsp` applies new settings to project-level findings (XP-004, VER-001
+  and others) also while no agent file is open. A finding you disabled stayed
+  listed when VS Code sent its settings right after start.
 
 ## [0.67.1] - 2026-12-25
 

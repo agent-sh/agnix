@@ -134,3 +134,22 @@ fn a_config_file_that_does_not_load_keeps_the_last_one() {
         "XML-001 stays off after the file that disabled it is gone"
     );
 }
+
+/// Project-level findings are listed without any open file, so new settings
+/// have to reach them then too. VS Code sends its settings right after start.
+#[test]
+fn settings_reach_project_findings_while_no_file_is_open() {
+    let (_dir, root) = workspace();
+    std::fs::create_dir(root.join("sub")).unwrap();
+    std::fs::write(root.join("AGENTS.md"), "Run `npm install`.\n").unwrap();
+    std::fs::write(root.join("sub/AGENTS.md"), "Run `yarn install`.\n").unwrap();
+    let uri = file_uri(&root.join("AGENTS.md"));
+    let mut editor = Editor::start(&file_uri(&root));
+    assert!(editor.wait_until(&uri, |shown| shown.has("XP-004")));
+
+    editor.configure(json!({"rules": {"disabled_rules": ["XP-004"]}}));
+    assert!(
+        editor.wait_until(&uri, |shown| !shown.has("XP-004")),
+        "XP-004 is still shown after the settings disabled it"
+    );
+}
