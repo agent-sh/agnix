@@ -58,6 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   does not load it, and CC-MEM-001 reported a missing file.
 - An import path may hold letters outside ASCII. `@docs/über.md` was read as
   `docs/`, so a missing file was not reported.
+- A label with a colon and no file extension (`@claude:review`) is no longer
+  reported as a missing import.
 
 ## [0.67.1] - 2026-12-25
 

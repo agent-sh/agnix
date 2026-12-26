@@ -1426,7 +1426,7 @@ fn is_probable_import_path(path: &str) -> bool {
 
     // For paths without separators, require a file extension or tilde prefix.
     // This prevents @mentions like @MashTimeBot from being treated as imports.
-    if path.starts_with('~') || path.contains(':') {
+    if path.starts_with('~') {
         return true;
     }
 
@@ -1656,6 +1656,14 @@ mod tests {
             wrong.is_empty(),
             "text and the imports read from it: {wrong:#?}"
         );
+    }
+
+    /// A name with a colon and no file extension is a label, like `@username`.
+    #[test]
+    fn test_is_probable_import_path_rejects_colon_labels() {
+        assert!(is_probable_import_path("C:/Users/me/docs/api.md"));
+        assert!(!is_probable_import_path("claude:review"));
+        assert!(!is_probable_import_path("param:string"));
     }
 
     #[test]
