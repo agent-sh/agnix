@@ -402,6 +402,58 @@ fn test_xml_markdown_literals_do_not_generate_diagnostics_or_fixes() {
     }
 }
 
+/// A tag named like a generic type parameter (`<Context>`, `<list>`) is still a
+/// tag when the file closes it. Only the opening tag was dropped, so the
+/// closing one looked unmatched and the unsafe fix deleted or renamed it.
+#[test]
+fn test_xml_balanced_tags_named_like_types_are_left_alone() {
+    let path = Path::new("CLAUDE.md");
+    let config = LintConfig::default();
+    let registry = ValidatorRegistry::with_defaults();
+    // Findings, and the file after every XML fix, unsafe ones included.
+    let run = |content: &str| -> (Vec<String>, String) {
+        let diagnostics: Vec<Diagnostic> =
+            agnix_core::validate_content(path, content, &config, &registry)
+                .into_iter()
+                .filter(|d| d.rule.starts_with("XML-"))
+                .collect();
+        let mock_fs = Arc::new(MockFileSystem::new());
+        mock_fs.add_file(path, content);
+        let fs: Arc<dyn FileSystem> = Arc::clone(&mock_fs) as Arc<dyn FileSystem>;
+        apply_fixes_with_fs(&diagnostics, false, false, Some(fs)).unwrap();
+        (
+            diagnostics.into_iter().map(|d| d.rule).collect(),
+            mock_fs.read_to_string(path).unwrap(),
+        )
+    };
+
+    let prose = "# Types\n\nReturns Vec<Item> or list<string>.\n";
+    assert_eq!(run(prose), (vec![], prose.to_string()));
+    let pair = "# Prompt\n\n<context>\nA repo.\n</context>\n";
+    assert_eq!(run(pair), (vec![], pair.to_string()));
+    let orphan = "# Prompt\n\nA repo.\n</context>\n";
+    assert_eq!(run(orphan).0, ["XML-003"]);
+
+    let damaged: Vec<_> = [
+        "# Prompt\n\n<Context>\nA repo.\n</Context>\n",
+        "# Prompt\n\n<list>\none\n</list>\n",
+        "# Prompt\n\n<example>\n<Output>done</Output>\n</example>\n",
+        "# Prompt\n\nUse <file>/etc/hosts</file>.\n",
+        "<feature>\nFiles are in lib/features/<feature>/data.\n</feature>\n",
+        "<path>\n<step>\n<path>/etc/hosts</path>\n</step>\n</path>\n",
+        "<path>\n<path>/etc/hosts</path>\n</path>\n",
+        "# Prompt\n\n<Context>\n\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{1f600} Vec<Context>\n</Context>\n",
+    ]
+    .into_iter()
+    .map(|content| (content, run(content)))
+    .filter(|(content, (rules, fixed))| !rules.is_empty() || fixed != content)
+    .collect();
+    assert!(
+        damaged.is_empty(),
+        "balanced files, their findings and the file after --fix-unsafe: {damaged:#?}"
+    );
+}
+
 #[test]
 #[cfg(feature = "filesystem")]
 fn test_xml_comment_exclusion_preserves_cross_platform_comment_guards() {

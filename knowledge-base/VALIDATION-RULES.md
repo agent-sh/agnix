@@ -5312,7 +5312,7 @@ Rules for `REVIEW_RULES.yaml`, the rule file of Kiro reviewer (Preview, Kiro CLI
 <a id="xml-001"></a>
 ### XML-001 [MEDIUM] Unclosed XML Tag
 **Requirement**: XML tags used to structure a prompt SHOULD be closed. Anthropic recommends tags as structure ("Use consistent, descriptive tag names across your prompts." / "Nest tags when content has a natural hierarchy"); no tool rejects an unbalanced tag, but an unclosed one leaves the rest of the file inside it.
-**Detection**: Parse tags, check balance with stack. Crossed tags (`<a><b></a></b>`) are one XML-002 finding: the out-of-order closing tag closes its own opening tag, which is not reported as unclosed.
+**Detection**: Parse tags, check balance with stack. Crossed tags (`<a><b></a></b>`) are one XML-002 finding: the out-of-order closing tag closes its own opening tag, which is not reported as unclosed. A name that reads as a type parameter (`Vec<Item>`) or as a part of a path (`src/<name>/`) counts as a tag only when the file closes it.
 **Fix**: [AUTO-FIX, unsafe] Insert the matching closing tag at the end of the content
 **Source**: platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices; developers.openai.com/api/docs/guides/prompt-engineering ("XML tags can help delineate where one piece of content (like a supporting document used for reference) begins and ends")
 

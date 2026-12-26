@@ -206,6 +206,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `paths: **/*.ts`. The other checks now run on these files. AS-016 gives a
   warning for such a skill, because other clients reject it. Forms that Claude
   Code drops (list items, nested values, wrapped lines) stay errors.
+- Balanced tags named like a type (`<Context>...</Context>`, `<list>`) or next
+  to a slash (`<path>/etc/hosts</path>`) are no longer reported as XML-003.
+  With `--fix-unsafe` the closing tag was deleted or renamed.
 
 ## [0.67.1] - 2026-12-25
 

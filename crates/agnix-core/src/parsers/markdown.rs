@@ -7,6 +7,7 @@
 //! content that will be processed by regex operations.
 
 use regex::Regex;
+use std::collections::HashSet;
 use std::ops::Range;
 use std::panic::{self, AssertUnwindSafe};
 
@@ -98,13 +99,14 @@ fn extract_xml_tags_inner(content: &str) -> Vec<XmlTag> {
         let range = span_start..span_start + span.len();
         scan_xml_tags_in_text(span, range, &lines, &mut tags);
     });
+    let mut tags = drop_unclosed_type_and_path_names(content, tags);
 
     // A prose placeholder such as `ssh <host> 'df -h'`, `run_key=<date>)` or
     // `Result<Outcome>` sits between other text and a space, punctuation or the
     // line end, and the file never closes it. An opener that starts its line,
     // runs straight into content (`<thinking>Think`) or has a closing tag
     // somewhere in the file stays subject to balance checking.
-    let closed: std::collections::HashSet<String> = tags
+    let closed: HashSet<String> = tags
         .iter()
         .filter(|tag| tag.is_closing)
         .map(|tag| tag.name.clone())
@@ -116,6 +118,56 @@ fn extract_xml_tags_inner(content: &str) -> Vec<XmlTag> {
                 || is_inline_placeholder(content, tag, &line_starts))
     });
 
+    tags
+}
+
+/// Drops each opening tag that reads as a type parameter (`Vec<Item>`) or as a
+/// part of a path (`features/<name>/data`), unless the file closes it:
+/// `<Context>...</Context>` and `<path>/etc/hosts</path>` are tags.
+///
+/// A closing tag takes the last open tag of its name, but one that does not
+/// read as such a name comes first: in `<name> src/<name>/ </name>` the path is
+/// text, unless a second `</name>` follows. Another tag that is still open in
+/// between keeps the pair inside it, as in
+/// `<path><step><path>/a</path></step></path>`.
+fn drop_unclosed_type_and_path_names(content: &str, mut tags: Vec<XmlTag>) -> Vec<XmlTag> {
+    let is_text: Vec<bool> = tags
+        .iter()
+        .map(|tag| {
+            !tag.is_closing
+                && (is_likely_type_parameter(&tag.name)
+                    || content[..tag.start_byte].ends_with('/')
+                    || content[tag.end_byte..].starts_with('/'))
+        })
+        .collect();
+    let mut open: Vec<usize> = Vec::new();
+    let mut unclosed: HashSet<usize> = HashSet::new();
+    for (index, tag) in tags.iter().enumerate() {
+        if !tag.is_closing {
+            open.push(index);
+            continue;
+        }
+        let Some(last) = open.iter().rposition(|&o| tags[o].name == tag.name) else {
+            continue;
+        };
+        let opener = open[..=last]
+            .iter()
+            .rposition(|&o| !is_text[o])
+            .filter(|&plain| tags[open[plain]].name == tag.name)
+            .unwrap_or(last);
+        let inner = open.split_off(opener + 1);
+        open.pop();
+        for o in inner {
+            if is_text[o] && tags[o].name != tag.name {
+                unclosed.insert(o);
+            } else {
+                open.push(o);
+            }
+        }
+    }
+    unclosed.extend(open.into_iter().filter(|&o| is_text[o]));
+    let mut index = 0..;
+    tags.retain(|_| index.next().is_none_or(|index| !unclosed.contains(&index)));
     tags
 }
 
@@ -1220,12 +1272,11 @@ fn is_likely_type_parameter(name: &str) -> bool {
 ///
 /// Deliberately EXCLUDES names that collide with real HTML elements.
 /// For example, `map` is `<map>` in HTML (image maps) and `set` is a
-/// valid SVG element; adding them would false-positive on balanced
-/// `<map>...</map>` tags because the type-parameter short-circuit
-/// only applies to opening tags, leaving the closer as an
-/// `UnmatchedClosing` (XML-003). So `map` / `set` / `var` / `output`
-/// / etc. stay off this list even though they appear in generic-type
-/// signatures sometimes.
+/// valid SVG element; adding them would hide an unclosed `<map>`,
+/// because a name on this list counts as a tag only when the file
+/// closes it. So `map` / `set` / `var` / `output` / etc. stay off
+/// this list even though they appear in generic-type signatures
+/// sometimes.
 fn is_lowercase_primitive_or_type_name(name: &str) -> bool {
     if matches!(
         name,
@@ -1327,29 +1378,6 @@ fn scan_xml_tags_in_text(
                 continue;
             }
 
-            // Skip likely type parameters from programming languages.
-            // Single uppercase letters (T, K, V) and PascalCase names ending
-            // in common generic suffixes are almost always type parameters,
-            // not XML tags. These appear frequently in API docs and code examples
-            // within agent instructions.
-            if !is_closing && is_likely_type_parameter(&name) {
-                continue;
-            }
-
-            // Skip path template placeholders like <feature> in
-            // "lib/features/<feature>/data/". These are variable placeholders
-            // in file path documentation, not XML tags.
-            if !is_closing {
-                let full_match = cap.get(0).unwrap();
-                let match_start = full_match.start();
-                let match_end = full_match.end();
-                let preceded_by_slash =
-                    match_start > 0 && text.as_bytes().get(match_start - 1) == Some(&b'/');
-                let followed_by_slash = text.as_bytes().get(match_end) == Some(&b'/');
-                if preceded_by_slash || followed_by_slash {
-                    continue;
-                }
-            }
             let start = cap.get(0).unwrap().start();
             let end = cap.get(0).unwrap().end();
             let start_byte = range.start + start;
@@ -2312,6 +2340,48 @@ mod tests {
             let errors = check_xml_balance(&tags);
             assert!(errors.is_empty(), "{content:?}: {errors:?}");
         }
+    }
+
+    #[test]
+    fn test_xml_type_and_path_names_count_only_when_closed() {
+        let names = |content: &str| -> Vec<String> {
+            let tags = extract_xml_tags(content);
+            assert!(check_xml_balance(&tags).is_empty(), "{content:?}: {tags:?}");
+            tags.into_iter().map(|tag| tag.name).collect()
+        };
+        assert_eq!(names("<Context>\nA repo.\n</Context>"), ["Context"; 2]);
+        assert_eq!(names("<path>/etc/hosts</path>"), ["path"; 2]);
+        assert_eq!(
+            names("<list>\u{5e9}\u{5dc}\u{5d5}\u{5dd}\u{1f600}</list>"),
+            ["list"; 2]
+        );
+        // Prose with the same name, before, inside and after the pair.
+        let prose = "Returns Vec<Context> from src/<Context>/\u{1f600}.\n";
+        assert!(names(prose).is_empty());
+        assert_eq!(
+            names(&format!(
+                "{prose}<Context>\n<a>\n{prose}</a>\n</Context>\n{prose}"
+            )),
+            ["Context", "a", "a", "Context"]
+        );
+        // The tag is the one outside the path, wherever the path stands.
+        let path = "Files are in lib/<feature>/data.\n";
+        assert_eq!(
+            names(&format!("{path}<feature>\n{path}</feature>\n{path}")),
+            ["feature"; 2]
+        );
+        // Unless the file needs both to balance.
+        assert_eq!(
+            names("<path>\n<step>\n<path>/etc/hosts</path>\n</step>\n</path>"),
+            ["path", "step", "path", "path", "step", "path"]
+        );
+        assert_eq!(names("<path>\n<path>/a</path>\n</path>"), ["path"; 4]);
+        // Crossed tags are one finding.
+        let tags = extract_xml_tags("<path>\nsrc/<path>/x\n<step>\n</path>\n</step>\n");
+        assert_eq!(check_xml_balance(&tags).len(), 1, "{tags:?}");
+        // A closing tag alone is still unmatched.
+        let tags = extract_xml_tags("text\n</Context>\nVec<Context>\n");
+        assert_eq!(check_xml_balance(&tags).len(), 1, "{tags:?}");
     }
 
     #[test]
