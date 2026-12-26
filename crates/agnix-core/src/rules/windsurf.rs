@@ -28,6 +28,7 @@ use crate::{
     config::{LintConfig, PerFileLintConfig, TargetTool},
     diagnostics::Diagnostic,
     fs::FileSystem,
+    parsers::markdown::FenceTracker,
     rules::{Validator, ValidatorMetadata, line_col_at_offset},
     schemas::{kiro_json::closest_name, prompt::find_redundant_instructions},
 };
@@ -687,13 +688,9 @@ fn check_generic_instructions(
             .or_default()
             .push((start, start + found.phrase.len()));
     }
-    let mut in_code = false;
+    let mut fences = FenceTracker::default();
     for (index, line) in lines.iter().enumerate() {
-        if line.trim_start().starts_with("```") {
-            in_code = !in_code;
-            continue;
-        }
-        if !in_code {
+        if !fences.is_code(line) {
             let found = vendor_phrase_matches(line);
             if !found.is_empty() {
                 per_line.entry(index + 1).or_default().extend(found);

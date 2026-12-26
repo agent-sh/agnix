@@ -25,7 +25,7 @@ use crate::{
     FileType,
     config::{LintConfig, PerFileLintConfig},
     diagnostics::{Diagnostic, DiagnosticLevel, Fix},
-    parsers::frontmatter::split_frontmatter,
+    parsers::{frontmatter::split_frontmatter, markdown::FenceTracker},
     rules::{
         Validator, ValidatorMetadata,
         config_json::{JsonCx, key_span, node_span},
@@ -1964,14 +1964,9 @@ fn validate_external_links(
     if !config.is_rule_enabled("COP-038") {
         return;
     }
-    let mut in_fence = false;
+    let mut fences = FenceTracker::default();
     for (idx, line) in content.lines().enumerate() {
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            in_fence = !in_fence;
-            continue;
-        }
-        if in_fence || !line.contains("://") {
+        if fences.is_code(line) || !line.contains("://") {
             continue;
         }
         if let Some(found) = external_link_directive_regex().find(line) {

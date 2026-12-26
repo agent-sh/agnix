@@ -6206,3 +6206,40 @@ fn test_mcp_secret_rules_cover_agents_and_skills_once() {
         .collect();
     assert_eq!(xp.len(), 3, "{xp:?}");
 }
+
+/// A line that starts with inline code in three backticks opens no fence. The
+/// checks that skip fenced code took it for one, so text and code changed
+/// places from there to the next fence.
+#[test]
+fn test_inline_code_in_three_backticks_does_not_hide_the_text_below() {
+    let registry = ValidatorRegistry::with_defaults();
+    let config = LintConfig::default();
+    let reported = |path: &str, rule: &str, content: &str| {
+        validate_content(Path::new(path), content, &config, &registry)
+            .iter()
+            .any(|d| d.rule == rule)
+    };
+    const SKILL: &str = "---\nname: build\ndescription: Builds it. Use when asked to build.\n---\n";
+    for (path, rule, text) in [
+        ("AGENTS.md", "XP-002", "# One\n\n### Three\n"),
+        ("AGENTS.md", "CDX-AG-005", "See `docs/missing-file.md`.\n"),
+        ("CLAUDE.md", "PE-005", "Be helpful and accurate.\n"),
+        ("CLAUDE.md", "PE-006", "Don't use global variables.\n"),
+    ] {
+        for first in ["`make test` runs.", "```make test``` runs."] {
+            let content = format!("{first}\n\n{text}");
+            assert!(reported(path, rule, &content), "{rule}: {content}");
+            let fenced = format!("{first}\n\n```\n{text}```\n");
+            assert!(!reported(path, rule, &fenced), "{rule}: {fenced}");
+        }
+    }
+    // A PowerShell block may hold Windows paths.
+    let block = "```powershell\nscripts\\build.ps1\n```\n";
+    for first in ["`make` builds.", "```make``` builds."] {
+        let content = format!("{SKILL}{first}\n\n{block}");
+        let path = "skills/build/SKILL.md";
+        assert!(!reported(path, "XP-SK-004", &content), "{content}");
+        let content = format!("{SKILL}{first}\n\nRun scripts\\build.ps1 now.\n");
+        assert!(reported(path, "XP-SK-004", &content), "{content}");
+    }
+}

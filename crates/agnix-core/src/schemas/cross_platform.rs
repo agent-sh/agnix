@@ -15,7 +15,7 @@ use regex::Regex;
 #[cfg(feature = "filesystem")]
 use std::path::Path;
 
-use crate::parsers::markdown::{MAX_REGEX_INPUT_SIZE, mask_code_spans};
+use crate::parsers::markdown::{FenceTracker, MAX_REGEX_INPUT_SIZE, mask_code_spans};
 use crate::regex_util::static_regex;
 
 // XP-001: Claude-specific feature patterns
@@ -244,14 +244,9 @@ pub fn check_markdown_structure(content: &str) -> Vec<MarkdownStructureIssue> {
 
     // Check for proper header hierarchy (no skipping levels)
     let mut last_level = 0;
-    let mut in_code_block = false;
+    let mut fences = FenceTracker::default();
     for (line_num, line) in content.lines().enumerate() {
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("```") {
-            in_code_block = !in_code_block;
-            continue;
-        }
-        if in_code_block {
+        if fences.is_code(line) {
             continue;
         }
 

@@ -603,6 +603,62 @@ pub(crate) fn code_regions(content: &str) -> Vec<CodeRegion<'_>> {
     regions
 }
 
+/// The code fence that `line`, given without its indentation, opens: the fence
+/// byte, its run length and the trimmed info string.
+///
+/// The info string of a backtick fence cannot hold a backtick, so a line such
+/// as "```make test``` runs the tests" is a paragraph with inline code
+/// (CommonMark, "Fenced code blocks").
+pub(crate) fn opening_fence(line: &str) -> Option<(u8, usize, &str)> {
+    let fence = *line.as_bytes().first()?;
+    if !matches!(fence, b'`' | b'~') {
+        return None;
+    }
+    let run = line.bytes().take_while(|&b| b == fence).count();
+    let info = line[run..].trim();
+    (run >= 3 && (fence == b'~' || !info.contains('`'))).then_some((fence, run, info))
+}
+
+/// Follows fenced code blocks for a check that reads line by line. It takes a
+/// fence at any indentation, so a block nested deep in a list counts too.
+#[derive(Default)]
+pub(crate) struct FenceTracker<'a> {
+    open: Option<(u8, usize, &'a str)>,
+    /// The line just read closed the block.
+    closing: bool,
+}
+
+impl<'a> FenceTracker<'a> {
+    /// Read the next line. True when it belongs to a fenced block: a line
+    /// inside one, or one of its two fence lines.
+    pub(crate) fn is_code(&mut self, line: &'a str) -> bool {
+        if std::mem::take(&mut self.closing) {
+            self.open = None;
+        }
+        let line = line.trim();
+        match self.open {
+            Some((fence, len, _)) => {
+                self.closing = line.len() >= len && line.bytes().all(|b| b == fence);
+                true
+            }
+            None => {
+                self.open = opening_fence(line);
+                self.open.is_some()
+            }
+        }
+    }
+
+    /// The info string of the block the line just read belongs to.
+    pub(crate) fn info(&self) -> &'a str {
+        self.open.map_or("", |(_, _, info)| info)
+    }
+
+    /// True when the line just read closed a block.
+    pub(crate) fn closes(&self) -> bool {
+        self.closing
+    }
+}
+
 fn scan_markdown_spans<'a>(
     content: &'a str,
     comment_mode: HtmlCommentMode,
@@ -723,24 +779,19 @@ fn scan_markdown_spans<'a>(
         // Not in a fenced block. Check whether this line opens a fence. A
         // fence nested under a list may have more than three spaces in the
         // source, but no more than three beyond the list content indent.
-        let after = &line_trimmed[n_leading..];
-        let tick_run = after.bytes().take_while(|&b| b == b'`').count();
-        let tilde_run = after.bytes().take_while(|&b| b == b'~').count();
-        let (run, ch) = if tick_run >= tilde_run {
-            (tick_run, b'`')
-        } else {
-            (tilde_run, b'~')
-        };
         let list_fence = active_list_content_indent.is_some_and(|content_indent| {
             n_leading >= content_indent && n_leading <= content_indent.saturating_add(3)
         });
-        if !continuing_inline_span && run >= 3 && (n_leading <= 3 || list_fence) {
+        if !continuing_inline_span
+            && (n_leading <= 3 || list_fence)
+            && let Some((ch, run, info)) = opening_fence(&line_trimmed[n_leading..])
+        {
             // Opening fence: skip this line, enter fenced mode.
             in_fence = true;
             fence_char = ch;
             fence_min_len = run;
             fence_indent = n_leading;
-            fence_info = after[run..].trim();
+            fence_info = info;
             fence_start = line_end;
             pos = line_end;
             continue;
@@ -873,7 +924,7 @@ fn inline_paragraph_end(content: &str, line_start: usize, line_end: usize) -> us
             memchr_newline(content.as_bytes(), pos).map_or(content.len(), |newline| newline + 1);
         let line = &content[pos..end];
         let trimmed = trim_line_ending(line).trim_start_matches(' ');
-        let fence = trimmed.starts_with("```") || trimmed.starts_with("~~~");
+        let fence = opening_fence(trimmed).is_some();
         let underline = !trimmed.is_empty()
             && (trimmed.bytes().all(|b| b == b'=') || trimmed.bytes().all(|b| b == b'-'));
         if is_markdown_blank_line(line)
@@ -1491,6 +1542,69 @@ mod tests {
         let imports = extract_imports(content);
         assert_eq!(imports.len(), 1);
         assert_eq!(imports[0].path, "actual.md");
+    }
+
+    /// CommonMark: the info string of a backtick fence cannot hold a backtick,
+    /// so a line that starts with an inline span in three backticks opens no
+    /// fence. Claude Code 2.1.358 loads the import after such a line and skips
+    /// the one in the fence below it.
+    #[test]
+    fn test_inline_code_in_three_backticks_does_not_open_a_fence() {
+        let paths = |first: &str| -> Vec<String> {
+            let content = format!(
+                "{first} runs the tests.\n\nSee @docs/before.md first.\n\n```\n@docs/in-fence.md\n```\n\nThen @docs/after.md last.\n"
+            );
+            extract_imports(&content)
+                .into_iter()
+                .map(|i| i.path)
+                .collect()
+        };
+        assert_eq!(paths("`make test`"), ["docs/before.md", "docs/after.md"]);
+        assert_eq!(
+            paths("Here ```make test```"),
+            ["docs/before.md", "docs/after.md"]
+        );
+        assert_eq!(
+            paths("```make test```"),
+            ["docs/before.md", "docs/after.md"]
+        );
+    }
+
+    #[test]
+    fn test_fence_tracker_follows_commonmark_fences() {
+        let code = |content: &str| -> Vec<usize> {
+            let mut fences = FenceTracker::default();
+            content
+                .lines()
+                .enumerate()
+                .filter(|(_, line)| fences.is_code(line))
+                .map(|(index, _)| index)
+                .collect()
+        };
+        // Inline code in three backticks opens nothing.
+        assert_eq!(code("```a``` b\ntext\n```\nx\n```\ntext"), [2, 3, 4]);
+        // The closing fence has the same character, is at least as long and
+        // stands alone on its line.
+        assert_eq!(
+            code("````md\n```\nx\n```\n~~~~\n````\ntext"),
+            [0, 1, 2, 3, 4, 5]
+        );
+        assert_eq!(code("```\n```js\nx\n`````  \ntext"), [0, 1, 2, 3]);
+        assert_eq!(code("~~~ a`b`\nx\n~~~\ntext"), [0, 1, 2]);
+        assert_eq!(code("      ```\n      x\n      ```\ntext"), [0, 1, 2]);
+        assert_eq!(
+            code("``` \u{5e7}\u{5d5}\u{5d3}\n\u{1f600}\n```\n\u{5e9}```"),
+            [0, 1, 2]
+        );
+        assert_eq!(code("``\nx"), Vec::<usize>::new());
+
+        let mut fences = FenceTracker::default();
+        assert!(fences.is_code("```json title"));
+        assert_eq!((fences.info(), fences.closes()), ("json title", false));
+        assert!(fences.is_code("```"));
+        assert_eq!((fences.info(), fences.closes()), ("json title", true));
+        assert!(!fences.is_code("text"));
+        assert_eq!((fences.info(), fences.closes()), ("", false));
     }
 
     #[test]

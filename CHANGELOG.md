@@ -48,6 +48,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - REF-002 reads a link with a leading `/` from the repository root, as GitHub
   does, and skips links with any URL scheme (`vscode:`, `slack://`). Both were
   reported as broken.
+- A line that starts with inline code in three backticks (```` ```make test```
+  runs the tests ````) no longer opens a code fence. Checks that skip code read
+  the text below it as code and the next code block as text, up to the next
+  fence. This covers imports, links, XML tags, the prompt rules, XP-002,
+  XP-SK-004, CDX-AG-005, COP-038, CUR-029, CUR-036 and WS-008.
 
 ## [0.67.1] - 2026-12-25
 

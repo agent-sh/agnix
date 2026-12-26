@@ -14,7 +14,7 @@
 
 use regex::Regex;
 
-use crate::parsers::markdown::MAX_REGEX_INPUT_SIZE;
+use crate::parsers::markdown::{FenceTracker, MAX_REGEX_INPUT_SIZE};
 use crate::regex_util::static_regex;
 
 static_regex!(fn cot_phrase_pattern, r"(?i)\b(think\s+step\s+by\s+step|let'?s\s+think|reason\s+through|break\s+(?:it\s+)?down\s+into\s+steps|work\s+through\s+this\s+(?:step\s+by\s+step|systematically))\b");
@@ -152,19 +152,13 @@ pub fn find_ambiguous_instructions(content: &str) -> Vec<AmbiguousInstruction> {
 
     let mut results = Vec::new();
     let pattern = ambiguous_term_pattern();
-    let mut in_code_block = false;
+    let mut fences = FenceTracker::default();
 
     for (line_num, line) in content.lines().enumerate() {
         let trimmed = line.trim_start();
 
-        // Track fenced code block state
-        if trimmed.starts_with("```") {
-            in_code_block = !in_code_block;
-            continue;
-        }
-
-        // Skip content inside code blocks
-        if in_code_block {
+        // Skip fenced code blocks
+        if fences.is_code(line) {
             continue;
         }
 
@@ -274,17 +268,11 @@ pub fn find_redundant_instructions(content: &str) -> Vec<RedundantInstruction> {
 
     let mut results = Vec::new();
     let pattern = redundant_instruction_pattern();
-    let mut in_code_block = false;
+    let mut fences = FenceTracker::default();
     let mut byte_pos = 0usize;
 
     for (line_num, line) in content.lines().enumerate() {
-        if line.trim_start().starts_with("```") {
-            in_code_block = !in_code_block;
-            byte_pos += line.len();
-            advance_past_line_ending(content.as_bytes(), &mut byte_pos);
-            continue;
-        }
-        if in_code_block {
+        if fences.is_code(line) {
             byte_pos += line.len();
             advance_past_line_ending(content.as_bytes(), &mut byte_pos);
             continue;
@@ -368,14 +356,10 @@ pub fn find_negative_only_instructions(content: &str) -> Vec<NegativeOnlyInstruc
     let pos_pattern = positive_alternative_pattern();
     let lines: Vec<&str> = content.lines().collect();
     let mut results = Vec::new();
-    let mut in_code_block = false;
+    let mut fences = FenceTracker::default();
 
     for (line_num, line) in lines.iter().enumerate() {
-        if line.trim_start().starts_with("```") {
-            in_code_block = !in_code_block;
-            continue;
-        }
-        if in_code_block {
+        if fences.is_code(line) {
             continue;
         }
 
@@ -390,17 +374,10 @@ pub fn find_negative_only_instructions(content: &str) -> Vec<NegativeOnlyInstruc
             // Check current line and next 2 lines for positive alternative,
             // but skip lines inside fenced code blocks
             let window_end = (line_num + 3).min(lines.len());
-            let mut window_in_code = false;
-            let has_positive = lines[line_num..window_end].iter().any(|l| {
-                if l.trim_start().starts_with("```") {
-                    window_in_code = !window_in_code;
-                    return false;
-                }
-                if window_in_code {
-                    return false;
-                }
-                pos_pattern.is_match(l)
-            });
+            let mut window_fences = FenceTracker::default();
+            let has_positive = lines[line_num..window_end]
+                .iter()
+                .any(|&l| !window_fences.is_code(l) && pos_pattern.is_match(l));
 
             if !has_positive {
                 results.push(NegativeOnlyInstruction {

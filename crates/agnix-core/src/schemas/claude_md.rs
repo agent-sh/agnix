@@ -6,7 +6,7 @@
 use regex::Regex;
 use std::collections::HashSet;
 
-use crate::parsers::markdown::mask_code_and_html_comments;
+use crate::parsers::markdown::{mask_code_and_html_comments, opening_fence};
 use crate::regex_util::static_regex;
 
 static_regex!(fn npm_run_pattern, r"npm\s+run\s+([a-zA-Z0-9_:-]+)");
@@ -61,16 +61,6 @@ pub const FILE_LISTING_MIN_ITEMS: usize = 15;
 // ============================================================================
 // Shared line handling
 // ============================================================================
-
-/// The fence that opens a fenced code block on `trimmed`, if any.
-fn fence_marker(trimmed: &str) -> Option<(char, usize)> {
-    let first = trimmed.chars().next()?;
-    if first != '`' && first != '~' {
-        return None;
-    }
-    let len = trimmed.chars().take_while(|&c| c == first).count();
-    (len >= 3).then_some((first, len))
-}
 
 /// Byte offset where the body of a file with YAML frontmatter starts, or 0.
 /// Frontmatter opens with `---` on the first line and closes at the next line
@@ -135,7 +125,7 @@ fn loaded_lines(content: &str, mode: LineCountMode) -> Vec<&str> {
     }
 
     let mut loaded = Vec::new();
-    let mut fence: Option<(char, usize)> = None;
+    let mut fence: Option<(u8, usize)> = None;
     // The lines of a comment that has not been closed yet.
     let mut comment: Option<Vec<&str>> = None;
     for line in body.split_inclusive('\n') {
@@ -155,17 +145,15 @@ fn loaded_lines(content: &str, mode: LineCountMode) -> Vec<&str> {
         let trimmed = line.trim();
         if let Some((ch, len)) = fence {
             loaded.push(line);
-            if fence_marker(trimmed).is_some_and(|(c, l)| c == ch && l >= len)
-                && trimmed.chars().all(|c| c == ch)
-            {
+            if trimmed.len() >= len && trimmed.bytes().all(|b| b == ch) {
                 fence = None;
             }
             continue;
         }
         if indent <= 3
-            && let Some(marker) = fence_marker(trimmed)
+            && let Some((ch, len, _)) = opening_fence(trimmed)
         {
-            fence = Some(marker);
+            fence = Some((ch, len));
             loaded.push(line);
             continue;
         }

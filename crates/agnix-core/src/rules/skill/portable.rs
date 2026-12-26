@@ -16,6 +16,7 @@ use super::{SkillFrontmatter, ValidationContext};
 use crate::diagnostics::Diagnostic;
 #[cfg(feature = "filesystem")]
 use crate::parsers::frontmatter::split_frontmatter;
+use crate::parsers::markdown::FenceTracker;
 use crate::rules::per_client_skill::SkillClient;
 use regex::Regex;
 use rust_i18n::t;
@@ -715,27 +716,15 @@ impl ValidationContext<'_> {
         let (body_start, body) = self.body_with_start();
         let mut hits = Vec::new();
         let mut offset = 0usize;
-        let mut windows_fence = false;
-        let mut in_fence = false;
+        let mut fences = FenceTracker::default();
         for line in body.split_inclusive('\n') {
             let text = line.trim_end_matches(['\n', '\r']);
-            let trimmed = text.trim_start();
-            if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-                if in_fence {
-                    in_fence = false;
-                    windows_fence = false;
-                } else {
-                    in_fence = true;
-                    let info = trimmed
-                        .trim_start_matches(['`', '~'])
-                        .trim()
-                        .to_ascii_lowercase();
-                    windows_fence = matches!(
-                        info.as_str(),
-                        "powershell" | "ps1" | "pwsh" | "bat" | "batch" | "cmd" | "dos"
-                    );
-                }
-            } else if !windows_fence && !windows_or_counterexample_line(text) {
+            let windows_fence = fences.is_code(line)
+                && matches!(
+                    fences.info().to_ascii_lowercase().as_str(),
+                    "powershell" | "ps1" | "pwsh" | "bat" | "batch" | "cmd" | "dos"
+                );
+            if !windows_fence && !windows_or_counterexample_line(text) {
                 for m in backslash_path_pattern().find_iter(text) {
                     // `.venv\scripts\pip` is a path inside another directory,
                     // not a bundled one.

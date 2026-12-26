@@ -24,6 +24,7 @@ use crate::rules::config_span::{Seg, TomlSpans, YamlSpans, json_offset, line_col
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, Fix},
+    parsers::markdown::FenceTracker,
     rules::{Validator, ValidatorMetadata},
     schemas::codex::{VALID_MCP_OAUTH_STORES, VALID_MODEL_REASONING_SUMMARIES, parse_codex_toml},
 };
@@ -1046,20 +1047,9 @@ fn validate_codex_markdown_rules(
     if config.is_rule_enabled("CDX-AG-005") {
         let fs = config.fs();
         let agents_dir = path.parent().unwrap_or_else(|| Path::new("."));
-        let mut fence: Option<char> = None;
+        let mut fences = FenceTracker::default();
         'lines: for (line_no, line) in content.lines().enumerate() {
-            let trimmed = line.trim_start();
-            for marker in ['`', '~'] {
-                if trimmed.starts_with(&marker.to_string().repeat(3)) {
-                    match fence {
-                        None => fence = Some(marker),
-                        Some(open) if open == marker => fence = None,
-                        Some(_) => {}
-                    }
-                    continue 'lines;
-                }
-            }
-            if fence.is_some() {
+            if fences.is_code(line) {
                 continue;
             }
             for cap in find_backtick_file_refs(line) {

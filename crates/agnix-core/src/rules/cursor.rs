@@ -30,7 +30,7 @@ use crate::{
     FileType,
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, Fix},
-    parsers::frontmatter::split_frontmatter,
+    parsers::{frontmatter::split_frontmatter, markdown::FenceTracker},
     rules::{Validator, ValidatorMetadata, json_type_name},
     schemas::cursor::{
         ParsedMdcFrontmatter, is_body_empty, is_content_empty, parse_mdc_frontmatter,
@@ -1621,23 +1621,16 @@ fn cursor_selected(config: &crate::config::LintConfig) -> bool {
 /// 1-based lines relative to `first_line`.
 fn fenced_blocks(body: &str, first_line: usize) -> Vec<(usize, usize)> {
     let mut blocks = Vec::new();
-    let mut open: Option<(usize, &str)> = None;
+    let mut fences = FenceTracker::default();
+    let mut open = None;
     for (idx, line) in body.lines().enumerate() {
-        let trimmed = line.trim_start();
-        let fence = if trimmed.starts_with("```") {
-            "```"
-        } else if trimmed.starts_with("~~~") {
-            "~~~"
-        } else {
+        if !fences.is_code(line) {
             continue;
-        };
-        match open {
-            Some((start, kind)) if kind == fence => {
-                blocks.push((first_line + start, idx - start - 1));
-                open = None;
-            }
-            None => open = Some((idx, fence)),
-            _ => {}
+        }
+        let start = *open.get_or_insert(idx);
+        if fences.closes() {
+            blocks.push((first_line + start, idx - start - 1));
+            open = None;
         }
     }
     blocks
@@ -1735,17 +1728,10 @@ fn validate_subagent_guidance(
         } else {
             content
         };
-        let mut in_fence = false;
+        let mut fences = FenceTracker::default();
         let words: usize = body
             .lines()
-            .filter(|line| {
-                let trimmed = line.trim_start();
-                if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-                    in_fence = !in_fence;
-                    return false;
-                }
-                !in_fence
-            })
+            .filter(|&line| !fences.is_code(line))
             .map(|line| line.split_whitespace().count())
             .sum();
         if words > SUBAGENT_WORD_LIMIT {

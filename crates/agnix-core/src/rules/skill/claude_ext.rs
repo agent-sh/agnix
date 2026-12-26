@@ -18,6 +18,7 @@
 //! - CC-HK-0xx handler checks on skill frontmatter hooks
 
 use super::*;
+use crate::parsers::markdown::FenceTracker;
 use crate::rules::hooks::{HookOrigin, check_hooks};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -602,26 +603,12 @@ pub(crate) fn is_claude_command_path(path: &Path) -> bool {
 /// JSON block, and an inline code span holding only the variable name.
 pub(crate) fn unbraced_plugin_var(body: &str) -> Option<(usize, &str)> {
     let mut offset = 0;
-    let mut fence: Option<(char, bool)> = None; // (fence char, is a JSON block)
+    let mut fences = FenceTracker::default();
     for line in body.split_inclusive('\n') {
         let start = offset;
         offset += line.len();
-        let trimmed = line.trim_start();
-        let fence_char = trimmed.chars().next().filter(|c| *c == '`' || *c == '~');
-        if let Some(c) = fence_char
-            && trimmed.starts_with(&c.to_string().repeat(3))
-        {
-            match fence {
-                Some((open, _)) if open == c => fence = None,
-                Some(_) => {}
-                None => {
-                    let info = trimmed.trim_start_matches(c).trim().to_ascii_lowercase();
-                    fence = Some((c, info.starts_with("json")));
-                }
-            }
-            continue;
-        }
-        if fence.is_some_and(|(_, json)| json) || line.to_ascii_lowercase().contains("hook") {
+        let json = fences.is_code(line) && fences.info().to_ascii_lowercase().starts_with("json");
+        if json || line.to_ascii_lowercase().contains("hook") {
             continue;
         }
         for m in unbraced_plugin_var_regex().find_iter(line) {
@@ -1334,6 +1321,12 @@ mod tests {
         // JSON config examples are not run through the Bash tool.
         assert_eq!(
             unbraced_plugin_var("```json\n{\"command\": \"$CLAUDE_PLUGIN_ROOT/run.sh\"}\n```\n"),
+            None
+        );
+        assert_eq!(
+            unbraced_plugin_var(
+                "```run``` it\n```json\n{\"command\": \"$CLAUDE_PLUGIN_ROOT/run.sh\"}\n```\n"
+            ),
             None
         );
         // A JavaScript block Claude may run still counts.
