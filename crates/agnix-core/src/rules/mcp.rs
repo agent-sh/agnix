@@ -115,12 +115,13 @@ fn find_json_object_start_for_key(content: &str, key: &str) -> Option<usize> {
 
 /// Find the 1-based (line, column) of a JSON field in the raw content.
 /// Returns (1, 0) if not found
-fn find_json_field_location(content: &str, field_name: &str) -> (usize, usize) {
+fn find_json_field_location(lines: &LineIndex<'_>, field_name: &str) -> (usize, usize) {
+    let content = lines.content;
     let pattern = format!("\"{}\"", field_name);
     if let Some(pos) =
         find_json_key_position(content, field_name).or_else(|| content.find(&pattern))
     {
-        return super::line_col_at_offset(content, pos);
+        return lines.line_col(pos);
     }
     (1, 0)
 }
@@ -432,17 +433,18 @@ impl Validator for McpValidator {
             }
         };
 
+        let lines = LineIndex::new(content);
+
         // Check for JSON-RPC version (MCP-001)
         if config.is_rule_enabled("MCP-001") {
-            validate_jsonrpc_version(&raw_value, path, content, &mut diagnostics);
+            validate_jsonrpc_version(&raw_value, path, &lines, &mut diagnostics);
         }
 
         // Check for protocol version mismatch (MCP-008)
         if config.is_rule_enabled("MCP-008") {
-            validate_protocol_version(&raw_value, path, content, config, &mut diagnostics);
+            validate_protocol_version(&raw_value, path, &lines, config, &mut diagnostics);
         }
 
-        let lines = LineIndex::new(content);
         let tool_spans = collect_tools_array_object_spans(content);
 
         // Get tools array from various locations (also reports parse errors for invalid entries)
@@ -477,15 +479,15 @@ impl Validator for McpValidator {
         }
 
         // Validate resource and prompt schema requirements.
-        validate_resource_definitions(&raw_value, path, content, config, &mut diagnostics);
-        validate_prompt_definitions(&raw_value, path, content, config, &mut diagnostics);
+        validate_resource_definitions(&raw_value, path, &lines, config, &mut diagnostics);
+        validate_prompt_definitions(&raw_value, path, &lines, config, &mut diagnostics);
 
         // MCP-020: validate capability keys (walks `capabilities`, not
         // `mcpServers` - kept adjacent to the server-name rules only by
         // historical grouping).
-        validate_capability_keys(&raw_value, path, content, config, &mut diagnostics);
+        validate_capability_keys(&raw_value, path, &lines, config, &mut diagnostics);
         // MCP-032: capabilities and sampling options deprecated in 2026-07-28.
-        validate_deprecated_capabilities(&raw_value, path, content, config, &mut diagnostics);
+        validate_deprecated_capabilities(&raw_value, path, &lines, config, &mut diagnostics);
 
         // MCP-023 walks the top-level `mcpServers` key list; files where the
         // rule is disabled pay nothing.
@@ -978,7 +980,7 @@ fn is_non_empty_string(value: Option<&serde_json::Value>) -> bool {
 fn validate_resource_definitions(
     value: &serde_json::Value,
     path: &Path,
-    content: &str,
+    lines: &LineIndex<'_>,
     config: &PerFileLintConfig<'_>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
@@ -991,7 +993,7 @@ fn validate_resource_definitions(
             let resource_prefix = format!("Resource #{}: ", idx + 1);
             if config.is_rule_enabled("MCP-015") {
                 if !is_non_empty_string(obj.get("uri")) {
-                    let (line, col) = find_json_field_location(content, "resources");
+                    let (line, col) = find_json_field_location(lines, "resources");
                     diagnostics.push(
                         Diagnostic::error(
                             path.to_path_buf(),
@@ -1004,7 +1006,7 @@ fn validate_resource_definitions(
                     );
                 }
                 if !is_non_empty_string(obj.get("name")) {
-                    let (line, col) = find_json_field_location(content, "resources");
+                    let (line, col) = find_json_field_location(lines, "resources");
                     diagnostics.push(
                         Diagnostic::error(
                             path.to_path_buf(),
@@ -1024,7 +1026,7 @@ fn validate_resource_definitions(
 fn validate_prompt_definitions(
     value: &serde_json::Value,
     path: &Path,
-    content: &str,
+    lines: &LineIndex<'_>,
     config: &PerFileLintConfig<'_>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
@@ -1035,7 +1037,7 @@ fn validate_prompt_definitions(
             };
 
             let prompt_prefix = format!("Prompt #{}: ", idx + 1);
-            let (line, col) = find_json_field_location(content, "prompts");
+            let (line, col) = find_json_field_location(lines, "prompts");
 
             if config.is_rule_enabled("MCP-016") && !is_non_empty_string(obj.get("name")) {
                 diagnostics.push(
@@ -1066,7 +1068,7 @@ fn targets_2026_07_28(config: &PerFileLintConfig<'_>) -> bool {
 fn validate_deprecated_capabilities(
     value: &serde_json::Value,
     path: &Path,
-    content: &str,
+    lines: &LineIndex<'_>,
     config: &PerFileLintConfig<'_>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
@@ -1085,7 +1087,7 @@ fn validate_deprecated_capabilities(
         };
         for key in ["roots", "sampling", "logging"] {
             if caps.contains_key(key) && reported.insert(key) {
-                let (line, col) = find_json_field_location(content, key);
+                let (line, col) = find_json_field_location(lines, key);
                 diagnostics.push(
                     Diagnostic::info(
                         path.to_path_buf(),
@@ -1106,7 +1108,7 @@ fn validate_deprecated_capabilities(
     if let Some(mode) = include_context
         && matches!(mode, "thisServer" | "allServers")
     {
-        let (line, col) = find_json_field_location(content, "includeContext");
+        let (line, col) = find_json_field_location(lines, "includeContext");
         diagnostics.push(
             Diagnostic::info(
                 path.to_path_buf(),
@@ -1153,7 +1155,7 @@ fn validate_duplicate_tool_names(
             .get(second)
             .and_then(|span| find_json_field_location_in_span(content, "name", *span, lines))
             .or_else(|| tool_location_from_span(tool_spans, second, lines))
-            .unwrap_or_else(|| find_json_field_location(content, name));
+            .unwrap_or_else(|| find_json_field_location(lines, name));
         diagnostics.push(
             Diagnostic::warning(
                 path.to_path_buf(),
@@ -1311,7 +1313,7 @@ fn header_annotation_issues(
 fn validate_capability_keys(
     value: &serde_json::Value,
     path: &Path,
-    content: &str,
+    lines: &LineIndex<'_>,
     config: &PerFileLintConfig<'_>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
@@ -1334,7 +1336,7 @@ fn validate_capability_keys(
 
     for key in caps_obj.keys() {
         if !VALID_MCP_CAPABILITY_KEYS.contains(&key.as_str()) {
-            let (line, col) = find_json_field_location(content, key);
+            let (line, col) = find_json_field_location(lines, key);
             diagnostics.push(
                 Diagnostic::warning(
                     path.to_path_buf(),
@@ -1473,12 +1475,13 @@ fn read_json_string_literal(content: &str, start_quote_idx: usize) -> (String, u
 fn validate_jsonrpc_version(
     value: &serde_json::Value,
     path: &Path,
-    content: &str,
+    lines: &LineIndex<'_>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
+    let content = lines.content;
     // Check if jsonrpc field exists
     if let Some(jsonrpc) = value.get("jsonrpc") {
-        let (line, col) = find_json_field_location(content, "jsonrpc");
+        let (line, col) = find_json_field_location(lines, "jsonrpc");
         if let Some(version) = jsonrpc.as_str() {
             if version != "2.0" {
                 let mut diagnostic = Diagnostic::error(
@@ -1562,10 +1565,11 @@ fn mcp_expected_display(expected: &str, version_pinned: bool) -> String {
 fn validate_protocol_version(
     value: &serde_json::Value,
     path: &Path,
-    content: &str,
+    lines: &LineIndex<'_>,
     config: &PerFileLintConfig<'_>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
+    let content = lines.content;
     let expected_version = config.get_mcp_protocol_version();
     let version_pinned = config.is_mcp_revision_pinned();
     let expected_display = mcp_expected_display(expected_version, version_pinned);
@@ -1574,7 +1578,7 @@ fn validate_protocol_version(
     if is_initialize_message(value) {
         if let Some(actual_version) = extract_request_protocol_version(value) {
             if is_mcp_version_mismatch(&actual_version, expected_version, version_pinned) {
-                let (line, col) = find_json_field_location(content, "protocolVersion");
+                let (line, col) = find_json_field_location(lines, "protocolVersion");
                 let mut diag = Diagnostic::warning(
                     path.to_path_buf(),
                     line,
@@ -1621,7 +1625,7 @@ fn validate_protocol_version(
     if is_initialize_response(value) {
         if let Some(actual_version) = extract_response_protocol_version(value) {
             if is_mcp_version_mismatch(&actual_version, expected_version, version_pinned) {
-                let (line, col) = find_json_field_location(content, "protocolVersion");
+                let (line, col) = find_json_field_location(lines, "protocolVersion");
                 let mut diag = Diagnostic::warning(
                     path.to_path_buf(),
                     line,
@@ -1703,7 +1707,7 @@ fn validate_tool(
         {
             return loc;
         }
-        let (line, col) = find_json_field_location(content, field);
+        let (line, col) = find_json_field_location(lines, field);
         if line > 1 || col > 0 {
             (line, col)
         } else {
@@ -2162,7 +2166,7 @@ fn validate_server(
         position,
         inline,
     } = ctx;
-    let (line, col) = position.unwrap_or_else(|| find_json_field_location(content, name));
+    let (line, col) = position.unwrap_or_else(|| find_json_field_location(locator.lines(), name));
     let valid_server_types = |path: &Path, config: &PerFileLintConfig<'_>| match inline {
         Some(inline) => server_types_for_readers(inline.readers, config),
         None => valid_server_types(path, config),

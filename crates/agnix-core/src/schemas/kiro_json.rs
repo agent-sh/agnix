@@ -16,7 +16,6 @@
 use crate::span_utils::json_error_column;
 use serde::Deserialize;
 use serde_json::Number;
-use std::cell::Cell;
 
 #[cfg(test)]
 mod onboarding_depth_regression {
@@ -475,45 +474,61 @@ fn edit_distance(a: &str, b: &str) -> usize {
 
 /// Maps byte offsets to 1-based (line, column) pairs; columns count chars.
 pub(crate) struct LineIndex<'a> {
-    content: &'a str,
+    pub(crate) content: &'a str,
     line_starts: Vec<usize>,
-    /// The last offset and its column. The next offset on that line counts
-    /// from there, so many findings on one long line stay cheap.
-    last: Cell<(usize, usize)>,
+    /// Characters before each block of `BLOCK` bytes, so a lookup counts at
+    /// most one block. Many findings on one long line stay cheap.
+    chars_before: Vec<usize>,
+}
+
+const BLOCK: usize = 256;
+
+/// True for the first byte of a character.
+fn starts_character(byte: u8) -> bool {
+    !matches!(byte, 0x80..=0xBF)
 }
 
 impl<'a> LineIndex<'a> {
     pub fn new(content: &'a str) -> Self {
         let mut line_starts = vec![0];
+        let mut chars_before = Vec::with_capacity(content.len() / BLOCK + 1);
+        let mut chars = 0;
         for (index, byte) in content.bytes().enumerate() {
+            if index % BLOCK == 0 {
+                chars_before.push(chars);
+            }
+            chars += usize::from(starts_character(byte));
             if byte == b'\n' {
                 line_starts.push(index + 1);
             }
         }
+        // The end of the text can be the start of a block.
+        chars_before.push(chars);
         Self {
             content,
             line_starts,
-            last: Cell::new((0, 1)),
+            chars_before,
         }
     }
 
     pub fn line_col(&self, offset: usize) -> (usize, usize) {
-        let offset = offset.min(self.content.len());
+        let mut offset = offset.clamp(self.line_starts[0], self.content.len());
+        while !self.content.is_char_boundary(offset) {
+            offset -= 1;
+        }
         let line = self.line_starts.partition_point(|&start| start <= offset);
         let line_start = self.line_starts[line - 1];
-        let (from, column) = match self.last.get() {
-            last if (line_start..=offset).contains(&last.0) => last,
-            _ => (line_start, 1),
-        };
-        let column = column
-            + self
-                .content
-                .get(from..offset)
-                .map_or(offset - from, |between| between.chars().count());
-        if self.content.is_char_boundary(offset) {
-            self.last.set((offset, column));
-        }
-        (line, column)
+        (line, self.chars_to(offset) - self.chars_to(line_start) + 1)
+    }
+
+    /// Characters before the byte `offset`.
+    fn chars_to(&self, offset: usize) -> usize {
+        let block = offset / BLOCK;
+        self.chars_before[block]
+            + self.content.as_bytes()[block * BLOCK..offset]
+                .iter()
+                .filter(|&&byte| starts_character(byte))
+                .count()
     }
 }
 
@@ -537,6 +552,17 @@ mod tests {
         assert_eq!(at("f"), (3, 2));
         assert_eq!(at("b"), (1, 2));
         assert_eq!(index.line_col(content.len()), (3, 3));
+    }
+
+    #[test]
+    fn line_index_counts_across_blocks() {
+        for length in [BLOCK - 1, BLOCK, 3 * BLOCK] {
+            let content = format!("{}x", "\u{e9}".repeat(length));
+            let index = LineIndex::new(&content);
+            assert_eq!(index.line_col(content.len() - 1), (1, length + 1));
+            assert_eq!(index.line_col(content.len()), (1, length + 2));
+        }
+        assert_eq!(LineIndex::new("").line_col(0), (1, 1));
     }
 
     #[test]

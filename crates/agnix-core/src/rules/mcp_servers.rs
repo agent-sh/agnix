@@ -721,6 +721,11 @@ impl<'a> Locator<'a> {
         }
     }
 
+    /// The line index of the file, for a caller that looks up more places.
+    pub(crate) fn lines(&self) -> &LineIndex<'a> {
+        &self.lines
+    }
+
     /// Offset of the server's name: its known key offset, or else a quoted
     /// key, a TOML table header, or a YAML key.
     fn server_offset(&self, name: &str) -> Option<usize> {
