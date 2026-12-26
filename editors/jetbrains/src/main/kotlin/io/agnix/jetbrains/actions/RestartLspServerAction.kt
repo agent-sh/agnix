@@ -3,8 +3,8 @@ package io.agnix.jetbrains.actions
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.diagnostic.Logger
-import com.redhat.devtools.lsp4ij.LanguageServerManager
 import io.agnix.jetbrains.AgnixIcons
+import io.agnix.jetbrains.lsp.AgnixServerControl
 
 /**
  * Action to restart the agnix LSP server.
@@ -23,12 +23,7 @@ class RestartLspServerAction : AnAction(
 
         logger.info("Restarting agnix LSP server")
 
-        // Use LSP4IJ's LanguageServerManager to restart the server
-        val serverManager = LanguageServerManager.getInstance(project)
-        serverManager.stop("io.agnix.lsp")
-
-        // The server will be automatically restarted when needed
-        logger.info("agnix LSP server stopped, will restart on next request")
+        AgnixServerControl.restart(project)
     }
 
     override fun update(e: AnActionEvent) {

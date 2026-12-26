@@ -3,9 +3,9 @@ package io.agnix.jetbrains.settings
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.options.ConfigurationException
 import com.intellij.openapi.project.ProjectManager
-import com.redhat.devtools.lsp4ij.LanguageServerManager
 import io.agnix.jetbrains.binary.AgnixBinaryResolver
 import io.agnix.jetbrains.binary.PlatformInfo
+import io.agnix.jetbrains.lsp.AgnixServerControl
 import io.agnix.jetbrains.wsl.WslLaunch
 import javax.swing.JComponent
 
@@ -99,9 +99,7 @@ class AgnixSettingsConfigurable : Configurable {
                 next = nextWslSettings
             )
         ) {
-            ProjectManager.getInstance().openProjects.forEach { project ->
-                LanguageServerManager.getInstance(project).stop("io.agnix.lsp")
-            }
+            ProjectManager.getInstance().openProjects.forEach(AgnixServerControl::restart)
         }
     }
 

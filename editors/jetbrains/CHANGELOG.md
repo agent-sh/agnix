@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The plugin starts an `agnix-lsp` in `~/.cargo/bin`, `/opt/homebrew/bin` and the other common folders. It accepted such a server as installed, downloaded nothing, and then reported "binary not found" because the launch looked only at the configured path, the download and `PATH`.
+- **Restart Language Server** restarts the server. It stopped the server and left it disabled until the next IDE start. Changing the WSL settings did the same.
 
 ## [0.67.1] - 2026-12-25
 
