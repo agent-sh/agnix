@@ -211,6 +211,23 @@ object AgnixBinaryResolver {
     }
 
     /**
+     * The server to run: the path the user configured when it is a program, or
+     * else the one [resolve] finds. The installer and the launcher both ask
+     * here, so a server the installer accepts is the one that starts.
+     */
+    fun resolveServer(configuredPath: String): String? {
+        val configured = configuredPath.trim()
+        if (configured.isNotEmpty()) {
+            if (isValidBinary(configured)) {
+                logger.info("Using configured agnix-lsp path: $configured")
+                return configured
+            }
+            logger.warn("Configured agnix-lsp path is not an executable file: $configured")
+        }
+        return resolve()
+    }
+
+    /**
      * Resolve the binary path using all available methods with caching.
      *
      * Priority:

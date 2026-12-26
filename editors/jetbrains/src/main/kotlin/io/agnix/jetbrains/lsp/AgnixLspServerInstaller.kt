@@ -7,7 +7,6 @@ import io.agnix.jetbrains.binary.AgnixBinaryDownloader
 import io.agnix.jetbrains.binary.AgnixBinaryResolver
 import io.agnix.jetbrains.binary.PlatformInfo
 import io.agnix.jetbrains.settings.AgnixSettings
-import java.io.File
 
 /**
  * LSP4IJ server installer integration for agnix-lsp.
@@ -30,16 +29,7 @@ class AgnixLspServerInstaller : LanguageServerInstallerBase() {
             return true
         }
 
-        val configuredPath = settings.lspPath.trim()
-        if (configuredPath.isNotEmpty()) {
-            val configuredBinary = File(configuredPath)
-            if (configuredBinary.exists() && configuredBinary.canExecute()) {
-                logger.info("Using configured agnix-lsp path: $configuredPath")
-                return true
-            }
-        }
-
-        val resolved = AgnixBinaryResolver.resolve()
+        val resolved = AgnixBinaryResolver.resolveServer(settings.lspPath)
         if (resolved != null) {
             logger.info("Found agnix-lsp binary at: $resolved")
             return true

@@ -76,34 +76,9 @@ class AgnixLspServerDescriptor(
      * Download is handled by the LSP4IJ server installer flow.
      */
     private fun resolveBinaryPathNonBlocking(): String? {
-        val settings = AgnixSettings.getInstance()
-
-        // Check user-configured path first
-        val configuredPath = settings.lspPath
-        if (configuredPath.isNotBlank()) {
-            val file = File(configuredPath)
-            if (file.exists() && file.canExecute()) {
-                logger.info("Using configured LSP path: $configuredPath")
-                return configuredPath
-            }
-        }
-
-        // Use cached resolver to check existing binary locations
-        val downloadedPath = AgnixBinaryResolver.getDownloadedBinaryPath()
-        if (downloadedPath != null) {
-            logger.info("Using downloaded LSP binary: $downloadedPath")
-            return downloadedPath
-        }
-
-        val systemPath = AgnixBinaryResolver.findInPath()
-        if (systemPath != null) {
-            logger.info("Using system PATH LSP binary: $systemPath")
-            return systemPath
-        }
-
-        // Binary not found - notify user but do NOT block with download
-        logger.warn("agnix-lsp binary not found")
-        return null
+        val path = AgnixBinaryResolver.resolveServer(AgnixSettings.getInstance().lspPath)
+        logger.info("LSP binary: ${path ?: "not found"}")
+        return path
     }
 
     override fun start() {
