@@ -80,6 +80,7 @@ test('full mode retains validation gates and honors explicit resource limits', (
     'clippy --locked --workspace --all-targets --all-features -- -D warnings',
     'test --locked --workspace', 'eval tests/eval.yaml',
     'kiro_ci_gate -- --include-ignored', 'npm/test/install-helpers.test.js',
+    'npm/test/wrapper.test.js',
     '-m unittest discover -s pypi/test', '--test scripts/glm-extract.test.js',
     '--test scripts/preflight.test.js', 'schema --output', '. --config .agnix.toml',
     'scripts/check-tool-release-sources.test.py',

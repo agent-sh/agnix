@@ -67,6 +67,7 @@ run 'Rule efficacy eval' cargo run --locked -p agnix-cli --bin agnix -- eval tes
 run 'Kiro compatibility gate' cargo test --locked -p agnix-cli --test kiro_ci_gate -- --include-ignored
 run 'glibc floor tests' bash scripts/check-glibc-floor.test.sh
 run 'npm installer tests' node npm/test/install-helpers.test.js
+run 'npm wrapper tests' node npm/test/wrapper.test.js
 run 'PyPI wheel tests' python3 -m unittest discover -s pypi/test
 run 'GLM extraction tests' node --test scripts/glm-extract.test.js
 
