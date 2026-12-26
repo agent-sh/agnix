@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file and loads nothing, so `@docs/a.md` in `docs/sub/CLAUDE.md` was a missed
   error. REF-001 does the same for a `.claude/rules/` file that a CLAUDE.md
   imports.
+- REF-002 reads a link with a leading `/` from the repository root, as GitHub
+  does, and skips links with any URL scheme (`vscode:`, `slack://`). Both were
+  reported as broken.
 
 ## [0.67.1] - 2026-12-25
 

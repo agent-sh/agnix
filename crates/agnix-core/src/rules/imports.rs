@@ -65,15 +65,22 @@ fn push_unique_diagnostic(
 
 /// Check if a URL is a local file link (not external or anchor-only)
 fn is_local_file_link(url: &str) -> bool {
-    const EXTERNAL_PREFIXES: &[&str] = &[
-        "http://", "https://", "mailto:", "tel:", "data:", "ftp://", "file://", "//",
-    ];
+    !url.is_empty() && !url.starts_with('#') && !url.starts_with("//") && !has_url_scheme(url)
+}
 
-    if EXTERNAL_PREFIXES.iter().any(|p| url.starts_with(p)) {
+/// True when `url` starts with a scheme, such as `https:`, `vscode:` or
+/// `slack:`. A single letter is a Windows drive (`C:\docs`). A name with a dot
+/// is a file with a line number (`main.rs:42`) unless `//` follows.
+fn has_url_scheme(url: &str) -> bool {
+    let Some((scheme, rest)) = url.split_once(':') else {
         return false;
-    }
-
-    !url.is_empty() && !url.starts_with('#')
+    };
+    scheme.len() > 1
+        && scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+        && scheme
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
+        && (!scheme.contains('.') || rest.starts_with("//"))
 }
 
 /// Strip URL fragment and query (e.g., "file.md#section" or "file.md?raw=1" -> "file.md")
@@ -1032,6 +1039,7 @@ fn validate_markdown_links(
         .cloned()
         .unwrap_or_else(|| base_dir.to_path_buf());
     let canonical_base = fs.canonicalize(&containment_dir).ok();
+    let repo_root = resolve_project_root(path, config, fs);
 
     for link in links {
         // Skip non-local links (external URLs, anchors, etc.)
@@ -1064,8 +1072,14 @@ fn validate_markdown_links(
             continue;
         }
 
-        // Resolve the path relative to the file's directory
-        let resolved = resolve_import_path(&file_path, base_dir);
+        // Resolve the path relative to the file's directory. A leading `/` is
+        // the repository root: "Links starting with `/` will be relative to
+        // the repository root" (docs.github.com). An absolute path of this
+        // machine that exists stays accepted.
+        let mut resolved = resolve_import_path(&file_path, base_dir);
+        if link.url.starts_with('/') && !fs.exists(&resolved) {
+            resolved = repo_root.join(file_path.trim_start_matches('/'));
+        }
 
         // Security: Verify resolved path stays within project root
         if let Some(ref canonical_base) = canonical_base {
@@ -1747,6 +1761,13 @@ mod tests {
         assert!(is_local_file_link("./relative.md"));
         assert!(is_local_file_link("../parent.md"));
         assert!(is_local_file_link("file.md#section"));
+        assert!(is_local_file_link("C:\\docs\\guide.md"));
+        assert!(is_local_file_link("main.rs:42"));
+        assert!(is_local_file_link("docs/a:b.md"));
+        assert!(is_local_file_link(
+            "\u{5de}\u{5d3}\u{5e8}\u{5d9}\u{5da}:\u{1f600}.md"
+        ));
+        assert!(is_local_file_link("/docs/guide.md"));
     }
 
     #[test]
@@ -1758,6 +1779,11 @@ mod tests {
         assert!(!is_local_file_link("data:text/plain,hello"));
         assert!(!is_local_file_link("ftp://files.example.com"));
         assert!(!is_local_file_link("//cdn.example.com/file.js"));
+        assert!(!is_local_file_link("HTTPS://example.com"));
+        assert!(!is_local_file_link(
+            "vscode:extension/rust-lang.rust-analyzer"
+        ));
+        assert!(!is_local_file_link("com.example.app://open"));
         assert!(!is_local_file_link("#section"));
         assert!(!is_local_file_link(""));
     }
@@ -1869,6 +1895,49 @@ mod tests {
 
         // External links should not trigger REF-002
         assert!(!diagnostics.iter().any(|d| d.rule == "REF-002"));
+    }
+
+    /// GitHub: "Links starting with `/` will be relative to the repository
+    /// root." A link with a URL scheme is not a file at all.
+    #[test]
+    fn test_ref_002_root_relative_links_and_url_schemes() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("repo");
+        fs::create_dir_all(root.join("docs")).unwrap();
+        fs::create_dir_all(root.join("sub")).unwrap();
+        fs::write(root.join("docs/a.md"), "A").unwrap();
+        let mut config = LintConfig::default();
+        config.set_root_dir(root.clone());
+        let broken = |url: &str| {
+            let path = root.join("sub/CLAUDE.md");
+            let content = format!("See [the page]({url}).\n");
+            fs::write(&path, &content).unwrap();
+            ImportsValidator
+                .validate(&path, &content, &config)
+                .iter()
+                .any(|d| d.rule == "REF-002")
+        };
+
+        assert!(!broken("../docs/a.md"));
+        for url in [
+            "/docs/missing.md",
+            "docs/a.md",
+            "missing.md#top",
+            "missing.rs:42",
+        ] {
+            assert!(broken(url), "{url} has no target");
+        }
+        let wrong: Vec<_> = [
+            "/docs/a.md",
+            "/docs/a.md#top",
+            "vscode://settings/editor.fontSize",
+            "vscode:extension/rust-lang.rust-analyzer",
+            "slack://channel?team=T1&id=C1",
+        ]
+        .into_iter()
+        .filter(|url| broken(url))
+        .collect();
+        assert!(wrong.is_empty(), "these links are not broken: {wrong:#?}");
     }
 
     #[test]

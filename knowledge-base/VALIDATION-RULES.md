@@ -5343,9 +5343,9 @@ Rules for `REVIEW_RULES.yaml`, the rule file of Kiro reviewer (Preview, Kiro CLI
 <a id="ref-002"></a>
 ### REF-002 [HIGH] Broken Markdown Link
 **Requirement**: Markdown links SHOULD point to existing files
-**Detection**: Extract `[text](path)`, check existence
+**Detection**: Extract `[text](path)`, check existence. A path is relative to the file; one with a leading `/` is relative to the repository root ("Links starting with `/` will be relative to the repository root"). Links with a URL scheme (`https:`, `mailto:`, `vscode:`, `slack:`) are not checked.
 **Fix**: Show available files
-**Source**: Standard markdown validation (spec.commonmark.org)
+**Source**: Standard markdown validation (spec.commonmark.org), docs.github.com relative links ("Basic writing and formatting syntax")
 
 <a id="ref-003"></a>
 ### REF-003 [LOW] Duplicate Import
