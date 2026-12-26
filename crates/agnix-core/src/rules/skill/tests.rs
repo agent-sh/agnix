@@ -3423,12 +3423,19 @@ fn test_as_016_value_claude_recovers_is_not_a_parse_error() {
         (false, false)
     );
     // The type check of the boolean fields reads the recovered YAML too, and a
-    // secret in the file is still reported.
-    let content = "---\nname: review\ndescription: Use when: asked\nuser-invocable: maybe\n\
-        mcpServers:\n  api:\n    command: npx\n    env:\n      GITHUB_TOKEN: \
-        ghp_abcdefghijklmnopqrstuvwxyz0123456789\n---\nReview the repository.\n";
-    let diagnostics = SkillValidator.validate(Path::new(CLAUDE), content, &LintConfig::default());
-    for rule in ["CC-SK-015", "XP-SK-003"] {
+    // secret in a recovered file is reported.
+    for (rule, field) in [
+        ("CC-SK-015", "user-invocable: maybe"),
+        (
+            "XP-SK-003",
+            "argument-hint: ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+        ),
+    ] {
+        let content = format!(
+            "---\nname: review\ndescription: Use when: asked\n{field}\n---\nReview the repository.\n"
+        );
+        let diagnostics =
+            SkillValidator.validate(Path::new(CLAUDE), &content, &LintConfig::default());
         assert!(
             diagnostics.iter().any(|d| d.rule == rule),
             "{rule}: {diagnostics:?}"
