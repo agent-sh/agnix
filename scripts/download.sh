@@ -25,15 +25,19 @@ if [ "${BUILD_FROM_SOURCE}" = "true" ]; then
         exit 1
     fi
 
-    # Build release binary
-    cargo build --release -p agnix-cli --bin agnix
+    # Build in the action's own checkout. The working directory is the
+    # repository being checked: it has no agnix-cli, and its toolchain file and
+    # cargo config are not meant for this build.
+    cd "$(dirname "${BASH_SOURCE[0]}")/.."
+    TARGET_DIR="${CARGO_TARGET_DIR:-target}"
+    cargo build --release -p agnix-cli --bin agnix --target-dir "${TARGET_DIR}"
 
     # Copy to bin directory (handle both Unix and Windows binaries)
-    if [ -f "target/release/agnix.exe" ]; then
-        cp "target/release/agnix.exe" "${BIN_DIR}/"
+    if [ -f "${TARGET_DIR}/release/agnix.exe" ]; then
+        cp "${TARGET_DIR}/release/agnix.exe" "${BIN_DIR}/"
         chmod +x "${BIN_DIR}/agnix.exe" 2>/dev/null || true
-    elif [ -f "target/release/agnix" ]; then
-        cp "target/release/agnix" "${BIN_DIR}/"
+    elif [ -f "${TARGET_DIR}/release/agnix" ]; then
+        cp "${TARGET_DIR}/release/agnix" "${BIN_DIR}/"
         chmod +x "${BIN_DIR}/agnix" 2>/dev/null || true
     else
         echo "Error: Could not find built binary" >&2
@@ -70,6 +74,10 @@ case "${OS}" in
                 # older than the one the gnu build was linked against (#1371).
                 FALLBACK_TARGET="x86_64-unknown-linux-musl"
                 ;;
+            aarch64|arm64)
+                TARGET="aarch64-unknown-linux-gnu"
+                EXT="tar.gz"
+                ;;
             *)
                 echo "Error: Unsupported Linux architecture: ${ARCH}" >&2
                 exit 1
@@ -79,8 +87,10 @@ case "${OS}" in
     Darwin)
         case "${ARCH}" in
             x86_64)
-                TARGET="x86_64-apple-darwin"
-                EXT="tar.gz"
+                # Releases carry only the language server for this target.
+                echo "Error: Releases have no agnix binary for Intel macOS." >&2
+                echo "Set BUILD_FROM_SOURCE=true to build from source instead." >&2
+                exit 1
                 ;;
             arm64)
                 TARGET="aarch64-apple-darwin"

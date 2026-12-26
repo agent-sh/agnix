@@ -162,6 +162,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a broken config or a missing path. The log showed 0 errors and 0 warnings and
   no message. Such a run no longer sets the `sarif-file` output to an empty
   file.
+- GitHub Action: `build-from-source` works in any repository, and with
+  `CARGO_TARGET_DIR` set. It built the crate of the working directory, so it
+  worked only in the agnix repository.
+- GitHub Action: runs on Linux arm64, with the binary the release already
+  ships. On Intel macOS, for which there is no binary, the error says to build
+  from source instead of ending in a 404.
 
 ## [0.67.1] - 2026-12-25
 
