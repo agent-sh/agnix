@@ -434,9 +434,16 @@ fn test_xml_balanced_tags_named_like_types_are_left_alone() {
     let orphan = "# Prompt\n\nA repo.\n</context>\n";
     assert_eq!(run(orphan).0, ["XML-003"]);
     // Next to a tag that is really unclosed, the path is still only text.
-    let unclosed = "<feature>\n<example>\n</feature>\n";
-    let with_path = "<feature>\n<example>\nIn lib/features/<feature>/data.\n</feature>\n";
-    assert_eq!(run(with_path).0, run(unclosed).0);
+    // The same name can be closed in another place.
+    for (before, after) in [
+        ("<example>\n", ""),
+        ("Run ssh <host> now.\n", "<host>a</host>\n"),
+    ] {
+        let path = "In lib/features/<feature>/data.\n";
+        let without_path = format!("<feature>\n{before}</feature>\n{after}");
+        let with_path = format!("<feature>\n{before}{path}</feature>\n{after}");
+        assert_eq!(run(&with_path).0, run(&without_path).0, "{with_path}");
+    }
 
     let damaged: Vec<_> = [
         "# Prompt\n\n<Context>\nA repo.\n</Context>\n",

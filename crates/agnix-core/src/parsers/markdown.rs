@@ -7,7 +7,7 @@
 //! content that will be processed by regex operations.
 
 use regex::Regex;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::panic::{self, AssertUnwindSafe};
 
@@ -141,11 +141,20 @@ fn drop_unclosed_type_and_path_names(content: &str, mut tags: Vec<XmlTag>) -> Ve
                     || content[tag.end_byte..].starts_with('/'))
         })
         .collect();
-    let closed: HashSet<&str> = tags
-        .iter()
-        .filter(|tag| tag.is_closing)
-        .map(|tag| tag.name.as_str())
-        .collect();
+    // The opening tags that have a closing tag, looking at one name at a time.
+    let mut closed: HashSet<usize> = HashSet::new();
+    let mut open_by_name: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (index, tag) in tags.iter().enumerate() {
+        let open = open_by_name.entry(&tag.name).or_default();
+        if !tag.is_closing {
+            open.push(index);
+            continue;
+        }
+        let plain = open.iter().rposition(|&o| !is_text[o]);
+        if let Some(partner) = plain.or(open.len().checked_sub(1)) {
+            closed.insert(open.remove(partner));
+        }
+    }
     let mut open: Vec<usize> = Vec::new();
     let mut unclosed: HashSet<usize> = HashSet::new();
     for (index, tag) in tags.iter().enumerate() {
@@ -158,7 +167,7 @@ fn drop_unclosed_type_and_path_names(content: &str, mut tags: Vec<XmlTag>) -> Ve
         };
         let opener = open[..=last]
             .iter()
-            .rposition(|&o| !is_text[o] && closed.contains(tags[o].name.as_str()))
+            .rposition(|&o| !is_text[o] && (closed.contains(&o) || tags[o].name == tag.name))
             .filter(|&plain| tags[open[plain]].name == tag.name)
             .unwrap_or(last);
         let inner = open.split_off(opener + 1);
