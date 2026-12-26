@@ -141,6 +141,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CDX-CFG-010 no longer reports words that end in `sk-`, such as
   `prompts/task-instructions.md` or a `/srv/disk-usage-dashboard` path, and
   finds a key inside an array (`args = ["--api-key", "sk-..."]`).
+- MCP-018 and MCP-028 report a literal secret that holds a `$` or `%`
+  (`pa$sword9912`). They took `$sword9912` for a variable and skipped it.
 
 ## [0.67.1] - 2026-12-25
 

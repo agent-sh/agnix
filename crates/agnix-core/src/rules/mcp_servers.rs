@@ -146,9 +146,10 @@ fn reference_pattern() -> &'static Regex {
     RE.get_or_init(|| {
         // ${VAR}, ${VAR:-x}, ${env:VAR}, ${input:x}, ${file:x}, ${{ secrets.X }},
         // ${user_config.X}, ${amp:id-token}, $VAR, %VAR%, {env:VAR}, {file:x},
-        // $(command), {{template}}.
+        // $(command), {{template}}. A `$` or `%` right after a letter, a digit
+        // or the same sign is part of the text: `pa$sword`, `caf%C3%A9`, `a$$b`.
         Regex::new(
-            r"\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_][A-Za-z0-9_]*%|\{(?:env|file):[^}]+\}|\$\(|\{\{",
+            r"\$\{[^}]*\}|(?:^|[^A-Za-z0-9$])\$[A-Za-z_][A-Za-z0-9_]*|(?:^|[^A-Za-z0-9%])%[A-Za-z_][A-Za-z0-9_]*%|\{(?:env|file):[^}]+\}|\$\(|\{\{",
         )
         .expect("reference pattern must compile")
     })
@@ -1376,6 +1377,29 @@ mod tests {
         assert!(literal_header_credential("X-API-Key", "sk_live_0123456789abcdef").is_some());
         assert!(literal_header_credential("X-API-Key", "short").is_none());
         assert!(literal_header_credential("Accept", "application/json-0123456789").is_none());
+    }
+
+    /// A dollar sign inside a password is not a variable. Claude Code expands
+    /// only `${VAR}` and `${VAR:-default}`, so this server gets the value as
+    /// written.
+    #[test]
+    fn dollar_sign_inside_a_password_is_a_literal_secret() {
+        for reference in ["$DB_PASSWORD", "Bearer $DB_TOKEN", "${DB_PASSWORD:-}"] {
+            assert!(
+                !is_literal_env_secret("DB_PASSWORD", reference),
+                "{reference}"
+            );
+        }
+        assert!(is_literal_env_secret("DB_PASSWORD", "pasword9912Zx"));
+        for literal in ["pa$sword9912Zx", "pa$$word9912Zx", "caf%C3%A9-9912Zx"] {
+            assert!(is_literal_env_secret("DB_PASSWORD", literal), "{literal}");
+        }
+        for reference in ["%DB_PASSWORD%", "user:$DB_PASSWORD@db", "Basic %DB_TOKEN%"] {
+            assert!(
+                !is_literal_env_secret("DB_PASSWORD", reference),
+                "{reference}"
+            );
+        }
     }
 
     #[test]

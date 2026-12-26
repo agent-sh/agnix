@@ -5704,6 +5704,26 @@ args = [
         assert!(!format!("{found:?}").contains("abc123def456"), "{found:?}");
     }
 
+    /// MCP-018 reports a password with a dollar sign, so CDX-CFG-010 does not
+    /// report it again.
+    #[test]
+    fn test_cdx_cfg_010_password_with_a_dollar_sign_is_reported_once() {
+        let content = "[mcp_servers.db]\ncommand = \"db-server\"\nenv = { DB_PASSWORD = \"pa$sword9912Zx\" }\n";
+        let mcp = crate::rules::mcp::McpValidator.validate(
+            Path::new(".codex/config.toml"),
+            content,
+            &LintConfig::default(),
+        );
+        let diagnostics = validate_config(content);
+        let rules: Vec<_> = mcp
+            .iter()
+            .chain(&diagnostics)
+            .map(|d| d.rule.as_str())
+            .filter(|rule| ["MCP-018", "MCP-028", "CDX-CFG-010"].contains(rule))
+            .collect();
+        assert_eq!(rules, ["MCP-018"]);
+    }
+
     // M13: CDX-CFG-010 env-var exclusion
     #[test]
     fn test_cdx_cfg_010_env_var_not_flagged() {
