@@ -229,8 +229,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `agnix --fix vendor/lib/a.mdc` edited files that the outer config excludes.
   When files from several packages are named, each one follows the exclude lists
   of its own config, in any order, and a config that does not load stops the
-  run. A config given with `--config` from a folder beside the project's files
-  is read from the project agnix runs in, as in a run on a directory.
+  run. The exclude patterns of a config given with `--config` count from its own
+  folder and from the project agnix runs in.
 - `agnix CLAUDE.md` in a subfolder reads `[files]` and `[[overrides]]` patterns
   from the project root, as a run from the root does. Folder names count from
   there too: `agnix page.md` in a project's `docs/` skips the file, as a run on

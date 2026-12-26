@@ -4657,6 +4657,26 @@ fn test_fix_leaves_excluded_files_in_nested_repositories_alone() {
         );
     }
 
+    // The config lies above the files, but not above the working directory.
+    let generated = "proj/gen/.cursor/rules/a.mdc";
+    for config in [
+        "[files]\nexclude = [\"gen/**\"]\n",
+        "exclude = [\"gen/**\"]\n",
+    ] {
+        for marker in [".git/", "src/"] {
+            let files = [
+                ("proj/.agnix.toml", config),
+                (marker, ""),
+                (generated, fixable),
+            ];
+            check(
+                &files,
+                generated,
+                &["--config", "proj/.agnix.toml", generated],
+            );
+        }
+    }
+
     // Two packages, each with its own config file.
     let drafts = "packages/b/drafts/.cursor/rules/a.mdc";
     let files = [
