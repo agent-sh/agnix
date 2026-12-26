@@ -144,8 +144,11 @@ impl Backend {
         // listed for files that are not open, so they stay, unless the file is
         // gone. Then the files it was compared with have to be checked again.
         let mut diagnostics = self.project_diagnostics(&uri).await;
-        let gone = uri.to_file_path().is_ok_and(|path| !path.exists());
-        let run_project_rules = gone && !diagnostics.is_empty();
+        let path = uri.to_file_path().ok();
+        let gone = path.as_ref().is_some_and(|path| !path.exists());
+        let run_project_rules = gone
+            && (!diagnostics.is_empty()
+                || path.is_some_and(|path| Self::is_project_level_trigger(&path)));
         if gone {
             diagnostics.clear();
         }

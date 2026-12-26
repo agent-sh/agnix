@@ -123,6 +123,30 @@ fn closing_a_file_keeps_its_project_findings() {
     );
 }
 
+/// XP-004 is listed for one of the two files that disagree. It goes when the
+/// other one is deleted.
+#[test]
+fn findings_about_a_deleted_file_go() {
+    let (_dir, root) = workspace();
+    write_conflicting_project(&root);
+    let uri = file_uri(&root.join("AGENTS.md"));
+    let mut editor = Editor::start(&file_uri(&root));
+    assert!(editor.wait_until(&uri, |shown| shown.rules() == ["XP-004"]));
+
+    let nested = root.join("sub/AGENTS.md");
+    editor.open(
+        &file_uri(&nested),
+        &std::fs::read_to_string(&nested).unwrap(),
+    );
+    std::fs::remove_file(&nested).unwrap();
+    editor.close(&file_uri(&nested));
+    assert!(
+        editor.wait_until(&uri, |shown| shown.rules().is_empty()),
+        "{uri} shows {:?}",
+        editor.shown(&uri).rules()
+    );
+}
+
 /// A file that is gone has no findings, whether it was open or not.
 #[test]
 fn findings_of_a_deleted_file_go() {
