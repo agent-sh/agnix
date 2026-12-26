@@ -3745,7 +3745,7 @@ Codex 0.173.0 adds `features.daemon_updates` and removes `features.hosted_search
 <a id="cdx-cfg-010"></a>
 ### CDX-CFG-010 [HIGH] Hardcoded Secret in Codex Config
 **Requirement**: Codex config MUST NOT hardcode credentials (API keys/tokens/secrets/passwords)
-**Detection**: Scan config string values and key names for hardcoded secret patterns while allowing environment variable references. In `config.toml`, the `[mcp_servers.<name>]` secrets MCP-018 or MCP-028 report (`env`, `http_headers`, `bearer_token`) are left to them, so they are reported once.
+**Detection**: Scan config string values, those in arrays such as `args` included, and key names for hardcoded secret patterns while allowing environment variable references. An `sk-` key is a word of 20 or more characters that starts with `sk-`, so `task-instructions.md` is not one. In `config.toml`, the `[mcp_servers.<name>]` secrets MCP-018 or MCP-028 report (`env`, `http_headers`, `bearer_token`) are left to them, so they are reported once.
 **Fix**: No auto-fix (replace with environment variable references)
 **Source**: developers.openai.com/codex/config-reference
 

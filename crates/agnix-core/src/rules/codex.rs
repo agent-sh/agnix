@@ -1719,10 +1719,10 @@ fn validate_codex_config_rules(
     }
 
     if config.is_rule_enabled("CDX-CFG-010") {
-        let mut secret_paths = Vec::new();
-        collect_hardcoded_secret_paths(&root, "", &mut secret_paths);
-        secret_paths.sort();
-        secret_paths.dedup();
+        let mut secrets = Vec::new();
+        collect_hardcoded_secrets(&root, "", "", &mut secrets);
+        secrets.sort_by(|(a, _), (b, _)| a.cmp(b));
+        secrets.dedup_by(|(a, _), (b, _)| a == b);
         // MCP-018 and MCP-028 run on the MCP servers of a TOML config and
         // own literal secrets there; CDX-CFG-010 keeps the rest of the file.
         let is_toml = path
@@ -1730,14 +1730,29 @@ fn validate_codex_config_rules(
             .and_then(OsStr::to_str)
             .is_some_and(|ext| ext.eq_ignore_ascii_case("toml"));
         if is_toml {
-            secret_paths
-                .retain(|secret_path| !mcp_server_secret_reported(&root, secret_path, config));
+            secrets
+                .retain(|(secret_path, _)| !mcp_server_secret_reported(&root, secret_path, config));
         }
-        for secret_path in secret_paths {
+        for (secret_path, value) in secrets {
+            // A key such as `args` is in many tables, and `line_for` knows
+            // only its first line. Prefer the line that holds the value.
+            let key_line = line_for(secret_path.rsplit('.').next().unwrap_or("config"));
+            let on_key_line = content
+                .lines()
+                .nth(key_line - 1)
+                .is_some_and(|line| line.contains(value));
+            let line = if on_key_line {
+                key_line
+            } else {
+                content
+                    .lines()
+                    .position(|line| line.contains(value))
+                    .map_or(key_line, |index| index + 1)
+            };
             diagnostics.push(
                 Diagnostic::error(
                     path.to_path_buf(),
-                    line_for(secret_path.rsplit('.').next().unwrap_or("config")),
+                    line,
                     0,
                     "CDX-CFG-010",
                     t!("rules.cdx_cfg_010.message", key = secret_path.as_str()),
@@ -3122,8 +3137,19 @@ fn mcp_server_secret_reported(
     })
 }
 
-fn collect_hardcoded_secret_paths(value: &Value, path: &str, out: &mut Vec<String>) {
+/// Collect the path and the value of each string in the config that looks like
+/// a secret. A string in an array belongs to the key that holds the array. The
+/// value is for finding its line; it must not reach a message.
+fn collect_hardcoded_secrets<'a>(
+    value: &'a Value,
+    key: &str,
+    path: &str,
+    out: &mut Vec<(String, &'a str)>,
+) {
     match value {
+        Value::String(text) if seems_hardcoded_secret(key, text) => {
+            out.push((path.to_string(), text));
+        }
         Value::Object(map) => {
             for (key, nested_value) in map {
                 let next = if path.is_empty() {
@@ -3131,18 +3157,12 @@ fn collect_hardcoded_secret_paths(value: &Value, path: &str, out: &mut Vec<Strin
                 } else {
                     format!("{path}.{key}")
                 };
-
-                if let Some(str_value) = nested_value.as_str()
-                    && seems_hardcoded_secret(key, str_value)
-                {
-                    out.push(next.clone());
-                }
-                collect_hardcoded_secret_paths(nested_value, &next, out);
+                collect_hardcoded_secrets(nested_value, key, &next, out);
             }
         }
         Value::Array(values) => {
             for nested_value in values {
-                collect_hardcoded_secret_paths(nested_value, path, out);
+                collect_hardcoded_secrets(nested_value, key, path, out);
             }
         }
         _ => {}
@@ -3162,7 +3182,11 @@ fn seems_hardcoded_secret(key: &str, value: &str) -> bool {
         return false;
     }
 
-    if trimmed.contains("sk-") && trimmed.len() >= 20 {
+    // A key is a word of its own: `sk-` also ends "task-", "disk-" and "risk-".
+    let has_sk_key = trimmed
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .any(|word| word.starts_with("sk-") && word.len() >= 20);
+    if has_sk_key {
         return true;
     }
 
@@ -5609,6 +5633,75 @@ http_headers = { Authorization = "Bearer sk-live-4f9a8b7c6d5e4f3a2b1c" }
         let diagnostics =
             CodexValidator.validate(Path::new(".codex/config.toml"), content, &no_mcp);
         assert_eq!(cdx_010(&diagnostics).len(), 4, "{diagnostics:?}");
+    }
+
+    /// `sk-` is also the end of "task", "disk", "risk" and "desk". Only a
+    /// token that starts with `sk-` is a key, wherever the string sits.
+    #[test]
+    fn test_cdx_cfg_010_sk_prefix_needs_a_word_boundary() {
+        let reported = |content: &str| {
+            validate_config(content)
+                .iter()
+                .any(|d| d.rule == "CDX-CFG-010")
+        };
+        assert!(reported("notes = \"sk-abc123def456ghi789jkl012\""));
+        assert!(reported(
+            "developer_instructions = \"Use sk-abc123def456ghi789jkl012 for the API.\""
+        ));
+
+        let wrong: Vec<_> = [
+            "model_instructions_file = \"prompts/task-instructions.md\"",
+            "developer_instructions = \"Keep the task-list current while you work.\"",
+            "[mcp_servers.board]\ncommand = \"/usr/local/bin/task-board-server\"",
+            "[mcp_servers.disk]\ncommand = \"node\"\ncwd = \"/srv/tools/disk-usage-dashboard\"",
+            "[mcp_servers.desk]\nurl = \"https://desk-search.example.com/mcp\"",
+        ]
+        .into_iter()
+        .filter(|content| reported(content))
+        .collect();
+        assert!(wrong.is_empty(), "no secret in: {wrong:#?}");
+    }
+
+    /// "Scan config string values": a key in an array is a string value too.
+    #[test]
+    fn test_cdx_cfg_010_reports_a_key_in_an_array() {
+        let reported = |args: &str| {
+            validate_config(&format!(
+                "[mcp_servers.search]\ncommand = \"search-server\"\nargs = [{args}]\n"
+            ))
+            .iter()
+            .any(|d| d.rule == "CDX-CFG-010")
+        };
+        assert!(!reported("\"--api-key-env\", \"SEARCH_API_KEY\""));
+        assert!(reported("\"--api-key\", \"sk-abc123def456ghi789jkl012\""));
+        assert!(reported("\"--api-key=sk-abc123def456ghi789jkl012\""));
+    }
+
+    /// One finding for the array, on the line of the key and not of the first
+    /// `args`, and without the key itself.
+    #[test]
+    fn test_cdx_cfg_010_key_in_an_array_line_and_message() {
+        let diagnostics = validate_config(
+            r#"[mcp_servers.first]
+command = "first-server"
+args = ["--verbose"]
+
+[mcp_servers.search]
+command = "search-server"
+args = [
+  "--api-key",
+  "sk-abc123def456ghi789jkl012",
+]
+"#,
+        );
+        let found: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.rule == "CDX-CFG-010")
+            .collect();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].line, 9);
+        assert!(found[0].message.contains("mcp_servers.search.args"));
+        assert!(!format!("{found:?}").contains("abc123def456"), "{found:?}");
     }
 
     // M13: CDX-CFG-010 env-var exclusion

@@ -138,6 +138,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default folder (`"commands": ["./commands/deploy.md"]`,
   `"outputStyles": "./output-styles/"`), and its advice names a path that
   loads (`./output-styles`, not `./outputStyles`).
+- CDX-CFG-010 no longer reports words that end in `sk-`, such as
+  `prompts/task-instructions.md` or a `/srv/disk-usage-dashboard` path, and
+  finds a key inside an array (`args = ["--api-key", "sk-..."]`).
 
 ## [0.67.1] - 2026-12-25
 
