@@ -66,6 +66,8 @@ run 'Workspace tests' cargo test --locked --workspace
 run 'Rule efficacy eval' cargo run --locked -p agnix-cli --bin agnix -- eval tests/eval.yaml
 run 'Kiro compatibility gate' cargo test --locked -p agnix-cli --test kiro_ci_gate -- --include-ignored
 run 'glibc floor tests' bash scripts/check-glibc-floor.test.sh
+run 'Action run step tests' bash scripts/run.test.sh
+run 'Action install step tests' bash scripts/download.test.sh
 run 'npm installer tests' node npm/test/install-helpers.test.js
 run 'npm wrapper tests' node npm/test/wrapper.test.js
 run 'PyPI wheel tests' python3 -m unittest discover -s pypi/test

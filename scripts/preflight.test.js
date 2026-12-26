@@ -39,7 +39,8 @@ fi
     fs.writeFileSync(path.join(root, 'bin', tool), stub, { mode: 0o755 });
   }
   // The real locale and glibc scripts are tested elsewhere. Here verify dispatch.
-  for (const script of ['check-locale-sync.sh', 'check-glibc-floor.test.sh', 'check-tool-releases.test.sh']) {
+  for (const script of ['check-locale-sync.sh', 'check-glibc-floor.test.sh', 'check-tool-releases.test.sh',
+    'run.test.sh', 'download.test.sh']) {
     fs.writeFileSync(path.join(root, 'scripts', script), 'exit 0\n');
   }
   const log = path.join(root, 'commands.log');
@@ -85,6 +86,9 @@ test('full mode retains validation gates and honors explicit resource limits', (
     '--test scripts/preflight.test.js', 'schema --output', '. --config .agnix.toml',
     'scripts/check-tool-release-sources.test.py',
   ]) assert.ok(commands.includes(command), command);
+  for (const label of ['Action run step tests', 'Action install step tests']) {
+    assert.ok(result.stdout.includes(`[PASS] ${label}`), label);
+  }
   assert.match(commands, /\|3\|1\|4/);
   assert.deepEqual(fs.readdirSync(path.join(f.root, 'tmp')), []);
   assert.match(result.stdout, /Full local preflight/);
