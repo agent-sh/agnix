@@ -366,7 +366,7 @@ agnix --format json . > results.json
 
 Note: category, rule_severity, and applies_to_tool are optional fields included when rule metadata is present.
 
-`line` and `column` start at 1. A column counts characters (Unicode code points), so `é` and an emoji each take one. The text output, the GitHub annotations and SARIF (`columnKind: "unicodeCodePoints"`) use the same unit.
+`line` and `column` start at 1. A column counts characters (Unicode code points), so `é` and an emoji each take one. A byte order mark at the start of the file does not count. `column` is 0 when a finding is about the whole line; SARIF then says 1. The text output, the GitHub annotations and SARIF (`columnKind: "unicodeCodePoints"`) use the same unit.
 
 ### SARIF
 

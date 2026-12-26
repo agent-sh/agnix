@@ -89,3 +89,32 @@ fn json_rules_count_characters() {
         (".codex/hooks.json", syntax_error, "CDX-HK-000", "x"),
     ]);
 }
+
+/// Editors do not show a byte order mark, and SARIF says that positions do not
+/// depend on it.
+#[test]
+fn a_byte_order_mark_does_not_count() {
+    let registry = ValidatorRegistry::with_defaults();
+    let mut wrong = Vec::new();
+    for (name, rule, marked) in [
+        ("CLAUDE.md", "XML-003", "</example>"),
+        ("CLAUDE.md", "CC-MEM-001", "@missing.md"),
+        ("AGENTS.md", "XP-003", "/Users/jane/notes"),
+        (".codex/config.toml", "CDX-000", "= ="),
+    ] {
+        let column = |mark: &str| {
+            let text = format!("{mark}note {marked} now\n");
+            validate_content(Path::new(name), &text, &LintConfig::default(), &registry)
+                .into_iter()
+                .filter(|diagnostic| diagnostic.rule == rule && diagnostic.line == 1)
+                .map(|diagnostic| diagnostic.column)
+                .collect::<Vec<_>>()
+        };
+        let plain = column("");
+        assert!(plain.iter().any(|&column| column > 1), "{rule}: {plain:?}");
+        if column("\u{FEFF}") != plain {
+            wrong.push(format!("{rule}: {:?}, not {plain:?}", column("\u{FEFF}")));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

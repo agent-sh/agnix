@@ -26,7 +26,7 @@
 //!   `cursor_hooks`, `cursor_cli` and `cursor_plugin`, project hooks, CLI
 //!   configuration, permissions.json and plugin manifests)
 
-use crate::span_utils::json_error_column;
+use crate::span_utils::{column_at, json_error_column};
 use crate::{
     FileType,
     config::PerFileLintConfig,
@@ -263,7 +263,7 @@ fn find_root_json_key_location(content: &str, key: &str) -> (usize, usize) {
                 .rfind('\n')
                 .map(|offset| offset + 1)
                 .unwrap_or(0);
-            let column = content[line_start..start].chars().count() + 1;
+            let column = column_at(&content[line_start..], start - line_start);
             location = Some((line, column));
         }
     }

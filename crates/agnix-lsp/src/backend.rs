@@ -166,7 +166,9 @@ impl Backend {
             let text = if outcome.diagnostics().is_empty() {
                 String::new()
             } else {
-                std::fs::read_to_string(&path).unwrap_or_default()
+                // An editor drops a byte order mark when it opens the file.
+                let text = std::fs::read_to_string(&path).unwrap_or_default();
+                text.trim_start_matches('\u{FEFF}').to_string()
             };
             Ok::<_, agnix_core::LintError>((outcome, text))
         })

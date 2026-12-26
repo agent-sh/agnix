@@ -298,7 +298,7 @@ pub fn find_emphasis_lines(content: &str) -> Vec<EmphasisLine> {
             let found = pattern.find(line)?;
             Some(EmphasisLine {
                 line: index + 1,
-                column: line[..found.start()].chars().count() + 1,
+                column: column_at(line, found.start()),
                 token: found.as_str().to_string(),
             })
         })
@@ -336,7 +336,7 @@ pub fn find_agents_md_deferral(content: &str) -> Option<AgentsMdDeferral> {
         }
         Some(AgentsMdDeferral {
             line: index + 1,
-            column: line[..found.start()].chars().count() + 1,
+            column: column_at(line, found.start()),
             text: found.as_str().trim().to_string(),
         })
     })
@@ -380,7 +380,7 @@ pub fn find_quoted_imports(content: &str) -> Vec<QuotedImport> {
             let at = whole.start() - 1;
             found.push(QuotedImport {
                 line: index + 1,
-                column: line[..at].chars().count() + 1,
+                column: column_at(line, at),
                 raw: format!("@{}", whole.as_str()),
                 path: inner.to_string(),
             });
@@ -420,7 +420,7 @@ pub fn find_spaced_imports(content: &str) -> Vec<SpacedImport> {
                 .collect();
             found.push(SpacedImport {
                 line: index + 1,
-                column: line[..first.start() - 1].chars().count() + 1,
+                column: column_at(line, first.start() - 1),
                 first: first.as_str().to_string(),
                 words,
             });

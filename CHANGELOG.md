@@ -105,7 +105,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every rule counts columns in characters. Many rules counted bytes, so on a
   line with Hebrew, accents or an emoji before the finding the column was too
   high in the text, JSON, GitHub and SARIF output. Columns on plain ASCII
-  lines are unchanged.
+  lines are unchanged. A byte order mark at the start of a file does not
+  count.
 - SARIF output names its column unit (`columnKind: "unicodeCodePoints"`), as
   the format requires for a run with findings.
 - `agnix-lsp` converts columns to the UTF-16 units of the protocol, so a

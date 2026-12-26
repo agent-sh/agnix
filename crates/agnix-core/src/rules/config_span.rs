@@ -7,6 +7,7 @@
 //! commas) without moving any offset.
 
 use crate::schemas::kiro_json::{JsonMember, JsonNode, JsonValue};
+use crate::span_utils::column_at;
 use std::ops::Range;
 use toml::de::{DeTable, DeValue};
 
@@ -240,7 +241,10 @@ pub(crate) fn line_col(content: &str, offset: usize) -> (usize, usize) {
     let before = &content[..floor_char_boundary(content, offset)];
     let line = before.matches('\n').count() + 1;
     let line_start = before.rfind('\n').map_or(0, |index| index + 1);
-    (line, before[line_start..].chars().count() + 1)
+    (
+        line,
+        column_at(&before[line_start..], before.len() - line_start),
+    )
 }
 
 /// 1-based (line, column) of the block-style YAML mapping key at `path`
@@ -274,7 +278,7 @@ pub(crate) fn yaml_key_pos(content: &str, path: &[&str]) -> Option<(usize, usize
         });
         if is_key {
             if depth + 1 == path.len() {
-                return Some((index + 1, line[..indent].chars().count() + 1));
+                return Some((index + 1, column_at(line, indent)));
             }
             depth += 1;
             parent_indent = Some(indent);
@@ -346,5 +350,7 @@ mod tests {
     fn line_col_counts_characters() {
         assert_eq!(line_col("é = 1\nab", 7), (2, 1));
         assert_eq!(line_col("éx", 2), (1, 2));
+        assert_eq!(line_col("\u{FEFF}ab", 4), (1, 2));
+        assert_eq!(line_col("\u{FEFF}ab", 0), (1, 1));
     }
 }

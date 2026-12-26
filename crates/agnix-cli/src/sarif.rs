@@ -221,7 +221,10 @@ fn byte_to_line_column(content: &str, byte_offset: usize) -> (usize, usize) {
     let offset = clamp_to_char_boundary(content, byte_offset);
     let mut line = 1usize;
     let mut column = 1usize;
-    for ch in content[..offset].chars() {
+    // A byte order mark is not part of the text.
+    let text = &content[..offset];
+    let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
+    for ch in text.chars() {
         if ch == '\n' {
             line += 1;
             column = 1;
@@ -694,6 +697,19 @@ mod tests {
         let found = &result["locations"][0]["physicalLocation"]["region"]["startColumn"];
         let fix = &result["fixes"][0]["artifactChanges"][0]["replacements"][0];
         assert_eq!(found, &fix["deletedRegion"]["startColumn"]);
+    }
+
+    /// SARIF 2.1.0, 3.14.27 and 3.30: positions do not depend on a byte order
+    /// mark.
+    #[test]
+    fn test_sarif_fix_region_skips_a_byte_order_mark() {
+        for mark in ["", "\u{FEFF}"] {
+            let content = format!("{mark}a bad\nb bad\n");
+            let at = |needle: &str| byte_to_line_column(&content, content.find(needle).unwrap());
+            assert_eq!(at("bad"), (1, 3));
+            assert_eq!(at("b bad"), (2, 1));
+            assert_eq!(byte_to_line_column(&content, 0), (1, 1));
+        }
     }
 
     #[test]

@@ -13,7 +13,7 @@
 //! comments and trailing commas outside strings are overwritten with spaces,
 //! which keeps every byte offset and line number of the original text.
 
-use crate::span_utils::json_error_column;
+use crate::span_utils::{bom_len, json_error_column};
 use serde::Deserialize;
 use serde_json::Number;
 
@@ -473,6 +473,7 @@ fn edit_distance(a: &str, b: &str) -> usize {
 }
 
 /// Maps byte offsets to 1-based (line, column) pairs; columns count chars.
+/// A byte order mark at the start is not part of the text and does not count.
 pub(crate) struct LineIndex<'a> {
     pub(crate) content: &'a str,
     line_starts: Vec<usize>,
@@ -490,7 +491,7 @@ fn starts_character(byte: u8) -> bool {
 
 impl<'a> LineIndex<'a> {
     pub fn new(content: &'a str) -> Self {
-        let mut line_starts = vec![0];
+        let mut line_starts = vec![bom_len(content)];
         let mut chars_before = Vec::with_capacity(content.len() / BLOCK + 1);
         let mut chars = 0;
         for (index, byte) in content.bytes().enumerate() {
@@ -555,13 +556,18 @@ mod tests {
     }
 
     #[test]
-    fn line_index_counts_across_blocks() {
+    fn line_index_counts_across_blocks_and_skips_a_byte_order_mark() {
         for length in [BLOCK - 1, BLOCK, 3 * BLOCK] {
             let content = format!("{}x", "\u{e9}".repeat(length));
             let index = LineIndex::new(&content);
             assert_eq!(index.line_col(content.len() - 1), (1, length + 1));
             assert_eq!(index.line_col(content.len()), (1, length + 2));
         }
+        let index = LineIndex::new("\u{FEFF}ab\n\u{FEFF}cd");
+        assert_eq!(index.line_col(0), (1, 1));
+        assert_eq!(index.line_col(4), (1, 2));
+        // Inside the text it is a character like any other.
+        assert_eq!(index.line_col(9), (2, 2));
         assert_eq!(LineIndex::new("").line_col(0), (1, 1));
     }
 

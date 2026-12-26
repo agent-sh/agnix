@@ -655,8 +655,12 @@ impl<'a> FrontmatterLines<'a> {
             .iter()
             .enumerate()
             .find_map(|(i, line)| {
-                line.find(needle)
-                    .map(|byte| (self.first_line + i, line[..byte].chars().count() + 1))
+                line.find(needle).map(|byte| {
+                    (
+                        self.first_line + i,
+                        crate::span_utils::column_at(line, byte),
+                    )
+                })
             })
             .unwrap_or((self.first_line, 1))
     }

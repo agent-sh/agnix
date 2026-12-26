@@ -128,7 +128,8 @@ pub fn to_lsp_diagnostic(diag: &Diagnostic) -> LspDiagnostic {
 ///
 /// `text` is the text that was validated. Core counts columns in characters
 /// and LSP in UTF-16 code units, so an emoji takes one column in core and two
-/// here.
+/// here. Core does not count a byte order mark. A client that left it in the
+/// text it sent does.
 pub fn to_lsp_diagnostics(diagnostics: Vec<Diagnostic>, text: &str) -> Vec<LspDiagnostic> {
     let text = agnix_core::normalize_line_endings(text);
     let lines: Vec<&str> = text.split('\n').collect();
@@ -136,7 +137,9 @@ pub fn to_lsp_diagnostics(diagnostics: Vec<Diagnostic>, text: &str) -> Vec<LspDi
     for diagnostic in &mut converted {
         for position in [&mut diagnostic.range.start, &mut diagnostic.range.end] {
             if let Some(line) = lines.get(position.line as usize) {
-                position.character = utf16_units(line, position.character);
+                let text = line.strip_prefix('\u{FEFF}').unwrap_or(line);
+                let mark = u32::from(text.len() < line.len());
+                position.character = mark + utf16_units(text, position.character);
             }
         }
     }
@@ -363,6 +366,15 @@ mod tests {
             let range = to_lsp_diagnostics(vec![diagnostic.clone()], text)[0].range;
             assert_eq!(range.start, Position::new(1, 3));
             assert_eq!(range.end, Position::new(1, 6));
+        }
+    }
+
+    #[test]
+    fn test_to_lsp_diagnostics_counts_a_byte_order_mark_the_client_sent() {
+        let diagnostic = make_diagnostic(DiagnosticLevel::Error, "Error", 1, 3, "AS-001", None);
+        for (text, character) in [("\u{1F600} ab", 3), ("\u{FEFF}\u{1F600} ab", 4)] {
+            let range = to_lsp_diagnostics(vec![diagnostic.clone()], text)[0].range;
+            assert_eq!(range.start, Position::new(0, character));
         }
     }
 

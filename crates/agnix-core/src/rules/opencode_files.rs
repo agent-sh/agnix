@@ -592,7 +592,7 @@ impl Validator for OpenCodeInstructionValidator {
                 {
                     out.warn(
                         "OC-AGM-002",
-                        (index + 1, line[..column].chars().count() + 1),
+                        (index + 1, crate::span_utils::column_at(line, column)),
                         t!("rules.oc_agm_002.message"),
                         t!("rules.oc_agm_002.suggestion"),
                     );

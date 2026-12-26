@@ -11,11 +11,19 @@
 //! matching the behavior of the regex patterns these functions replace.
 //! This is correct for agent configuration files which don't use escaped quotes.
 
+/// The bytes of a byte order mark at the start of `text`, or 0.
+pub(crate) fn bom_len(text: &str) -> usize {
+    if text.starts_with('\u{FEFF}') { 3 } else { 0 }
+}
+
 /// 1-based column of byte `offset` in `line`, in characters, the unit of
-/// [`Diagnostic::column`](crate::Diagnostic::column).
+/// [`Diagnostic::column`](crate::Diagnostic::column). A byte order mark at the
+/// start of the line does not count.
 pub(crate) fn column_at(line: &str, offset: usize) -> usize {
-    line.get(..offset)
-        .map_or(offset, |before| before.chars().count())
+    let start = bom_len(line);
+    let offset = offset.max(start);
+    line.get(start..offset)
+        .map_or(offset - start, |before| before.chars().count())
         + 1
 }
 
@@ -26,10 +34,17 @@ pub(crate) fn json_error_column(text: &str, error: &serde_json::Error) -> usize 
     text.split('\n')
         .nth(error.line().saturating_sub(1))
         .map_or(error.column(), |line| {
-            line.bytes()
+            let column = line
+                .bytes()
                 .take(error.column())
                 .filter(|byte| !matches!(byte, 0x80..=0xBF))
-                .count()
+                .count();
+            // An error at the byte order mark itself stays in column 1.
+            if column > 1 && bom_len(line) > 0 {
+                column - 1
+            } else {
+                column
+            }
         })
 }
 

@@ -184,8 +184,10 @@ pub(crate) fn line_col_at_offset(content: &str, offset: usize) -> (usize, usize)
     let mut line = 1usize;
     let mut col = 1usize;
 
-    for (idx, ch) in content.char_indices() {
-        if idx >= offset {
+    // A byte order mark is not part of the text.
+    let start = crate::span_utils::bom_len(content);
+    for (idx, ch) in content[start..].char_indices() {
+        if start + idx >= offset {
             break;
         }
         if ch == '\n' {
