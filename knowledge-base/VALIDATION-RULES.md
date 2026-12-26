@@ -1848,8 +1848,8 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 <a id="cc-pl-015"></a>
 ### CC-PL-015 [MEDIUM] Default Component Folder Shadowed by Manifest
 **Requirement**: If a root default component folder for a **replace-semantics** field exists, `plugin.json` SHOULD include that folder in the matching manifest field or avoid overriding that field. Per the "How each key combines with its default location" section of the plugins reference, only `commands`, `agents`, `workflows`, `outputStyles`, `experimental.themes`, and `experimental.monitors` replace their default. `skills` **adds** to the default scan (the default `skills/` directory is always scanned), and `hooks`/`mcpServers`/`lspServers` have their own merge rules, so none of those can shadow and none are checked.
-**Detection**: Check `.claude-plugin/plugin.json` for a replace-semantics component field while the matching root folder exists and is not one of the configured paths. Folder names differ from manifest keys for `outputStyles` (`output-styles/`) and the `experimental.*` keys (`themes/`, `monitors/`).
-**Fix**: Manual - add `./<component>` to the manifest field, or move the files into a configured component path.
+**Detection**: Check `.claude-plugin/plugin.json` for a replace-semantics component field while the matching root folder exists and none of the configured paths is that folder or lies inside it. A path inside the folder means it is in use: "`"commands": ["./commands/deploy.md"]` names a file in the default folder and produces no warning". Folder names differ from manifest keys for `outputStyles` (`output-styles/`) and the `experimental.*` keys (`themes/`, `monitors/`).
+**Fix**: Manual - use the folder in the manifest field (`./commands`, `./output-styles`, `./themes`), an `.md` file in it for `agents`, or `./monitors/monitors.json` for `experimental.monitors`; or move the files into a configured component path.
 **Source**: code.claude.com/docs/en/plugins/manifest-reference, github.com/anthropics/claude-code/releases/tag/v2.1.140
 
 ---

@@ -922,9 +922,9 @@ rules:
     message: 'Error al analizar plugin.json: %{error}'
     suggestion: Valida la sintaxis JSON en plugin.json -- verifica comas faltantes, corchetes o claves sin comillas
   cc_pl_015:
-    message: La carpeta de componente predeterminada '%{component}' existe, pero plugin.json sobrescribe '%{component}' sin
-      incluir './%{component}'
-    suggestion: Agrega './%{component}' a '%{component}' o mueve esos archivos a la ruta de componente configurada
+    message: La carpeta de componente predeterminada '%{folder}/' se ignora, porque plugin.json define '%{component}' con
+      rutas fuera de ella
+    suggestion: Usa '%{path}' en '%{component}' o mueve esos archivos a la ruta de componente configurada
   ver_001:
     message: No hay versiones de herramienta o especificacion fijadas. Las reglas dependientes de version usaran supuestos
       predeterminados.

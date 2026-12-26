@@ -904,8 +904,8 @@ rules:
     message: '解析 plugin.json 失败: %{error}'
     suggestion: 验证 plugin.json 中的 JSON 语法 -- 检查是否缺少逗号、括号或不带引号的键
   cc_pl_015:
-    message: 默认组件文件夹 '%{component}' 存在，但 plugin.json 覆盖了 '%{component}' 且未包含 './%{component}'
-    suggestion: 将 './%{component}' 添加到 '%{component}'，或将这些文件移动到配置的组件路径
+    message: 默认组件文件夹 '%{folder}/' 被忽略，因为 plugin.json 将 '%{component}' 设置为该文件夹之外的路径
+    suggestion: 在 '%{component}' 中使用 '%{path}'，或将这些文件移动到配置的组件路径
   ver_001:
     message: 未固定任何工具或规范版本。依赖版本的规则将使用默认假设。
     suggestion: 在 .agnix.toml [tool_versions] 或 [spec_revisions] 中固定版本以进行确定性验证。

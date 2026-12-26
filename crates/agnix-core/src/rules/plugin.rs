@@ -1743,14 +1743,13 @@ fn extract_paths(value: &serde_json::Value) -> Vec<String> {
     }
 }
 
-fn path_points_to_default_component(p: &str, component: &str) -> bool {
-    let normalized = p
-        .trim()
-        .replace('\\', "/")
-        .trim_start_matches("./")
-        .trim_end_matches('/')
-        .to_string();
-    normalized == component
+/// Whether a manifest path is a component's default folder or lies inside it.
+/// Either way the folder is in use: "To avoid the warning, set the key to a
+/// path inside that folder: `"commands": ["./commands/deploy.md"]`".
+fn path_uses_default_folder(p: &str, default_dir: &str) -> bool {
+    let normalized = p.trim().replace('\\', "/");
+    let mut parts = normalized.trim_start_matches("./").split('/');
+    parts.next() == Some(default_dir) && !parts.any(|part| part == "..")
 }
 
 fn extract_valid_shadowing_paths(value: &serde_json::Value) -> Option<Vec<String>> {
@@ -1791,16 +1790,22 @@ fn check_default_component_shadowing(
     // `skills` and `hooks` were previously included, which warned that a
     // default folder was ignored when it was in fact still loaded.
     //
-    // Each entry is (manifest key, default folder name). They differ for
-    // `outputStyles` -> `output-styles/` and for the `experimental.*` keys,
-    // whose folders sit at the plugin root without the prefix.
-    for (component, default_dir) in [
-        ("commands", "commands"),
-        ("agents", "agents"),
-        ("workflows", "workflows"),
-        ("outputStyles", "output-styles"),
-        ("experimental.themes", "themes"),
-        ("experimental.monitors", "monitors"),
+    // Each entry is (manifest key, default folder name, the manifest path that
+    // loads the folder). Key and folder differ for `outputStyles` ->
+    // `output-styles/` and for the `experimental.*` keys, whose folders sit at
+    // the plugin root without the prefix. `agents` accepts only `.md` files,
+    // and `experimental.monitors` one `.json` file.
+    for (component, default_dir, default_path) in [
+        ("commands", "commands", "./commands"),
+        ("agents", "agents", "./agents/<name>.md"),
+        ("workflows", "workflows", "./workflows"),
+        ("outputStyles", "output-styles", "./output-styles"),
+        ("experimental.themes", "themes", "./themes"),
+        (
+            "experimental.monitors",
+            "monitors",
+            "./monitors/monitors.json",
+        ),
     ] {
         let manifest_value = match component.split_once('.') {
             Some((parent, child)) => raw_value.get(parent).and_then(|v| v.get(child)),
@@ -1819,7 +1824,7 @@ fn check_default_component_shadowing(
 
         let includes_default = manifest_paths
             .iter()
-            .any(|p| path_points_to_default_component(p, component));
+            .any(|p| path_uses_default_folder(p, default_dir));
         if includes_default {
             continue;
         }
@@ -1830,9 +1835,17 @@ fn check_default_component_shadowing(
                 1,
                 0,
                 "CC-PL-015",
-                t!("rules.cc_pl_015.message", component = component),
+                t!(
+                    "rules.cc_pl_015.message",
+                    component = component,
+                    folder = default_dir
+                ),
             )
-            .with_suggestion(t!("rules.cc_pl_015.suggestion", component = component)),
+            .with_suggestion(t!(
+                "rules.cc_pl_015.suggestion",
+                component = component,
+                path = default_path
+            )),
         );
     }
 }
@@ -4219,6 +4232,88 @@ mod tests {
             );
         }
     }
+
+    /// The manifest reference: `"commands": ["./commands/deploy.md"]` "names a
+    /// file in the default folder and produces no warning". The same goes for
+    /// every key that replaces its default folder.
+    #[test]
+    fn test_cc_pl_015_path_inside_the_default_folder_is_not_shadowing() {
+        let warnings = |manifest: &str, default_dir: &str| -> Vec<String> {
+            let temp = TempDir::new().unwrap();
+            let plugin_path = temp.path().join(".claude-plugin").join("plugin.json");
+            let content =
+                format!(r#"{{"name":"test","description":"desc","version":"1.0.0",{manifest}}}"#);
+            write_plugin(&plugin_path, &content);
+            fs::create_dir_all(temp.path().join(default_dir)).unwrap();
+            PluginValidator
+                .validate(&plugin_path, &content, &LintConfig::default())
+                .into_iter()
+                .filter(|d| d.rule == "CC-PL-015")
+                .map(|d| d.message)
+                .collect()
+        };
+        assert_eq!(
+            warnings(r#""commands":"./commands-extra/""#, "commands").len(),
+            1
+        );
+        for outside in ["./commands/../extra", "./commands-extra/a.md"] {
+            assert_eq!(
+                warnings(&format!(r#""commands":["{outside}"]"#), "commands").len(),
+                1,
+                "{outside}"
+            );
+        }
+        assert!(warnings(r#""commands":["./commands/"]"#, "commands").is_empty());
+
+        let wrong: Vec<_> = [
+            (r#""commands":["./commands/deploy.md"]"#, "commands"),
+            (r#""agents":["./agents/reviewer.md"]"#, "agents"),
+            (r#""outputStyles":"./output-styles/""#, "output-styles"),
+            (r#""experimental":{"themes":"./themes/"}"#, "themes"),
+            (
+                r#""experimental":{"monitors":"./monitors/monitors.json"}"#,
+                "monitors",
+            ),
+        ]
+        .into_iter()
+        .filter(|(manifest, default_dir)| !warnings(manifest, default_dir).is_empty())
+        .collect();
+        assert!(
+            wrong.is_empty(),
+            "the manifest does use the default folder: {wrong:#?}"
+        );
+    }
+
+    /// Following the advice must give a manifest that loads. `./outputStyles`
+    /// and `./experimental.themes` do not exist, and `agents` takes only `.md`
+    /// files: `claude plugin validate` rejects all three.
+    #[test]
+    fn test_cc_pl_015_suggests_a_path_that_loads() {
+        let suggestion = |manifest: &str, default_dir: &str| -> String {
+            let temp = TempDir::new().unwrap();
+            let plugin_path = temp.path().join(".claude-plugin").join("plugin.json");
+            let content =
+                format!(r#"{{"name":"test","description":"desc","version":"1.0.0",{manifest}}}"#);
+            write_plugin(&plugin_path, &content);
+            fs::create_dir_all(temp.path().join(default_dir)).unwrap();
+            PluginValidator
+                .validate(&plugin_path, &content, &LintConfig::default())
+                .into_iter()
+                .find(|d| d.rule == "CC-PL-015")
+                .and_then(|d| d.suggestion)
+                .expect("CC-PL-015 with a suggestion")
+        };
+        let commands = suggestion(r#""commands":"./custom""#, "commands");
+        assert!(commands.contains("'./commands'"), "{commands}");
+
+        let styles = suggestion(r#""outputStyles":"./custom""#, "output-styles");
+        assert!(styles.contains("./output-styles"), "{styles}");
+        let themes = suggestion(r#""experimental":{"themes":"./custom"}"#, "themes");
+        assert!(themes.contains("./themes"), "{themes}");
+        let agents = suggestion(r#""agents":["./custom/reviewer.md"]"#, "agents");
+        assert!(!agents.contains("'./agents'"), "{agents}");
+    }
+
     // ===== CC-PL-016: plugin name must be kebab-case =====
 
     /// Validate a manifest at the documented `.claude-plugin/plugin.json`

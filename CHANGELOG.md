@@ -134,6 +134,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   README says. A `CLAUDE.md`, `AGENTS.md` or `.agnix.toml` anywhere above the
   repository won over the repository's own `.git`, so the server read the
   wrong configuration and worked on every project under that directory.
+- CC-PL-015 no longer warns when a plugin manifest names a path inside the
+  default folder (`"commands": ["./commands/deploy.md"]`,
+  `"outputStyles": "./output-styles/"`), and its advice names a path that
+  loads (`./output-styles`, not `./outputStyles`).
 
 ## [0.67.1] - 2026-12-25
 
