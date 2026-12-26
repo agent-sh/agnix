@@ -129,7 +129,8 @@ fn extract_xml_tags_inner(content: &str) -> Vec<XmlTag> {
 /// read as such a name comes first: in `<name> src/<name>/ </name>` the path is
 /// text, unless a second `</name>` follows. Another tag that is still open in
 /// between keeps the pair inside it, as in
-/// `<path><step><path>/a</path></step></path>`.
+/// `<path><step><path>/a</path></step></path>`. A tag that the file never
+/// closes, such as the placeholder in `ssh <host>`, holds no pair.
 fn drop_unclosed_type_and_path_names(content: &str, mut tags: Vec<XmlTag>) -> Vec<XmlTag> {
     let is_text: Vec<bool> = tags
         .iter()
@@ -139,6 +140,11 @@ fn drop_unclosed_type_and_path_names(content: &str, mut tags: Vec<XmlTag>) -> Ve
                     || content[..tag.start_byte].ends_with('/')
                     || content[tag.end_byte..].starts_with('/'))
         })
+        .collect();
+    let closed: HashSet<&str> = tags
+        .iter()
+        .filter(|tag| tag.is_closing)
+        .map(|tag| tag.name.as_str())
         .collect();
     let mut open: Vec<usize> = Vec::new();
     let mut unclosed: HashSet<usize> = HashSet::new();
@@ -152,7 +158,7 @@ fn drop_unclosed_type_and_path_names(content: &str, mut tags: Vec<XmlTag>) -> Ve
         };
         let opener = open[..=last]
             .iter()
-            .rposition(|&o| !is_text[o])
+            .rposition(|&o| !is_text[o] && closed.contains(tags[o].name.as_str()))
             .filter(|&plain| tags[open[plain]].name == tag.name)
             .unwrap_or(last);
         let inner = open.split_off(opener + 1);

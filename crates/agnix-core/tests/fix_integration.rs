@@ -433,6 +433,10 @@ fn test_xml_balanced_tags_named_like_types_are_left_alone() {
     assert_eq!(run(pair), (vec![], pair.to_string()));
     let orphan = "# Prompt\n\nA repo.\n</context>\n";
     assert_eq!(run(orphan).0, ["XML-003"]);
+    // Next to a tag that is really unclosed, the path is still only text.
+    let unclosed = "<feature>\n<example>\n</feature>\n";
+    let with_path = "<feature>\n<example>\nIn lib/features/<feature>/data.\n</feature>\n";
+    assert_eq!(run(with_path).0, run(unclosed).0);
 
     let damaged: Vec<_> = [
         "# Prompt\n\n<Context>\nA repo.\n</Context>\n",
@@ -440,6 +444,8 @@ fn test_xml_balanced_tags_named_like_types_are_left_alone() {
         "# Prompt\n\n<example>\n<Output>done</Output>\n</example>\n",
         "# Prompt\n\nUse <file>/etc/hosts</file>.\n",
         "<feature>\nFiles are in lib/features/<feature>/data.\n</feature>\n",
+        "<feature>\nRun ssh <host> now.\nFiles are in lib/features/<feature>/data.\n</feature>\n",
+        "<name>\nuse <id> then src/<name>/x\n</name>\n",
         "<path>\n<step>\n<path>/etc/hosts</path>\n</step>\n</path>\n",
         "<path>\n<path>/etc/hosts</path>\n</path>\n",
         "# Prompt\n\n<Context>\n\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{1f600} Vec<Context>\n</Context>\n",
