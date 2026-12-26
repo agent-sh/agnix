@@ -5,7 +5,7 @@ use notify_debouncer_mini::{
     DebounceEventResult, DebouncedEventBatch, new_debouncer, notify::RecursiveMode,
 };
 use rust_i18n::t;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
@@ -26,10 +26,18 @@ enum WatchAction {
 /// were missed, it carries no paths, and it applies to every watched path.
 /// Notification kinds the debouncer adds later also revalidate: one extra run
 /// costs little, stale output costs more.
-fn action_for(batch: &DebouncedEventBatch) -> WatchAction {
+///
+/// The names of the folders above the watched one, given in `roots` as it can be
+/// spelled, say nothing about a file: a project may lie in a folder named
+/// `docs`.
+fn action_for(roots: &[PathBuf], batch: &DebouncedEventBatch) -> WatchAction {
+    let relevant = |path: &Path| {
+        let mut below = roots.iter().filter_map(|root| path.strip_prefix(root).ok());
+        is_relevant_file(path) || below.any(is_relevant_file)
+    };
     match batch {
         DebouncedEventBatch::Events(events) => {
-            if events.iter().any(|e| is_relevant_file(&e.path)) {
+            if events.iter().any(|e| relevant(&e.path)) {
                 WatchAction::Revalidate
             } else {
                 WatchAction::Nothing
@@ -56,6 +64,11 @@ where
     println!("{}\n", t!("cli.watch_starting"));
     run_and_report(&mut validate_fn);
 
+    // Watchers report absolute paths on some systems, below the resolved folder
+    // on macOS.
+    let mut roots = vec![path.to_path_buf()];
+    roots.extend(path.canonicalize());
+
     // Set up file watcher
     let (tx, rx) = channel::<DebounceEventResult>();
 
@@ -66,7 +79,7 @@ where
     while running.load(Ordering::SeqCst) {
         match rx.recv_timeout(Duration::from_millis(100)) {
             Ok(Ok(batch)) => {
-                if action_for(&batch) == WatchAction::Revalidate {
+                if action_for(&roots, &batch) == WatchAction::Revalidate {
                     clear_screen();
                     println!("{}\n", t!("cli.watch_changes_detected"));
                     run_and_report(&mut validate_fn);
@@ -158,11 +171,11 @@ mod tests {
     #[test]
     fn relevant_change_revalidates() {
         assert_eq!(
-            action_for(&events(&["skills/lint/SKILL.md"])),
+            action_for(&[], &events(&["skills/lint/SKILL.md"])),
             WatchAction::Revalidate
         );
         assert_eq!(
-            action_for(&events(&["notes.txt", ".cursor/rules/x.mdc"])),
+            action_for(&[], &events(&["notes.txt", ".cursor/rules/x.mdc"])),
             WatchAction::Revalidate
         );
     }
@@ -170,10 +183,10 @@ mod tests {
     #[test]
     fn irrelevant_or_empty_batch_does_not_revalidate() {
         assert_eq!(
-            action_for(&events(&["README.md", "target/debug/agnix"])),
+            action_for(&[], &events(&["README.md", "target/debug/agnix"])),
             WatchAction::Nothing
         );
-        assert_eq!(action_for(&events(&[])), WatchAction::Nothing);
+        assert_eq!(action_for(&[], &events(&[])), WatchAction::Nothing);
     }
 
     // A saved file that agnix validates but watch mode ignores leaves stale
@@ -206,11 +219,31 @@ mod tests {
                 "agnix has a validator for {path}"
             );
         })
-        .filter(|path| action_for(&events(&[path])) == WatchAction::Nothing)
+        .filter(|path| action_for(&[], &events(&[path])) == WatchAction::Nothing)
         .collect();
         assert!(
             ignored.is_empty(),
             "saving these files must start a new run: {ignored:?}"
+        );
+    }
+
+    // The names of the folders above the watched one say nothing about a file.
+    #[test]
+    fn folders_above_the_watched_one_do_not_hide_a_file() {
+        let roots = [PathBuf::from("/home/me/docs/project")];
+        for (path, expected) in [
+            ("/home/me/docs/project/notes.md", WatchAction::Revalidate),
+            ("/home/me/docs/project/docs/page.md", WatchAction::Nothing),
+            ("/home/me/docs/project/notes.txt", WatchAction::Nothing),
+        ] {
+            assert_eq!(action_for(&roots, &events(&[path])), expected, "{path}");
+        }
+        // The watched folder can be the one that gives a file its type.
+        let commands = [PathBuf::from("/home/me/project/.claude")];
+        let command = "/home/me/project/.claude/commands/deploy.md";
+        assert_eq!(
+            action_for(&commands, &events(&[command])),
+            WatchAction::Revalidate
         );
     }
 
@@ -219,7 +252,7 @@ mod tests {
         // The debouncer sends Rescan when events were missed. It names no
         // path, so the path filter must not apply to it.
         assert_eq!(
-            action_for(&DebouncedEventBatch::Rescan),
+            action_for(&[], &DebouncedEventBatch::Rescan),
             WatchAction::Revalidate
         );
     }
