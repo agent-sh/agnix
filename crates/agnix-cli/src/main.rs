@@ -223,6 +223,10 @@ enum Commands {
         /// Output path for config
         #[arg(default_value = ".agnix.toml")]
         output: PathBuf,
+
+        /// Replace the file if it already exists
+        #[arg(long)]
+        force: bool,
     },
 
     /// Evaluate rule efficacy against labeled test cases
@@ -363,7 +367,7 @@ fn main() {
 
     let result = match &cli.command {
         Some(Commands::Validate { paths }) => validate_command(paths, &cli),
-        Some(Commands::Init { output }) => init_command(output),
+        Some(Commands::Init { output, force }) => init_command(output, *force),
         Some(Commands::Eval {
             path,
             format,
@@ -1254,11 +1258,31 @@ fn show_diff(original: &str, fixed: &str) {
     }
 }
 
-fn init_command(output: &PathBuf) -> anyhow::Result<()> {
+fn init_command(output: &Path, force: bool) -> anyhow::Result<()> {
+    use std::io::Write;
+
     let default_config = LintConfig::default();
     let toml_content = toml::to_string_pretty(&default_config)?;
 
-    std::fs::write(output, toml_content)?;
+    if force {
+        std::fs::write(output, toml_content)?;
+    } else {
+        let mut file = std::fs::File::create_new(output).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::AlreadyExists {
+                anyhow::anyhow!(
+                    "{}",
+                    t!(
+                        "cli.init_exists",
+                        path = output.display().to_string(),
+                        flag = "--force"
+                    )
+                )
+            } else {
+                error.into()
+            }
+        })?;
+        file.write_all(toml_content.as_bytes())?;
+    }
 
     println!("{} {}", t!("cli.created").green().bold(), output.display());
 

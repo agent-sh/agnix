@@ -171,6 +171,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Action: a line break in the `path` input no longer puts a workflow
   command of its own in the log, which mattered for a workflow that passes
   changed file names as the path.
+- `agnix init` no longer replaces an existing config. It leaves the file as it
+  is, says so and exits 1. `agnix init --force` replaces it.
 
 ## [0.67.1] - 2026-12-25
 

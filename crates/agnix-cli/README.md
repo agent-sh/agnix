@@ -47,7 +47,7 @@ agnix schema --output schemas/agnix.json
 ## Commands
 
 - `agnix [path]` / `agnix validate [path]` - Validate configs
-- `agnix init` - Generate starter `.agnix.toml`
+- `agnix init` - Generate starter `.agnix.toml`; an existing file is replaced only with `--force`
 - `agnix eval <manifest.yaml>` - Evaluate rule efficacy against labeled fixtures
 - `agnix explain <rule-id>` - Explain a rule and its evidence
 - `agnix telemetry [status|enable|disable]` - Manage opt-in telemetry

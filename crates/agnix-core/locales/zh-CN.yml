@@ -1199,6 +1199,7 @@ cli:
   applying: 正在应用
   safe_only: （仅安全的）
   created: '已创建:'
+  init_exists: '%{path} 已存在，未做更改。使用 %{flag} 替换它。'
   schema_written: 'Schema 已写入:'
   error_label: '错误:'
   warning_label: '警告:'

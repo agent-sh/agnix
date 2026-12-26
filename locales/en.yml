@@ -3789,6 +3789,7 @@ cli:
   applying: Applying
   safe_only: ' (safe only)'
   created: 'Created:'
+  init_exists: '%{path} already exists and was left as it is. Use %{flag} to replace it.'
   schema_written: 'Schema written to:'
   error_label: 'Error:'
   warning_label: 'Warning:'

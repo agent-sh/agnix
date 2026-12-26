@@ -1236,6 +1236,7 @@ cli:
   applying: Aplicando
   safe_only: ' (solo seguras)'
   created: 'Creado:'
+  init_exists: '%{path} ya existe y se dejó como estaba. Usa %{flag} para reemplazarlo.'
   schema_written: 'Esquema escrito en:'
   error_label: 'Error:'
   warning_label: 'Advertencia:'

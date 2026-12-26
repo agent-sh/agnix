@@ -38,7 +38,7 @@ agnix [OPTIONS] [PATH]
 | Command | Description |
 |---------|-------------|
 | `agnix validate [PATH]` | Validate agent configs explicitly |
-| `agnix init` | Initialize a config file |
+| `agnix init [--force]` | Initialize a config file. An existing file is replaced only with `--force` |
 | `agnix eval <FILE>` | Evaluate rule efficacy against labeled test cases |
 | `agnix schema [--output FILE] [--fix]` | Output or regenerate JSON Schema for `.agnix.toml` |
 | `agnix tools check` | Check configured tool versions |

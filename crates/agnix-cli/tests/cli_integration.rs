@@ -2211,6 +2211,54 @@ fn test_init_creates_config_file_with_plain_text_output() {
     assert!(output.status.success(), "Init command should succeed");
 }
 
+/// `agnix init` in a project that already has a config must not replace it:
+/// the user's excludes, disabled rules and comments exist nowhere else.
+#[test]
+fn test_init_keeps_an_existing_config_file() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let config_path = temp_dir.path().join(".agnix.toml");
+    let existing = "\
+# Vendored agents are not ours to lint
+exclude = [\"vendor/**\"]
+
+[rules]
+disabled_rules = [\"PE-003\"] # quoted examples
+";
+    std::fs::write(&config_path, existing).unwrap();
+
+    let output = agnix()
+        .current_dir(temp_dir.path())
+        .arg("init")
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        std::fs::read_to_string(&config_path).unwrap(),
+        existing,
+        "init must leave an existing config as it was, stdout: {}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        !String::from_utf8_lossy(&output.stdout).contains("Created:"),
+        "nothing was created"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains(".agnix.toml already exists") && stderr.contains("--force"),
+        "init must say why it stopped and how to go on, got: {stderr}"
+    );
+
+    agnix()
+        .current_dir(temp_dir.path())
+        .args(["init", "--force"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Created: .agnix.toml"));
+    let replaced = std::fs::read_to_string(&config_path).unwrap();
+    assert!(!replaced.contains("vendor/**"), "got: {replaced}");
+}
+
 // ============================================================================
 // Auto-Fix Tests for AS-004 (Issue #15)
 // ============================================================================
