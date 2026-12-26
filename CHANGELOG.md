@@ -219,6 +219,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names a folder covers the files in it. `agnix --fix vendor/a.mdc`, the form
   pre-commit uses, edited files that `exclude = ["vendor/**"]` covers. The
   default excludes (`node_modules`, `.git`, `target`) apply as well.
+- `agnix CLAUDE.md` in a subfolder reads `[files]` and `[[overrides]]` patterns
+  from the project root, as a run from the root does. SARIF and GitHub output
+  name the file from the repository root. Text and JSON output still show the
+  path as it was typed.
 
 ## [0.67.1] - 2026-12-25
 

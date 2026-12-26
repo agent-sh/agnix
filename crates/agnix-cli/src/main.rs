@@ -34,7 +34,7 @@ use rust_i18n::t;
 use similar::{ChangeTag, TextDiff};
 use std::collections::HashMap;
 use std::env;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process;
 use std::time::Instant;
 
@@ -438,7 +438,8 @@ fn load_config_or_default(path: Option<&PathBuf>) -> anyhow::Result<LintConfig> 
 /// Before iterating we resolve a workspace root (see [`resolve_batch_root`])
 /// and set it on a cloned `LintConfig` so per-file validators see the same
 /// `[files]` include/exclude semantics they'd see during a full project walk.
-/// Both exclude lists apply to named files too.
+/// Both exclude lists apply to named files too. Paths have to be absolute (see
+/// [`absolute_files`]) for the patterns to match from the root.
 /// The aggregate `files_checked` count is also bounded by
 /// `max_files_to_validate` so a large file list from pre-commit can't bypass
 /// the DoS guard.
@@ -551,6 +552,33 @@ fn resolve_batch_root(paths: &[PathBuf]) -> PathBuf {
         .unwrap_or_else(|| std::fs::canonicalize(".").unwrap_or_else(|_| PathBuf::from(".")));
 
     find_project_root(&common).unwrap_or(common)
+}
+
+/// `paths` with every file as an absolute path, so that config patterns and
+/// report paths do not depend on the working directory.
+///
+/// Links keep their own path, because rules tell a linked copy from the
+/// original. Only a path with `..` is resolved: patterns cannot match it.
+/// Directories are left as given: the walk resolves them itself.
+fn absolute_files(paths: &[PathBuf]) -> Vec<PathBuf> {
+    // Canonical like the workspace root, which matters on Windows.
+    let cwd = std::fs::canonicalize(".").unwrap_or_default();
+    paths
+        .iter()
+        .map(|path| {
+            if !path.is_file() {
+                return path.clone();
+            }
+            if path.components().any(|part| part == Component::ParentDir)
+                && let (Some(parent), Some(name)) = (path.parent(), path.file_name())
+                && let Ok(parent) = std::fs::canonicalize(parent)
+            {
+                return parent.join(name);
+            }
+            // Collecting the components drops `.` in the middle of a path.
+            cwd.join(path).components().collect()
+        })
+        .collect()
 }
 
 /// Deepest directory that is an ancestor of, or equal to, both paths.
@@ -804,11 +832,25 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
     // Time the validation for telemetry
     let validation_start = Instant::now();
 
+    let files = absolute_files(paths);
     let ValidationResult {
-        diagnostics,
+        mut diagnostics,
         files_checked,
         ..
-    } = run_validation(paths, &config)?;
+    } = run_validation(&files, &config)?;
+
+    // Text and JSON name a file as it was passed. SARIF and GitHub need the
+    // path from the repository root.
+    if matches!(cli.format, OutputFormat::Text | OutputFormat::Json)
+        && paths.iter().all(|path| path.is_file())
+    {
+        let given: HashMap<_, _> = files.iter().zip(paths).collect();
+        for diag in &mut diagnostics {
+            if let Some(path) = given.get(&diag.file) {
+                diag.file = path.to_path_buf();
+            }
+        }
+    }
 
     // Restore user locale after validation so stderr messages use their language
     if let Some(ref locale) = saved_locale {
@@ -1159,7 +1201,7 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
             let ValidationResult {
                 diagnostics: post_fix_diagnostics,
                 ..
-            } = run_validation(paths, &config)?;
+            } = run_validation(&files, &config)?;
 
             (final_errors, final_warnings) = count_errors_warnings(&post_fix_diagnostics);
         }

@@ -4508,6 +4508,161 @@ fn diagnostics_for_rule(
         .collect()
 }
 
+/// A project with the same broken CLAUDE.md in its root and in `packages/a/`.
+fn project_with_package(config: &str) -> tempfile::TempDir {
+    use std::fs;
+
+    let temp_dir = tempfile::tempdir().unwrap();
+    let root = temp_dir.path();
+    fs::create_dir(root.join(".git")).unwrap();
+    fs::create_dir_all(root.join("packages/a")).unwrap();
+    for path in ["CLAUDE.md", "packages/a/CLAUDE.md"] {
+        fs::write(root.join(path), "# Project\n\n<unclosed>\n").unwrap();
+    }
+    fs::write(root.join(".agnix.toml"), config).unwrap();
+    temp_dir
+}
+
+/// Config patterns are relative to the project root, so naming the same file
+/// from a package folder must not change which of them apply.
+#[test]
+fn test_config_patterns_do_not_depend_on_the_working_directory() {
+    use std::path::Path;
+
+    let mut wrong = Vec::new();
+    for (config, expected) in [
+        ("tools = []\n", 1),
+        ("[files]\nexclude = [\"packages/a/**\"]\n", 0),
+        (
+            "[[overrides]]\npaths = [\"packages/a/CLAUDE.md\"]\ndisabled_rules = [\"XML-001\"]\n",
+            0,
+        ),
+        (
+            "[[overrides]]\npaths = [\"CLAUDE.md\"]\ndisabled_rules = [\"XML-001\"]\n",
+            1,
+        ),
+    ] {
+        let temp_dir = project_with_package(config);
+        let root = temp_dir.path();
+        let from_root = Path::new("packages/a/CLAUDE.md");
+        assert_eq!(
+            diagnostics_for_rule(root, &[from_root], "XML-001").len(),
+            expected,
+            "from the project root, config: {config}"
+        );
+
+        let package = root.join("packages/a");
+        let found = diagnostics_for_rule(&package, &[Path::new("CLAUDE.md")], "XML-001").len();
+        if found != expected {
+            wrong.push(format!(
+                "expected {expected}, got {found}, config: {config}"
+            ));
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "`agnix CLAUDE.md` in packages/a/ must read the patterns as the root does:\n{}",
+        wrong.join("\n")
+    );
+}
+
+/// `..` and a link above the project are two more ways to spell a path that
+/// the patterns have to see from the root. Text and JSON output keep the path
+/// as it was typed.
+#[test]
+fn test_config_patterns_do_not_depend_on_the_spelling_of_a_path() {
+    let excluded = project_with_package("[files]\nexclude = [\"packages/a/CLAUDE.md\"]\n");
+    let checked = project_with_package("tools = []\n");
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut spellings = vec![
+        "../a/CLAUDE.md".to_string(),
+        "./CLAUDE.md".to_string(),
+        "../../packages/./a/CLAUDE.md".to_string(),
+    ];
+    #[cfg(unix)]
+    let links = tempfile::tempdir().unwrap();
+    #[cfg(unix)]
+    for (name, project) in [("excluded", &excluded), ("checked", &checked)] {
+        std::os::unix::fs::symlink(project.path(), links.path().join(name)).unwrap();
+    }
+    #[cfg(unix)]
+    spellings.push("LINK/packages/a/CLAUDE.md".to_string());
+
+    for spelling in spellings {
+        let run = |name: &str, project: &tempfile::TempDir, format: &str| {
+            #[cfg(unix)]
+            let link = links.path().join(name).display().to_string();
+            #[cfg(not(unix))]
+            let link = name.to_string();
+            let file = spelling.replace("LINK", &link);
+            let output = agnix()
+                .current_dir(project.path().join("packages/a"))
+                .args(["--format", format, &file])
+                .output()
+                .unwrap();
+            (file, String::from_utf8(output.stdout).unwrap())
+        };
+
+        let (_, json) = run("excluded", &excluded, "json");
+        assert!(!json.contains("XML-001"), "{spelling} is excluded: {json}");
+
+        let (file, text) = run("checked", &checked, "text");
+        assert!(
+            text.contains(&format!("{file}:3:1")),
+            "text shows {file}: {text}"
+        );
+        let (file, json) = run("checked", &checked, "json");
+        assert!(
+            json.contains(&format!("\"{file}\"")),
+            "json shows {file}: {json}"
+        );
+        // A path through a link keeps its own spelling, also in reports.
+        if spelling.starts_with("LINK") {
+            continue;
+        }
+        let (_, github) = run("checked", &checked, "github");
+        assert!(
+            github.contains("file=packages/a/CLAUDE.md,"),
+            "github shows the path from the root: {github}"
+        );
+    }
+}
+
+/// Code scanning and annotations place a finding by its path from the
+/// repository root, whatever folder agnix was started in.
+#[test]
+fn test_sarif_and_github_paths_start_at_the_repository_root() {
+    let temp_dir = project_with_package("tools = []\n");
+    let root = temp_dir.path();
+
+    let mut wrong = Vec::new();
+    for (dir, file) in [("", "packages/a/CLAUDE.md"), ("packages/a", "CLAUDE.md")] {
+        let run = |format: &str| {
+            let output = agnix()
+                .current_dir(root.join(dir))
+                .args(["--format", format, file])
+                .output()
+                .unwrap();
+            String::from_utf8(output.stdout).unwrap()
+        };
+        let sarif: serde_json::Value = serde_json::from_str(&run("sarif")).unwrap();
+        let uri = &sarif["runs"][0]["results"][0]["locations"][0]["physicalLocation"]["artifactLocation"]
+            ["uri"];
+        if uri != "packages/a/CLAUDE.md" {
+            wrong.push(format!("sarif from {dir:?}: {uri}"));
+        }
+        let github = run("github");
+        if !github.contains("file=packages/a/CLAUDE.md,") {
+            wrong.push(format!("github from {dir:?}: {github}"));
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "reports must name packages/a/CLAUDE.md:\n{}",
+        wrong.join("\n")
+    );
+}
+
 #[test]
 fn kiro_same_scope_skill_collision_reports_the_shared_copy() {
     use std::{fs, path::Path};
