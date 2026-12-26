@@ -221,14 +221,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names a folder covers the files in it. `agnix --fix vendor/a.mdc`, the form
   pre-commit uses, edited files that `exclude = ["vendor/**"]` covers. The
   default excludes (`node_modules`, `.git`, `target`) apply as well. A run that
-  names only excluded files prints "No issues found". An invalid top-level
+  names only excluded files prints "No files were checked". An invalid top-level
   `exclude` pattern stops a run on named files with an error, as it already did
   for a directory.
 - Config patterns are relative to the folder that holds `.agnix.toml`, also for
   files in a nested repository or a submodule that has no config of its own.
   `agnix --fix vendor/lib/a.mdc` edited files that the outer config excludes.
-  When files from several packages are named, the exclude lists of all their
-  configs count, in any order.
+  When files from several packages are named, each one follows the exclude lists
+  of its own config, in any order, and a config that does not load stops the
+  run. A config given with `--config` from a folder beside the project's files
+  is read from the project agnix runs in, as in a run on a directory.
 - `agnix CLAUDE.md` in a subfolder reads `[files]` and `[[overrides]]` patterns
   from the project root, as a run from the root does. Folder names count from
   there too: `agnix page.md` in a project's `docs/` skips the file, as a run on

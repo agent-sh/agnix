@@ -438,7 +438,7 @@ fn load_config_or_default(path: Option<&PathBuf>) -> anyhow::Result<LintConfig> 
 /// Before iterating we resolve a workspace root (see [`resolve_batch_root`])
 /// and set it on a cloned `LintConfig` so per-file validators see the same
 /// `[files]` include/exclude semantics they'd see during a full project walk.
-/// Both exclude lists apply to named files too (see [`drop_excluded_files`]).
+/// Both exclude lists apply to named files too (see [`ExcludeLists`]).
 /// Files have to be absolute (see [`absolute_files`]) for patterns to match.
 /// The aggregate `files_checked` count is also bounded by
 /// `max_files_to_validate` so a large file list from pre-commit can't bypass
@@ -470,7 +470,10 @@ fn run_validation(
     let mut config = config.for_validation_run();
     let root = resolve_batch_root(paths);
     let names_files = paths.iter().any(|path| path.is_file());
-    if let Some(dir) = config_path.and_then(|path| resolve_pattern_root(path, &root, names_files)) {
+    let given = config_override.is_some();
+    if let Some(dir) =
+        config_path.and_then(|path| resolve_pattern_root(path, &root, names_files, given))
+    {
         config.set_pattern_root(dir);
     }
     config.set_root_dir(root);
@@ -484,16 +487,13 @@ fn run_validation(
         registry.disable_validator_owned(name);
     }
 
-    let exclude_configs = exclude_configs(paths, &config, config_path, config_override)?;
-    let paths = &drop_excluded_files(paths, &exclude_configs)?;
+    let exclude_lists = ExcludeLists::load(paths, &config, config_path, config_override)?;
+    let paths = &exclude_lists.keep_named()?;
     if paths.iter().any(|path| path.is_dir()) {
         let mut result = validate_paths_with_registry(paths, &config, &registry)?;
         // The walk knows one config. Leave out what the others exclude.
-        let found: HashSet<_> = result.diagnostics.iter().map(|d| d.file.clone()).collect();
-        let found: Vec<_> = found.into_iter().collect();
-        let kept: HashSet<_> = drop_excluded_files(&found, &exclude_configs)?
-            .into_iter()
-            .collect();
+        let found = result.diagnostics.iter().map(|d| d.file.clone()).collect();
+        let kept = exclude_lists.keep_found(found)?;
         result.diagnostics.retain(|d| kept.contains(&d.file));
         return Ok(result);
     }
@@ -579,13 +579,24 @@ fn resolve_batch_root(paths: &[PathBuf]) -> PathBuf {
 /// that is not the workspace `root` but holds it.
 ///
 /// A nested repository has its own root, while the config file may lie in the
-/// outer one. A config file with another name can be kept anywhere, so its
-/// patterns are read from the project agnix runs in, when files are named.
-fn resolve_pattern_root(path: &Path, root: &Path, names_files: bool) -> Option<PathBuf> {
-    let dir = match config_dir(path) {
-        Some(dir) => dir,
-        None if names_files => find_project_root(&std::fs::canonicalize(".").ok()?)?,
-        None => return None,
+/// outer one. A config file with another name, or one `given` with `--config`
+/// that is not above the working directory, can be kept anywhere. When files are
+/// named, its patterns are read from the project agnix runs in, as in a run on
+/// that project.
+fn resolve_pattern_root(
+    path: &Path,
+    root: &Path,
+    names_files: bool,
+    given: bool,
+) -> Option<PathBuf> {
+    let own = config_dir(path);
+    let dir = if names_files {
+        let cwd = std::fs::canonicalize(".").ok()?;
+        own.filter(|dir| !given || cwd.starts_with(dir))
+            .or_else(|| find_project_root(&cwd))
+            .unwrap_or(cwd)
+    } else {
+        own?
     };
     root.starts_with(&dir).then_some(dir)
 }
@@ -599,63 +610,120 @@ fn config_dir(path: &Path) -> Option<PathBuf> {
     std::fs::canonicalize(dir.unwrap_or(Path::new("."))).ok()
 }
 
-/// The configs whose exclude lists count in this run: the one of every path.
+/// The exclude lists of a run. The config that governs a named path decides
+/// which files of it are left out.
 ///
 /// Only one config decides which rules run, and which one depends on the first
-/// path. What `--fix` may edit must not, so each exclude list is read from the
-/// folder of its own config file.
-fn exclude_configs(
-    paths: &[PathBuf],
-    config: &LintConfig,
-    config_path: Option<&Path>,
-    config_override: Option<&PathBuf>,
-) -> anyhow::Result<Vec<LintConfig>> {
-    if config_override.is_some() {
-        return Ok(vec![config.clone()]);
-    }
-    let mut folders = HashSet::new();
-    let mut governing: Vec<PathBuf> = Vec::new();
-    for path in paths {
-        let folder = if path.is_dir() {
-            Some(path.as_path())
-        } else {
-            path.parent()
-        };
-        if folders.insert(folder)
-            && let Some(found) = resolve_config_path(path, None)
-            && !governing.contains(&found)
-        {
-            governing.push(found);
-        }
-    }
-
-    // Without a config file the default excludes count, from the root.
-    let mut configs = match config_path {
-        Some(_) => Vec::new(),
-        None => vec![config.clone()],
-    };
-    for path in governing {
-        let mut other = if config_path == Some(&path) {
-            config.clone()
-        } else {
-            load_config_or_default(Some(&path))?
-        };
-        if let Some(dir) = config_dir(&path) {
-            other.set_pattern_root(dir);
-        }
-        configs.push(other);
-    }
-    Ok(configs)
+/// path. What `--fix` may edit and which findings are shown must not, so each
+/// path keeps the exclude lists it has when it is named alone. Their patterns
+/// are read from the folder of their own config file.
+struct ExcludeLists {
+    configs: Vec<LintConfig>,
+    /// Every named path with the index of its config.
+    governed: Vec<(PathBuf, usize)>,
 }
 
-/// `paths` without the files that any of `configs` excludes.
-fn drop_excluded_files(
-    paths: &[PathBuf],
-    configs: &[LintConfig],
-) -> agnix_core::LintResult<Vec<PathBuf>> {
-    configs.iter().try_fold(paths.to_vec(), |kept, config| {
-        without_excluded_files(&kept, config)
-    })
+impl ExcludeLists {
+    fn load(
+        paths: &[PathBuf],
+        config: &LintConfig,
+        config_path: Option<&Path>,
+        config_override: Option<&PathBuf>,
+    ) -> anyhow::Result<Self> {
+        let mut configs = vec![config.clone()];
+        if config_override.is_some() {
+            let governed = paths.iter().map(|path| (path.clone(), 0)).collect();
+            return Ok(Self { configs, governed });
+        }
+        if let Some(dir) = config_path.and_then(config_dir) {
+            configs[0].set_pattern_root(dir);
+        }
+        let mut sources = vec![config_path.map(Path::to_path_buf)];
+        let mut by_folder: HashMap<&Path, usize> = HashMap::new();
+        let mut governed = Vec::new();
+        for path in paths {
+            let folder = match path.is_dir() {
+                true => path,
+                false => path.parent().unwrap_or(path),
+            };
+            let index = match by_folder.get(folder) {
+                Some(index) => *index,
+                None => {
+                    let source = resolve_config_path(path, None);
+                    match sources.iter().position(|known| *known == source) {
+                        Some(index) => index,
+                        None => {
+                            // Without a config file the default excludes
+                            // count, from the root.
+                            let mut other = load_config_or_default(source.as_ref())?;
+                            if let Some(root) = config.root_dir() {
+                                other.set_root_dir(root.to_path_buf());
+                            }
+                            if let Some(dir) = source.as_deref().and_then(config_dir) {
+                                other.set_pattern_root(dir);
+                            }
+                            configs.push(other);
+                            sources.push(source);
+                            configs.len() - 1
+                        }
+                    }
+                }
+            };
+            by_folder.insert(folder, index);
+            governed.push((path.clone(), index));
+        }
+        Ok(Self { configs, governed })
+    }
+
+    /// The named paths without the files that are excluded.
+    fn keep_named(&self) -> agnix_core::LintResult<Vec<PathBuf>> {
+        let kept = self.keep(&self.governed)?;
+        let named = self.governed.iter().map(|(path, _)| path);
+        Ok(named.filter(|path| kept.contains(*path)).cloned().collect())
+    }
+
+    /// Those of the files `found` in named folders that are not excluded.
+    fn keep_found(&self, found: HashSet<PathBuf>) -> agnix_core::LintResult<HashSet<PathBuf>> {
+        let folders: Vec<(PathBuf, usize)> = self
+            .governed
+            .iter()
+            .filter(|(path, _)| path.is_dir())
+            .filter_map(|(path, index)| Some((std::fs::canonicalize(path).ok()?, *index)))
+            .collect();
+        // The innermost named folder that holds the file. A file that was
+        // named itself has been through `keep_named`.
+        let governing = |file: &Path| {
+            let folder = std::fs::canonicalize(file.parent()?).ok()?;
+            folders
+                .iter()
+                .filter(|(named, _)| folder.starts_with(named))
+                .max_by_key(|(named, _)| named.components().count())
+                .map(|(_, index)| *index)
+        };
+        let named: HashSet<&PathBuf> = self.governed.iter().map(|(path, _)| path).collect();
+        let mut kept = HashSet::new();
+        let mut governed = Vec::new();
+        for file in found {
+            match governing(&file) {
+                Some(index) if !named.contains(&file) => governed.push((file, index)),
+                _ => {
+                    kept.insert(file);
+                }
+            }
+        }
+        kept.extend(self.keep(&governed)?);
+        Ok(kept)
+    }
+
+    fn keep(&self, governed: &[(PathBuf, usize)]) -> agnix_core::LintResult<HashSet<PathBuf>> {
+        let mut kept = HashSet::new();
+        for (index, config) in self.configs.iter().enumerate() {
+            let paths = governed.iter().filter(|(_, of)| *of == index);
+            let paths: Vec<PathBuf> = paths.map(|(path, _)| path.clone()).collect();
+            kept.extend(without_excluded_files(&paths, config)?);
+        }
+        Ok(kept)
+    }
 }
 
 /// `paths` with every file as an absolute path, so that config patterns and
@@ -1402,7 +1470,7 @@ fn run_single_validation(
     let root = resolve_batch_root(&[path.to_path_buf()]);
     if let Some(dir) = config_path
         .as_deref()
-        .and_then(|path| resolve_pattern_root(path, &root, false))
+        .and_then(|path| resolve_pattern_root(path, &root, false, config_override.is_some()))
     {
         config.set_pattern_root(dir);
     }

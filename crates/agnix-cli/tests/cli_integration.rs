@@ -4640,6 +4640,23 @@ fn test_fix_leaves_excluded_files_in_nested_repositories_alone() {
         }
     }
 
+    // A config of another folder, given by `--config`. A run on `.` reads its
+    // patterns from the project, so named files do too.
+    let generated = "ci/gen/.cursor/rules/a.mdc";
+    for marker in [".git/", "src/"] {
+        let files = [
+            ("ci/.agnix.toml", "[files]\nexclude = [\"ci/gen/**\"]\n"),
+            (marker, ""),
+            (generated, fixable),
+        ];
+        check(&files, generated, &["--config", "ci/.agnix.toml", "."]);
+        check(
+            &files,
+            generated,
+            &["--config", "ci/.agnix.toml", generated],
+        );
+    }
+
     // Two packages, each with its own config file.
     let drafts = "packages/b/drafts/.cursor/rules/a.mdc";
     let files = [
@@ -4663,6 +4680,36 @@ fn test_fix_leaves_excluded_files_in_nested_repositories_alone() {
     }
 
     assert!(edited.is_empty(), "--fix edited: {edited:#?}");
+}
+
+/// The nearest config governs a file. Naming a second file next to it, as
+/// pre-commit does, must not bring in the exclude list of another config and
+/// turn a failing run green.
+#[test]
+fn test_another_named_file_does_not_hide_findings() {
+    let named = "pkg/.cursor/rules/a.mdc";
+    let temp_dir = tree(&[
+        (".agnix.toml", "exclude = [\"pkg/**\"]\n"),
+        (".git/", ""),
+        ("CLAUDE.md", "# Project\n"),
+        ("pkg/.agnix.toml", "tools = []\n"),
+        (named, "---\ndescription: x\nbogusKey: 1\n---\nUse tabs.\n"),
+    ]);
+    let mut passed = vec![
+        vec![named],
+        vec!["CLAUDE.md", named],
+        vec![named, "CLAUDE.md"],
+    ];
+    passed.retain(|paths| {
+        let output = agnix()
+            .current_dir(temp_dir.path())
+            .arg("--strict")
+            .args(paths)
+            .output()
+            .unwrap();
+        output.status.success()
+    });
+    assert!(passed.is_empty(), "no finding in {named} with {passed:?}");
 }
 
 /// The other patterns of an outer config reach into a nested repository too.
