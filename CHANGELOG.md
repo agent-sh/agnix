@@ -117,6 +117,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that no longer loads, and a list in an `[[overrides]]` table or in a comment
   was taken for the project's list. A file the command cannot edit is left as
   it is, with a message that says why.
+- VS Code: "Ignore Rule in Project" and "Show Rule Documentation" ask which
+  rule of the open file you mean when you run them from the command palette.
+  The first wrote `disabled_rules = ["undefined"]`, the second failed.
 
 ## [0.67.1] - 2026-12-25
 

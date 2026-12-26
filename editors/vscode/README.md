@@ -56,8 +56,8 @@ Access via Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`):
 | `agnix: Fix All Safe Issues` | `Ctrl+Alt+.` | Apply only safe fixes |
 | `agnix: Show All Rules` | - | Browse 789 rules by category |
 
-| `agnix: Show Rule Documentation` | - | Open docs for a rule (via CodeLens) |
-| `agnix: Ignore Rule in Project` | - | Add rule to `.agnix.toml` disabled list |
+| `agnix: Show Rule Documentation` | - | Open docs for a rule of the open file |
+| `agnix: Ignore Rule in Project` | - | Pick a rule of the open file and add it to `disabled_rules` in `.agnix.toml` |
 | `agnix: Restart Language Server` | - | Restart the LSP server |
 | `agnix: Show Output Channel` | - | View server logs |
 

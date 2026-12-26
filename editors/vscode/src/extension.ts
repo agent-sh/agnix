@@ -635,8 +635,8 @@ export async function activate(
     vscode.commands.registerCommand('agnix.fixAll', () => fixAllInFile()),
     vscode.commands.registerCommand('agnix.previewFixes', () => previewFixes()),
     vscode.commands.registerCommand('agnix.fixAllSafe', () => fixAllSafeInFile()),
-    vscode.commands.registerCommand('agnix.ignoreRule', (ruleId: string) => ignoreRule(ruleId)),
-    vscode.commands.registerCommand('agnix.showRuleDoc', (ruleId: string) => showRuleDoc(ruleId))
+    vscode.commands.registerCommand('agnix.ignoreRule', (ruleId?: string) => ignoreRule(ruleId)),
+    vscode.commands.registerCommand('agnix.showRuleDoc', (ruleId?: string) => showRuleDoc(ruleId))
   );
 
   // Register CodeLens provider
@@ -1649,9 +1649,29 @@ class AgnixDiagnosticsTreeProvider implements vscode.TreeDataProvider<Diagnostic
 }
 
 /**
+ * The command palette and key bindings run a command without a rule. Let the
+ * user pick one of the rules reported in the open file.
+ */
+async function pickRule(title: string): Promise<string | undefined> {
+  const uri = vscode.window.activeTextEditor?.document.uri;
+  const findings = uri ? vscode.languages.getDiagnostics(uri).filter(isAgnixDiagnostic) : [];
+  const messages = new Map(findings.map((finding) => [getDiagCode(finding), finding.message]));
+  if (messages.size === 0) {
+    vscode.window.showInformationMessage('Open a file with agnix findings to pick a rule from');
+    return undefined;
+  }
+  const items = Array.from(messages, ([label, description]) => ({ label, description }));
+  return (await vscode.window.showQuickPick(items, { title }))?.label;
+}
+
+/**
  * Show documentation for a specific rule.
  */
-async function showRuleDoc(ruleId: string): Promise<void> {
+async function showRuleDoc(rule?: string): Promise<void> {
+  const ruleId = rule ?? (await pickRule('Show documentation of a rule'));
+  if (!ruleId) {
+    return;
+  }
   const url = `https://agent-sh.github.io/agnix/docs/rules/generated/${ruleId.toLowerCase()}`;
   vscode.env.openExternal(vscode.Uri.parse(url));
 }
@@ -1659,10 +1679,15 @@ async function showRuleDoc(ruleId: string): Promise<void> {
 /**
  * Ignore a rule (add to disabled_rules in .agnix.toml).
  */
-async function ignoreRule(ruleId: string): Promise<void> {
+async function ignoreRule(rule?: string): Promise<void> {
   const workspaceFolders = vscode.workspace.workspaceFolders;
   if (!workspaceFolders) {
     vscode.window.showWarningMessage('No workspace folder open');
+    return;
+  }
+
+  const ruleId = rule ?? (await pickRule('Ignore a rule'));
+  if (!ruleId) {
     return;
   }
 
