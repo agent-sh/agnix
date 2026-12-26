@@ -1292,6 +1292,7 @@ cli:
 # ===========================================================================
 lsp:
   suggestion_label: '建议:'
+  config_not_loaded: '.agnix.toml 无法加载，agnix 将继续使用之前的配置：%{error}'
   hover:
     name: 名称
     description: 描述

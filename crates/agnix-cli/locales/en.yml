@@ -3888,6 +3888,7 @@ cli:
 # ===========================================================================
 lsp:
   suggestion_label: 'Suggestion:'
+  config_not_loaded: 'agnix keeps its previous configuration, because .agnix.toml did not load: %{error}'
   hover:
     name: Name
     description: Description

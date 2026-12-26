@@ -331,9 +331,7 @@ impl Backend {
                 self.client
                     .show_message(
                         MessageType::WARNING,
-                        format!(
-                            "agnix keeps its previous configuration, because .agnix.toml did not load: {e}"
-                        ),
+                        rust_i18n::t!("lsp.config_not_loaded", error = e.to_string()),
                     )
                     .await;
             }

@@ -398,6 +398,7 @@ mod i18n_tests {
 
         // LSP section
         assert_not_raw_key!("lsp.suggestion_label");
+        assert_not_raw_key!("lsp.config_not_loaded", error = "line 1");
 
         // Core section
         assert_not_raw_key!("core.error.file_read", path = "/tmp/test");

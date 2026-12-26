@@ -1331,6 +1331,7 @@ cli:
 # ===========================================================================
 lsp:
   suggestion_label: 'Sugerencia:'
+  config_not_loaded: 'agnix conserva la configuracion anterior porque no se pudo cargar .agnix.toml: %{error}'
   hover:
     name: Nombre
     description: Descripcion

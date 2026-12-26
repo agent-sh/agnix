@@ -116,7 +116,7 @@ fn the_server_asks_an_editor_that_can_to_watch_the_config_file() {
 fn a_config_file_that_does_not_load_keeps_the_last_one() {
     let (_dir, root) = workspace();
     let config = root.join(".agnix.toml");
-    let disabled = "[rules]\ndisabled_rules = [\"XML-001\"]\n";
+    let disabled = "locale = \"es\"\n[rules]\ndisabled_rules = [\"XML-001\"]\n";
     std::fs::write(&config, disabled).unwrap();
     let uri = file_uri(&root.join("CLAUDE.md"));
     let mut editor = Editor::start(&file_uri(&root));
@@ -124,6 +124,8 @@ fn a_config_file_that_does_not_load_keeps_the_last_one() {
     std::fs::write(&config, "[rules\n").unwrap();
     report_change(&mut editor, &file_uri(&config));
     assert!(editor.wait_for(|editor| editor.told.iter().any(|text| text.contains(".agnix.toml"))));
+    // In the language of the configuration that stays in use.
+    assert!(editor.told[0].contains("conserva"), "{:?}", editor.told);
     editor.open(&uri, UNCLOSED);
     assert!(editor.wait_until(&uri, |shown| !shown.has("XML-001")));
 
