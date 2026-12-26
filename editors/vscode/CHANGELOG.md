@@ -6,6 +6,7 @@ All notable changes to the "agnix" extension will be documented in this file.
 
 ### Fixed
 
+- **Ignore Rule in Project keeps `.agnix.toml` loadable** - the rule goes into the list of the `[rules]` table whatever the layout of the file, and not into a list of `[[overrides]]`
 - **Antigravity and Grok Build locations** - the extension now starts for, and watches, Antigravity project folders named `_agents/` or `_agent/` (`mcp_config.json`, `hooks.json`, `rules.json`, `rules/*.md`), and its patterns for Grok Build personas, roles and workflows include `/etc/grok/` (linted, like any file, when the opened folder contains it)
 - **Download cleanup hardening** - `downloadFile()` now handles write-stream and non-200 failures safely (#240)
   - Closes stream handles on failure paths

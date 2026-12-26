@@ -111,6 +111,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the format requires for a run with findings.
 - `agnix-lsp` converts columns to the UTF-16 units of the protocol, so a
   finding after an emoji is underlined where it is.
+- VS Code: "Ignore Rule in Project" adds the rule to the `[rules]` table
+  whatever else `.agnix.toml` holds. A list over several lines, a comment
+  after its last entry or `disabled_rules=[` without spaces ended in a file
+  that no longer loads, and a list in an `[[overrides]]` table or in a comment
+  was taken for the project's list. A file the command cannot edit is left as
+  it is, with a message that says why.
 
 ## [0.67.1] - 2026-12-25
 

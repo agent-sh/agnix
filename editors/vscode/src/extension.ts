@@ -22,6 +22,7 @@ import {
 import { verifySha256File } from './checksum';
 import { getPlatformInfo } from './platform';
 import { AGNIX_DOCUMENT_SELECTOR, AGNIX_WATCH_PATTERNS } from './filePatterns';
+import { addDisabledRule } from './agnixToml';
 
 const execAsync = promisify(exec);
 
@@ -1682,42 +1683,23 @@ async function ignoreRule(ruleId: string): Promise<void> {
     return;
   }
 
-  // Read or create .agnix.toml
-  let content = '';
   try {
-    content = fs.readFileSync(configPath, 'utf-8');
-  } catch {
-    content = '# agnix configuration\n\n[rules]\ndisabled_rules = []\n';
-  }
-
-  // Check if rule already disabled
-  if (content.includes(`"${ruleId}"`)) {
-    vscode.window.showInformationMessage(`Rule ${ruleId} is already disabled`);
+    const content = fs.existsSync(configPath)
+      ? fs.readFileSync(configPath, 'utf-8')
+      : '# agnix configuration\n';
+    const updated = addDisabledRule(content, ruleId);
+    if (updated === null) {
+      vscode.window.showInformationMessage(`Rule ${ruleId} is already disabled`);
+      return;
+    }
+    fs.writeFileSync(configPath, updated);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    vscode.window.showErrorMessage(
+      `Could not add ${ruleId} to disabled_rules in ${configPath}: ${reason}`
+    );
     return;
   }
-
-  // Add rule to disabled_rules
-  if (content.includes('disabled_rules = [')) {
-    // Add to existing array
-    content = content.replace(
-      /disabled_rules = \[([^\]]*)\]/,
-      (match, rules) => {
-        const existingRules = rules.trim();
-        if (existingRules === '') {
-          return `disabled_rules = ["${ruleId}"]`;
-        }
-        return `disabled_rules = [${existingRules}, "${ruleId}"]`;
-      }
-    );
-  } else if (content.includes('[rules]')) {
-    // Add after [rules] section
-    content = content.replace('[rules]', `[rules]\ndisabled_rules = ["${ruleId}"]`);
-  } else {
-    // Add new [rules] section
-    content += `\n[rules]\ndisabled_rules = ["${ruleId}"]\n`;
-  }
-
-  fs.writeFileSync(configPath, content);
   vscode.window.showInformationMessage(`Rule ${ruleId} disabled in .agnix.toml`);
 
   // Trigger revalidation
