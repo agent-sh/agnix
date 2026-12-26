@@ -13,19 +13,10 @@ const binDir = path.join(__dirname, '..', 'bin');
 const binaryName = os.platform() === 'win32' ? 'agnix-binary.exe' : 'agnix-binary';
 const binaryPath = path.join(binDir, binaryName);
 
-let passed = 0;
-let failed = 0;
+const tests = [];
 
 function test(name, fn) {
-  try {
-    fn();
-    console.log(`  PASS: ${name}`);
-    passed++;
-  } catch (err) {
-    console.log(`  FAIL: ${name}`);
-    console.log(`        ${err.message}`);
-    failed++;
-  }
+  tests.push([name, fn]);
 }
 
 console.log('agnix npm package tests\n');
@@ -100,13 +91,31 @@ test('API lint() function', async () => {
 
   try {
     const result = await agnix.lint(testFile);
-    assert.ok(result.hasOwnProperty('files') || result.hasOwnProperty('raw'), 'Result should have files or raw');
+    assert.strictEqual(result.files_checked, 1, 'The file should be checked');
+    assert.ok(Array.isArray(result.diagnostics), 'Result should have diagnostics array');
   } finally {
     fs.unlinkSync(testFile);
     fs.rmdirSync(tempDir);
   }
 });
 
-// Summary
-console.log(`\nResults: ${passed} passed, ${failed} failed`);
-process.exit(failed > 0 ? 1 : 0);
+(async () => {
+  let passed = 0;
+  let failed = 0;
+
+  for (const [name, fn] of tests) {
+    try {
+      await fn();
+      console.log(`  PASS: ${name}`);
+      passed++;
+    } catch (err) {
+      console.log(`  FAIL: ${name}`);
+      console.log(`        ${err.message}`);
+      failed++;
+    }
+  }
+
+  // Summary
+  console.log(`\nResults: ${passed} passed, ${failed} failed`);
+  process.exitCode = failed > 0 ? 1 : 0;
+})();
