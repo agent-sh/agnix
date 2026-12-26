@@ -1191,6 +1191,9 @@ cli:
   no_fixes: '  没有可应用的修复'
   would_fix: '将修复:'
   fixed: '已修复:'
+  skipped: '已跳过:'
+  fix_skipped_symlink: '%{path}（指向 %{target} 的符号链接，修复只更改普通文件）'
+  fix_failed: '失败:'
   diff_label: 差异
   fix_summary: '%{action} %{count} 个%{word}'
   file_singular: 文件

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `agnix_core::apply_fixes_with_report` returns every file that was fixed and
+  every file that was left alone, with the reason.
+
 ### Changed
 - Dependencies: jsonschema 0.67.0, rmcp 3.17.0, tokio 1.55.0, tracing 0.1.45,
   granit-parser 3.1.1.
@@ -177,6 +181,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   where they were. Pins written as an inline table or as dotted keys are
   updated too; before, a second `[tool_versions]` table was added and the
   config no longer loaded. A config that does not load is not touched.
+- `--fix` no longer stops at a symlink such as `CLAUDE.md -> AGENTS.md`, or at
+  a file it cannot write, with some files already changed and none reported.
+  It fixes the other files and lists what was fixed, skipped (symlinks) and
+  failed. `--dry-run` lists the same files. A file that could not be written
+  makes the exit code 1. The `apply_fixes*` functions still return the error,
+  after the other files are fixed.
 
 ## [0.67.1] - 2026-12-25
 

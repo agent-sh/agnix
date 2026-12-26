@@ -1228,6 +1228,9 @@ cli:
   no_fixes: '  No hay correcciones para aplicar'
   would_fix: 'Corregiria:'
   fixed: 'Corregido:'
+  skipped: 'Omitido:'
+  fix_skipped_symlink: '%{path} (enlace simbólico a %{target}, las correcciones solo cambian archivos regulares)'
+  fix_failed: 'Falló:'
   diff_label: Diferencias
   fix_summary: '%{action} %{count} %{word}'
   file_singular: archivo

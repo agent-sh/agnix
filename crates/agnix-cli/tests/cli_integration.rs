@@ -3920,6 +3920,156 @@ fn test_fix_copilot_scoped_missing_applyto() {
     );
 }
 
+/// `CLAUDE.md -> AGENTS.md` is a common layout. Writes refuse symlinks on
+/// purpose, but the refusal must not stop the fixes for the regular files, and
+/// the user must be told which files were rewritten.
+#[cfg(unix)]
+#[test]
+fn test_fix_continues_past_a_symlinked_instruction_file() {
+    use std::fs;
+
+    for linked in [false, true] {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let root = temp_dir.path();
+        fs::create_dir(root.join(".git")).unwrap();
+        fs::create_dir_all(root.join(".github/instructions")).unwrap();
+        let regular = ["AGENTS.md", ".github/instructions/api.instructions.md"];
+        fs::write(root.join(regular[0]), "# Project\n\n<example>\nfoo\n").unwrap();
+        fs::write(
+            root.join(regular[1]),
+            "---\napplyTo: \"**/*.ts\"\nsomeUnknownKey: x\n---\nUse strict TypeScript.\n",
+        )
+        .unwrap();
+        if linked {
+            std::os::unix::fs::symlink("AGENTS.md", root.join("CLAUDE.md")).unwrap();
+        }
+
+        let preview = agnix()
+            .current_dir(root)
+            .args(["--fix-unsafe", "--dry-run", "."])
+            .output()
+            .unwrap();
+        assert!(
+            !fs::read_to_string(root.join(regular[0]))
+                .unwrap()
+                .contains("</example>"),
+            "a dry run writes nothing"
+        );
+        let output = agnix()
+            .current_dir(root)
+            .args(["--fix-unsafe", "."])
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+
+        assert!(
+            fs::read_to_string(root.join(regular[0]))
+                .unwrap()
+                .contains("</example>")
+                && !fs::read_to_string(root.join(regular[1]))
+                    .unwrap()
+                    .contains("someUnknownKey"),
+            "both regular files must be fixed (CLAUDE.md linked: {linked}), stderr: {stderr}"
+        );
+        for path in regular {
+            assert!(
+                stdout
+                    .lines()
+                    .any(|line| line.contains("Fixed:") && line.ends_with(path)),
+                "{path} was rewritten and must be reported (CLAUDE.md linked: {linked}), \
+                 stderr: {stderr}\nstdout: {stdout}"
+            );
+        }
+        if linked {
+            assert!(
+                fs::symlink_metadata(root.join("CLAUDE.md"))
+                    .unwrap()
+                    .is_symlink(),
+                "the link itself must stay a link"
+            );
+        }
+
+        // The dry run and the real run name the same files.
+        let files = |stdout: &[u8]| -> Vec<String> {
+            let stdout = String::from_utf8_lossy(stdout).replace("Would fix:", "Fixed:");
+            stdout
+                .lines()
+                .filter(|line| {
+                    ["Fixed:", "Skipped:", "Failed:"]
+                        .iter()
+                        .any(|s| line.contains(s))
+                })
+                .map(str::to_string)
+                .collect()
+        };
+        let reported = files(&output.stdout);
+        assert_eq!(files(&preview.stdout), reported);
+        assert_eq!(
+            reported.iter().any(|line| line.starts_with("  Skipped:")
+                && line.contains("CLAUDE.md (symlink to AGENTS.md")),
+            linked,
+            "a link that was not followed is named: {reported:?}"
+        );
+    }
+}
+
+/// A file that cannot be written must not hide the ones that were.
+#[cfg(unix)]
+#[test]
+fn test_fix_continues_past_a_file_it_cannot_write() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp_dir = tempfile::tempdir().unwrap();
+    let root = temp_dir.path();
+    fs::create_dir(root.join(".git")).unwrap();
+    let locked = root.join(".github/instructions/locked");
+    fs::create_dir_all(&locked).unwrap();
+    let content = "---\napplyTo: \"**/*.ts\"\nsomeUnknownKey: x\n---\nUse strict TypeScript.\n";
+    let files = [
+        locked.join("a.instructions.md"),
+        root.join(".github/instructions/b.instructions.md"),
+    ];
+    for file in &files {
+        fs::write(file, content).unwrap();
+    }
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+    // Root can write anywhere.
+    let writable = fs::write(locked.join("probe"), "").is_ok();
+
+    let output = agnix()
+        .current_dir(root)
+        .args(["--fix-unsafe", "."])
+        .output()
+        .unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    if writable {
+        return;
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(fs::read_to_string(&files[0]).unwrap(), content);
+    assert!(
+        !fs::read_to_string(&files[1])
+            .unwrap()
+            .contains("someUnknownKey")
+    );
+    for (status, name) in [
+        ("Fixed:", "b.instructions.md"),
+        ("Failed:", "a.instructions.md"),
+    ] {
+        assert!(
+            stdout
+                .lines()
+                .any(|line| line.trim_start().starts_with(status) && line.contains(name)),
+            "{name} must be listed as {status}, got: {stdout}"
+        );
+    }
+    assert!(stdout.contains("Permission denied"), "got: {stdout}");
+    assert_eq!(output.status.code(), Some(1));
+}
+
 #[test]
 fn test_locale_es_translates_diagnostic_messages() {
     use std::fs;

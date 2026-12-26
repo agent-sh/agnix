@@ -117,6 +117,11 @@ fn public_functions_compile_with_expected_signatures() {
         bool,
     ) -> agnix_core::LintResult<Vec<agnix_core::FixResult>> = agnix_core::apply_fixes;
 
+    // apply_fixes_with_report(diagnostics, options, fs) -> FixReport
+    type Fs = Option<std::sync::Arc<dyn agnix_core::FileSystem>>;
+    let _: fn(&[agnix_core::Diagnostic], agnix_core::FixApplyOptions, Fs) -> agnix_core::FixReport =
+        agnix_core::apply_fixes_with_report;
+
     // generate_schema() -> schemars::Schema
     let _: fn() -> schemars::Schema = agnix_core::generate_schema;
 }

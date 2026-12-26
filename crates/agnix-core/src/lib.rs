@@ -101,8 +101,9 @@ pub use file_types::{FileType, detect_file_type};
 pub use file_types::{FileTypeDetector, FileTypeDetectorChain};
 pub use file_utils::MAX_LSP_DOCUMENT_BYTES;
 pub use fixes::{
-    FixApplyMode, FixApplyOptions, FixResult, apply_fixes, apply_fixes_with_fs,
-    apply_fixes_with_fs_options, apply_fixes_with_options,
+    FixApplyMode, FixApplyOptions, FixFailure, FixReport, FixResult, apply_fixes,
+    apply_fixes_with_fs, apply_fixes_with_fs_options, apply_fixes_with_options,
+    apply_fixes_with_report,
 };
 pub use fs::{FileSystem, MockFileSystem, RealFileSystem};
 pub use pipeline::{ValidationResult, resolve_file_type, validate_content};

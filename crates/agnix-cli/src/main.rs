@@ -20,11 +20,11 @@ mod watch;
 use telemetry_stub as telemetry;
 
 use agnix_core::{
-    ValidationOutcome, ValidationResult, ValidatorRegistry, apply_fixes_with_options,
+    ValidationOutcome, ValidationResult, ValidatorRegistry, apply_fixes_with_report,
     config::{LintConfig, TargetTool},
-    diagnostics::{Diagnostic, DiagnosticLevel, FixConfidenceTier},
+    diagnostics::{Diagnostic, DiagnosticLevel, FileError, FixConfidenceTier, LintError},
     eval::{EvalFormat, evaluate_manifest_file},
-    fixes::{FixApplyMode, FixApplyOptions},
+    fixes::{FixApplyMode, FixApplyOptions, FixReport},
     generate_schema, validate_file_with_registry, validate_paths_with_registry, validate_project,
 };
 use clap::{Parser, Subcommand, ValueEnum};
@@ -928,6 +928,7 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
 
     let mut final_errors = errors;
     let mut final_warnings = warnings;
+    let mut fixes_failed = false;
 
     if should_fix {
         let apply_mode = resolve_fix_mode(cli);
@@ -951,10 +952,21 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
             )
         );
 
-        let results =
-            apply_fixes_with_options(&diagnostics, FixApplyOptions::new(cli.dry_run, apply_mode))?;
+        let FixReport {
+            fixed: results,
+            failures,
+            ..
+        } = apply_fixes_with_report(
+            &diagnostics,
+            FixApplyOptions::new(cli.dry_run, apply_mode),
+            None,
+        );
+        let (skipped, failed): (Vec<_>, Vec<_>) = failures.iter().partition(|failure| {
+            matches!(failure.error, LintError::File(FileError::Symlink { .. }))
+        });
+        fixes_failed = !failed.is_empty();
 
-        if results.is_empty() {
+        if results.is_empty() && failures.is_empty() {
             println!("{}", t!("cli.no_fixes"));
         } else {
             for result in &results {
@@ -980,25 +992,59 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
                 }
             }
 
+            if !failures.is_empty() {
+                println!();
+            }
+            for failure in &skipped {
+                let target = std::fs::read_link(&failure.path).unwrap_or_default();
+                println!(
+                    "  {} {}",
+                    t!("cli.skipped").yellow(),
+                    t!(
+                        "cli.fix_skipped_symlink",
+                        path = failure.path.display().to_string(),
+                        target = target.display().to_string()
+                    )
+                );
+            }
+            for failure in &failed {
+                // The file error names the path; its source says what went wrong.
+                let reason = std::error::Error::source(&failure.error)
+                    .map_or_else(|| failure.error.to_string(), ToString::to_string);
+                println!(
+                    "  {} {} ({reason})",
+                    t!("cli.fix_failed").red().bold(),
+                    failure.path.display()
+                );
+            }
+
             println!();
             let action = if cli.dry_run {
                 t!("cli.would_fix")
             } else {
                 t!("cli.fixed")
             };
-            println!(
-                "{}",
-                t!(
-                    "cli.fix_summary",
-                    action = action.green().bold(),
-                    count = results.len(),
-                    word = if results.len() == 1 {
-                        t!("cli.file_singular")
-                    } else {
-                        t!("cli.file_plural")
-                    }
-                )
-            );
+            for (action, count) in [
+                (action.green().bold(), results.len()),
+                (t!("cli.skipped").yellow().bold(), skipped.len()),
+                (t!("cli.fix_failed").red().bold(), failed.len()),
+            ] {
+                if count > 0 {
+                    println!(
+                        "{}",
+                        t!(
+                            "cli.fix_summary",
+                            action = action,
+                            count = count,
+                            word = if count == 1 {
+                                t!("cli.file_singular")
+                            } else {
+                                t!("cli.file_plural")
+                            }
+                        )
+                    );
+                }
+            }
         }
 
         // Re-run validation after applying fixes so exit code reflects remaining issues.
@@ -1022,8 +1068,9 @@ fn validate_command(paths: &[PathBuf], cli: &Cli) -> anyhow::Result<()> {
         );
     }
 
-    // Exit with error if errors remain (even after fixing) or strict mode with warnings
-    if final_errors > 0 || (cli.strict && final_warnings > 0) {
+    // Exit with error if errors remain (even after fixing), strict mode with
+    // warnings, or a fix that could not be written
+    if final_errors > 0 || (cli.strict && final_warnings > 0) || fixes_failed {
         process::exit(1);
     }
 

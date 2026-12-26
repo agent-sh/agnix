@@ -1,9 +1,11 @@
 //! Fix application engine for automatic corrections
 
-use crate::diagnostics::{Diagnostic, FIX_CONFIDENCE_MEDIUM_THRESHOLD, Fix, LintResult};
+use crate::diagnostics::{
+    Diagnostic, FIX_CONFIDENCE_MEDIUM_THRESHOLD, FileError, Fix, LintError, LintResult,
+};
 use crate::fs::{FileSystem, RealFileSystem};
 use crate::parsers::frontmatter::normalize_line_endings;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -58,6 +60,27 @@ impl FixResult {
     }
 }
 
+/// What happened to every file that had fixes, each list sorted by path.
+#[derive(Debug, Default)]
+#[non_exhaustive]
+pub struct FixReport {
+    /// Files that were fixed, or would be in a dry run.
+    pub fixed: Vec<FixResult>,
+    /// Files with fixes that were left as they are.
+    pub failures: Vec<FixFailure>,
+}
+
+/// A file with fixes that was left as it is.
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct FixFailure {
+    /// Path to the file
+    pub path: PathBuf,
+    /// Why nothing was written. [`FileError::Symlink`] for a symlink: fixes are
+    /// never written through one.
+    pub error: LintError,
+}
+
 /// Apply fixes from diagnostics to files
 ///
 /// # Arguments
@@ -67,6 +90,9 @@ impl FixResult {
 ///
 /// # Returns
 /// Vector of fix results, one per file that had fixes
+///
+/// # Errors
+/// See [`apply_fixes_with_fs_options`].
 pub fn apply_fixes(
     diagnostics: &[Diagnostic],
     dry_run: bool,
@@ -120,25 +146,100 @@ pub fn apply_fixes_with_options(
 /// [`Fix`] objects must reference LF-normalized positions (as produced by
 /// `validate_content` or `validate_file`). Files with CRLF endings
 /// will be written back with LF endings.
+///
+/// # Errors
+/// Returns the first error in path order when a file cannot be read or
+/// written. The other files are fixed all the same. Use
+/// [`apply_fixes_with_report`] to learn which ones.
 pub fn apply_fixes_with_fs_options(
     diagnostics: &[Diagnostic],
     options: FixApplyOptions,
     fs: Option<Arc<dyn FileSystem>>,
 ) -> LintResult<Vec<FixResult>> {
-    let fs = fs.unwrap_or_else(|| Arc::new(RealFileSystem));
+    let report = if options.dry_run {
+        let fs = fs.unwrap_or_else(|| Arc::new(RealFileSystem));
+        plan_fixes(diagnostics, options.mode, fs.as_ref())
+    } else {
+        apply_fixes_with_report(diagnostics, options, fs)
+    };
 
-    // Group diagnostics by file
-    let mut by_file: HashMap<PathBuf, Vec<&Diagnostic>> = HashMap::new();
+    match report.failures.into_iter().next() {
+        Some(failure) => Err(failure.error),
+        None => Ok(report.fixed),
+    }
+}
+
+/// Apply fixes and report what happened to every file.
+///
+/// A file that cannot be fixed does not stop the others. Symlinks are reported
+/// as failures, in a dry run too, because fixes are never written through one.
+/// A dry run does not check write permissions.
+pub fn apply_fixes_with_report(
+    diagnostics: &[Diagnostic],
+    options: FixApplyOptions,
+    fs: Option<Arc<dyn FileSystem>>,
+) -> FixReport {
+    let fs = fs.unwrap_or_else(|| Arc::new(RealFileSystem));
+    let FixReport {
+        fixed: planned,
+        failures,
+    } = plan_fixes(diagnostics, options.mode, fs.as_ref());
+
+    let mut report = FixReport {
+        fixed: Vec::new(),
+        failures,
+    };
+    for result in planned {
+        let outcome = if fs.is_symlink(&result.path) {
+            Err(LintError::File(FileError::Symlink {
+                path: result.path.clone(),
+            }))
+        } else if options.dry_run {
+            Ok(())
+        } else {
+            fs.write(&result.path, &result.fixed)
+        };
+        match outcome {
+            Ok(()) => report.fixed.push(result),
+            Err(error) => report.failures.push(FixFailure {
+                path: result.path,
+                error,
+            }),
+        }
+    }
+    report.failures.sort_by(|a, b| a.path.cmp(&b.path));
+    report
+}
+
+/// Work out the new content of every file with fixes, in path order, without
+/// writing anything. The failures are files that could not be read.
+fn plan_fixes(diagnostics: &[Diagnostic], mode: FixApplyMode, fs: &dyn FileSystem) -> FixReport {
+    let mut by_file: BTreeMap<&PathBuf, Vec<&Diagnostic>> = BTreeMap::new();
     for diag in diagnostics {
         if diag.has_fixes() {
-            by_file.entry(diag.file.clone()).or_default().push(diag);
+            by_file.entry(&diag.file).or_default().push(diag);
         }
     }
 
-    let mut results = Vec::new();
+    let mut plan = FixReport::default();
 
     for (path, file_diagnostics) in by_file {
-        let raw_content = fs.read_to_string(&path)?;
+        let mut fixes = select_fixes(&file_diagnostics, mode);
+
+        if fixes.is_empty() {
+            continue;
+        }
+
+        let raw_content = match fs.read_to_string(path) {
+            Ok(content) => content,
+            Err(error) => {
+                plan.failures.push(FixFailure {
+                    path: path.clone(),
+                    error,
+                });
+                continue;
+            }
+        };
         // Match on the Cow to avoid a second scan: Borrowed means LF-only (reuse the
         // already-owned String), Owned means normalization was needed.
         let original = match normalize_line_endings(&raw_content) {
@@ -146,24 +247,14 @@ pub fn apply_fixes_with_fs_options(
             std::borrow::Cow::Owned(normalized) => normalized,
         };
 
-        let mut fixes = select_fixes(&file_diagnostics, options.mode);
-
-        if fixes.is_empty() {
-            continue;
-        }
-
         // Sort descending to apply from end (preserves earlier positions)
         fixes.sort_by_key(|f| std::cmp::Reverse(f.start_byte));
 
         let (fixed, applied) = apply_fixes_to_content(&original, &fixes);
 
         if fixed != original {
-            if !options.dry_run {
-                fs.write(&path, &fixed)?;
-            }
-
-            results.push(FixResult {
-                path,
+            plan.fixed.push(FixResult {
+                path: path.clone(),
                 original,
                 fixed,
                 applied,
@@ -171,9 +262,7 @@ pub fn apply_fixes_with_fs_options(
         }
     }
 
-    results.sort_by(|a, b| a.path.cmp(&b.path));
-
-    Ok(results)
+    plan
 }
 
 /// Apply fixes to content string, returning new content and applied descriptions.
@@ -871,6 +960,75 @@ mod tests {
         let result = apply_fixes_with_fs(&diagnostics, false, false, Some(Arc::new(mock_fs)));
 
         assert!(result.is_err());
+    }
+
+    /// Two files, a link to one of them and a file that is gone.
+    fn fs_with_symlink_and_missing_file() -> (Arc<crate::fs::MockFileSystem>, Vec<Diagnostic>) {
+        let fs = crate::fs::MockFileSystem::new();
+        fs.add_file("/project/a.md", "old");
+        fs.add_file("/project/z.md", "old");
+        fs.add_symlink("/project/link.md", "/project/a.md");
+        let diagnostics = ["z", "link", "missing", "a"]
+            .map(|name| {
+                make_diagnostic(
+                    &format!("/project/{name}.md"),
+                    vec![Fix::replace(0, 3, "new", "Fix", true)],
+                )
+            })
+            .to_vec();
+        (Arc::new(fs), diagnostics)
+    }
+
+    #[test]
+    fn test_report_covers_every_file_in_path_order() {
+        for dry_run in [false, true] {
+            let (fs, diagnostics) = fs_with_symlink_and_missing_file();
+            let options = FixApplyOptions::new(dry_run, FixApplyMode::SafeOnly);
+            let fs_clone: Arc<dyn FileSystem> = fs.clone();
+            let report = apply_fixes_with_report(&diagnostics, options, Some(fs_clone));
+
+            let fixed: Vec<_> = report.fixed.iter().map(|r| r.path.clone()).collect();
+            assert_eq!(
+                fixed,
+                [
+                    PathBuf::from("/project/a.md"),
+                    PathBuf::from("/project/z.md")
+                ]
+            );
+            assert!(
+                matches!(
+                    &report.failures[..],
+                    [
+                        FixFailure { path: link, error: LintError::File(FileError::Symlink { .. }) },
+                        FixFailure { path: missing, error: LintError::File(FileError::Read { .. }) },
+                    ] if link.ends_with("link.md") && missing.ends_with("missing.md")
+                ),
+                "got: {:?}",
+                report.failures
+            );
+
+            let expected = if dry_run { "old" } else { "new" };
+            for path in ["/project/a.md", "/project/z.md"] {
+                let content = fs.read_to_string(std::path::Path::new(path)).unwrap();
+                assert_eq!(content, expected, "{path}, dry run: {dry_run}");
+            }
+            assert!(fs.is_symlink(std::path::Path::new("/project/link.md")));
+        }
+    }
+
+    #[test]
+    fn test_apply_fixes_error_does_not_stop_the_other_files() {
+        let (fs, diagnostics) = fs_with_symlink_and_missing_file();
+        let fs_clone: Arc<dyn FileSystem> = fs.clone();
+        let error = apply_fixes_with_fs(&diagnostics, false, true, Some(fs_clone)).unwrap_err();
+        assert!(
+            matches!(error, LintError::File(FileError::Symlink { .. })),
+            "the first failure in path order, got: {error:?}"
+        );
+        for path in ["/project/a.md", "/project/z.md"] {
+            let content = fs.read_to_string(std::path::Path::new(path)).unwrap();
+            assert_eq!(content, "new", "{path}");
+        }
     }
 
     #[test]

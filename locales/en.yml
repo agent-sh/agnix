@@ -3781,6 +3781,9 @@ cli:
   no_fixes: '  No fixes to apply'
   would_fix: 'Would fix:'
   fixed: 'Fixed:'
+  skipped: 'Skipped:'
+  fix_skipped_symlink: '%{path} (symlink to %{target}, fixes only change regular files)'
+  fix_failed: 'Failed:'
   diff_label: Diff
   fix_summary: '%{action} %{count} %{word}'
   file_singular: file
