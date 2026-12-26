@@ -272,6 +272,36 @@ async fn validation_uses_the_configured_tools_unless_a_call_names_some() {
     peer.finish().await;
 }
 
+/// The patterns of a linked `.agnix.toml` are relative to the folder that
+/// holds the link, as they are for the CLI, and imports resolve from there.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_linked_project_config_keeps_the_root_of_its_folder() {
+    let mut peer = Peer::start().await;
+    let root = peer.project.path().to_path_buf();
+    for folder in ["config", "docs", "vendor"] {
+        std::fs::create_dir(root.join(folder)).unwrap();
+    }
+    std::fs::write(
+        root.join("config/agnix.toml"),
+        "exclude = [\"vendor/**\"]\n",
+    )
+    .unwrap();
+    std::os::unix::fs::symlink("config/agnix.toml", root.join(".agnix.toml")).unwrap();
+    std::fs::write(root.join("docs/x.md"), "# X\n").unwrap();
+    std::fs::write(root.join("CLAUDE.md"), "# Project\n\nSee @docs/x.md\n").unwrap();
+    std::fs::write(root.join("vendor/CLAUDE.md"), "# Vendored\n").unwrap();
+
+    let report = peer
+        .report(20, "validate_project", json!({"path": "."}))
+        .await;
+    assert_eq!(report["files_checked"], 1, "{report}");
+    let arguments = json!({"path": "CLAUDE.md"});
+    let rules = peer.reported_rules(21, "validate_file", arguments).await;
+    assert!(!rules.contains(&"CC-MEM-001".to_string()), "{rules:?}");
+    peer.finish().await;
+}
+
 /// A config that does not load is reported to the client. Falling back to the
 /// defaults would return findings the project turned off.
 #[tokio::test]

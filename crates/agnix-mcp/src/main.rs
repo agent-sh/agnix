@@ -451,30 +451,34 @@ fn find_project_config(resolved: &ResolvedMcpPath) -> Option<PathBuf> {
 
 /// Load the config that governs the requested path, or the defaults when there
 /// is none. Read on every call, so a change applies without a restart.
+///
+/// The project root is the folder where the config was found, since its
+/// patterns are relative to that folder. A link does not move it.
 fn load_project_config(resolved: &ResolvedMcpPath) -> Result<LintConfig, McpError> {
     let workspace_root = &resolved.workspace_root;
     let Some(path) = find_project_config(resolved) else {
         return Ok(LintConfig::default());
     };
-    LintConfig::load_within(&path, workspace_root).map_err(|error| {
+    let mut config = LintConfig::load_within(&path, workspace_root).map_err(|error| {
         make_invalid_params(format!(
             "Failed to load config '{}': {}",
             display_path_for_client(&path, workspace_root),
             sanitize_error_message(error, workspace_root)
         ))
-    })
+    })?;
+    if let Some(folder) = path.parent() {
+        config.set_root_dir(folder.to_path_buf());
+    }
+    Ok(config)
 }
 
-/// Set the project root: the folder of the loaded config, since its patterns
-/// are relative to that folder, or the workspace when there is no config.
+/// The config with a project root: the one `load_project_config` set, or the
+/// workspace when there is no config.
 fn with_project_root(resolved: &ResolvedMcpPath, config: &LintConfig) -> LintConfig {
-    let root = config
-        .config_path()
-        .and_then(Path::parent)
-        .unwrap_or(&resolved.workspace_root)
-        .to_path_buf();
     let mut config = config.clone();
-    config.set_root_dir(root);
+    if config.root_dir().is_none() {
+        config.set_root_dir(resolved.workspace_root.clone());
+    }
     config
 }
 
