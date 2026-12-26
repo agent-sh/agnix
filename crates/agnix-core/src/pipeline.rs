@@ -922,6 +922,51 @@ pub(crate) fn is_excluded_file(path_str: &str, exclude_patterns: &[ExcludePatter
         .any(|p| p.matches(path_str) && p.dir_only_prefix.as_deref() != Some(path_str))
 }
 
+/// `paths`, which have to be absolute, without the files that top-level
+/// `exclude` or `[files].exclude` covers, so that naming a file gives the same
+/// answer as a project walk.
+///
+/// A file is covered when a pattern matches it or a directory above it, below
+/// the configured root. Without a root, patterns see the file name only.
+/// Directories are kept: [`validate_paths_with_registry`] applies the patterns
+/// while it walks them.
+///
+/// Returns an error for an invalid top-level `exclude` pattern, as the walk does.
+#[cfg(feature = "filesystem")]
+pub fn without_excluded_files(paths: &[PathBuf], config: &LintConfig) -> LintResult<Vec<PathBuf>> {
+    let mut patterns = compile_exclude_patterns(config.exclude())?;
+    patterns.extend(compile_files_exclude_for_walker(
+        &config.files_config().exclude,
+    ));
+    let below_root = |path: &Path| match config.root_dir() {
+        None => path.file_name().map(PathBuf::from),
+        Some(root) => match path.strip_prefix(root) {
+            Ok(below) => Some(below.to_path_buf()),
+            // A link above the root spells the same file differently.
+            Err(_) => {
+                let parent = std::fs::canonicalize(path.parent()?).ok()?;
+                let resolved = parent.join(path.file_name()?);
+                Some(resolved.strip_prefix(root).ok()?.to_path_buf())
+            }
+        },
+    };
+    let excluded = |path: &Path| {
+        let Some(below) = below_root(path) else {
+            return false;
+        };
+        let rel_path = normalize_rel_path(&below, Path::new(""));
+        is_excluded_file(&rel_path, &patterns)
+            || rel_path
+                .match_indices('/')
+                .any(|(end, _)| should_prune_dir(&rel_path[..end], &patterns))
+    };
+    Ok(paths
+        .iter()
+        .filter(|path| path.is_dir() || !excluded(path))
+        .cloned()
+        .collect())
+}
+
 /// Run only project-level validation checks without per-file validation.
 ///
 /// This is a lightweight alternative to [`validate_project`] that only runs
@@ -1728,6 +1773,60 @@ mod tests {
             result,
             Err(CoreError::Config(ConfigError::InvalidExcludePattern { .. }))
         ));
+    }
+
+    #[test]
+    fn test_without_excluded_files_matches_the_walk() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let root = std::fs::canonicalize(temp.path()).unwrap();
+        let names = ["CLAUDE.md", "team/CLAUDE.md", "team/api/CLAUDE.md"];
+        for name in names {
+            std::fs::create_dir_all(root.join(name).parent().unwrap()).unwrap();
+            std::fs::write(root.join(name), "# Project\n\n<unclosed>\n").unwrap();
+        }
+
+        for pattern in [
+            "team",
+            "team/",
+            "team/**",
+            "team/*",
+            "team/*.md",
+            "*.md",
+            "**/api",
+            "**/_*",
+            "other",
+        ] {
+            for top_level in [true, false] {
+                let mut config = LintConfig::default();
+                config.set_root_dir(root.clone());
+                let patterns = vec![pattern.to_string()];
+                if top_level {
+                    config.set_exclude(patterns);
+                } else {
+                    config.files_mut().exclude = patterns;
+                }
+
+                let mut walked: Vec<_> = validate_project(&root, &config)
+                    .unwrap()
+                    .diagnostics
+                    .into_iter()
+                    .filter(|diag| diag.rule == "XML-001")
+                    .map(|diag| diag.file)
+                    .collect();
+                walked.sort();
+                let named: Vec<_> = names.iter().map(|name| root.join(name)).collect();
+                assert_eq!(
+                    without_excluded_files(&named, &config).unwrap(),
+                    walked,
+                    "{pattern}, top level: {top_level}"
+                );
+                assert_eq!(
+                    without_excluded_files(&[root.join("team")], &config).unwrap(),
+                    [root.join("team")],
+                    "a directory is kept"
+                );
+            }
+        }
     }
 
     // ===== compile_patterns_with_diagnostics tests =====

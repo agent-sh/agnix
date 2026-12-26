@@ -215,6 +215,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `config_warnings`, a field it leaves out when there are none. SARIF and
   GitHub output print them on stderr, as text output does. The GitHub Action
   shows them as a warning annotation.
+- Files passed by name now follow top-level `exclude` too, and a pattern that
+  names a folder covers the files in it. `agnix --fix vendor/a.mdc`, the form
+  pre-commit uses, edited files that `exclude = ["vendor/**"]` covers. The
+  default excludes (`node_modules`, `.git`, `target`) apply as well.
 
 ## [0.67.1] - 2026-12-25
 

@@ -26,6 +26,7 @@ use agnix_core::{
     eval::{EvalFormat, evaluate_manifest_file},
     fixes::{FixApplyMode, FixApplyOptions, FixReport},
     generate_schema, validate_file_with_registry, validate_paths_with_registry, validate_project,
+    without_excluded_files,
 };
 use clap::{Parser, Subcommand, ValueEnum};
 use colored::*;
@@ -437,6 +438,7 @@ fn load_config_or_default(path: Option<&PathBuf>) -> anyhow::Result<LintConfig> 
 /// Before iterating we resolve a workspace root (see [`resolve_batch_root`])
 /// and set it on a cloned `LintConfig` so per-file validators see the same
 /// `[files]` include/exclude semantics they'd see during a full project walk.
+/// Both exclude lists apply to named files too.
 /// The aggregate `files_checked` count is also bounded by
 /// `max_files_to_validate` so a large file list from pre-commit can't bypass
 /// the DoS guard.
@@ -470,6 +472,7 @@ fn run_validation(
         registry.disable_validator_owned(name);
     }
 
+    let paths = &without_excluded_files(paths, &config)?;
     if paths.iter().any(|path| path.is_dir()) {
         return validate_paths_with_registry(paths, &config, &registry);
     }

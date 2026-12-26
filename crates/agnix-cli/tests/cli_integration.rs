@@ -4421,7 +4421,7 @@ fn test_cli_multiple_paths_scope_to_listed_files() {
     let f1 = workspace_path("tests/fixtures/valid/skills/code-review/SKILL.md");
     let f2 = workspace_path("tests/fixtures/valid/skills/deploy-prod/SKILL.md");
 
-    let mut cmd = agnix();
+    let (mut cmd, _config) = fixtures_agnix();
     let output = cmd
         .arg(f1.to_str().unwrap())
         .arg(f2.to_str().unwrap())
@@ -4440,6 +4440,50 @@ fn test_cli_multiple_paths_scope_to_listed_files() {
         "expected exactly the two passed files to be checked, got: {}",
         stdout
     );
+}
+
+/// docs/CONFIGURATION.md "Path Exclusions": top-level `exclude` and
+/// `[files].exclude` both remove matching paths from validation. pre-commit
+/// passes files by name, so this has to hold for named files too, above all
+/// with `--fix`.
+#[test]
+fn test_named_files_respect_both_exclude_keys() {
+    use std::fs;
+
+    let content = "---\napplyTo: \"**/*.ts\"\nsomeUnknownKey: x\n---\nUse strict TypeScript.\n";
+    let vendored = "vendor/.github/instructions/api.instructions.md";
+    let own = ".github/instructions/api.instructions.md";
+
+    for config in [
+        "[files]\nexclude = [\"vendor/**\"]\n",
+        "exclude = [\"vendor/**\"]\n",
+        "exclude = [\"vendor\"]\n",
+    ] {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let root = temp_dir.path();
+        for path in [vendored, own] {
+            fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+            fs::write(root.join(path), content).unwrap();
+        }
+        fs::write(root.join(".agnix.toml"), config).unwrap();
+
+        agnix()
+            .current_dir(root)
+            .args(["--fix", vendored, own])
+            .output()
+            .unwrap();
+
+        assert_ne!(
+            fs::read_to_string(root.join(own)).unwrap(),
+            content,
+            "a file outside the exclude is fixed, config: {config}"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join(vendored)).unwrap(),
+            content,
+            "--fix must not edit an excluded file, config: {config}"
+        );
+    }
 }
 
 fn diagnostics_for_rule(
@@ -4979,7 +5023,7 @@ fn test_cli_multiple_paths_respect_max_files_limit() {
     let f2 = workspace_path("tests/fixtures/valid/skills/deploy-prod/SKILL.md");
     let f3 = workspace_path("tests/fixtures/valid/skills/with-model/SKILL.md");
 
-    let mut cmd = agnix();
+    let (mut cmd, _config) = fixtures_agnix();
     cmd.arg("--max-files")
         .arg("1")
         .arg(f1.to_str().unwrap())
