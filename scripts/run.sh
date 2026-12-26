@@ -79,7 +79,8 @@ fi
 ORIGINAL_FORMAT="${INPUT_FORMAT:-text}"
 ARGS+=("--format" "json")
 
-echo "Running: agnix ${ARGS[*]}"
+# Quoted, because an input with a line break could start a workflow command
+echo "Running: agnix$(printf ' %q' "${ARGS[@]}")"
 
 # Run agnix. The report goes to stdout and messages go to stderr, so keep them
 # apart.

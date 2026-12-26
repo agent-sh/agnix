@@ -89,7 +89,7 @@ case "${OS}" in
             x86_64)
                 # Releases carry only the language server for this target.
                 echo "Error: Releases have no agnix binary for Intel macOS." >&2
-                echo "Set BUILD_FROM_SOURCE=true to build from source instead." >&2
+                echo "Set the input build-from-source: 'true' to build from source instead." >&2
                 exit 1
                 ;;
             arm64)
@@ -131,7 +131,7 @@ if [ "${VERSION}" = "latest" ]; then
     if [ -z "${VERSION}" ]; then
         echo "Error: Could not determine latest version. No releases found." >&2
         echo "Please ensure a release exists at https://github.com/${REPO}/releases" >&2
-        echo "Or set BUILD_FROM_SOURCE=true to build from source." >&2
+        echo "Or set the input build-from-source: 'true' to build from source." >&2
         exit 1
     fi
 fi
@@ -257,12 +257,12 @@ if ! "${BIN_DIR}/${BINARY_NAME}" --version >/dev/null 2>&1; then
         install_artifact "agnix-${FALLBACK_TARGET}.tar.gz"
         if ! "${BIN_DIR}/${BINARY_NAME}" --version >/dev/null 2>&1; then
             echo "Error: neither ${TARGET} nor ${FALLBACK_TARGET} runs on this host" >&2
-            echo "Set BUILD_FROM_SOURCE=true to build from source instead." >&2
+            echo "Set the input build-from-source: 'true' to build from source instead." >&2
             exit 1
         fi
     else
         echo "Error: the downloaded ${TARGET} binary does not run on this host" >&2
-        echo "Set BUILD_FROM_SOURCE=true to build from source instead." >&2
+        echo "Set the input build-from-source: 'true' to build from source instead." >&2
         exit 1
     fi
 fi

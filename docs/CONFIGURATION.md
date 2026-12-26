@@ -460,11 +460,14 @@ Prints a rule's severity, category, source URLs, evidence metadata, fix metadata
   with:
     fail-on-error: 'false'
 
-- if: steps.validate.outputs.errors > 0
+- if: steps.validate.outputs.result == 'failure'
   run: |
-    echo "Found ${{ steps.validate.outputs.errors }} errors"
+    echo "agnix failed with ${{ steps.validate.outputs.errors }} errors"
     exit 1
 ```
+
+Test `result`, not `errors`. A broken config or a missing path ends the run
+before anything is counted, so `errors` is 0 then.
 
 ---
 

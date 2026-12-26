@@ -84,6 +84,13 @@ run_action "$(report error CLAUDE.md $'Bad name\n::warning::forged')" "" 1
 assert_log "a message with a line break stays one annotation" \
     "::error file=CLAUDE.md,line=3,col=1::Bad name ::warning::forged [XX-001]"
 
+# A workflow may pass changed file names as the path. A runner reads a command
+# from any line that starts with ::, so an input must not start a line.
+export INPUT_PATH=$'docs\n::warning::forged'
+run_action "$(report error CLAUDE.md "Broken link")" "" 1
+refute_log "a path with a line break cannot forge a command" $'\n::warning::forged'
+unset INPUT_PATH
+
 # Project-level findings such as VER-001 name no file when the repository has
 # no config. The empty field must not shift the ones after it.
 run_action "$(report info "" "No versions pinned")" "" 0

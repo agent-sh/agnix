@@ -168,6 +168,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Action: runs on Linux arm64, with the binary the release already
   ships. On Intel macOS, for which there is no binary, the error says to build
   from source instead of ending in a 404.
+- GitHub Action: a line break in the `path` input no longer puts a workflow
+  command of its own in the log, which mattered for a workflow that passes
+  changed file names as the path.
 
 ## [0.67.1] - 2026-12-25
 

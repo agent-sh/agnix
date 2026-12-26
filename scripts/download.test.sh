@@ -151,7 +151,7 @@ assert_installs "download on Linux x86_64" "$temp/plain" STUB_OS=Linux STUB_ARCH
 assert_installs "download on Linux arm64" "$temp/plain" STUB_OS=Linux STUB_ARCH=aarch64
 
 # release.yml builds only the language server for Intel macOS.
-assert_refuses "Intel macOS is told to build from source" "no agnix binary for Intel macOS" \
+assert_refuses "Intel macOS is told to build from source" "Set the input build-from-source: 'true'" \
     "$temp/plain" STUB_OS=Darwin STUB_ARCH=x86_64
 
 echo
