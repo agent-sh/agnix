@@ -98,6 +98,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   until the next project run.
 - `agnix-lsp` takes the last of several changes in one notification as the
   text of the document. It took the first.
+- Findings of the MCP rules and CLN-014, and unknown frontmatter keys in
+  Copilot, Cursor, Claude Code rule and output style files, start at their own
+  column. They were one column early: an editor marked the character before
+  the key, and the CLI printed column 0 for a key at the start of a line.
 
 ## [0.67.1] - 2026-12-25
 

@@ -187,8 +187,7 @@ fn check_secrets(
     let Some(offset) = assignment.into_iter().chain(token).min() else {
         return;
     };
-    let line = content[..offset].matches('\n').count() + 1;
-    let column = offset - content[..offset].rfind('\n').map_or(0, |idx| idx + 1);
+    let (line, column) = crate::rules::line_col_at_offset(content, offset);
     diagnostics.push(
         Diagnostic::warning(
             path.to_path_buf(),

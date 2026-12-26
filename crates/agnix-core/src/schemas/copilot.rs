@@ -180,7 +180,7 @@ fn find_unknown_keys(yaml: &str, start_line: usize) -> Vec<UnknownKey> {
                 unknown.push(UnknownKey {
                     key: key.to_string(),
                     line: start_line + i,
-                    column: key_raw.len() - key_raw.trim_start().len(),
+                    column: key_raw.len() - key_raw.trim_start().len() + 1,
                 });
             }
         }

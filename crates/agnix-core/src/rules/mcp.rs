@@ -14,6 +14,7 @@
 //! Cursor manifests) get the server-level rules, with each client's `type`
 //! values.
 
+use crate::schemas::kiro_json::LineIndex;
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, Fix},
@@ -112,17 +113,14 @@ fn find_json_object_start_for_key(content: &str, key: &str) -> Option<usize> {
     Some(idx)
 }
 
-/// Find the line number (1-based) of a JSON field in the raw content
-/// Returns (line, column) or (1, 0) if not found
+/// Find the 1-based (line, column) of a JSON field in the raw content.
+/// Returns (1, 0) if not found
 fn find_json_field_location(content: &str, field_name: &str) -> (usize, usize) {
     let pattern = format!("\"{}\"", field_name);
     if let Some(pos) =
         find_json_key_position(content, field_name).or_else(|| content.find(&pattern))
     {
-        let line = content[..pos].matches('\n').count() + 1;
-        let last_newline = content[..pos].rfind('\n').map(|p| p + 1).unwrap_or(0);
-        let col = pos - last_newline;
-        return (line, col);
+        return super::line_col_at_offset(content, pos);
     }
     (1, 0)
 }
@@ -134,31 +132,6 @@ fn find_unique_json_scalar_value_span(content: &str, key: &str) -> Option<(usize
 }
 
 use super::find_unique_json_string_value_span;
-
-fn compute_line_starts(content: &str) -> Vec<usize> {
-    let mut starts = vec![0];
-    for (idx, b) in content.bytes().enumerate() {
-        if b == b'\n' {
-            starts.push(idx + 1);
-        }
-    }
-    starts
-}
-
-fn line_col_at(offset: usize, line_starts: &[usize]) -> (usize, usize) {
-    let mut low = 0usize;
-    let mut high = line_starts.len();
-    while low + 1 < high {
-        let mid = (low + high) / 2;
-        if line_starts[mid] <= offset {
-            low = mid;
-        } else {
-            high = mid;
-        }
-    }
-    let line_start = line_starts[low];
-    (low + 1, offset.saturating_sub(line_start))
-}
 
 /// Collect object spans for entries in the first `tools` array.
 /// Spans are byte offsets `(start, end)` for each object entry.
@@ -219,18 +192,18 @@ fn collect_tools_array_object_spans(content: &str) -> Vec<(usize, usize)> {
 fn tool_location_from_span(
     tool_spans: &[(usize, usize)],
     tool_index: usize,
-    line_starts: &[usize],
+    lines: &LineIndex<'_>,
 ) -> Option<(usize, usize)> {
     tool_spans
         .get(tool_index)
-        .map(|(start, _)| line_col_at(*start, line_starts))
+        .map(|(start, _)| lines.line_col(*start))
 }
 
 fn find_json_field_location_in_span(
     content: &str,
     field_name: &str,
     span: (usize, usize),
-    line_starts: &[usize],
+    lines: &LineIndex<'_>,
 ) -> Option<(usize, usize)> {
     let (start, end) = span;
     if start >= end
@@ -244,7 +217,7 @@ fn find_json_field_location_in_span(
     let pattern = format!("\"{}\"", field_name);
     content[start..end]
         .find(&pattern)
-        .map(|rel| line_col_at(start + rel, line_starts))
+        .map(|rel| lines.line_col(start + rel))
 }
 
 const RULE_IDS: &[&str] = &[
@@ -469,17 +442,11 @@ impl Validator for McpValidator {
             validate_protocol_version(&raw_value, path, content, config, &mut diagnostics);
         }
 
-        let line_starts = compute_line_starts(content);
+        let lines = LineIndex::new(content);
         let tool_spans = collect_tools_array_object_spans(content);
 
         // Get tools array from various locations (also reports parse errors for invalid entries)
-        let tools = extract_tools(
-            &raw_value,
-            path,
-            &mut diagnostics,
-            &tool_spans,
-            &line_starts,
-        );
+        let tools = extract_tools(&raw_value, path, &mut diagnostics, &tool_spans, &lines);
 
         // MCP-030: tool names should be unique within a server.
         if config.is_rule_enabled("MCP-030") {
@@ -488,7 +455,7 @@ impl Validator for McpValidator {
                 path,
                 content,
                 &tool_spans,
-                &line_starts,
+                &lines,
                 &mut diagnostics,
             );
         }
@@ -502,7 +469,7 @@ impl Validator for McpValidator {
                 &mut diagnostics,
                 ToolLookupContext {
                     content,
-                    line_starts: &line_starts,
+                    lines: &lines,
                     tool_span: tool_spans.get(idx).copied(),
                     tool_index: idx,
                 },
@@ -529,12 +496,7 @@ impl Validator for McpValidator {
         };
 
         if config.is_rule_enabled("MCP-023") {
-            validate_duplicate_server_names(
-                path,
-                &server_name_offsets,
-                &line_starts,
-                &mut diagnostics,
-            );
+            validate_duplicate_server_names(path, &server_name_offsets, &lines, &mut diagnostics);
         }
 
         // Validate MCP server configurations (MCP-009 to MCP-012, MCP-017 to
@@ -706,7 +668,7 @@ fn validate_plugin_manifest_servers(
     // configs keyed by name"); the Copilot and Cursor pages do not say
     // whether the inline object may keep the `.mcp.json` wrapper.
     let unwrap = !is_claude_plugin_manifest(path);
-    let line_starts = compute_line_starts(content);
+    let lines = LineIndex::new(content);
     for map in inline_server_maps(&document.root, unwrap) {
         let Some(members) = map.node.value.as_object() else {
             continue;
@@ -716,7 +678,7 @@ fn validate_plugin_manifest_servers(
             .map(|member| (member.key.clone(), member.key_start))
             .collect();
         if config.is_rule_enabled("MCP-023") {
-            validate_duplicate_server_names(path, &key_offsets, &line_starts, &mut diagnostics);
+            validate_duplicate_server_names(path, &key_offsets, &lines, &mut diagnostics);
         }
         let Some(servers) = json_value_at(&raw_value, &map.segs).and_then(|v| v.as_object()) else {
             continue;
@@ -728,7 +690,7 @@ fn validate_plugin_manifest_servers(
                 .iter()
                 .rev()
                 .find(|member| member.key == name)
-                .map(|member| line_col_at(member.key_start, &line_starts));
+                .map(|member| lines.line_col(member.key_start));
             validate_server(
                 &name,
                 &server,
@@ -754,7 +716,7 @@ fn extract_tools(
     path: &Path,
     diagnostics: &mut Vec<Diagnostic>,
     tool_spans: &[(usize, usize)],
-    line_starts: &[usize],
+    lines: &LineIndex<'_>,
 ) -> Vec<McpToolSchema> {
     let mut tools = Vec::new();
 
@@ -766,7 +728,7 @@ fn extract_tools(
                 Err(e) => {
                     // Report invalid tool entries instead of silently skipping
                     let (line, col) =
-                        tool_location_from_span(tool_spans, idx, line_starts).unwrap_or((1, 0));
+                        tool_location_from_span(tool_spans, idx, lines).unwrap_or((1, 0));
                     diagnostics.push(
                         Diagnostic::error(
                             path.to_path_buf(),
@@ -793,8 +755,8 @@ fn extract_tools(
             match serde_json::from_value::<McpToolSchema>(tool_val.clone()) {
                 Ok(tool) => tools.push(tool),
                 Err(e) => {
-                    let (line, col) = tool_location_from_span(tool_spans, start + idx, line_starts)
-                        .unwrap_or((1, 0));
+                    let (line, col) =
+                        tool_location_from_span(tool_spans, start + idx, lines).unwrap_or((1, 0));
                     diagnostics.push(
                         Diagnostic::error(
                             path.to_path_buf(),
@@ -1167,7 +1129,7 @@ fn validate_duplicate_tool_names(
     path: &Path,
     content: &str,
     tool_spans: &[(usize, usize)],
-    line_starts: &[usize],
+    lines: &LineIndex<'_>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     let mut counts: std::collections::BTreeMap<&str, Vec<usize>> =
@@ -1189,8 +1151,8 @@ fn validate_duplicate_tool_names(
         let second = indexes[1];
         let (line, col) = tool_spans
             .get(second)
-            .and_then(|span| find_json_field_location_in_span(content, "name", *span, line_starts))
-            .or_else(|| tool_location_from_span(tool_spans, second, line_starts))
+            .and_then(|span| find_json_field_location_in_span(content, "name", *span, lines))
+            .or_else(|| tool_location_from_span(tool_spans, second, lines))
             .unwrap_or_else(|| find_json_field_location(content, name));
         diagnostics.push(
             Diagnostic::warning(
@@ -1390,7 +1352,7 @@ fn validate_capability_keys(
 fn validate_duplicate_server_names(
     path: &Path,
     server_name_offsets: &[(String, usize)],
-    line_starts: &[usize],
+    lines: &LineIndex<'_>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     use std::collections::HashSet;
@@ -1399,7 +1361,7 @@ fn validate_duplicate_server_names(
 
     for (name, offset) in server_name_offsets {
         if !seen.insert(name.as_str()) {
-            let (line, col) = line_col_at(*offset, line_starts);
+            let (line, col) = lines.line_col(*offset);
             diagnostics.push(
                 Diagnostic::error(
                     path.to_path_buf(),
@@ -1707,7 +1669,7 @@ fn validate_protocol_version(
 /// Validate a single MCP tool
 struct ToolLookupContext<'a> {
     content: &'a str,
-    line_starts: &'a [usize],
+    lines: &'a LineIndex<'a>,
     tool_span: Option<(usize, usize)>,
     tool_index: usize,
 }
@@ -1721,7 +1683,7 @@ fn validate_tool(
 ) {
     let ToolLookupContext {
         content,
-        line_starts,
+        lines,
         tool_span,
         tool_index,
     } = lookup;
@@ -1731,13 +1693,13 @@ fn validate_tool(
 
     // Get base location for this tool (preferring a precomputed span).
     let tool_loc = tool_span
-        .map(|(start, _)| line_col_at(start, line_starts))
+        .map(|(start, _)| lines.line_col(start))
         .unwrap_or((1, 0));
 
     // Find field location in the current tool span first, then fall back to global lookup.
     let find_field = |field: &str| -> (usize, usize) {
         if let Some(span) = tool_span
-            && let Some(loc) = find_json_field_location_in_span(content, field, span, line_starts)
+            && let Some(loc) = find_json_field_location_in_span(content, field, span, lines)
         {
             return loc;
         }
@@ -4841,8 +4803,7 @@ mod tests {
         let duplicate_offset = content
             .find(r#""dup": { "type": "stdio", "command": "python" }"#)
             .expect("expected duplicate key occurrence");
-        let (expected_line, expected_col) =
-            line_col_at(duplicate_offset, &compute_line_starts(content));
+        let (expected_line, expected_col) = LineIndex::new(content).line_col(duplicate_offset);
 
         assert_eq!(mcp_023[0].line, expected_line);
         assert_eq!(mcp_023[0].column, expected_col);
@@ -4864,8 +4825,7 @@ mod tests {
         let duplicate_offset = content
             .find(r#""dup": { "type": "stdio", "command": "python" }"#)
             .expect("expected duplicate key occurrence");
-        let (expected_line, expected_col) =
-            line_col_at(duplicate_offset, &compute_line_starts(content));
+        let (expected_line, expected_col) = LineIndex::new(content).line_col(duplicate_offset);
 
         assert_eq!(mcp_023[0].line, expected_line);
         assert_eq!(mcp_023[0].column, expected_col);
@@ -4890,9 +4850,9 @@ mod tests {
         let third_duplicate_offset = content
             .find(r#""dup": { "type": "stdio", "command": "ruby" }"#)
             .expect("expected third duplicate key occurrence");
-        let line_starts = compute_line_starts(content);
-        let second_location = line_col_at(second_duplicate_offset, &line_starts);
-        let third_location = line_col_at(third_duplicate_offset, &line_starts);
+        let lines = LineIndex::new(content);
+        let second_location = lines.line_col(second_duplicate_offset);
+        let third_location = lines.line_col(third_duplicate_offset);
 
         assert_eq!((mcp_023[0].line, mcp_023[0].column), second_location);
         assert_eq!((mcp_023[1].line, mcp_023[1].column), third_location);
