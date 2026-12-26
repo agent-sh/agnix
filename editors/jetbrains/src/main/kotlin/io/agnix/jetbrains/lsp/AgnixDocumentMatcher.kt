@@ -11,11 +11,13 @@ import io.agnix.jetbrains.wsl.WslPaths
 
 /**
  * Path-aware matcher to avoid attaching agnix-lsp to unrelated files that share
- * common names like settings.json or plugin.json.
+ * common names like settings.json or plugin.json. With agnix validation off it
+ * matches no file, so the server is neither downloaded nor started.
  */
 class AgnixDocumentMatcher : AbstractDocumentMatcher() {
     override fun match(virtualFile: VirtualFile, project: Project): Boolean {
         val settings = AgnixSettings.getInstance()
+        if (!settings.enabled) return false
         return matchesPath(
             path = virtualFile.path,
             projectBasePath = project.basePath,

@@ -77,6 +77,7 @@ class AgnixSettingsConfigurable : Configurable {
             }
         }
 
+        val enabledChanged = settings.enabled != component.enabled
         val lspPathChanged = settings.lspPath != lspPath
 
         settings.enabled = component.enabled
@@ -93,7 +94,7 @@ class AgnixSettingsConfigurable : Configurable {
             AgnixBinaryResolver.clearCache()
         }
 
-        if (shouldRestartForWslChange(
+        if (enabledChanged || lspPathChanged || shouldRestartForWslChange(
                 wslHostSupported = PlatformInfo.supportsWslExecution(),
                 previous = previousWslSettings,
                 next = nextWslSettings
