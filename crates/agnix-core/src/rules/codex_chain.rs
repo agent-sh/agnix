@@ -19,7 +19,7 @@ use rust_i18n::t;
 
 use crate::config::LintConfig;
 use crate::diagnostics::Diagnostic;
-use crate::rules::project_level::codex_instruction_chains;
+use crate::rules::project_level::{codex_instruction_chains, is_marked};
 use crate::schemas::cross_platform::CODEX_BYTE_LIMIT;
 
 pub(crate) fn chain_diagnostics(
@@ -78,7 +78,9 @@ pub(crate) fn chain_diagnostics(
             .or_insert((total, chain.len()));
     }
     for (path, (total, count)) in reported {
-        if config.for_path(&path).is_rule_enabled("CDX-AG-010") {
+        if config.for_path(&path).is_rule_enabled("CDX-AG-010")
+            && !is_marked(&path, "CDX-AG-010", config)
+        {
             diagnostics.push(
                 Diagnostic::warning(
                     path,

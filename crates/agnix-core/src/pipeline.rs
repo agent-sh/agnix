@@ -172,11 +172,32 @@ fn compile_files_config(files: &crate::config::FilesConfig) -> CompiledFilesConf
 }
 
 #[derive(Default)]
-struct InlineSuppressions {
+pub(crate) struct InlineSuppressions {
     file_all: bool,
     file_rules: HashSet<String>,
     line_all: HashSet<usize>,
     line_rules: HashMap<usize, HashSet<String>>,
+}
+
+impl InlineSuppressions {
+    /// The markers in `content`, or none when the configuration ignores them.
+    pub(crate) fn of(content: &str, path: &Path, config: &LintConfig) -> Self {
+        if config.ignore_inline_suppressions() {
+            return Self::default();
+        }
+        collect_inline_suppressions(content, path)
+    }
+
+    /// Whether a marker suppresses `rule` on `line`.
+    pub(crate) fn cover(&self, rule: &str, line: usize) -> bool {
+        self.file_all
+            || self.file_rules.contains(rule)
+            || self.line_all.contains(&line)
+            || self
+                .line_rules
+                .get(&line)
+                .is_some_and(|rules| rules.contains(rule))
+    }
 }
 
 fn parse_suppression_rules(payload: &str) -> Vec<String> {
@@ -430,17 +451,6 @@ fn collect_inline_suppressions(content: &str, path: &Path) -> InlineSuppressions
     suppressions
 }
 
-fn is_diagnostic_suppressed(diag: &Diagnostic, suppressions: &InlineSuppressions) -> bool {
-    if suppressions.file_all || suppressions.file_rules.contains(&diag.rule) {
-        return true;
-    }
-    suppressions.line_all.contains(&diag.line)
-        || suppressions
-            .line_rules
-            .get(&diag.line)
-            .is_some_and(|rules| rules.contains(&diag.rule))
-}
-
 fn apply_severity_overrides(diagnostics: &mut [Diagnostic], config: &LintConfig) {
     for diag in diagnostics {
         if let Some(level) = config.severity_override(&diag.rule) {
@@ -456,14 +466,9 @@ fn apply_diagnostic_config(
     path: &Path,
 ) -> Vec<Diagnostic> {
     apply_severity_overrides(&mut diagnostics, config);
-    if config.ignore_inline_suppressions() {
-        return diagnostics;
-    }
-    let suppressions = collect_inline_suppressions(content, path);
+    let suppressions = InlineSuppressions::of(content, path, config);
+    diagnostics.retain(|diag| !suppressions.cover(&diag.rule, diag.line));
     diagnostics
-        .into_iter()
-        .filter(|diag| !is_diagnostic_suppressed(diag, &suppressions))
-        .collect()
 }
 
 /// Compile `[files]` config patterns, surfacing invalid patterns as diagnostics.

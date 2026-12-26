@@ -14,7 +14,17 @@ use crate::config::LintConfig;
 use crate::diagnostics::Diagnostic;
 use crate::file_utils;
 use crate::parsers::frontmatter::normalize_line_endings;
+use crate::pipeline::InlineSuppressions;
 use crate::schemas;
+
+/// Whether `rule`, which reports on the first line of `path`, is suppressed by
+/// a marker in that file. An unreadable file has no markers.
+pub(crate) fn is_marked(path: &Path, rule: &str, config: &LintConfig) -> bool {
+    !config.ignore_inline_suppressions()
+        && config.fs().read_to_string(path).is_ok_and(|content| {
+            InlineSuppressions::of(&normalize_line_endings(&content), path, config).cover(rule, 1)
+        })
+}
 
 /// Run project-level checks that require cross-file analysis.
 ///
@@ -49,7 +59,7 @@ pub(crate) fn run_project_level_checks(
 
     if (xp004_enabled || xp005_enabled || xp006_enabled) && instruction_file_paths.len() > 1 {
         // Read content of all instruction files
-        let mut file_contents: Vec<(PathBuf, String)> = Vec::new();
+        let mut file_contents: Vec<(PathBuf, String, InlineSuppressions)> = Vec::new();
         for file_path in instruction_file_paths.iter() {
             match file_utils::safe_read_file(file_path) {
                 Ok(raw) => {
@@ -59,7 +69,8 @@ pub(crate) fn run_project_level_checks(
                         std::borrow::Cow::Borrowed(_) => raw,
                         std::borrow::Cow::Owned(normalized) => normalized,
                     };
-                    file_contents.push((file_path.clone(), content));
+                    let markers = InlineSuppressions::of(&content, file_path, config);
+                    file_contents.push((file_path.clone(), content, markers));
                 }
                 Err(e) => {
                     if xp004_enabled && config.for_path(file_path).is_rule_enabled("XP-004") {
@@ -88,7 +99,7 @@ pub(crate) fn run_project_level_checks(
         // whole purpose is to differ from it.
         let shadowed: std::collections::BTreeSet<PathBuf> = file_contents
             .iter()
-            .filter(|(path, _)| {
+            .filter(|(path, ..)| {
                 // Case-insensitive, matching `is_instruction_file()`. The three
                 // places that name this file have to agree: that helper collects
                 // it case-insensitively, so an exact-match filter here left a
@@ -98,10 +109,10 @@ pub(crate) fn run_project_level_checks(
                     .and_then(|n| n.to_str())
                     .is_some_and(|n| n.eq_ignore_ascii_case("AGENTS.override.md"))
             })
-            .filter_map(|(path, _)| path.parent().map(|dir| dir.join("AGENTS.md")))
+            .filter_map(|(path, ..)| path.parent().map(|dir| dir.join("AGENTS.md")))
             .collect();
         if !shadowed.is_empty() {
-            file_contents.retain(|(path, _)| !shadowed.contains(path));
+            file_contents.retain(|(path, ..)| !shadowed.contains(path));
         }
 
         // XP-004/005/006: each detector runs on a per-rule filtered subset
@@ -111,15 +122,18 @@ pub(crate) fn run_project_level_checks(
         // independent of which file the detector picks as the diagnostic
         // report path (cross-file detectors group by HashMap, so the report
         // path is otherwise non-deterministic when only one side of a
-        // conflict carries the override).
+        // conflict carries the override). Inline markers work the same way: a
+        // marker for the whole file removes it, one for a line removes what
+        // the rule read from that line.
 
         // XP-004: Detect conflicting build/test commands
         if xp004_enabled {
             let file_commands: Vec<_> = file_contents
                 .iter()
-                .filter(|(path, _)| config.for_path(path).is_rule_enabled("XP-004"))
-                .filter_map(|(path, content)| {
-                    let cmds = schemas::cross_platform::extract_build_commands(content);
+                .filter(|(path, ..)| config.for_path(path).is_rule_enabled("XP-004"))
+                .filter_map(|(path, content, markers)| {
+                    let mut cmds = schemas::cross_platform::extract_build_commands(content);
+                    cmds.retain(|cmd| !markers.cover("XP-004", cmd.line));
                     if cmds.is_empty() {
                         None
                     } else {
@@ -160,9 +174,11 @@ pub(crate) fn run_project_level_checks(
         if xp005_enabled {
             let file_constraints: Vec<_> = file_contents
                 .iter()
-                .filter(|(path, _)| config.for_path(path).is_rule_enabled("XP-005"))
-                .filter_map(|(path, content)| {
-                    let constraints = schemas::cross_platform::extract_tool_constraints(content);
+                .filter(|(path, ..)| config.for_path(path).is_rule_enabled("XP-005"))
+                .filter_map(|(path, content, markers)| {
+                    let mut constraints =
+                        schemas::cross_platform::extract_tool_constraints(content);
+                    constraints.retain(|constraint| !markers.cover("XP-005", constraint.line));
                     if constraints.is_empty() {
                         None
                     } else {
@@ -199,14 +215,15 @@ pub(crate) fn run_project_level_checks(
             // instruction files (e.g., CLAUDE.md and AGENTS.md that are
             // intentional byte-for-byte copies). Identical files are not
             // conflicting layers and should not trigger a precedence warning.
-            let xp006_contents: Vec<&(PathBuf, String)> = file_contents
+            let xp006_contents: Vec<_> = file_contents
                 .iter()
-                .filter(|(path, _)| config.for_path(path).is_rule_enabled("XP-006"))
+                .filter(|(path, ..)| config.for_path(path).is_rule_enabled("XP-006"))
+                .filter(|(.., markers)| !markers.cover("XP-006", 1))
                 .collect();
 
-            let mut deduped_contents: Vec<&(PathBuf, String)> = Vec::new();
+            let mut deduped_contents: Vec<&(PathBuf, String, InlineSuppressions)> = Vec::new();
             for entry in &xp006_contents {
-                let dominated = deduped_contents.iter().any(|(_, c)| c == &entry.1);
+                let dominated = deduped_contents.iter().any(|(_, c, _)| c == &entry.1);
                 if !dominated {
                     deduped_contents.push(entry);
                 }
@@ -214,7 +231,7 @@ pub(crate) fn run_project_level_checks(
 
             let layers: Vec<_> = deduped_contents
                 .iter()
-                .map(|(path, content)| schemas::cross_platform::categorize_layer(path, content))
+                .map(|(path, content, _)| schemas::cross_platform::categorize_layer(path, content))
                 .collect();
 
             if let Some(issue) = schemas::cross_platform::detect_precedence_issues(&layers) {
@@ -264,7 +281,9 @@ pub(crate) fn run_project_level_checks(
 
             // Honor `[[overrides]]` carve-outs targeting `.agnix.toml` (or the
             // project root). Per-file gating runs after the global guard above.
-            if config.for_path(&report_path).is_rule_enabled("VER-001") {
+            if config.for_path(&report_path).is_rule_enabled("VER-001")
+                && !is_marked(&report_path, "VER-001", config)
+            {
                 diagnostics.push(
                     Diagnostic::info(report_path, 1, 0, "VER-001", t!("rules.ver_001.message"))
                         .with_suggestion(t!("rules.ver_001.suggestion")),
@@ -311,7 +330,9 @@ fn check_agents_md_layout(
             if fs.exists(&dir.join("AGENTS.md")) {
                 continue;
             }
-            if config.for_path(legacy).is_rule_enabled("AGM-008") {
+            if config.for_path(legacy).is_rule_enabled("AGM-008")
+                && !is_marked(legacy, "AGM-008", config)
+            {
                 diagnostics.push(
                     Diagnostic::info(legacy.clone(), 1, 0, "AGM-008", t!("rules.agm_008.message"))
                         .with_suggestion(t!("rules.agm_008.suggestion")),
@@ -332,6 +353,7 @@ fn check_agents_md_layout(
         if !root_has_file
             && let Some(nested) = nested
             && config.for_path(nested).is_rule_enabled("AGM-009")
+            && !is_marked(nested, "AGM-009", config)
         {
             diagnostics.push(
                 Diagnostic::info(nested.clone(), 1, 0, "AGM-009", t!("rules.agm_009.message"))
@@ -442,6 +464,11 @@ fn check_duplicate_skill_names(
         let Ok(content) = fs.read_to_string(skill_md) else {
             continue;
         };
+        if InlineSuppressions::of(&normalize_line_endings(&content), skill_md, config)
+            .cover("AS-025", 1)
+        {
+            continue;
+        }
         let skill_dir = skill_md
             .parent()
             .and_then(Path::file_name)

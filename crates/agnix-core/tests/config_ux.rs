@@ -70,6 +70,178 @@ fn markdown_inline_comment_noqa_is_supported() {
     assert!(diagnostics.is_empty());
 }
 
+// docs/CONFIGURATION.md: `agnix-disable RULE-ID` suppresses a rule for the
+// whole file. The XP rules compare files, so a marker in either file of the
+// pair has to be enough, as it is for `[[overrides]]`.
+#[test]
+fn inline_disable_suppresses_project_level_rules() {
+    let rules = ["XP-004", "XP-005", "XP-006"];
+    let found = |marked: Option<(&str, &str)>, ignore_markers: bool| {
+        let temp = tempfile::TempDir::new().unwrap();
+        for (file, content) in [
+            (
+                "CLAUDE.md",
+                "# Project\n\nRun `npm install`.\n\nallowed-tools: Bash\n",
+            ),
+            (
+                "AGENTS.md",
+                "# Project\n\nRun `yarn install`.\n\nNever use Bash.\n",
+            ),
+        ] {
+            let marker = match marked {
+                Some((marked_file, rule)) if marked_file == file => {
+                    format!("\n<!-- agnix-disable {rule} -->\n")
+                }
+                _ => String::new(),
+            };
+            std::fs::write(temp.path().join(file), format!("{content}{marker}")).unwrap();
+        }
+        let mut config = LintConfig::default();
+        config.set_ignore_inline_suppressions(ignore_markers);
+        let mut found: Vec<_> = validate_project(temp.path(), &config)
+            .unwrap()
+            .diagnostics
+            .into_iter()
+            .map(|diagnostic| diagnostic.rule)
+            .filter(|rule| rules.contains(&rule.as_str()))
+            .collect();
+        found.sort();
+        found
+    };
+
+    assert_eq!(found(None, false), rules, "without a marker all three fire");
+
+    let mut kept = Vec::new();
+    for rule in rules {
+        for file in ["CLAUDE.md", "AGENTS.md"] {
+            assert_eq!(
+                found(Some((file, rule)), true),
+                rules,
+                "markers are ignored"
+            );
+            if found(Some((file, rule)), false).contains(&rule.to_string()) {
+                kept.push(format!("{rule} with the marker in {file}"));
+            }
+        }
+    }
+    assert!(kept.is_empty(), "still reported: {kept:#?}");
+}
+
+/// How often `rule` is reported for `files` in a Git repository, with the
+/// configuration loaded from `.agnix.toml` when there is one.
+fn project_findings(files: &[(&str, String)], rule: &str, ignore_markers: bool) -> usize {
+    let temp = tempfile::TempDir::new().unwrap();
+    std::fs::create_dir(temp.path().join(".git")).unwrap();
+    for (file, content) in files {
+        let path = temp.path().join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    let config_file = temp.path().join(".agnix.toml");
+    let mut config = if config_file.exists() {
+        LintConfig::load(&config_file).unwrap()
+    } else {
+        LintConfig::default()
+    };
+    config.set_ignore_inline_suppressions(ignore_markers);
+    validate_project(temp.path(), &config)
+        .unwrap()
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.rule == rule)
+        .count()
+}
+
+#[test]
+fn inline_disable_suppresses_the_other_rules_of_the_project_pass() {
+    let skill =
+        |body: &str| format!("---\nname: review\ndescription: Use when reviewing\n---\n{body}\n");
+    let long = |size: usize| format!("# Guide\n\n{}", "Keep it short.\n".repeat(size / 15));
+
+    // Rule, files, and which of them may carry the marker.
+    let cases = [
+        (
+            "AGM-008",
+            vec![("AGENT.md", "# Guide\n\nRun the tests.\n".to_string())],
+            vec!["AGENT.md"],
+        ),
+        (
+            "AGM-009",
+            vec![("pkg/AGENTS.md", "# Guide\n\nRun the tests.\n".to_string())],
+            vec!["pkg/AGENTS.md"],
+        ),
+        (
+            "AS-025",
+            vec![
+                (".claude/skills/review/SKILL.md", skill("Read the diff.")),
+                (".agents/skills/review/SKILL.md", skill("Run the tests.")),
+            ],
+            vec![
+                ".claude/skills/review/SKILL.md",
+                ".agents/skills/review/SKILL.md",
+            ],
+        ),
+        (
+            "CDX-AG-010",
+            vec![("AGENTS.md", long(15_000)), ("pkg/AGENTS.md", long(25_000))],
+            vec!["pkg/AGENTS.md"],
+        ),
+        (
+            "VER-001",
+            vec![(".agnix.toml", "exclude = []\n".to_string())],
+            vec![".agnix.toml"],
+        ),
+    ];
+
+    let mut kept = Vec::new();
+    for (rule, files, reported) in &cases {
+        assert_eq!(project_findings(files, rule, false), 1, "{rule} fires");
+        for marked in reported {
+            let mut files = files.clone();
+            for (file, content) in &mut files {
+                if file == marked {
+                    content.push_str(&if file.ends_with(".toml") {
+                        format!("\n# agnix-disable {rule}\n")
+                    } else {
+                        format!("\n<!-- agnix-disable {rule} -->\n")
+                    });
+                }
+            }
+            assert_eq!(
+                project_findings(&files, rule, true),
+                1,
+                "{rule}: ignore_inline_suppressions wins"
+            );
+            if project_findings(&files, rule, false) != 0 {
+                kept.push(format!("{rule} with the marker in {marked}"));
+            }
+        }
+    }
+    assert!(kept.is_empty(), "still reported: {kept:#?}");
+}
+
+// A marker for one line covers what the rule read from that line, in either
+// file, and nothing else.
+#[test]
+fn line_markers_suppress_project_level_rules() {
+    let findings = |claude: &str, agents: &str| {
+        let files = [
+            ("CLAUDE.md", format!("# Project\n\n{claude}\n")),
+            ("AGENTS.md", format!("# Project\n\n{agents}\n")),
+        ];
+        project_findings(&files, "XP-004", false)
+    };
+    let npm = "Run `npm install`.";
+    let yarn = "Run `yarn install`.";
+    assert_eq!(findings(npm, yarn), 1);
+    let same_line = format!("{npm} <!-- agnix: noqa: XP-004 -->");
+    assert_eq!(findings(&same_line, yarn), 0);
+    let next_line = format!("<!-- agnix-disable-next-line XP-004 -->\n{yarn}");
+    assert_eq!(findings(npm, &next_line), 0);
+    let other_line = format!("{npm}\n\nKeep this. <!-- agnix: noqa: XP-004 -->");
+    assert_eq!(findings(&other_line, yarn), 1);
+}
+
 #[test]
 fn markdown_prose_and_code_examples_do_not_suppress() {
     for content in [

@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Markdown skipped, `agents` made every Markdown file an agent, and `.github`
   hid the files in its root. These names now count below the project root,
   which `.git` or `.agnix.toml` marks.
+- Inline markers work for rules that look at the whole project: XP-004,
+  XP-005, XP-006, AGM-008, AGM-009, AS-025, CDX-AG-010 and VER-001. A comment
+  such as `<!-- agnix-disable XP-004 -->` was ignored there. When a rule
+  compares two files, a marker in either one is enough.
 
 ## [0.67.1] - 2026-12-25
 

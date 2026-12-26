@@ -209,6 +209,8 @@ Supported markers:
 | `agnix-disable-next-line RULE-ID` | Suppress one or more following-line rules |
 | `agnix-disable RULE-ID` | Suppress one or more rules for the whole file |
 
+For rules that compare files, such as XP-004 and AS-025, a marker in either file is enough.
+
 ### Generate Schema
 
 Output JSON Schema for `.agnix.toml` validation:
