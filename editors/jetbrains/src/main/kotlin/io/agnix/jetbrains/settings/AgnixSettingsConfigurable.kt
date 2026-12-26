@@ -79,6 +79,7 @@ class AgnixSettingsConfigurable : Configurable {
 
         val enabledChanged = settings.enabled != component.enabled
         val lspPathChanged = settings.lspPath != lspPath
+        val traceLevelChanged = settings.traceLevel != component.traceLevel
 
         settings.enabled = component.enabled
         settings.lspPath = lspPath
@@ -94,13 +95,17 @@ class AgnixSettingsConfigurable : Configurable {
             AgnixBinaryResolver.clearCache()
         }
 
+        val projects = ProjectManager.getInstance().openProjects
+        if (traceLevelChanged) {
+            projects.forEach(AgnixServerControl::applyTraceLevel)
+        }
         if (enabledChanged || lspPathChanged || shouldRestartForWslChange(
                 wslHostSupported = PlatformInfo.supportsWslExecution(),
                 previous = previousWslSettings,
                 next = nextWslSettings
             )
         ) {
-            ProjectManager.getInstance().openProjects.forEach(AgnixServerControl::restart)
+            projects.forEach(AgnixServerControl::restart)
         }
     }
 

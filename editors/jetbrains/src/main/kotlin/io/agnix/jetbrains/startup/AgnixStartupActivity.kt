@@ -5,6 +5,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
 import io.agnix.jetbrains.binary.AgnixBinaryResolver
 import io.agnix.jetbrains.binary.PlatformInfo
+import io.agnix.jetbrains.lsp.AgnixServerControl
 import io.agnix.jetbrains.notifications.AgnixNotifications
 import io.agnix.jetbrains.settings.AgnixSettings
 import io.agnix.jetbrains.wsl.WslLaunch
@@ -28,6 +29,10 @@ class AgnixStartupActivity : ProjectActivity {
         if (!settings.enabled) {
             logger.info("agnix plugin is disabled")
             return
+        }
+
+        if (settings.traceLevel != AgnixSettings.TraceLevel.OFF) {
+            AgnixServerControl.applyTraceLevel(project)
         }
 
         if (!shouldCheckHostBinary(

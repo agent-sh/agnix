@@ -162,7 +162,8 @@ On Windows with WSL installed, additionally verify:
 
 - If `agnix-lsp` is not detected, set `LSP binary path` explicitly.
 - For download issues, verify internet access to GitHub release asset domains.
-- Enable trace logging with `Trace level = Messages` or `Verbose`.
+- Enable trace logging with `Trace level = Messages` or `Verbose`. The messages
+  are in the console of `View > Tool Windows > Language Servers > agnix`.
 - In WSL mode, confirm the path resolves inside the distribution:
   `wsl --distribution <name> --exec <path> --version`. If that fails, the plugin
   cannot start it either.

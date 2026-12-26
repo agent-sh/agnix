@@ -3,6 +3,7 @@ package io.agnix.jetbrains.lsp
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.redhat.devtools.lsp4ij.LanguageServersRegistry
+import com.redhat.devtools.lsp4ij.settings.ProjectLanguageServerSettings
 import io.agnix.jetbrains.actions.RestartLspServerAction
 import io.agnix.jetbrains.settings.AgnixSettings
 
@@ -13,6 +14,8 @@ class ServerControlTest : BasePlatformTestCase() {
     override fun tearDown() {
         try {
             AgnixSettings.getInstance().enabled = true
+            AgnixSettings.getInstance().traceLevel = AgnixSettings.TraceLevel.OFF
+            AgnixServerControl.applyTraceLevel(project)
             server.setEnabled(true, project)
         } finally {
             super.tearDown()
@@ -36,5 +39,15 @@ class ServerControlTest : BasePlatformTestCase() {
         // Validation can be turned on again.
         AgnixServerControl.restart(project)
         assertTrue(server.isEnabled(project))
+    }
+
+    fun testTheTraceLevelReachesLsp4ij() {
+        val store = ProjectLanguageServerSettings.getInstance(project)
+        for (level in listOf(AgnixSettings.TraceLevel.VERBOSE, AgnixSettings.TraceLevel.MESSAGES)) {
+            AgnixSettings.getInstance().traceLevel = level
+            AgnixServerControl.applyTraceLevel(project)
+            val trace = store.getLanguageServerSettings(AgnixServerControl.SERVER_ID)?.serverTrace
+            assertEquals(level.name.lowercase(), trace?.name)
+        }
     }
 }
