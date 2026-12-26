@@ -549,7 +549,11 @@ fn visit_imports(
     // allowed directories, not to the repository. So, as for CLAUDE.md, a path
     // outside the project is checked for existence only.
     let is_gemini_md = matches!(filename, "GEMINI.md" | "GEMINI.local.md");
-    let allows_external_imports = is_claude_md || is_gemini_md;
+    // Claude Code loads the rule files under `.claude/rules/` with CLAUDE.md
+    // and follows their imports the same way.
+    let is_claude_memory = is_claude_md
+        || crate::file_types::path_contains_consecutive_components(file_path, ".claude", "rules");
+    let allows_external_imports = is_claude_memory || is_gemini_md;
 
     // Check rules based on CURRENT file type for missing imports
     // Check rules based on ROOT file type for cycles/depth (applies to entire chain)
@@ -588,8 +592,10 @@ fn visit_imports(
         // `@~/.claude/my-project-instructions.md` as the way to share personal
         // instructions across worktrees. Claude Code gates those behind a
         // one-time approval dialog rather than rejecting them, so they are
-        // valid config and CC-MEM-001 must not error. Existence is still
-        // checked below.
+        // valid config and CC-MEM-001 must not error. The same goes for a
+        // relative path that leaves the project by `..` or through a symlink
+        // (below). Existence is still checked, and nothing outside the
+        // project is read.
         //
         // The guard stays for non-memory files (REF-001), where no upstream
         // spec sanctions escaping the project root.
@@ -636,9 +642,9 @@ fn visit_imports(
         }
 
         let normalized_resolved = normalize_join(&normalized_base, &import.path);
-        if is_gemini_md && !normalized_resolved.starts_with(normalized_root) {
-            // A parent-directory import from GEMINI.md: report only a target
-            // that does not exist, and do not follow it outside the project.
+        if allows_external_imports && !normalized_resolved.starts_with(normalized_root) {
+            // A parent-directory import: report only a target that does not
+            // exist, and do not follow it outside the project.
             if check_not_found && !fs.exists(&resolved) {
                 push_unique_diagnostic(
                     diagnostics,
@@ -679,7 +685,9 @@ fn visit_imports(
         let normalized = if fs.exists(&resolved) {
             let canonical_resolved = normalize_existing_path(&resolved, fs);
             if !canonical_resolved.starts_with(normalized_root) {
-                if check_not_found {
+                // A symlink leads outside. The target exists, which is all
+                // that is checked where external imports are allowed.
+                if check_not_found && !allows_external_imports {
                     push_unique_diagnostic(
                         diagnostics,
                         seen_diagnostics,
@@ -707,11 +715,16 @@ fn visit_imports(
             normalized
         } else {
             // Fallback: try resolving relative to project root
-            let root_resolved = project_root.join(&import.path);
-            if fs.exists(&root_resolved) {
+            let root_resolved =
+                normalize_existing_path(&normalize_join(project_root, &import.path), fs);
+            if !fs.exists(&root_resolved) {
+                normalized
+            } else if root_resolved.starts_with(project_root) {
                 root_resolved
             } else {
-                normalized
+                // It exists, but outside the project (`..` or a symlink), and
+                // files out there are not read.
+                continue;
             }
         };
 
@@ -1468,6 +1481,8 @@ mod tests {
         );
     }
 
+    /// A path that leaves the project is an error for files with no spec that
+    /// allows it. In CLAUDE.md the same import is valid.
     #[test]
     fn test_path_escape_rejection() {
         let temp = TempDir::new().unwrap();
@@ -1476,20 +1491,22 @@ mod tests {
         fs::create_dir_all(&docs).unwrap();
         fs::write(temp.path().join("outside.md"), "Outside content").unwrap();
 
-        let file_path = docs.join("CLAUDE.md");
-        fs::write(&file_path, "See @../../outside.md").unwrap();
-
         let mut config = LintConfig::default();
         config.set_root_dir(root);
 
-        let validator = ImportsValidator;
-        let diagnostics = validator.validate(&file_path, "See @../../outside.md", &config);
+        let validate = |name: &str| {
+            let file_path = docs.join(name);
+            fs::write(&file_path, "See @../../outside.md").unwrap();
+            ImportsValidator.validate(&file_path, "See @../../outside.md", &config)
+        };
 
         assert!(
-            diagnostics
+            validate("AGENTS.md")
                 .iter()
-                .any(|d| { d.rule == "CC-MEM-001" && d.message.contains("escapes project root") })
+                .any(|d| { d.rule == "REF-001" && d.message.contains("escapes project root") })
         );
+        let diagnostics = validate("CLAUDE.md");
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
     }
 
     /// REF-001 reported "Import path escapes project root" on a parent
@@ -1546,20 +1563,123 @@ mod tests {
         let link_path = root.join("link");
         symlink(&outside, &link_path).unwrap();
 
-        let file_path = docs.join("CLAUDE.md");
-        fs::write(&file_path, "See @../link/secret.md").unwrap();
-
         let mut config = LintConfig::default();
         config.set_root_dir(root);
 
-        let validator = ImportsValidator;
-        let diagnostics = validator.validate(&file_path, "See @../link/secret.md", &config);
+        let validate = |name: &str| {
+            let file_path = docs.join(name);
+            fs::write(&file_path, "See @../link/secret.md").unwrap();
+            ImportsValidator.validate(&file_path, "See @../link/secret.md", &config)
+        };
 
         assert!(
-            diagnostics
+            validate("AGENTS.md")
                 .iter()
-                .any(|d| { d.rule == "CC-MEM-001" && d.message.contains("escapes project root") })
+                .any(|d| { d.rule == "REF-001" && d.message.contains("escapes project root") })
         );
+        let diagnostics = validate("CLAUDE.md");
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    }
+
+    /// Nothing outside the project is read: a broken import in an external
+    /// file is not reported, whichever way the file is reached.
+    #[cfg(unix)]
+    #[test]
+    fn test_files_outside_the_project_are_not_read() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("repo");
+        fs::create_dir_all(root.join("docs")).unwrap();
+        fs::create_dir_all(temp.path().join("shared")).unwrap();
+        fs::write(temp.path().join("shared/team.md"), "See @nowhere.md").unwrap();
+        std::os::unix::fs::symlink(temp.path().join("shared"), root.join("link")).unwrap();
+        let mut config = LintConfig::default();
+        config.set_root_dir(root.clone());
+        let absolute = temp.path().join("shared/team.md").display().to_string();
+        for (file, import) in [
+            ("CLAUDE.md", "../shared/team.md"),
+            ("CLAUDE.md", "link/team.md"),
+            ("CLAUDE.md", absolute.as_str()),
+            // REF-001 tries the project root second.
+            ("docs/AGENTS.md", "../shared/team.md"),
+            ("docs/AGENTS.md", "link/team.md"),
+        ] {
+            let path = root.join(file);
+            let content = format!("See @{import}\n");
+            fs::write(&path, &content).unwrap();
+            let diagnostics = ImportsValidator.validate(&path, &content, &config);
+            assert!(diagnostics.is_empty(), "{file} {import}: {diagnostics:?}");
+        }
+    }
+
+    /// Claude Code 2.1.358 loads all three files from a rule file.
+    #[test]
+    fn test_claude_rule_file_imports_like_claude_md() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("repo");
+        fs::create_dir_all(root.join(".claude/rules")).unwrap();
+        fs::create_dir_all(temp.path().join("shared")).unwrap();
+        fs::write(temp.path().join("shared/team.md"), "Team rules").unwrap();
+        fs::write(root.join(".claude/rules/near.md"), "Near").unwrap();
+        let mut config = LintConfig::default();
+        config.set_root_dir(root.clone());
+        let absolute = temp.path().join("shared/team.md").display().to_string();
+        let path = root.join(".claude/rules/style.md");
+        let messages = |import: &str| -> Vec<String> {
+            let content = format!("See @{import}\n");
+            fs::write(&path, &content).unwrap();
+            ImportsValidator
+                .validate(&path, &content, &config)
+                .into_iter()
+                .filter(|d| d.rule == "REF-001")
+                .map(|d| d.message)
+                .collect()
+        };
+        for import in ["near.md", "../../../shared/team.md", absolute.as_str()] {
+            assert!(messages(import).is_empty(), "{import}");
+        }
+        assert_eq!(messages("../../../shared/missing.md").len(), 1);
+    }
+
+    /// "Both relative and absolute paths are allowed": a CLAUDE.md import that
+    /// leaves the project, by `..` or through a symlink, waits for a one-time
+    /// approval in Claude Code and then loads. Only a missing target is an
+    /// error. REF-001 keeps rejecting the same import in other files.
+    #[cfg(unix)]
+    #[test]
+    fn test_claude_md_import_outside_the_project_checked_for_existence_only() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("repo");
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(temp.path().join("shared")).unwrap();
+        fs::write(temp.path().join("shared/team.md"), "Team rules").unwrap();
+        std::os::unix::fs::symlink(temp.path().join("shared"), root.join("link")).unwrap();
+        let mut config = LintConfig::default();
+        config.set_root_dir(root.clone());
+        let messages = |file: &str, rule: &str, import: &str| -> Vec<String> {
+            let path = root.join(file);
+            let content = format!("# Rules\n\n@{import}\n");
+            fs::write(&path, &content).unwrap();
+            ImportsValidator
+                .validate(&path, &content, &config)
+                .into_iter()
+                .filter(|d| d.rule == rule)
+                .map(|d| d.message)
+                .collect()
+        };
+
+        assert_eq!(
+            messages("AGENTS.md", "REF-001", "../shared/team.md").len(),
+            1
+        );
+        assert_eq!(
+            messages("CLAUDE.md", "CC-MEM-001", "../shared/missing.md").len(),
+            1
+        );
+        let wrong: Vec<_> = ["../shared/team.md", "link/team.md"]
+            .into_iter()
+            .flat_map(|import| messages("CLAUDE.md", "CC-MEM-001", import))
+            .collect();
+        assert!(wrong.is_empty(), "both files exist: {wrong:#?}");
     }
 
     // ===== Helper Function Tests =====

@@ -34,6 +34,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   XP-005, XP-006, AGM-008, AGM-009, AS-025, CDX-AG-010 and VER-001. A comment
   such as `<!-- agnix-disable XP-004 -->` was ignored there. When a rule
   compares two files, a marker in either one is enough.
+- CC-MEM-001 accepts a CLAUDE.md import that leaves the project by `..` or
+  through a symlink, such as `@../shared/team.md`, when the file exists.
+  Claude Code loads it after a one-time approval. The same holds, also for
+  absolute paths, in a `.claude/rules/` file that a CLAUDE.md imports.
+  CC-MEM-001 and REF-001 only check that a file outside the project exists.
+  REF-001 could read one before, on its second try from the project root.
 
 ## [0.67.1] - 2026-12-25
 
