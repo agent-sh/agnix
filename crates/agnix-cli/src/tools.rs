@@ -29,6 +29,7 @@ use colored::Colorize;
 use rust_i18n::t;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use toml_edit::{DocumentMut, Item};
 
 use agnix_core::config::LintConfig;
 
@@ -372,72 +373,45 @@ pub fn detect_command(config_path: Option<&Path>, write: bool) -> Result<()> {
 
 /// Write detected versions into `.agnix.toml`'s `[tool_versions]` section.
 ///
-/// Preservation guarantees (line-based, not strictly byte-for-byte):
-/// - Dominant line ending (LF vs CRLF) is re-emitted as detected.
-/// - Comments (including inline `[section] # comment` headers), blank
-///   lines, and every key inside `[tool_versions]` that wasn't detected
-///   are kept as-is.
-/// - Sections before and after `[tool_versions]` are untouched; the rewrite
-///   only touches lines from the section header through its terminator.
+/// Everything the user wrote stays: comments, blank lines, key order and
+/// undetected keys. Only line endings are normalized, to the dominant one.
 ///
-/// Not preserved:
-/// - Trailing whitespace on lines (`lines()` strips it on read).
-/// - Mixed line endings (normalized to the dominant one).
-///
-/// Deliberately a string-level edit rather than a toml round-trip: the
-/// `toml` crate loses comments, re-orders keys, and sometimes re-quotes
-/// strings. Users keep comments in `.agnix.toml` explaining their pins;
-/// we want to preserve those.
+/// A file that does not load today is left alone, with an error that says why.
 fn write_tool_versions(path: &Path, detected: &[(&ToolDescriptor, String)]) -> Result<()> {
+    let load_error = |error: &dyn std::fmt::Display| {
+        anyhow::anyhow!(
+            "{}",
+            t!(
+                "core.config.load_error",
+                path = path.display().to_string(),
+                error = error.to_string()
+            )
+        )
+    };
+
     let existing = if path.exists() {
+        LintConfig::load(path).map_err(|error| load_error(&error))?;
         std::fs::read_to_string(path)
             .with_context(|| format!("failed to read {}", path.display()))?
     } else {
         String::new()
     };
 
-    let mut updated = apply_tool_versions_section(&existing, detected);
-
-    // Ensure trailing newline for cleanliness.
-    if !updated.ends_with('\n') {
-        updated.push('\n');
-    }
+    let mut updated =
+        apply_tool_versions_section(&existing, detected).map_err(|error| load_error(&error))?;
 
     if updated == existing {
         // No-op: avoid touching the file (same principle as `agnix schema --fix`).
         return Ok(());
     }
 
+    // Ensure trailing newline for cleanliness.
+    if !updated.ends_with('\n') {
+        updated.push('\n');
+    }
+
     std::fs::write(path, updated).with_context(|| format!("failed to write {}", path.display()))?;
     Ok(())
-}
-
-/// Strip an inline `# comment` tail from a line and trim whitespace.
-/// TOML allows comments anywhere on a key-value or section-header line
-/// outside of quoted strings; our inputs here are either section headers
-/// or simple key=value, neither of which contains `#` inside a string
-/// value we'd need to preserve. Good enough for this narrow use.
-fn strip_inline_comment(line: &str) -> &str {
-    match line.find('#') {
-        Some(idx) => line[..idx].trim_end(),
-        None => line.trim_end(),
-    }
-    .trim_start()
-}
-
-/// Does this line contain a section header with the given exact name?
-/// Tolerates trailing comments and whitespace: `[tool_versions] # pins`
-/// and `[tool_versions]   ` both match `"[tool_versions]"`.
-fn is_section_header(line: &str, expected: &str) -> bool {
-    strip_inline_comment(line) == expected
-}
-
-/// Does this line start any TOML section header at all? Used to detect the
-/// end of the `[tool_versions]` section so we don't accidentally consume
-/// subsequent ones. Handles `[foo]` with trailing comments.
-fn is_any_section_header(line: &str) -> bool {
-    let stripped = strip_inline_comment(line);
-    stripped.starts_with('[') && stripped.ends_with(']') && stripped.len() >= 2
 }
 
 /// Detect the dominant line ending in the content. Returns "\r\n" when
@@ -454,88 +428,58 @@ fn detect_line_ending(content: &str) -> &'static str {
     }
 }
 
-/// Pure string transformation that replaces or inserts the `[tool_versions]`
+/// Pure string transformation that updates or adds the `[tool_versions]`
 /// section. Extracted so it's unit-testable without filesystem I/O.
 ///
-/// Preserves the dominant line ending of the input (CRLF vs LF), comments
-/// (including inline comments on section headers), blank lines, and any
-/// keys inside `[tool_versions]` that weren't detected. Section end is
-/// detected by the next `[section]` header on its own line (tolerating
-/// trailing inline comments); everything after is left untouched.
-fn apply_tool_versions_section(content: &str, detected: &[(&ToolDescriptor, String)]) -> String {
+/// An existing section is edited in the form the user chose: a table, an
+/// inline table or dotted keys. A detected key keeps its place and its
+/// comment. Without a section, a new one goes at the end of the file.
+fn apply_tool_versions_section(
+    content: &str,
+    detected: &[(&ToolDescriptor, String)],
+) -> Result<String> {
     let line_ending = detect_line_ending(content);
-    let lines: Vec<&str> = content.lines().collect();
+    let mut document: DocumentMut = content.parse()?;
 
-    // Locate the existing `[tool_versions]` section, tolerating trailing
-    // inline comments on the header line.
-    let section_start = lines
-        .iter()
-        .position(|line| is_section_header(line, "[tool_versions]"));
-
-    // Compute section bounds once in the existing-section branch - used by
-    // both the block builder (to preserve non-matching lines) and the
-    // splice. Avoids recomputing the same end index twice.
-    let section_end = section_start.map(|start| {
-        lines[start + 1..]
-            .iter()
-            .position(|line| is_any_section_header(line))
-            .map(|offset| start + 1 + offset)
-            .unwrap_or(lines.len())
-    });
-
-    let detected_keys: std::collections::HashSet<&str> =
-        detected.iter().map(|(d, _)| d.toml_key).collect();
-
-    // Build the new `[tool_versions]` block: preserve everything inside the
-    // old section except keys we're replacing; append detected keys last.
-    let mut block: Vec<String> = vec!["[tool_versions]".to_string()];
-    if let (Some(start), Some(end)) = (section_start, section_end) {
-        for line in &lines[start + 1..end] {
-            if let Some((k, _)) = parse_toml_key(line)
-                && detected_keys.contains(k.as_str())
-            {
-                continue; // Will be rewritten below with the detected version.
-            }
-            block.push((*line).to_string());
-        }
-    }
-    for (desc, version) in detected {
-        block.push(format!("{} = \"{}\"", desc.toml_key, version));
-    }
-
-    match (section_start, section_end) {
-        (Some(start), Some(end)) => {
-            // Splice the new block over the old section.
-            let mut out_lines: Vec<&str> = lines[..start].to_vec();
-            let block_refs: Vec<&str> = block.iter().map(|s| s.as_str()).collect();
-            out_lines.extend(block_refs);
-            out_lines.extend(&lines[end..]);
-            out_lines.join(line_ending)
-        }
-        _ => {
-            // No existing section - append. Preserve a blank separator if
-            // the file has content, preserve the file's line ending.
-            let mut out = content.trim_end_matches(&['\r', '\n'][..]).to_string();
-            if !out.is_empty() {
-                out.push_str(line_ending);
-                out.push_str(line_ending);
-            }
-            out.push_str(&block.join(line_ending));
+    let Some(section) = document.get_mut("tool_versions") else {
+        let mut out = content.trim_end_matches(&['\r', '\n'][..]).to_string();
+        if !out.is_empty() {
             out.push_str(line_ending);
-            out
+            out.push_str(line_ending);
+        }
+        out.push_str("[tool_versions]");
+        for (desc, version) in detected {
+            out.push_str(&format!("{line_ending}{} = \"{version}\"", desc.toml_key));
+        }
+        out.push_str(line_ending);
+        return Ok(out);
+    };
+    let section = section
+        .as_table_like_mut()
+        .context("tool_versions must be a table")?;
+
+    let mut changed = false;
+    for (desc, version) in detected {
+        match section.get_mut(desc.toml_key).and_then(Item::as_value_mut) {
+            Some(value) if value.as_str() == Some(version) => {}
+            Some(value) => {
+                let decor = value.decor().clone();
+                *value = version.as_str().into();
+                *value.decor_mut() = decor;
+                changed = true;
+            }
+            None => {
+                section.insert(desc.toml_key, toml_edit::value(version.as_str()));
+                changed = true;
+            }
         }
     }
-}
-
-/// Parse a `key = value` line, returning (key, value) trimmed. Returns None
-/// on comment-only lines, blank lines, or section headers.
-fn parse_toml_key(line: &str) -> Option<(String, String)> {
-    let trimmed = line.trim();
-    if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with('[') {
-        return None;
+    if !changed {
+        return Ok(content.to_string());
     }
-    let (k, v) = trimmed.split_once('=')?;
-    Some((k.trim().to_string(), v.trim().to_string()))
+
+    // `toml_edit` writes LF only.
+    Ok(document.to_string().replace('\n', line_ending))
 }
 
 #[cfg(test)]
@@ -620,7 +564,7 @@ mod tests {
     #[test]
     fn apply_tool_versions_section_appends_to_empty_file() {
         let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
-        let result = apply_tool_versions_section("", &detected);
+        let result = apply_tool_versions_section("", &detected).unwrap();
         assert!(result.contains("[tool_versions]"));
         assert!(result.contains("claude_code = \"2.1.119\""));
     }
@@ -629,7 +573,7 @@ mod tests {
     fn apply_tool_versions_section_appends_to_existing_content() {
         let existing = "[rules]\nxml = true\n";
         let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
-        let result = apply_tool_versions_section(existing, &detected);
+        let result = apply_tool_versions_section(existing, &detected).unwrap();
         assert!(
             result.contains("[rules]\nxml = true"),
             "must preserve existing [rules] section, got: {result}"
@@ -641,7 +585,7 @@ mod tests {
     fn apply_tool_versions_section_replaces_existing_keys() {
         let existing = "[tool_versions]\nclaude_code = \"1.0.0\"\ncodex = \"0.1.0\"\n";
         let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
-        let result = apply_tool_versions_section(existing, &detected);
+        let result = apply_tool_versions_section(existing, &detected).unwrap();
         assert!(
             result.contains("claude_code = \"2.1.119\""),
             "claude_code should be updated, got: {result}"
@@ -662,7 +606,7 @@ claude_code = \"1.0.0\"
 codex = \"0.1.0\"
 ";
         let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
-        let result = apply_tool_versions_section(existing, &detected);
+        let result = apply_tool_versions_section(existing, &detected).unwrap();
         assert!(
             result.contains("# Pinned per team standard"),
             "comment should survive, got: {result}"
@@ -681,32 +625,62 @@ claude_code = \"1.0.0\"
 xml = true
 ";
         let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
-        let result = apply_tool_versions_section(existing, &detected);
+        let result = apply_tool_versions_section(existing, &detected).unwrap();
         assert!(result.contains("[rules]\nxml = true"));
         assert!(result.contains("claude_code = \"2.1.119\""));
     }
 
     #[test]
-    fn parse_toml_key_basic() {
-        assert_eq!(
-            parse_toml_key("key = \"value\""),
-            Some(("key".into(), "\"value\"".into()))
-        );
+    fn apply_tool_versions_section_reads_every_key_spelling() {
+        let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
+        for (existing, expected) in [
+            ("claude_code = \"1.0.0\"", "claude_code = \"2.1.119\""),
+            ("  claude_code=\"1.0.0\"", "  claude_code=\"2.1.119\""),
+            ("\"claude_code\" = '1.0.0'", "\"claude_code\" = \"2.1.119\""),
+            (
+                "# claude_code = \"0.9.0\"\nclaude_code = \"1.0.0\"",
+                "# claude_code = \"0.9.0\"\nclaude_code = \"2.1.119\"",
+            ),
+        ] {
+            let result =
+                apply_tool_versions_section(&format!("[tool_versions]\n{existing}\n"), &detected);
+            assert_eq!(result.unwrap(), format!("[tool_versions]\n{expected}\n"));
+        }
     }
 
+    // A tool that was not pinned yet joins the section in the form it has.
     #[test]
-    fn parse_toml_key_with_indent() {
-        assert_eq!(
-            parse_toml_key("  key=\"value\""),
-            Some(("key".into(), "\"value\"".into()))
-        );
-    }
+    fn apply_tool_versions_section_adds_a_key_in_the_same_form() {
+        let detected: Vec<(&ToolDescriptor, String)> = vec![
+            (&DESCRIPTORS[0], "2.1.119".into()),
+            (&DESCRIPTORS[1], "0.125.0".into()),
+        ];
+        for (existing, expected) in [
+            (
+                "[tool_versions]\nclaude_code = \"1.0.0\"\n\n# Rules we relax\n[rules]\nxml = false\n",
+                "[tool_versions]\nclaude_code = \"2.1.119\"\ncodex = \"0.125.0\"\n\n# Rules we relax\n[rules]\nxml = false\n",
+            ),
+            (
+                "tool_versions.claude_code = \"1.0.0\" # held\nseverity = \"Error\"\n",
+                "tool_versions.claude_code = \"2.1.119\" # held\ntool_versions.codex = \"0.125.0\"\nseverity = \"Error\"\n",
+            ),
+        ] {
+            let result = apply_tool_versions_section(existing, &detected).unwrap();
+            assert_eq!(result, expected);
+        }
 
-    #[test]
-    fn parse_toml_key_rejects_comments_and_headers() {
-        assert_eq!(parse_toml_key("# comment"), None);
-        assert_eq!(parse_toml_key("[section]"), None);
-        assert_eq!(parse_toml_key(""), None);
+        let inline = "tool_versions = { claude_code = \"1.0.0\" } # pins\nseverity = \"Error\"\n";
+        let result = apply_tool_versions_section(inline, &detected).unwrap();
+        let config: LintConfig = toml::from_str(&result).unwrap();
+        assert_eq!(
+            config.tool_versions().claude_code.as_deref(),
+            Some("2.1.119")
+        );
+        assert_eq!(config.tool_versions().codex.as_deref(), Some("0.125.0"));
+        assert!(
+            result.starts_with("tool_versions = {") && result.contains("} # pins\nseverity"),
+            "still one line with its comment, got: {result}"
+        );
     }
 
     // Review #823 - extract_version was truncating at `+` when both
@@ -725,30 +699,32 @@ xml = true
         );
     }
 
-    // Review #823 - section header parser had two bugs: it would miss a
-    // `[tool_versions]` header that had an inline `# pin-rationale`
-    // comment, AND it would miss a later `[rules] # comment` as a
-    // section terminator, so the rewrite could accidentally consume the
-    // following section. Both fixed by strip_inline_comment.
-
+    // Review #823 - a header with an inline comment, spaces around it or
+    // inside it is still the section, and `[tools]` is not.
     #[test]
-    fn is_section_header_tolerates_inline_comment_on_target() {
-        assert!(is_section_header("[tool_versions]", "[tool_versions]"));
-        assert!(is_section_header(
+    fn apply_tool_versions_section_finds_the_header_in_every_spelling() {
+        let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
+        for header in [
+            "[tool_versions]",
             "[tool_versions] # pinned per team",
-            "[tool_versions]"
-        ));
-        assert!(is_section_header("  [tool_versions]  ", "[tool_versions]"));
-        assert!(!is_section_header("[tools]", "[tool_versions]"));
-    }
+            "  [tool_versions]  ",
+            "[ tool_versions ]",
+        ] {
+            let result = apply_tool_versions_section(
+                &format!("{header}\nclaude_code = \"1.0.0\"\n"),
+                &detected,
+            );
+            assert_eq!(
+                result.unwrap(),
+                format!("{header}\nclaude_code = \"2.1.119\"\n")
+            );
+        }
 
-    #[test]
-    fn is_any_section_header_tolerates_inline_comment() {
-        assert!(is_any_section_header("[rules]"));
-        assert!(is_any_section_header("[rules] # category block"));
-        assert!(!is_any_section_header("key = \"value\""));
-        assert!(!is_any_section_header("# just a comment"));
-        assert!(!is_any_section_header(""));
+        let other = "# [tool_versions]\n[files]\nexclude = [\"a # b\"]\n";
+        assert_eq!(
+            apply_tool_versions_section(other, &detected).unwrap(),
+            format!("{other}\n[tool_versions]\nclaude_code = \"2.1.119\"\n")
+        );
     }
 
     #[test]
@@ -761,7 +737,7 @@ xml = true
 claude_code = \"1.0.0\"
 ";
         let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
-        let result = apply_tool_versions_section(existing, &detected);
+        let result = apply_tool_versions_section(existing, &detected).unwrap();
         // Only one [tool_versions] - no duplicate appended.
         assert_eq!(
             result.matches("[tool_versions]").count(),
@@ -784,7 +760,7 @@ claude_code = \"1.0.0\"
 xml = true
 ";
         let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
-        let result = apply_tool_versions_section(existing, &detected);
+        let result = apply_tool_versions_section(existing, &detected).unwrap();
         assert!(
             result.contains("[rules] # category gate"),
             "trailing section with inline comment must survive, got: {result}"
@@ -792,6 +768,80 @@ xml = true
         assert!(
             result.contains("xml = true"),
             "keys after the trailing section must survive, got: {result}"
+        );
+    }
+
+    /// Write a detected Claude Code version over `existing` in a real file.
+    fn write_detected(existing: &str) -> (Result<()>, String) {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join(".agnix.toml");
+        std::fs::write(&path, existing).unwrap();
+        let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
+        let outcome = write_tool_versions(&path, &detected);
+        (outcome, std::fs::read_to_string(&path).unwrap())
+    }
+
+    // `tool_versions` can be written as a table, an inline table or dotted
+    // keys. All three load, so writing to any of them must leave a file that
+    // still loads. Refusing to write is fine, a second table is not.
+    #[test]
+    fn write_tool_versions_keeps_every_toml_form_loadable() {
+        let mut broken = Vec::new();
+        for existing in [
+            "[tool_versions]\nclaude_code = \"2.1.100\"\n",
+            "tool_versions = { claude_code = \"2.1.100\" }\n",
+            "tool_versions.claude_code = \"2.1.100\"\n",
+        ] {
+            toml::from_str::<LintConfig>(existing).expect("the input config loads");
+            let (outcome, written) = write_detected(existing);
+            match toml::from_str::<LintConfig>(&written) {
+                Ok(config) if outcome.is_ok() => assert_eq!(
+                    config.tool_versions().claude_code.as_deref(),
+                    Some("2.1.119"),
+                    "a successful write must record the detected version: {written}"
+                ),
+                Ok(_) => assert_eq!(written, existing, "a refused write must change nothing"),
+                Err(error) => broken.push(format!("{written}{error}")),
+            }
+        }
+        assert!(
+            broken.is_empty(),
+            "the written config must still load:\n{}",
+            broken.join("\n")
+        );
+    }
+
+    // Comments explain why a version is pinned, so an update must keep them:
+    // on the header, on the updated line, and above the section that follows.
+    #[test]
+    fn write_tool_versions_keeps_comments_where_they_were() {
+        let existing = "\
+[tool_versions] # keep in step with mise.toml
+# team standard
+claude_code = \"2.1.100\" # held back: 2.1.101 breaks our hooks
+
+# Rules we relax
+[rules]
+xml = false
+";
+        let (outcome, written) = write_detected(existing);
+        outcome.expect("the section can be updated");
+        assert!(
+            written.contains("claude_code = \"2.1.119\"") && written.contains("# team standard"),
+            "the version is updated and a comment on its own line stays: {written}"
+        );
+
+        let lost: Vec<_> = [
+            "[tool_versions] # keep in step with mise.toml",
+            "# held back: 2.1.101 breaks our hooks",
+            "# Rules we relax\n[rules]",
+        ]
+        .into_iter()
+        .filter(|kept| !written.contains(kept))
+        .collect();
+        assert!(
+            lost.is_empty(),
+            "comments lost or moved: {lost:?}, written:\n{written}"
         );
     }
 
@@ -821,11 +871,45 @@ xml = true
     fn apply_tool_versions_section_preserves_crlf() {
         let existing = "[tool_versions]\r\nclaude_code = \"1.0.0\"\r\n";
         let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
-        let result = apply_tool_versions_section(existing, &detected);
+        let result = apply_tool_versions_section(existing, &detected).unwrap();
         assert!(
             result.contains("\r\n"),
             "CRLF input must produce CRLF output, got: {result:?}"
         );
         assert!(result.contains("claude_code = \"2.1.119\""));
+    }
+
+    #[test]
+    fn apply_tool_versions_section_keeps_crlf_on_every_line() {
+        let existing = "# team config\r\n[tool_versions] # pins\r\n# held\r\nclaude_code = \"1.0.0\"\r\n\r\n[rules]\r\nxml = true\r\n";
+        let detected: Vec<(&ToolDescriptor, String)> = vec![(&DESCRIPTORS[0], "2.1.119".into())];
+        assert_eq!(
+            apply_tool_versions_section(existing, &detected).unwrap(),
+            existing.replace("1.0.0", "2.1.119")
+        );
+    }
+
+    #[test]
+    fn write_tool_versions_leaves_a_config_that_does_not_load() {
+        for broken in [
+            "[tool_versions]\nclaude_code = \"1.0.0\"\n[rules\n",
+            "tool_versions = \"2.1.100\"\n",
+            "severity = \"Loud\"\n",
+        ] {
+            let (outcome, written) = write_detected(broken);
+            let error = outcome
+                .expect_err("a broken config is not edited")
+                .to_string();
+            assert!(error.contains(".agnix.toml"), "names the file: {error}");
+            assert_eq!(written, broken);
+        }
+    }
+
+    #[test]
+    fn write_tool_versions_does_not_rewrite_current_pins() {
+        let current = "[tool_versions]\r\nclaude_code = \"2.1.119\"\n\n[rules]";
+        let (outcome, written) = write_detected(current);
+        outcome.unwrap();
+        assert_eq!(written, current);
     }
 }

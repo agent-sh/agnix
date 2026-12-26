@@ -173,6 +173,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   changed file names as the path.
 - `agnix init` no longer replaces an existing config. It leaves the file as it
   is, says so and exits 1. `agnix init --force` replaces it.
+- `agnix tools detect --write` updates a version in place, so comments stay
+  where they were. Pins written as an inline table or as dotted keys are
+  updated too; before, a second `[tool_versions]` table was added and the
+  config no longer loaded. A config that does not load is not touched.
 
 ## [0.67.1] - 2026-12-25
 
