@@ -1,5 +1,6 @@
 use agnix_core::{MAX_LSP_DOCUMENT_BYTES, normalize_line_endings};
 
+use super::helpers::project_file;
 use super::*;
 
 impl Backend {
@@ -63,6 +64,16 @@ impl Backend {
             docs.insert(uri.clone(), Arc::new(text));
             versions.insert(uri.clone(), version);
             // Both guards dropped here in reverse acquisition order (versions then docs)
+        }
+        let file = project_file(&uri);
+        let has_findings = self
+            .project_level_diagnostics
+            .read()
+            .await
+            .contains_key(&file);
+        if has_findings {
+            let open_uris = self.open_files().await.remove(&file).unwrap_or_default();
+            self.clear_unopened_uri(&file, &open_uris).await;
         }
         self.validate_from_content_and_publish(uri, None).await;
     }

@@ -89,6 +89,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `agnix-lsp` applies new settings to project-level findings (XP-004, VER-001
   and others) also while no agent file is open. A finding you disabled stayed
   listed when VS Code sent its settings right after start.
+- `agnix-lsp` shows project-level findings together with the findings of an
+  open file also when the editor spells the path in another way: a folder such
+  as `my(app)`, `@scope` or `[slug]` in VS Code, or a folder opened through a
+  symbolic link. The two kinds replaced each other, or the project-level ones
+  were listed under a second path.
 
 ## [0.67.1] - 2026-12-25
 

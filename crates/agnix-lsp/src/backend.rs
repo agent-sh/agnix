@@ -70,10 +70,11 @@ pub struct Backend {
     /// Cached validator registry reused across validations.
     /// Immutable after construction; Arc enables sharing across spawn_blocking tasks.
     pub(crate) registry: Arc<agnix_core::ValidatorRegistry>,
-    /// Cached project-level diagnostics per URI (from validate_project_rules).
+    /// Cached project-level diagnostics per file (from validate_project_rules),
+    /// under the URI that `helpers::project_file` gives.
     /// Stored separately so they can be merged with per-file diagnostics at publish time.
     pub(crate) project_level_diagnostics: Arc<RwLock<HashMap<Url, Vec<Diagnostic>>>>,
-    /// Tracks which URIs received project-level diagnostics so stale ones can be cleared.
+    /// Tracks which client URIs received project-level diagnostics so stale ones can be cleared.
     pub(crate) project_diagnostics_uris: Arc<RwLock<HashSet<Url>>>,
 }
 
@@ -272,10 +273,13 @@ impl Backend {
             let config = self.config.load();
             let file_type = agnix_core::resolve_file_type(&file_path, &config);
             if file_type.is_generic() {
+                // Clear any stale results of the file itself
+                let diagnostics = self.project_diagnostics(&uri).await;
                 // Read version just-in-time to minimize TOCTOU window
                 let version = self.get_document_version(&uri).await;
-                // Publish empty diagnostics to clear any stale results
-                self.client.publish_diagnostics(uri, vec![], version).await;
+                self.client
+                    .publish_diagnostics(uri, diagnostics, version)
+                    .await;
                 return;
             }
         }
@@ -293,7 +297,8 @@ impl Backend {
                 None => {
                     // Fall back to file-based validation
                     drop(docs);
-                    let diagnostics = self.validate_file(file_path).await;
+                    let mut diagnostics = self.validate_file(file_path).await;
+                    diagnostics.extend(self.project_diagnostics(&uri).await);
                     if !self
                         .should_publish_diagnostics(&uri, expected_config_generation, None)
                         .await
@@ -313,12 +318,7 @@ impl Backend {
         let mut diagnostics = self.validate_content_diagnostics(file_path, content).await;
 
         // Merge cached project-level diagnostics for this URI (AGM-006, XP-004/005/006, VER-001)
-        {
-            let proj_diags = self.project_level_diagnostics.read().await;
-            if let Some(project_diags) = proj_diags.get(&uri) {
-                diagnostics.extend(project_diags.iter().cloned());
-            }
-        }
+        diagnostics.extend(self.project_diagnostics(&uri).await);
 
         if !self
             .should_publish_diagnostics(&uri, expected_config_generation, expected_content.as_ref())

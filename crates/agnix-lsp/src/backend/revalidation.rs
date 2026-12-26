@@ -1,3 +1,4 @@
+use super::helpers::project_file;
 use super::*;
 use crate::vscode_config::VsCodeConfig;
 use std::collections::{HashMap, HashSet};
@@ -180,57 +181,52 @@ impl Backend {
             }
         }
 
-        // Pre-compute the set of URIs in the current run to avoid duplicating
-        // the `by_uri.keys().cloned().collect()` call.
-        let current_uris: HashSet<Url> = by_uri.keys().cloned().collect();
+        // The URIs that show these findings: an open document under the
+        // client's own URI, a file that is not open under the root's.
+        let open_files = self.open_files().await;
+        let mut current_uris: HashSet<Url> = HashSet::new();
+        let mut non_open_publish: Vec<(Url, Vec<Diagnostic>)> = Vec::new();
+        let mut non_open_files: HashSet<Url> = HashSet::new();
+        for (file, diags) in &by_uri {
+            if let Some(uris) = open_files.get(file) {
+                current_uris.extend(uris.iter().cloned());
+            } else {
+                let uri = self.unopened_uri(file).await;
+                current_uris.insert(uri.clone());
+                non_open_publish.push((uri, diags.clone()));
+                non_open_files.insert(file.clone());
+            }
+        }
 
-        // Clear stale project diagnostic URIs from the previous run
-        let previous_uris: HashSet<Url> = {
-            let prev = self.project_diagnostics_uris.read().await;
-            prev.clone()
-        };
+        // Files whose open documents have to show other findings than before
+        let mut changed_files: HashSet<Url> = by_uri.keys().cloned().collect();
 
         // Drop stale results from slower runs BEFORE any side effects
         if self.project_validation_generation.load(Ordering::SeqCst) != expected_generation {
             return;
         }
 
-        // Capture the set of open document URIs once, then release the lock
-        // so we don't hold it across await points (publish_diagnostics calls).
-        let open_uris: HashSet<Url> = {
-            let docs = self.documents.read().await;
-            docs.keys().cloned().collect()
+        // Store new project-level diagnostics and track URIs
+        let previous_uris = {
+            let mut proj_diags = self.project_level_diagnostics.write().await;
+            let mut proj_uris = self.project_diagnostics_uris.write().await;
+            *proj_diags = by_uri;
+            std::mem::replace(&mut *proj_uris, current_uris.clone())
         };
 
+        // Clear stale project diagnostic URIs from the previous run
         for stale_uri in previous_uris.difference(&current_uris) {
-            // Only clear if the document is not open (open docs will re-merge on next validate)
-            if !open_uris.contains(stale_uri) {
+            let file = project_file(stale_uri);
+            // Only clear if the document is not open (open docs re-merge below)
+            if !open_files
+                .get(&file)
+                .is_some_and(|uris| uris.contains(stale_uri))
+            {
                 self.client
                     .publish_diagnostics(stale_uri.clone(), vec![], None)
                     .await;
             }
-        }
-
-        // Store new project-level diagnostics and track URIs.
-        // Move `by_uri` into the cache to avoid cloning, but first collect
-        // the data needed for publishing below (non-open URIs + their diagnostics).
-        let non_open_publish: Vec<(Url, Vec<Diagnostic>)> = by_uri
-            .iter()
-            .filter(|(uri, _)| !open_uris.contains(uri))
-            .map(|(uri, diags)| (uri.clone(), diags.clone()))
-            .collect();
-
-        let open_uris_in_results: Vec<Url> = by_uri
-            .keys()
-            .filter(|uri| open_uris.contains(uri))
-            .cloned()
-            .collect();
-
-        {
-            let mut proj_diags = self.project_level_diagnostics.write().await;
-            let mut proj_uris = self.project_diagnostics_uris.write().await;
-            *proj_diags = by_uri;
-            *proj_uris = current_uris.clone();
+            changed_files.insert(file);
         }
 
         // Publish diagnostics for files not open in the editor
@@ -240,20 +236,18 @@ impl Backend {
         }
 
         // For open documents, re-trigger full validation so per-file and
-        // project-level diagnostics are merged before publishing.
-        for uri in open_uris_in_results {
-            let backend = self.clone();
-            tokio::spawn(async move {
-                backend.validate_from_content_and_publish(uri, None).await;
-            });
-        }
-
-        // Also clear project-level diagnostics from open docs whose URIs
-        // are no longer in the results (stale open docs need re-merge too)
-        for stale_uri in previous_uris.difference(&current_uris) {
-            if open_uris.contains(stale_uri) {
+        // project-level diagnostics are merged before publishing. This looks
+        // at the open documents again: one that was opened meanwhile has just
+        // got its project-level findings only.
+        for (file, uris) in self.open_files().await {
+            if !changed_files.contains(&file) {
+                continue;
+            }
+            if non_open_files.contains(&file) {
+                self.clear_unopened_uri(&file, &uris).await;
+            }
+            for uri in uris {
                 let backend = self.clone();
-                let uri = stale_uri.clone();
                 tokio::spawn(async move {
                     backend.validate_from_content_and_publish(uri, None).await;
                 });
