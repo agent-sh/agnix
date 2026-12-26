@@ -522,10 +522,14 @@ fn validate_file_in_workspace(
     config: &LintConfig,
 ) -> agnix_core::LintResult<agnix_core::ValidationOutcome> {
     let config = with_project_root(resolved, config);
-    core_validate_file(&resolved.canonical_path, &config)
+    let path = &resolved.canonical_path;
+    if agnix_core::without_excluded_files(std::slice::from_ref(path), &config)?.is_empty() {
+        return Ok(agnix_core::ValidationOutcome::Skipped);
+    }
+    core_validate_file(path, &config)
 }
 
-/// Why `validate_file` skipped a path that has no file type under `config`.
+/// Why `validate_file` skipped a path: it has no file type, or it is excluded.
 fn skip_reason(resolved: &ResolvedMcpPath, config: &LintConfig) -> &'static str {
     let path = &resolved.canonical_path;
     if path.is_dir() {
@@ -536,7 +540,8 @@ fn skip_reason(resolved: &ResolvedMcpPath, config: &LintConfig) -> &'static str 
     if agnix_core::resolve_file_type(path, &config) == agnix_core::FileType::Unknown {
         "agnix has no rules for this kind of file, so it was not validated."
     } else {
-        "[files] exclude in the project's .agnix.toml covers this file, so it was not validated."
+        "exclude or [files] exclude covers this file, in the project's .agnix.toml or by \
+         default (.git, node_modules, target), so it was not validated."
     }
 }
 

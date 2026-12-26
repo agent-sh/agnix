@@ -86,7 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `validate_file` tool of `agnix-mcp` says when it did not validate a file:
   `files_checked` is 0 and `skipped` holds the reason. It answered
   `files_checked: 1, errors: 0` for a `notes.txt` or a file under
-  `[files] exclude`, which read as clean.
+  `[files] exclude`, which read as clean. Files under top-level `exclude` are
+  skipped too, as in the CLI.
 - `agnix-lsp` ends on the `exit` notification. It kept running while the editor
   held the pipe open, so `:AgnixStop` and a restart in Neovim left a server
   behind, and one more message after `exit` or an editor crash during

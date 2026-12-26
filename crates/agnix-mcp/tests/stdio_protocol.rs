@@ -440,5 +440,21 @@ async fn validate_file_says_when_it_did_not_validate() {
         let skipped = report["skipped"].as_str().unwrap_or_default();
         assert!(skipped.contains(reason), "{path}: {report}");
     }
+
+    // Both exclude lists hide a file, as they do in the CLI.
+    std::fs::create_dir(root.join("vendor")).unwrap();
+    std::fs::write(root.join("vendor/CLAUDE.md"), "Read @no.md\n").unwrap();
+    for config in [
+        "exclude = [\"vendor/**\"]\n",
+        "[files]\nexclude = [\"vendor/**\"]\n",
+    ] {
+        std::fs::write(root.join(".agnix.toml"), config).unwrap();
+        let report = peer
+            .report(17, "validate_file", json!({"path": "vendor/CLAUDE.md"}))
+            .await;
+        assert_eq!(report["files_checked"], 0, "{config}: {report}");
+        let skipped = report["skipped"].as_str().unwrap_or_default();
+        assert!(skipped.contains("exclude"), "{config}: {report}");
+    }
     peer.finish().await;
 }
