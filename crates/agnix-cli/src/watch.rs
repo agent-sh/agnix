@@ -96,53 +96,11 @@ fn run_and_report(validate_fn: &mut impl FnMut() -> anyhow::Result<bool>) {
     }
 }
 
+/// Whether saving this file can change the results: the config, and every file
+/// that agnix has a validator for.
 fn is_relevant_file(path: &Path) -> bool {
-    let filename = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    let is_cursor_rule = matches!(
-        agnix_core::detect_file_type(path),
-        agnix_core::FileType::CursorRule
-    );
-    let parent = path
-        .parent()
-        .and_then(|p| p.file_name())
-        .and_then(|n| n.to_str());
-
-    let is_codex_config = parent == Some(".codex")
-        && matches!(
-            filename,
-            "config.toml" | "config.json" | "config.yaml" | "config.yml"
-        );
-
-    // Check for relevant filenames
-    matches!(
-        filename,
-        "SKILL.md"
-            | "CLAUDE.md"
-            | "CLAUDE.local.md"
-            | "AGENTS.md"
-            | "AGENTS.local.md"
-            | "AGENTS.override.md"
-            | "GEMINI.md"
-            | "GEMINI.local.md"
-            | "settings.json"
-            | "settings.local.json"
-            | "plugin.json"
-            | "copilot-instructions.md"
-        | ".agnix.toml"
-    ) || extension == "mcp"
-        || is_codex_config
-        || filename.ends_with(".mcp.json")
-        || extension.eq_ignore_ascii_case("mdc")
-        || is_cursor_rule
-        || filename.ends_with(".instructions.md")
-        // Also watch for agent files
-        || (extension == "md"
-            && path
-                .parent()
-                .and_then(|p| p.file_name())
-                .and_then(|n| n.to_str())
-                == Some("agents"))
+    path.file_name().is_some_and(|name| name == ".agnix.toml")
+        || agnix_core::detect_file_type(path) != agnix_core::FileType::Unknown
 }
 
 fn clear_screen() {
@@ -216,6 +174,44 @@ mod tests {
             WatchAction::Nothing
         );
         assert_eq!(action_for(&events(&[])), WatchAction::Nothing);
+    }
+
+    // A saved file that agnix validates but watch mode ignores leaves stale
+    // results on the screen.
+    #[test]
+    fn tool_files_agnix_validates_revalidate() {
+        let ignored: Vec<_> = [
+            ".mcp.json",
+            "mcp.json",
+            ".claude/commands/deploy.md",
+            ".claude/rules/style.md",
+            ".claude-plugin/marketplace.json",
+            ".codex/hooks.json",
+            ".cursor/hooks.json",
+            ".cursor/mcp.json",
+            ".cursorrules",
+            ".clinerules",
+            ".github/hooks/audit.json",
+            ".kiro/steering/product.md",
+            ".opencode/commands/review.md",
+            "hooks/hooks.json",
+            "opencode.json",
+            "notes.md",
+        ]
+        .into_iter()
+        .inspect(|path| {
+            assert_ne!(
+                agnix_core::detect_file_type(Path::new(path)),
+                agnix_core::FileType::Unknown,
+                "agnix has a validator for {path}"
+            );
+        })
+        .filter(|path| action_for(&events(&[path])) == WatchAction::Nothing)
+        .collect();
+        assert!(
+            ignored.is_empty(),
+            "saving these files must start a new run: {ignored:?}"
+        );
     }
 
     #[test]

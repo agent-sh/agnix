@@ -189,6 +189,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   after the other files are fixed.
 - Watch mode prints why a run failed, for example a config that does not parse.
   Before, it cleared the screen and showed nothing.
+- Watch mode runs again when any file that agnix validates is saved. It missed
+  `.claude/commands/`, `.claude/rules/`, `.cursor/mcp.json`, `hooks/hooks.json`,
+  `opencode.json`, plain Markdown files and others.
 
 ## [0.67.1] - 2026-12-25
 
