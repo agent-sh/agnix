@@ -81,11 +81,23 @@ ARGS+=("--format" "json")
 
 echo "Running: agnix ${ARGS[*]}"
 
-# Run agnix and capture output
+# Run agnix. The report goes to stdout and messages go to stderr, so keep them
+# apart.
+STDERR_FILE=$(mktemp)
+trap 'rm -f "${STDERR_FILE}"' EXIT
 set +e
-OUTPUT=$("${AGNIX}" "${ARGS[@]}" 2>&1)
+OUTPUT=$("${AGNIX}" "${ARGS[@]}" 2> "${STDERR_FILE}")
 EXIT_CODE=$?
 set -e
+MESSAGES=$(cat "${STDERR_FILE}")
+
+# A rejected input, a missing path or a broken config ends agnix before it
+# prints a report. The messages then hold the reason.
+if [ -z "${OUTPUT}" ]; then
+    echo "::error::$(escape_message "agnix exited ${EXIT_CODE} without a report${MESSAGES:+: ${MESSAGES}}")"
+elif [ -n "${MESSAGES}" ]; then
+    echo "::warning::$(escape_message "${MESSAGES}")"
+fi
 
 # Parse JSON output for errors and warnings
 ERRORS=0
@@ -128,7 +140,7 @@ if echo "${OUTPUT}" | jq -e '.diagnostics' > /dev/null 2>&1; then
 fi
 
 # Handle SARIF output
-if [ "${ORIGINAL_FORMAT}" = "sarif" ]; then
+if [ "${ORIGINAL_FORMAT}" = "sarif" ] && [ -n "${OUTPUT}" ]; then
     SARIF_FILE="${GITHUB_WORKSPACE:-$(pwd)}/agnix-results.sarif"
 
     # Build SARIF command arguments
@@ -155,10 +167,12 @@ if [ "${ORIGINAL_FORMAT}" = "sarif" ]; then
 fi
 
 # Print summary
-echo ""
-echo "agnix validation complete"
-echo "  Errors: ${ERRORS}"
-echo "  Warnings: ${WARNINGS}"
+if [ -n "${OUTPUT}" ]; then
+    echo ""
+    echo "agnix validation complete"
+    echo "  Errors: ${ERRORS}"
+    echo "  Warnings: ${WARNINGS}"
+fi
 
 # Exit based on FAIL_ON_ERROR setting
 # Default: true (action fails if agnix finds errors)

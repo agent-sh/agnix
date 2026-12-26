@@ -48,6 +48,18 @@ assert_log() {
     fi
 }
 
+# refute_log <name> <text the log must not contain>
+refute_log() {
+    if [[ "$log" != *"$2"* ]]; then
+        echo "  ok   - $1"
+        pass=$((pass + 1))
+    else
+        echo "  FAIL - $1"
+        echo "         must not contain: $2"
+        fail=$((fail + 1))
+    fi
+}
+
 # report <level> <file> <message>
 report() {
     jq -n --arg level "$1" --arg file "$2" --arg message "$3" '{
@@ -77,6 +89,32 @@ assert_log "a message with a line break stays one annotation" \
 run_action "$(report info "" "No versions pinned")" "" 0
 assert_log "a finding without a file keeps its message" \
     "::notice::No versions pinned [XX-001]"
+
+# A broken config or a missing path ends the run before any report exists. The
+# reason is only on stderr, and with fail-on-error off the job stays green.
+reason="Error: Failed to parse config '.agnix.toml'"
+run_action "" "$reason" 1
+assert_log "a run without a report shows the reason" "$reason"
+run_action "" "$reason" 1 false
+assert_log "a run without a report shows the reason with fail-on-error off" "$reason"
+
+refute_log "a run without a report prints no counts" "Errors: 0"
+
+# A binary that is killed prints nothing at all.
+run_action "" "" 137
+assert_log "a run that ends without a word shows its exit code" "agnix exited 137"
+
+# Text on stderr beside a report must not spoil the report.
+run_action "$(report error CLAUDE.md "Broken link")" "Warning: unknown tool" 1
+assert_log "a report beside a message on stderr is still read" "Errors: 1"
+assert_log "a message on stderr beside a report is shown" "::warning::Warning: unknown tool"
+
+# An empty SARIF file fails the upload step with an unrelated error.
+export INPUT_FORMAT=sarif
+run_action "" "$reason" 1
+refute_log "a run without a report names no SARIF file" "agnix-results.sarif"
+run_action "$(report error CLAUDE.md "Broken link")" "" 1
+assert_log "a run with a report names the SARIF file" "agnix-results.sarif"
 
 echo
 echo "passed: $pass  failed: $fail"

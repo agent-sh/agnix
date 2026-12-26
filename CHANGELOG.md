@@ -158,6 +158,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The annotation showed the line number as the file and no text.
 - GitHub Action: annotations show colons and commas in a message as they are,
   not as `%3A` and `%2C`.
+- GitHub Action: a run that ends without a report shows the reason, for example
+  a broken config or a missing path. The log showed 0 errors and 0 warnings and
+  no message. Such a run no longer sets the `sarif-file` output to an empty
+  file.
 
 ## [0.67.1] - 2026-12-25
 
