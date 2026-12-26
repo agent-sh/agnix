@@ -3,6 +3,7 @@
 local M = {}
 
 local lsp = require('agnix.lsp')
+local toml = require('agnix.toml')
 local util = require('agnix.util')
 
 --- Register all :Agnix* user commands.
@@ -212,58 +213,33 @@ function M._ignore_rule(rule_id)
   local root = util.get_root_dir(vim.fn.expand('%:p')) or vim.fn.getcwd()
   local toml_path = root .. util.path_sep .. '.agnix.toml'
 
-  local content = ''
-  local f = io.open(toml_path, 'r')
-  if f then
-    content = f:read('*a')
-    f:close()
-  end
-
-  -- Check if the rule is already disabled (plain text search, not pattern)
-  if content:find('"' .. rule_id .. '"', 1, true) or content:find("'" .. rule_id .. "'", 1, true) then
-    vim.notify('[agnix] Rule ' .. rule_id .. ' is already disabled', vim.log.levels.INFO)
-    return
-  end
-
-  -- Check if there is an uncommented disabled_rules line
-  local has_disabled_rules = false
-  for line in content:gmatch('[^\n]+') do
-    local stripped = line:match('^%s*(.*)')
-    if stripped and not stripped:match('^#') and stripped:find('disabled_rules', 1, true) then
-      has_disabled_rules = true
-      break
+  local ok, result = pcall(function()
+    local content = ''
+    if vim.loop.fs_stat(toml_path) then
+      local f = assert(io.open(toml_path, 'rb'))
+      content = f:read('*a')
+      f:close()
     end
-  end
-
-  local ok, write_err = pcall(function()
-    if has_disabled_rules then
-      local new_content, subs = content:gsub('(disabled_rules%s*=%s*%[)', '%1"' .. rule_id .. '", ')
-      if subs == 0 then
-        vim.notify('[agnix] Could not locate disabled_rules array in .agnix.toml', vim.log.levels.WARN)
-        return
-      end
-      local out = io.open(toml_path, 'w')
-      if not out then error('Cannot write to ' .. toml_path) end
-      out:write(new_content)
-      out:close()
-    else
-      local out = io.open(toml_path, 'a')
-      if not out then error('Cannot write to ' .. toml_path) end
-      if not content:find('[rules]', 1, true) then
-        out:write('\n[rules]\n')
-      end
-      out:write('disabled_rules = ["' .. rule_id .. '"]\n')
+    local updated = toml.add_disabled_rule(content, rule_id)
+    if updated then
+      local out = assert(io.open(toml_path, 'wb'))
+      out:write(updated)
       out:close()
     end
+    return updated ~= nil
   end)
 
   if not ok then
-    vim.notify('[agnix] Failed to update .agnix.toml: ' .. tostring(write_err), vim.log.levels.ERROR)
-    return
+    vim.notify(
+      '[agnix] Could not add ' .. rule_id .. ' to disabled_rules in ' .. toml_path .. ': ' .. result,
+      vim.log.levels.ERROR
+    )
+  elseif result then
+    lsp.config_file_changed(toml_path)
+    vim.notify('[agnix] Disabled rule ' .. rule_id .. ' in .agnix.toml', vim.log.levels.INFO)
+  else
+    vim.notify('[agnix] Rule ' .. rule_id .. ' is already disabled', vim.log.levels.INFO)
   end
-
-  lsp.config_file_changed(toml_path)
-  vim.notify('[agnix] Disabled rule ' .. rule_id .. ' in .agnix.toml', vim.log.levels.INFO)
 end
 
 return M

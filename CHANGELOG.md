@@ -120,6 +120,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VS Code: "Ignore Rule in Project" and "Show Rule Documentation" ask which
   rule of the open file you mean when you run them from the command palette.
   The first wrote `disabled_rules = ["undefined"]`, the second failed.
+- Neovim: `:AgnixIgnoreRule` adds the rule to the `[rules]` table. It wrote
+  the rule at the end of the file, which put it in another table when one
+  followed `[rules]`, joined it to a last line without a line end, and took a
+  rule disabled in an `[[overrides]]` table for one the project disables.
 
 ## [0.67.1] - 2026-12-25
 

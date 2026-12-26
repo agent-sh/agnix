@@ -274,6 +274,100 @@ local function test_show_rules_fallback_selection()
   assert(found_url, 'notification should contain a link to website rules')
 end
 
+--- Read `disabled_rules` of the `[rules]` table. This is a strict reader for
+--- the small configs below: it raises an error on a second value on a line or
+--- on a key set twice, as a TOML parser does.
+local function disabled_rules_in(content)
+  local tables, current = {}, ''
+  for line in (content .. '\n'):gmatch('(.-)\n') do
+    line = vim.trim((line:gsub('%s*#[^"]*$', '')))
+    local header = line:match('^%[+([%w_]+)%]+$')
+    if header then
+      current = header
+    elseif line ~= '' then
+      local key, value = line:match('^([%w_]+)%s*=%s*(.+)$')
+      assert(key, 'not a TOML line: ' .. line)
+      local list = value:match('^%[(.*)%]$')
+      assert(list or value:match('^%w+$') or value:match('^"[^"]*"$'), 'not a TOML value: ' .. value)
+      tables[current] = tables[current] or {}
+      assert(tables[current][key] == nil, 'set twice: ' .. key)
+      local items = {}
+      for item in (list or ''):gmatch('"([^"]*)"') do
+        items[#items + 1] = item
+      end
+      tables[current][key] = items
+    end
+  end
+  return (tables.rules or {}).disabled_rules
+end
+
+--- Run `_ignore_rule(rule_id)` on a project whose .agnix.toml is `before`, and
+--- return the new content.
+local function ignore_rule_in(before, rule_id)
+  local tmp = vim.fn.tempname()
+  vim.fn.mkdir(tmp, 'p')
+  local toml_path = tmp .. util.path_sep .. '.agnix.toml'
+  local f = io.open(toml_path, 'w')
+  f:write(before)
+  f:close()
+
+  local orig_get_root_dir = util.get_root_dir
+  local orig_notify = vim.notify
+  util.get_root_dir = function()
+    return tmp
+  end
+  vim.notify = function() end
+  commands._ignore_rule(rule_id)
+  vim.notify = orig_notify
+  util.get_root_dir = orig_get_root_dir
+
+  local out = io.open(toml_path, 'r')
+  local content = out:read('*a')
+  out:close()
+  vim.fn.delete(tmp, 'rf')
+  return content
+end
+
+local function test_ignore_rule_writes_into_the_rules_table()
+  -- The rule has to land in [rules] whatever else the file holds.
+  local override = '\n[[overrides]]\npaths = ["docs/**"]\ndisabled_rules = '
+  local cases = {
+    { 'only a [rules] table', '[rules]\nskills = true\n' },
+    { 'another table after [rules]', '[rules]\nskills = true\n\n[files]\nexclude = ["vendor"]\n' },
+    { 'no newline at the end', '[rules]\nskills = true' },
+    { 'a comment that names [rules]', '# see [rules] in the docs\nseverity = "Error"\n' },
+    { 'another rule disabled for some paths', '[rules]\nskills = true\n' .. override .. '["AS-001"]\n' },
+    { 'the same rule disabled for some paths', '[rules]\nskills = true\n' .. override .. '["XML-001"]\n' },
+  }
+  local wrong = {}
+  for _, case in ipairs(cases) do
+    local content = ignore_rule_in(case[2], 'XML-001')
+    local ok, rules = pcall(disabled_rules_in, content)
+    if not ok or not vim.deep_equal(rules, { 'XML-001' }) then
+      wrong[#wrong + 1] = case[1] .. ':\n' .. content
+    end
+  end
+  assert(#wrong == 0, 'XML-001 is not disabled in the project with ' .. table.concat(wrong, '\n'))
+end
+
+local function test_ignore_rule_keeps_the_layout()
+  local cases = {
+    {
+      '[rules]\ndisabled_rules = [\n  "AS-001", # why\n]\n',
+      '[rules]\ndisabled_rules = [\n  "XML-001",\n  "AS-001", # why\n]\n',
+    },
+    { '[rules]\r\nskills = true\r\n', '[rules]\r\ndisabled_rules = ["XML-001"]\r\nskills = true\r\n' },
+    { 'rules.skills = true\n', 'rules.disabled_rules = ["XML-001"]\nrules.skills = true\n' },
+    -- A list it cannot edit and a file that is not TOML stay as they are.
+    { 'rules = { skills = true }\n', 'rules = { skills = true }\n' },
+    { '[rules]\ndisabled_rules = ["AS-001"\n', '[rules]\ndisabled_rules = ["AS-001"\n' },
+  }
+  for _, case in ipairs(cases) do
+    local content = ignore_rule_in(case[1], 'XML-001')
+    assert(content == case[2], 'expected:\n' .. case[2] .. '\ngot:\n' .. content)
+  end
+end
+
 -- Run all tests
 test_setup_registers_user_commands()
 test_rule_categories_count()
@@ -283,5 +377,7 @@ test_ignore_rule_creates_new_toml()
 test_ignore_rule_adds_to_existing_toml_without_disabled_rules()
 test_ignore_rule_appends_to_existing_disabled_rules()
 test_ignore_rule_no_duplicate()
+test_ignore_rule_writes_into_the_rules_table()
+test_ignore_rule_keeps_the_layout()
 test_show_rules_fallback_callable()
 test_show_rules_fallback_selection()
