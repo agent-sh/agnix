@@ -61,6 +61,20 @@ async function withStub(script, fn) {
     });
   });
 
+  for (const [options, expected] of [
+    [{}, 'json'],
+    [{ format: 'json' }, 'json'],
+    [{ format: 'sarif' }, 'sarif'],
+  ]) {
+    await test(`lint() with ${JSON.stringify(options)} asks agnix for ${expected}`, async () => {
+      // The stub reports the arguments it was called with.
+      await withStub(`printf '{"args":"%s"}' "$*"`, async (dir) => {
+        const { args } = await require(dir).lint('CLAUDE.md', options);
+        assert.strictEqual(args, `--format ${expected} CLAUDE.md`);
+      });
+    });
+  }
+
   // agnix exits 2 with an empty stdout when it rejects an argument, and 1 when
   // the path does not exist. The Python package raises AgnixError for both.
   for (const [exitCode, message] of [

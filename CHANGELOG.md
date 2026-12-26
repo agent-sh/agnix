@@ -150,6 +150,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - npm: the `agnix` command, `run()` and `runSync()` report 128 plus the signal
   number when the binary is killed, for example 137 when it runs out of memory.
   They reported 0, so a CI job passed.
+- npm: `lint()` honours its documented `format` option, so `sarif` returns a
+  SARIF report. It always returned the JSON one.
 
 ## [0.67.1] - 2026-12-25
 
