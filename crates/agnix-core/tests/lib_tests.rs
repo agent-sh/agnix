@@ -4432,6 +4432,43 @@ fn test_files_config_exclude_star_stays_in_one_directory() {
     );
 }
 
+// The walk asks whether a pattern covers a whole directory. `**/_*` covers
+// `_drafts/`, but not `team/`, which holds files that do not match it.
+#[test]
+fn test_exclude_of_underscore_names_keeps_other_directories() {
+    let files = ["CLAUDE.md", "team/CLAUDE.md", "team/_drafts/CLAUDE.md"];
+    let expected = ["CLAUDE.md", "team/CLAUDE.md"];
+
+    let temp = tempfile::TempDir::new().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    for file in files {
+        std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        std::fs::write(root.join(file), "# Project\n\n<unclosed>\n").unwrap();
+    }
+
+    for pattern in ["**/_drafts/**", "**/_*"] {
+        for key in ["exclude", "[files].exclude"] {
+            let mut config = LintConfig::default();
+            if key == "exclude" {
+                config.set_exclude(vec![pattern.to_string()]);
+            } else {
+                config.files_mut().exclude = vec![pattern.to_string()];
+            }
+            let result = validate_project(&root, &config).unwrap();
+            let checked: Vec<_> = files
+                .into_iter()
+                .filter(|file| {
+                    result
+                        .diagnostics
+                        .iter()
+                        .any(|d| d.file == root.join(file) && d.rule == "XML-001")
+                })
+                .collect();
+            assert_eq!(checked, expected, "{key} = [{pattern:?}]");
+        }
+    }
+}
+
 #[test]
 fn test_validate_file_respects_files_config_exclude() {
     let temp = tempfile::TempDir::new().unwrap();

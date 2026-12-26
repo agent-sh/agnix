@@ -836,7 +836,9 @@ fn compile_single_exclude_pattern(
     } else {
         (normalized.clone(), None)
     };
-    let allow_probe = dir_only_prefix.is_some() || glob_str.contains("**");
+    // Only these endings match every name below a directory. `**/_*` does not:
+    // it would match the probe name and nothing else in the directory.
+    let allow_probe = glob_str.ends_with("/**") || glob_str.ends_with("/**/*");
     let compiled = glob::Pattern::new(&glob_str).map_err(|e| e.to_string())?;
     Ok(ExcludePattern {
         pattern: compiled,
@@ -897,8 +899,8 @@ pub(crate) fn should_prune_dir(rel_dir: &str, exclude_patterns: &[ExcludePattern
     if rel_dir.is_empty() {
         return false;
     }
-    // Probe path used to detect patterns that match files inside a directory.
-    // Only apply it for recursive patterns (e.g. ** or dir-only prefix).
+    // Probe path used to detect patterns that match all files in a directory.
+    // Only apply it for patterns that match any name there (e.g. dir/**).
     let probe = format!("{}/__agnix_probe__", rel_dir.trim_end_matches('/'));
     exclude_patterns
         .iter()
@@ -1666,6 +1668,30 @@ mod tests {
             !should_prune_dir("target", &patterns),
             "Single-level glob should not prune directory"
         );
+    }
+
+    #[test]
+    fn test_should_prune_dir_only_when_the_pattern_covers_it() {
+        for (pattern, dir, pruned) in [
+            ("vendor/**/*", "vendor", true),
+            ("**/vendor/**/*", "team/vendor", true),
+            ("**/_*", "_drafts", true),
+            ("**/_*", "team", false),
+            ("**/*_*", "team", false),
+            ("docs/**/*.md", "docs", false),
+        ] {
+            let patterns = [pattern.to_string()];
+            assert_eq!(
+                should_prune_dir(dir, &compile_exclude_patterns(&patterns).unwrap()),
+                pruned,
+                "exclude {pattern} on {dir}"
+            );
+            assert_eq!(
+                should_prune_dir(dir, &compile_files_exclude_for_walker(&patterns)),
+                pruned,
+                "[files].exclude {pattern} on {dir}"
+            );
+        }
     }
 
     #[test]

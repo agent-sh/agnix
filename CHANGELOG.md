@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run passed. It now stays within one directory, as when a file is passed by
   name. Skill and REVIEW.md checks that list files read it the same way.
   Top-level `exclude` still crosses directories, and the docs now say so.
+- An exclude such as `**/_*` hid every folder. agnix now skips a folder only
+  when the pattern matches the folder or everything in it.
 
 ## [0.67.1] - 2026-12-25
 
