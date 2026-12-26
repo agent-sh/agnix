@@ -81,7 +81,9 @@ impl Backend {
     pub(crate) async fn handle_did_change(&self, params: DidChangeTextDocumentParams) {
         let version = params.text_document.version;
         let uri = params.text_document.uri;
-        if let Some(change) = params.content_changes.into_iter().next() {
+        // Changes apply in order. With full synchronisation each one is the
+        // whole text, so the last one is the document.
+        if let Some(change) = params.content_changes.into_iter().next_back() {
             let raw = change.text;
             if raw.len() > MAX_LSP_DOCUMENT_BYTES {
                 self.reject_oversized_document(uri, raw.len(), Some(version))

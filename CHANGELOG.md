@@ -96,6 +96,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   were listed under a second path.
 - Closing a file keeps its project-level findings in the list. They were gone
   until the next project run.
+- `agnix-lsp` takes the last of several changes in one notification as the
+  text of the document. It took the first.
 
 ## [0.67.1] - 2026-12-25
 
