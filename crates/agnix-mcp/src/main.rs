@@ -524,10 +524,14 @@ fn validate_file_in_workspace(
     resolved: &ResolvedMcpPath,
     config: &LintConfig,
 ) -> agnix_core::LintResult<agnix_core::ValidationOutcome> {
-    let config = with_project_root(resolved, config);
+    let mut config = with_project_root(resolved, config);
     let named = std::slice::from_ref(&resolved.named_path);
     if agnix_core::without_excluded_files(named, &config)?.is_empty() {
         return Ok(agnix_core::ValidationOutcome::Skipped);
+    }
+    if resolved.named_path != resolved.canonical_path {
+        // The lists do not cover the link, so they must not hide its target.
+        config.files_mut().exclude.clear();
     }
     core_validate_file(&resolved.canonical_path, &config)
 }

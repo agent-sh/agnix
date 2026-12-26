@@ -460,12 +460,17 @@ async fn validate_file_says_when_it_did_not_validate() {
     // A link counts where it lies, not where it leads.
     #[cfg(unix)]
     {
-        std::fs::write(root.join(".agnix.toml"), "exclude = [\"vendor/**\"]\n").unwrap();
         std::os::unix::fs::symlink("vendor/CLAUDE.md", root.join("AGENTS.md")).unwrap();
-        let report = peer
-            .report(18, "validate_file", json!({"path": "AGENTS.md"}))
-            .await;
-        assert_eq!(report["files_checked"], 1, "{report}");
+        for config in [
+            "exclude = [\"vendor/**\"]\n",
+            "[files]\nexclude = [\"vendor/**\"]\n",
+        ] {
+            std::fs::write(root.join(".agnix.toml"), config).unwrap();
+            let report = peer
+                .report(18, "validate_file", json!({"path": "AGENTS.md"}))
+                .await;
+            assert_eq!(report["files_checked"], 1, "{config}: {report}");
+        }
     }
     peer.finish().await;
 }
