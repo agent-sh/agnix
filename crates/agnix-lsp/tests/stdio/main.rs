@@ -3,6 +3,7 @@
 
 mod client;
 mod lifecycle;
+mod settings;
 
 use client::{Editor, file_uri, workspace};
 

@@ -77,6 +77,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   behind, and one more message after `exit` or an editor crash during
   validation left it running for good. The exit code is 0 after a `shutdown`
   request and 1 otherwise.
+- `agnix-lsp` drops a setting that the editor no longer sends. A rule you
+  removed from `agnix.rules.disabledRules` stayed off until a restart; the
+  value from `.agnix.toml` or the default now returns at once. `null` clears a
+  version pin, a spec pin and the locale, as it already did for Pi,
+  Antigravity and Grok Code.
 
 ## [0.67.1] - 2026-12-25
 

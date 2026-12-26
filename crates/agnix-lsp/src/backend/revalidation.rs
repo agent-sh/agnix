@@ -3,6 +3,16 @@ use crate::vscode_config::VsCodeConfig;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 
+/// Where the lint configuration comes from. Kept apart, so a setting the client
+/// no longer sends gives way to the value from the file.
+#[derive(Default)]
+pub(crate) struct ConfigSources {
+    /// `.agnix.toml`, or the defaults without one.
+    pub(crate) file: agnix_core::LintConfig,
+    /// The last settings from the client. They win over the file.
+    pub(crate) client: VsCodeConfig,
+}
+
 pub(crate) const MAX_CONFIG_REVALIDATION_CONCURRENCY: usize = 8;
 
 pub(crate) fn config_revalidation_concurrency(document_count: usize) -> usize {
@@ -241,6 +251,26 @@ impl Backend {
         }
     }
 
+    /// Merge the configuration from its sources and swap it in.
+    ///
+    /// Handlers run concurrently. The caller keeps its lock on the sources, so
+    /// updates apply in the order they came.
+    pub(crate) async fn merge_config(&self, sources: &ConfigSources) {
+        let mut config = sources.file.clone();
+        sources.client.merge_into_lint_config(&mut config);
+        // Set root_dir from workspace_root for glob pattern matching
+        if let Some(ref root) = *self.workspace_root.read().await {
+            config.set_root_dir(root.clone());
+        }
+        if config.locale() != self.config.load().locale() {
+            crate::locale::init_from_env();
+            if let Some(locale) = config.locale() {
+                crate::locale::init_from_config(locale);
+            }
+        }
+        self.config.store(Arc::new(config));
+    }
+
     pub(crate) async fn handle_did_change_configuration(
         &self,
         params: DidChangeConfigurationParams,
@@ -259,30 +289,22 @@ impl Backend {
             }
         };
 
+        let revalidation_generation = {
+            let mut sources = self.config_sources.lock().await;
+            sources.client = vscode_config;
+            // Invalidate in-flight config-revalidation batches first.
+            // This prevents older batches from publishing after a newer config update starts.
+            let generation = self.config_generation.fetch_add(1, Ordering::SeqCst) + 1;
+            self.merge_config(&sources).await;
+            generation
+        };
+
         self.client
             .log_message(
                 MessageType::INFO,
                 "Received configuration update from VS Code",
             )
             .await;
-
-        // Invalidate in-flight config-revalidation batches first.
-        // This prevents older batches from publishing after a newer config update starts.
-        let revalidation_generation = self.config_generation.fetch_add(1, Ordering::SeqCst) + 1;
-
-        // Load current config, apply settings, and atomically swap.
-        // Not using compare_and_swap because did_change_configuration is an LSP
-        // notification - tower-lsp serializes notifications, so no concurrent writer.
-        {
-            let current = self.config.load_full();
-            let mut new_config = (*current).clone();
-            vscode_config.merge_into_lint_config(&mut new_config);
-            // Set root_dir from workspace_root for glob pattern matching
-            if let Some(ref root) = *self.workspace_root.read().await {
-                new_config.set_root_dir(root.clone());
-            }
-            self.config.store(Arc::new(new_config));
-        }
 
         // Re-validate all open documents with new config
         let documents: Vec<Url> = {

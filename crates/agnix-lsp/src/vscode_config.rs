@@ -55,7 +55,11 @@ pub struct VsCodeConfig {
     /// - None = field not in JSON (preserve existing locale)
     /// - Some(None) = field in JSON as null (revert to auto-detection)
     /// - Some(Some(v)) = field in JSON with value (set locale to v)
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_nullable"
+    )]
     pub locale: Option<Option<String>>,
 
     /// File inclusion/exclusion configuration
@@ -164,19 +168,35 @@ pub struct VsCodeVersions {
     )]
     pub grok_code: Option<Option<String>>,
     /// Claude Code version (e.g., "1.0.0")
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_nullable"
+    )]
     pub claude_code: Option<Option<String>>,
 
     /// Codex CLI version (e.g., "0.1.0")
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_nullable"
+    )]
     pub codex: Option<Option<String>>,
 
     /// Cursor version (e.g., "0.45.0")
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_nullable"
+    )]
     pub cursor: Option<Option<String>>,
 
     /// GitHub Copilot version (e.g., "1.0.0")
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_nullable"
+    )]
     pub copilot: Option<Option<String>>,
 }
 
@@ -191,15 +211,27 @@ pub struct VsCodeVersions {
 #[serde(default)]
 pub struct VsCodeSpecs {
     /// MCP protocol version (e.g., "2025-11-25")
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_nullable"
+    )]
     pub mcp_protocol: Option<Option<String>>,
 
     /// Agent Skills specification revision
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_nullable"
+    )]
     pub agent_skills_spec: Option<Option<String>>,
 
     /// AGENTS.md specification revision
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_nullable"
+    )]
     pub agents_md_spec: Option<Option<String>>,
 }
 
@@ -438,6 +470,7 @@ fn parse_target(s: &str) -> Option<TargetTool> {
     }
 }
 
+/// Without this, serde reads JSON `null` the same as a missing field.
 fn present_nullable<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Option<String>>, D::Error> {
@@ -831,6 +864,54 @@ fn test_spec_pin_clearing_with_null() {
         lint_config.spec_revisions().agent_skills_spec,
         Some("v1".to_string())
     );
+}
+
+/// The null tests above build `Some(None)` by hand. The editor sends JSON, and
+/// `null` there has to clear a pin from .agnix.toml as well.
+#[test]
+fn test_json_null_clears_every_pin() {
+    let mut config = LintConfig::default();
+    let versions = config.tool_versions_mut();
+    versions.pi = Some("1".to_string());
+    versions.claude_code = Some("1".to_string());
+    versions.codex = Some("1".to_string());
+    versions.cursor = Some("1".to_string());
+    versions.copilot = Some("1".to_string());
+    let specs = config.spec_revisions_mut();
+    specs.mcp_protocol = Some("1".to_string());
+    specs.agent_skills_spec = Some("1".to_string());
+    specs.agents_md_spec = Some("1".to_string());
+    config.set_locale(Some("es".to_string()));
+
+    let settings: VsCodeConfig = serde_json::from_str(
+        r#"{
+            "locale": null,
+            "versions": {
+                "pi": null, "claude_code": null, "codex": null, "cursor": null, "copilot": null
+            },
+            "specs": {"mcp_protocol": null, "agent_skills_spec": null, "agents_md_spec": null}
+        }"#,
+    )
+    .unwrap();
+    settings.merge_into_lint_config(&mut config);
+
+    let versions = config.tool_versions();
+    let specs = config.spec_revisions();
+    let kept: Vec<&str> = [
+        ("versions.pi", versions.pi.is_some()),
+        ("versions.claude_code", versions.claude_code.is_some()),
+        ("versions.codex", versions.codex.is_some()),
+        ("versions.cursor", versions.cursor.is_some()),
+        ("versions.copilot", versions.copilot.is_some()),
+        ("specs.mcp_protocol", specs.mcp_protocol.is_some()),
+        ("specs.agent_skills_spec", specs.agent_skills_spec.is_some()),
+        ("specs.agents_md_spec", specs.agents_md_spec.is_some()),
+        ("locale", config.locale().is_some()),
+    ]
+    .into_iter()
+    .filter_map(|(name, kept)| kept.then_some(name))
+    .collect();
+    assert!(kept.is_empty(), "null did not clear {kept:?}");
 }
 
 #[test]

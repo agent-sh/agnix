@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use arc_swap::ArcSwap;
-use tokio::sync::RwLock;
+use tokio::sync::{Mutex, RwLock};
 use tower_lsp::jsonrpc::Result;
 use tower_lsp::lsp_types::*;
 use tower_lsp::{Client, LanguageServer};
@@ -26,6 +26,7 @@ pub(crate) mod helpers;
 pub(crate) mod revalidation;
 
 use helpers::{create_error_diagnostic, normalize_path};
+use revalidation::ConfigSources;
 #[cfg(test)]
 use revalidation::{
     MAX_CONFIG_REVALIDATION_CONCURRENCY, config_revalidation_concurrency, for_each_bounded,
@@ -44,9 +45,11 @@ use revalidation::{
 pub struct Backend {
     pub(crate) client: Client,
     /// Cached lint configuration reused across validations.
-    /// Wrapped in ArcSwap for lock-free reads; initially loaded from .agnix.toml during initialize()
-    /// and atomically updated on configuration changes (e.g., VS Code settings merges).
+    /// Wrapped in ArcSwap for lock-free reads. Merged from `config_sources` and
+    /// swapped whenever one of them changes.
     pub(crate) config: Arc<ArcSwap<agnix_core::LintConfig>>,
+    /// What `config` is merged from.
+    pub(crate) config_sources: Arc<Mutex<ConfigSources>>,
     /// Workspace root path for boundary validation (security).
     /// Set during initialize() from the client's root_uri.
     pub(crate) workspace_root: Arc<RwLock<Option<PathBuf>>>,
@@ -78,6 +81,7 @@ impl Backend {
         Self {
             client,
             config: Arc::new(ArcSwap::from_pointee(agnix_core::LintConfig::default())),
+            config_sources: Arc::new(Mutex::new(ConfigSources::default())),
             workspace_root: Arc::new(RwLock::new(None)),
             workspace_root_canonical: Arc::new(RwLock::new(None)),
             documents: Arc::new(RwLock::new(HashMap::new())),
@@ -393,25 +397,14 @@ impl LanguageServer for Backend {
                         .unwrap_or_else(|_| normalize_path(&root_path)),
                 );
 
-                // The default configuration also needs the workspace root for
-                // steering references and other workspace-relative validation.
-                let mut default_config_with_root = (**self.config.load()).clone();
-                default_config_with_root.set_root_dir(root_path.clone());
-                self.config.store(Arc::new(default_config_with_root));
-
-                // Try to load config from .agnix.toml in workspace root
+                // Applied even without a file: the default configuration needs
+                // the workspace root for steering references and other
+                // workspace-relative validation.
                 let config_path = root_path.join(".agnix.toml");
+                let mut file_config = agnix_core::LintConfig::default();
                 if config_path.exists() {
                     match agnix_core::LintConfig::load(&config_path) {
-                        Ok(loaded_config) => {
-                            // Apply config-specified locale if present
-                            if let Some(config_locale) = loaded_config.locale() {
-                                crate::locale::init_from_config(config_locale);
-                            }
-                            let mut config_with_root = loaded_config;
-                            config_with_root.set_root_dir(root_path.clone());
-                            self.config.store(Arc::new(config_with_root));
-                        }
+                        Ok(loaded) => file_config = loaded,
                         Err(e) => {
                             tracing::warn!(error = %e, path = %config_path.display(), "failed to load workspace .agnix.toml");
                             // Log error but continue with default config
@@ -424,6 +417,9 @@ impl LanguageServer for Backend {
                         }
                     }
                 }
+                let mut sources = self.config_sources.lock().await;
+                sources.file = file_config;
+                self.merge_config(&sources).await;
             }
         }
 
