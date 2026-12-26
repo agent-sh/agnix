@@ -172,6 +172,8 @@ MCP-008 = "Error"
 
 `extend` accepts either a string or an array of strings. Paths are resolved relative to the config file that declares them. Parent configs load first, then child values merge on top. Tables merge recursively, while scalar values and arrays in the child replace the parent value.
 
+`agnix-mcp` also follows an `extend` that leaves its working directory. When such a config does not load, its error names the file but not the reason, because a parse error quotes the file. Run `agnix` on the command line to see the reason.
+
 ## Per-Rule Severity Overrides
 
 Use `[rules.severity]` to adjust the diagnostic level for one rule without disabling it:

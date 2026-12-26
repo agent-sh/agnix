@@ -64,8 +64,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   do. `validate_file` and `validate_project` used the defaults and reported
   rules and tools the project had turned off. The config is read on every
   call. `tools` and `target` override it only when given, and a config that
-  does not load is an error with its line. An `extend` outside the server's
-  working directory is refused.
+  does not load is an error with its line. `extend` may name a file outside
+  the server's working directory; an error never quotes that file. A config
+  above the working directory is not applied, and `note` in the result names
+  it.
 - The `validate_file` tool of `agnix-mcp` says when it did not validate a file:
   `files_checked` is 0 and `skipped` holds the reason. It answered
   `files_checked: 1, errors: 0` for a `notes.txt` or a file under

@@ -232,6 +232,10 @@ struct ValidationResult {
     /// Why the file was not validated. Missing when it was.
     #[serde(skip_serializing_if = "Option::is_none")]
     skipped: Option<String>,
+    /// A `.agnix.toml` the CLI would apply and the server did not. Missing
+    /// when there is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
 }
 
 /// Rule info for listing
@@ -360,7 +364,7 @@ fn diagnostics_to_result(
     path: &str,
     diagnostics: Vec<Diagnostic>,
     files_checked: usize,
-    workspace_root: &Path,
+    resolved: &ResolvedMcpPath,
 ) -> ValidationResult {
     let errors = diagnostics
         .iter()
@@ -380,9 +384,10 @@ fn diagnostics_to_result(
         fixable,
         diagnostics: diagnostics
             .iter()
-            .map(|d| DiagnosticOutput::from_diagnostic(d, Some(workspace_root)))
+            .map(|d| DiagnosticOutput::from_diagnostic(d, Some(&resolved.workspace_root)))
             .collect(),
         skipped: None,
+        note: unused_config_note(resolved),
     }
 }
 
@@ -423,17 +428,24 @@ struct ResolvedMcpPath {
     workspace_root: PathBuf,
 }
 
+impl ResolvedMcpPath {
+    /// The folder where the search for a config starts.
+    fn folder(&self) -> &Path {
+        let path = &self.canonical_path;
+        if path.is_dir() {
+            path
+        } else {
+            path.parent().unwrap_or(path)
+        }
+    }
+}
+
 /// The `.agnix.toml` that governs `path`, as the CLI picks it: the nearest one
 /// from the path up to its repository root, else the workspace's own. The
 /// search never leaves the workspace.
 fn find_project_config(resolved: &ResolvedMcpPath) -> Option<PathBuf> {
-    let path = &resolved.canonical_path;
-    let start = if path.is_dir() {
-        path.as_path()
-    } else {
-        path.parent()?
-    };
-    for dir in start
+    for dir in resolved
+        .folder()
         .ancestors()
         .take_while(|dir| dir.starts_with(&resolved.workspace_root))
     {
@@ -447,6 +459,29 @@ fn find_project_config(resolved: &ResolvedMcpPath) -> Option<PathBuf> {
     }
     let candidate = resolved.workspace_root.join(CONFIG_FILE);
     candidate.exists().then_some(candidate)
+}
+
+/// Name the `.agnix.toml` above the workspace that the CLI would apply when
+/// the workspace has none. The server does not read it.
+fn unused_config_note(resolved: &ResolvedMcpPath) -> Option<String> {
+    if find_project_config(resolved).is_some() {
+        return None;
+    }
+    let root = &resolved.workspace_root;
+    for dir in resolved.folder().ancestors() {
+        if dir.join(CONFIG_FILE).exists() {
+            let levels = root.strip_prefix(dir).ok()?.components().count();
+            return Some(format!(
+                "'{}{CONFIG_FILE}' was not applied, because it is above the server's working \
+                 directory. Start agnix-mcp in the folder of that file to apply it.",
+                "../".repeat(levels)
+            ));
+        }
+        if dir.join(".git").exists() {
+            break;
+        }
+    }
+    None
 }
 
 /// Load the config that governs the requested path, or the defaults when there
@@ -610,7 +645,7 @@ impl AgnixServer {
 
     /// Validate a single agent configuration file
     #[tool(
-        description = "Validate a single agent configuration file against agnix rules. Supports SKILL.md, CLAUDE.md, AGENTS.md, hooks.json, *.mcp.json, .cursor/rules/*.mdc, and other agent config files. Follows the project's .agnix.toml. Returns diagnostics with errors, warnings, auto-fix suggestions, and rule IDs for lookup. When the file was not validated, files_checked is 0 and 'skipped' says why."
+        description = "Validate a single agent configuration file against agnix rules. Supports SKILL.md, CLAUDE.md, AGENTS.md, hooks.json, *.mcp.json, .cursor/rules/*.mdc, and other agent config files. Follows the project's .agnix.toml inside the server working directory; 'note' names one above it that was not applied. Returns diagnostics with errors, warnings, auto-fix suggestions, and rule IDs for lookup. When the file was not validated, files_checked is 0 and 'skipped' says why."
     )]
     async fn validate_file(
         &self,
@@ -635,7 +670,7 @@ impl AgnixServer {
             &input.path,
             outcome.into_diagnostics(),
             files_checked,
-            &resolved_path.workspace_root,
+            &resolved_path,
         );
         result.skipped = skipped;
         let json = serde_json::to_string_pretty(&result)
@@ -646,7 +681,7 @@ impl AgnixServer {
 
     /// Validate all agent configuration files in a project directory
     #[tool(
-        description = "Validate all agent configuration files in a project directory. Recursively finds and validates SKILL.md, CLAUDE.md, AGENTS.md, hooks, MCP configs, Cursor rules, and more. Follows the project's .agnix.toml. Returns aggregated diagnostics for all files."
+        description = "Validate all agent configuration files in a project directory. Recursively finds and validates SKILL.md, CLAUDE.md, AGENTS.md, hooks, MCP configs, Cursor rules, and more. Follows the project's .agnix.toml inside the server working directory; 'note' names one above it that was not applied. Returns aggregated diagnostics for all files."
     )]
     async fn validate_project(
         &self,
@@ -667,7 +702,7 @@ impl AgnixServer {
             &input.path,
             validation_result.diagnostics,
             validation_result.files_checked,
-            &resolved_path.workspace_root,
+            &resolved_path,
         );
         let json = serde_json::to_string_pretty(&result)
             .map_err(|e| make_internal_error(format!("Failed to serialize result: {}", e)))?;
@@ -912,7 +947,7 @@ mod tests {
     }
 
     #[test]
-    fn test_project_config_does_not_read_a_base_outside_the_workspace() {
+    fn test_project_config_does_not_quote_a_base_outside_the_workspace() {
         let outside = "secret-value\n";
         for extend in ["../base.toml", "inner.toml"] {
             let (_dir, resolved) = resolved_in_workspace(
@@ -926,7 +961,7 @@ mod tests {
             );
             let error = load_project_config(&resolved).unwrap_err();
             assert_eq!(error.code, ErrorCode::INVALID_PARAMS);
-            assert!(error.message.contains("outside the workspace"), "{error:?}");
+            assert!(error.message.contains("./../base.toml"), "{error:?}");
             assert!(!error.message.contains("secret-value"), "{error:?}");
         }
     }
@@ -1228,13 +1263,17 @@ mod tests {
         let skill_path = workspace.path().join("SKILL.md");
         std::fs::write(&skill_path, "---\nname: test\n---\n").unwrap();
         let canonical_skill = skill_path.canonicalize().unwrap();
-        let diagnostic = Diagnostic::error(canonical_skill, 1, 1, "AS-001", "test diagnostic");
+        let diagnostic =
+            Diagnostic::error(canonical_skill.clone(), 1, 1, "AS-001", "test diagnostic");
 
         let result = diagnostics_to_result(
             "SKILL.md",
             vec![diagnostic],
             1,
-            &workspace.path().canonicalize().unwrap(),
+            &super::ResolvedMcpPath {
+                workspace_root: workspace.path().canonicalize().unwrap(),
+                canonical_path: canonical_skill,
+            },
         );
 
         assert_eq!(result.path, "SKILL.md");

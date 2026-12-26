@@ -1,5 +1,6 @@
 //! Linter configuration
 
+use crate::diagnostics::LintResult;
 use crate::file_utils::safe_read_file;
 use crate::fs::{FileSystem, RealFileSystem};
 use crate::schemas::mcp::DEFAULT_MCP_PROTOCOL_VERSION;
@@ -523,7 +524,7 @@ const MAX_CONFIG_EXTENDS_DEPTH: usize = 8;
 fn load_config_value_with_extends(
     path: &Path,
     depth: usize,
-    workspace: Option<&Path>,
+    read_file: &mut dyn FnMut(&Path) -> LintResult<String>,
 ) -> anyhow::Result<toml::Value> {
     if depth > MAX_CONFIG_EXTENDS_DEPTH {
         anyhow::bail!(
@@ -532,15 +533,8 @@ fn load_config_value_with_extends(
             path.display()
         );
     }
-    // A path that does not resolve is left to the read below, which names it.
-    if let Some(workspace) = workspace
-        && let Ok(resolved) = std::fs::canonicalize(path)
-        && !resolved.starts_with(workspace)
-    {
-        anyhow::bail!("config file {} is outside the workspace", path.display());
-    }
 
-    let content = safe_read_file(path)?;
+    let content = read_file(path)?;
     let mut current: toml::Value = toml::from_str(&content)?;
     let extend_paths = extract_extend_paths(&current)?;
     if extend_paths.is_empty() {
@@ -551,7 +545,7 @@ fn load_config_value_with_extends(
     let mut merged = toml::Value::Table(toml::map::Map::new());
     for extend_path in extend_paths {
         let base_path = base_dir.join(&extend_path);
-        let base_value = load_config_value_with_extends(&base_path, depth + 1, workspace)?;
+        let base_value = load_config_value_with_extends(&base_path, depth + 1, read_file)?;
         merge_toml_values(&mut merged, base_value);
     }
     remove_extend_key(&mut current);
@@ -1035,21 +1029,40 @@ impl TargetTool {
 impl LintConfig {
     /// Load config from file
     pub fn load<P: AsRef<Path>>(path: P) -> anyhow::Result<Self> {
-        Self::load_from(path.as_ref(), None)
+        Self::load_from(path.as_ref(), &mut safe_read_file)
     }
 
-    /// Load config from file, and read no file outside `workspace`.
+    /// Load config from file for a client that may only see `workspace`.
     ///
-    /// Works like [`load`](Self::load), but fails when the file, or a file it
-    /// names in `extend`, is outside `workspace`. For servers whose clients
-    /// may only see that folder: a parse error quotes the file it is about.
+    /// Works like [`load`](Self::load), and `extend` may name a file outside
+    /// `workspace`. A parse error quotes the file it is about, so an error
+    /// after such a file was read only names that file.
     pub fn load_within<P: AsRef<Path>>(path: P, workspace: &Path) -> anyhow::Result<Self> {
         let workspace = std::fs::canonicalize(workspace)?;
-        Self::load_from(path.as_ref(), Some(&workspace))
+        let mut outside = None;
+        let mut read_file = |path: &Path| {
+            let inside = std::fs::canonicalize(path).is_ok_and(|p| p.starts_with(&workspace));
+            if !inside && outside.is_none() {
+                outside = Some(path.to_path_buf());
+            }
+            safe_read_file(path)
+        };
+        let loaded = Self::load_from(path.as_ref(), &mut read_file);
+        loaded.map_err(|error| match outside {
+            Some(path) => anyhow::anyhow!(
+                "it uses {}, which is missing or outside the workspace, so the reason is not \
+                 shown here. Run agnix on the command line to see it",
+                path.display()
+            ),
+            None => error,
+        })
     }
 
-    fn load_from(path: &Path, workspace: Option<&Path>) -> anyhow::Result<Self> {
-        let merged = load_config_value_with_extends(path, 0, workspace)?;
+    fn load_from(
+        path: &Path,
+        read_file: &mut dyn FnMut(&Path) -> LintResult<String>,
+    ) -> anyhow::Result<Self> {
+        let merged = load_config_value_with_extends(path, 0, read_file)?;
         let mut config: Self = merged.try_into()?;
         config.runtime.config_path = Some(std::fs::canonicalize(path)?);
         Ok(config)

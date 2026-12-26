@@ -23,13 +23,20 @@ struct Peer {
 
 impl Peer {
     async fn start() -> Self {
+        Self::start_in("").await
+    }
+
+    /// Start the server in `folder` of the project.
+    async fn start_in(folder: &str) -> Self {
         // Allows the same integration cases to establish before/after proof
         // against a previously released binary, without changing the server.
         let binary = std::env::var_os("AGNIX_MCP_TEST_BINARY")
             .unwrap_or_else(|| env!("CARGO_BIN_EXE_agnix-mcp").into());
         let project = tempfile::tempdir().unwrap();
+        let working_dir = project.path().join(folder);
+        std::fs::create_dir_all(&working_dir).unwrap();
         let mut child = Command::new(binary)
-            .current_dir(project.path())
+            .current_dir(working_dir)
             .env("RUST_LOG", "warn")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -299,6 +306,80 @@ async fn a_linked_project_config_keeps_the_root_of_its_folder() {
     let arguments = json!({"path": "CLAUDE.md"});
     let rules = peer.reported_rules(21, "validate_file", arguments).await;
     assert!(!rules.contains(&"CC-MEM-001".to_string()), "{rules:?}");
+    peer.finish().await;
+}
+
+/// A shared base often sits next to the project, outside the folder the server
+/// runs in. It applies, but no error quotes it: a client may only read the
+/// server's folder.
+#[tokio::test]
+async fn a_base_config_outside_the_working_directory_applies_unquoted() {
+    let mut peer = Peer::start_in("app").await;
+    let outer = peer.project.path().to_path_buf();
+    std::fs::write(outer.join("app/CLAUDE.md"), "# Project\n\n<unclosed>\n").unwrap();
+    std::fs::write(
+        outer.join("app/.agnix.toml"),
+        "extend = \"../base.agnix.toml\"\n",
+    )
+    .unwrap();
+    let base = outer.join("base.agnix.toml");
+    std::fs::write(&base, "[rules]\ndisabled_rules = [\"XML-001\"]\n").unwrap();
+    let arguments = json!({"path": "CLAUDE.md"});
+    let rules = peer
+        .reported_rules(22, "validate_file", arguments.clone())
+        .await;
+    assert!(!rules.contains(&"XML-001".to_string()), "{rules:?}");
+
+    // Not TOML, a value of the wrong type, and no file at all.
+    for content in [
+        Some("private-value\n"),
+        Some("severity = \"private-value\"\n"),
+        None,
+    ] {
+        match content {
+            Some(content) => std::fs::write(&base, content).unwrap(),
+            None => std::fs::remove_file(&base).unwrap(),
+        }
+        peer.send(json!({"jsonrpc":"2.0", "id":23, "method":"tools/call",
+            "params":{"name":"validate_file", "arguments":arguments}}))
+            .await;
+        let response = peer.next().await;
+        assert_eq!(response["error"]["code"], -32602, "{response}");
+        let message = response["error"]["message"].as_str().unwrap();
+        assert!(message.contains("../base.agnix.toml"), "{message}");
+        assert!(message.contains("agnix on the command line"), "{message}");
+        assert!(!message.contains("private-value"), "{message}");
+    }
+    peer.finish().await;
+}
+
+/// The CLI would apply a config above the server's folder. The server does not
+/// read it, so the result has to name it.
+#[tokio::test]
+async fn a_config_above_the_working_directory_is_named_in_the_result() {
+    let mut peer = Peer::start_in("packages/app").await;
+    let outer = peer.project.path().to_path_buf();
+    std::fs::write(outer.join("packages/app/CLAUDE.md"), "# Project\n").unwrap();
+    std::fs::write(outer.join(".agnix.toml"), "tools = [\"cursor\"]\n").unwrap();
+    let calls = [
+        ("validate_project", json!({"path": "."})),
+        ("validate_file", json!({"path": "CLAUDE.md"})),
+    ];
+    for (tool, arguments) in &calls {
+        let report = peer.report(24, tool, arguments.clone()).await;
+        let note = report["note"].as_str().unwrap_or_default();
+        assert!(note.contains("../../.agnix.toml"), "{tool}: {report}");
+    }
+
+    // A config of its own applies, and a repository ends the search.
+    let config = outer.join("packages/app/.agnix.toml");
+    std::fs::write(&config, "").unwrap();
+    let report = peer.report(25, calls[0].0, calls[0].1.clone()).await;
+    assert!(report.get("note").is_none(), "{report}");
+    std::fs::remove_file(config).unwrap();
+    std::fs::create_dir(outer.join("packages/app/.git")).unwrap();
+    let report = peer.report(26, calls[0].0, calls[0].1.clone()).await;
+    assert!(report.get("note").is_none(), "{report}");
     peer.finish().await;
 }
 
