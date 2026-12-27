@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Restart Language Server** restarts the server. It stopped the server and left it disabled until the next IDE start. Changing the WSL settings did the same.
 - **Enable agnix validation** turns validation on and off. The checkbox only skipped a check at startup, and the server ran and downloaded itself either way. This setting and the binary path now take effect when you apply them.
 - **Trace level** shows the LSP messages in LSP4IJ's console. Nothing read the setting before.
+- Turning validation off also removes the findings from the open editors. They stayed there until the file was opened again.
+- A server at the configured path is no longer reported as "not found" when a project opens with auto-download off.
 
 ## [0.67.1] - 2026-12-25
 

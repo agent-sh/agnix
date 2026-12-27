@@ -52,7 +52,7 @@ Access via Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`):
 | `agnix: Validate Current File` | `Ctrl+Shift+V` | Validate active file |
 | `agnix: Validate Workspace` | - | Validate all agent configs including project-level rules (XP-004/005/006, VER-001) |
 | `agnix: Fix All Issues in File` | `Ctrl+Shift+.` | Apply all available fixes |
-| `agnix: Preview Fixes` | `Ctrl+Shift+P Ctrl+Shift+F` | Browse fixes with diff preview |
+| `agnix: Preview Fixes` | `Ctrl+K Ctrl+Shift+F` | Browse fixes with diff preview |
 | `agnix: Fix All Safe Issues` | `Ctrl+Alt+.` | Apply only safe fixes |
 | `agnix: Show All Rules` | - | Browse 789 rules by category |
 

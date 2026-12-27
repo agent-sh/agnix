@@ -61,8 +61,8 @@ class AgnixStartupActivity : ProjectActivity {
 
         logger.info("agnix startup activity running for project: ${project.name}")
 
-        // Check for LSP binary using cached resolver
-        val existingBinary = AgnixBinaryResolver.resolve()
+        // The configured path counts too: it is the server that starts
+        val existingBinary = AgnixBinaryResolver.resolveServer(settings.lspPath)
 
         if (existingBinary != null) {
             logger.info("agnix-lsp binary found at: $existingBinary")

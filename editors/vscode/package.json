@@ -582,8 +582,8 @@
       },
       {
         "command": "agnix.previewFixes",
-        "key": "ctrl+shift+p ctrl+shift+f",
-        "mac": "cmd+shift+p cmd+shift+f",
+        "key": "ctrl+k ctrl+shift+f",
+        "mac": "cmd+k cmd+shift+f",
         "when": "editorTextFocus"
       },
       {

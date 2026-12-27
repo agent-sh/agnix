@@ -10,6 +10,7 @@ All notable changes to the "agnix" extension will be documented in this file.
 - **Palette commands ask which rule you mean** - Ignore Rule in Project and Show Rule Documentation offer the rules of the open file. The first disabled a rule named `undefined`, the second failed
 - **`agnix.lspPath` wins** - the server at the path you set runs instead of the downloaded one, and a message says when its version differs or the path is not a program
 - **Validate Current File validates** - it sent the server nothing
+- **The Command Palette shortcut works again** - Preview Fixes used `Ctrl+Shift+P` (`Cmd+Shift+P`) as the first key of its shortcut, so the palette did not open from an editor. It is `Ctrl+K Ctrl+Shift+F` (`Cmd+K Cmd+Shift+F`) now
 - **Antigravity and Grok Build locations** - the extension now starts for, and watches, Antigravity project folders named `_agents/` or `_agent/` (`mcp_config.json`, `hooks.json`, `rules.json`, `rules/*.md`), and its patterns for Grok Build personas, roles and workflows include `/etc/grok/` (linted, like any file, when the opened folder contains it)
 - **Download cleanup hardening** - `downloadFile()` now handles write-stream and non-200 failures safely (#240)
   - Closes stream handles on failure paths

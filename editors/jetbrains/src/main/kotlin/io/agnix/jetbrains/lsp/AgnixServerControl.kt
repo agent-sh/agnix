@@ -2,6 +2,7 @@ package io.agnix.jetbrains.lsp
 
 import com.intellij.openapi.project.Project
 import com.redhat.devtools.lsp4ij.LanguageServerManager
+import com.redhat.devtools.lsp4ij.LanguageServersRegistry
 import com.redhat.devtools.lsp4ij.settings.LanguageServerSettings.LanguageServerDefinitionSettings
 import com.redhat.devtools.lsp4ij.settings.ProjectLanguageServerSettings
 import com.redhat.devtools.lsp4ij.settings.ServerTrace
@@ -14,17 +15,20 @@ object AgnixServerControl {
 
     /**
      * Restart the server, or start it when an agent file is open. With agnix
-     * validation off, stop it.
+     * validation off, stop it and take its findings out of the open editors.
      *
-     * LSP4IJ's `stop(id)` would also disable the server for the rest of the IDE
-     * session, so nothing would start it again.
+     * Only the stop that also disables the server removes the findings: LSP4IJ
+     * does not redraw the editors after a plain stop. Nothing would start a
+     * disabled server again, so it is enabled right after. No file matches it
+     * while validation is off.
      */
     fun restart(project: Project) {
         val manager = LanguageServerManager.getInstance(project)
         if (AgnixSettings.getInstance().enabled) {
             manager.start(SERVER_ID)
         } else {
-            manager.stop(SERVER_ID, LanguageServerManager.StopOptions().setWillDisable(false))
+            manager.stop(SERVER_ID)
+            LanguageServersRegistry.getInstance().getServerDefinition(SERVER_ID)?.setEnabled(true, project)
         }
     }
 

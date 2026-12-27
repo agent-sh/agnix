@@ -147,6 +147,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   versions differ or the path is not a program.
 - VS Code: "Validate Current File" validates the file. It announced a
   validation and sent the server nothing.
+- VS Code: `Ctrl+Shift+P` (`Cmd+Shift+P`) opens the Command Palette again when
+  an editor has the focus. Preview Fixes used it as the first key of its own
+  shortcut, which is `Ctrl+K Ctrl+Shift+F` (`Cmd+K Cmd+Shift+F`) now.
+- JetBrains: turning "Enable agnix validation" off removes the findings from
+  the open editors. They stayed there after the server had stopped.
+- JetBrains: a server at the configured path is no longer reported as "not
+  found" when a project opens with auto-download off.
 - Neovim: the project root is the nearest directory with a marker, as the
   README says. A `CLAUDE.md`, `AGENTS.md` or `.agnix.toml` anywhere above the
   repository won over the repository's own `.git`, so the server read the
