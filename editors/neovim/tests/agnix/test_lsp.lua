@@ -206,6 +206,7 @@ end
 
 local function test_client_methods(modern)
   local util = require('agnix.util')
+  local buffer_client = lsp.buffer_client
   local find, has, start, get = util.find_binary, vim.fn.has, vim.lsp.start, vim.lsp.get_client_by_id
   local client, calls = {}, {}
   local function record(...)
@@ -222,7 +223,11 @@ local function test_client_methods(modern)
     if feature == 'nvim-0.11' then return modern and 1 or 0 end
     return has(feature)
   end
+  lsp.buffer_client = function()
+    return client
+  end
   vim.lsp.start = function(opts)
+    assert(opts.capabilities.workspace.workspaceEdit.documentChanges)
     opts.on_init(client)
     return 42
   end
@@ -237,6 +242,7 @@ local function test_client_methods(modern)
     lsp.stop()
   end)
   util.find_binary, vim.fn.has, vim.lsp.start, vim.lsp.get_client_by_id = find, has, start, get
+  lsp.buffer_client = buffer_client
   lsp.client_id, config.current = nil, nil
   assert(ok, err)
   assert(calls[1][1] == 'workspace/didChangeConfiguration')

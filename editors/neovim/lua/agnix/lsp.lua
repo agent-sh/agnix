@@ -18,6 +18,24 @@ function M.notify(client, method, params)
   return client.notify(method, params)
 end
 
+--- The agnix client of a buffer, or nil. With several projects open each one
+--- has its own client, and M.client_id is only the one that started last.
+--- @param bufnr integer
+--- @return table|nil client
+function M.buffer_client(bufnr)
+  local get_clients = vim.lsp.get_clients or vim.lsp.get_active_clients
+  return get_clients({ name = 'agnix', bufnr = bufnr })[1]
+end
+
+--- Every Neovim since 0.9 applies an edit only to the version of the buffer it
+--- was made for, but says so only since 0.13. agnix-lsp offers fixes for a
+--- whole buffer only to a client that says it.
+local function client_capabilities()
+  local capabilities = vim.lsp.protocol.make_client_capabilities()
+  capabilities.workspace.workspaceEdit.documentChanges = true
+  return capabilities
+end
+
 --- Register .mdc as a markdown filetype so LSP attaches to Cursor rule files.
 --- Called from setup_autocommands() to avoid side effects on module load.
 local function register_mdc_filetype()
@@ -76,7 +94,7 @@ function M.start(bufnr)
     name = 'agnix',
     cmd = { binary },
     root_dir = root,
-    capabilities = vim.lsp.protocol.make_client_capabilities(),
+    capabilities = client_capabilities(),
     on_init = function(client)
       local settings = M.build_lsp_settings()
       if next(settings) ~= nil then

@@ -6,6 +6,34 @@ local lsp = require('agnix.lsp')
 local toml = require('agnix.toml')
 local util = require('agnix.util')
 
+--- The agnix client of a buffer. Tells the user when there is none.
+local function buffer_client(bufnr)
+  local client = lsp.buffer_client(bufnr)
+  if not client then
+    vim.notify('[agnix] No running LSP server checks this buffer', vim.log.levels.WARN)
+  end
+  return client
+end
+
+--- Neovim before 0.13 can open a buffer as version 0, and applies an edit for
+--- version 0 whatever was typed since. agnix-lsp has no fixes for that version,
+--- so send the same text once more with a version that counts.
+local function ensure_version(client, bufnr)
+  local versions = vim.lsp.util.buf_versions
+  if (versions[bufnr] or 0) > 0 then
+    return
+  end
+  versions[bufnr] = vim.api.nvim_buf_get_changedtick(bufnr)
+  local text = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), '\n')
+  if vim.bo[bufnr].endofline then
+    text = text .. '\n'
+  end
+  lsp.notify(client, 'textDocument/didChange', {
+    textDocument = { uri = vim.uri_from_bufnr(bufnr), version = versions[bufnr] },
+    contentChanges = { { text = text } },
+  })
+end
+
 --- Register all :Agnix* user commands.
 function M.setup()
   vim.api.nvim_create_user_command('AgnixStart', function()
@@ -55,13 +83,8 @@ function M.setup()
 
   vim.api.nvim_create_user_command('AgnixValidateFile', function()
     local bufnr = vim.api.nvim_get_current_buf()
-    if not lsp.client_id then
-      vim.notify('[agnix] LSP server is not running', vim.log.levels.WARN)
-      return
-    end
-    local client = vim.lsp.get_client_by_id(lsp.client_id)
+    local client = buffer_client(bufnr)
     if not client then
-      vim.notify('[agnix] LSP client not available', vim.log.levels.WARN)
       return
     end
     local uri = vim.uri_from_bufnr(bufnr)
@@ -82,11 +105,11 @@ function M.setup()
 
   vim.api.nvim_create_user_command('AgnixFixAll', function()
     M._apply_code_actions(false)
-  end, { desc = 'Apply all agnix code action fixes for the current buffer' })
+  end, { desc = 'Apply all agnix fixes for the current buffer' })
 
   vim.api.nvim_create_user_command('AgnixFixSafe', function()
     M._apply_code_actions(true)
-  end, { desc = 'Apply only preferred (safe) agnix fixes for the current buffer' })
+  end, { desc = 'Apply only the safe agnix fixes for the current buffer' })
 
   vim.api.nvim_create_user_command('AgnixIgnoreRule', function(args)
     local rule_id = args.args
@@ -160,48 +183,82 @@ function M._show_rules_fallback()
   end)
 end
 
---- Request code actions from the LSP and apply them.
---- @param preferred_only boolean When true, only apply actions marked isPreferred
+--- Ask agnix-lsp for the edit that fixes the current buffer and apply it. The
+--- server computes one edit for the current text, so no fix can move the lines
+--- of another one.
+--- @param preferred_only boolean When true, only apply the safe fixes
 function M._apply_code_actions(preferred_only)
   local bufnr = vim.api.nvim_get_current_buf()
-  if not lsp.client_id then
-    vim.notify('[agnix] LSP server is not running', vim.log.levels.WARN)
+  local client = buffer_client(bufnr)
+  if not client then
     return
   end
 
-  local params = vim.lsp.util.make_range_params()
-  params.context = {
-    diagnostics = vim.tbl_filter(
-      function(d) return d.source == 'agnix' end,
-      vim.diagnostic.get(bufnr)
-    ),
-    only = { 'quickfix' },
+  -- Not `source.fixAll.agnix`: that one runs on save and deletes nothing.
+  local kind = preferred_only and 'source.agnix.fixAllSafe' or 'source.agnix.fixAllUnsafe'
+  local provider = client.server_capabilities.codeActionProvider
+  if type(provider) ~= 'table' or not vim.tbl_contains(provider.codeActionKinds or {}, kind) then
+    vim.notify(
+      '[agnix] This version of agnix-lsp cannot fix a whole buffer. '
+        .. 'Update agnix-lsp, or apply single fixes with vim.lsp.buf.code_action()',
+      vim.log.levels.ERROR
+    )
+    return
+  end
+
+  ensure_version(client, bufnr)
+  local label = preferred_only and 'safe fix' or 'fix'
+  local changedtick = vim.api.nvim_buf_get_changedtick(bufnr)
+  local params = {
+    textDocument = vim.lsp.util.make_text_document_params(bufnr),
+    range = {
+      start = { line = 0, character = 0 },
+      ['end'] = { line = vim.api.nvim_buf_line_count(bufnr), character = 0 },
+    },
+    context = { diagnostics = {}, only = { kind } },
   }
 
-  vim.lsp.buf_request(bufnr, 'textDocument/codeAction', params, function(err, result)
-    if err then
-      vim.notify('[agnix] Code action request failed: ' .. tostring(err), vim.log.levels.ERROR)
-      return
+  vim.lsp.buf_request(bufnr, 'textDocument/codeAction', params, function(err, result, ctx)
+    if ctx.client_id ~= client.id then
+      return -- Another server of this buffer.
     end
-    if not result or #result == 0 then
-      vim.notify('[agnix] No code actions available', vim.log.levels.INFO)
+    if err then
+      vim.notify(
+        '[agnix] Code action request failed: ' .. (err.message or vim.inspect(err)),
+        vim.log.levels.ERROR
+      )
       return
     end
 
-    local applied = 0
-    for _, action in ipairs(result) do
-      if not preferred_only or action.isPreferred then
-        if action.edit then
-          vim.lsp.util.apply_workspace_edit(action.edit, 'utf-8')
-          applied = applied + 1
-        end
+    local action
+    for _, candidate in ipairs(result or {}) do
+      if candidate.kind == kind and candidate.edit then
+        action = candidate
       end
     end
+    if not action then
+      vim.notify('[agnix] No ' .. label .. 'es available', vim.log.levels.INFO)
+      return
+    end
+    -- The server handles requests in parallel, so its text can be older than
+    -- the request.
+    local version = action.edit.documentChanges[1].textDocument.version
+    if
+      vim.api.nvim_buf_get_changedtick(bufnr) ~= changedtick
+      or version ~= vim.lsp.util.buf_versions[bufnr]
+    then
+      vim.notify(
+        '[agnix] No fix was applied, because the buffer changed in the meantime. Run the command again',
+        vim.log.levels.WARN
+      )
+      return
+    end
 
-    local label = preferred_only and 'safe fixes' or 'fixes'
+    vim.lsp.util.apply_workspace_edit(action.edit, client.offset_encoding)
+    local count = action.data.safe + action.data.review
     vim.notify(
-      '[agnix] Applied ' .. applied .. ' ' .. label,
-      applied > 0 and vim.log.levels.INFO or vim.log.levels.WARN
+      '[agnix] Applied ' .. count .. ' ' .. label .. (count == 1 and '' or 'es'),
+      vim.log.levels.INFO
     )
   end)
 end
