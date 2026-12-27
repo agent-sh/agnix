@@ -18,9 +18,9 @@ object AgnixServerControl {
      * validation off, stop it and take its findings out of the open editors.
      *
      * Only the stop that also disables the server removes the findings: LSP4IJ
-     * does not redraw the editors after a plain stop. Nothing would start a
-     * disabled server again, so it is enabled right after. No file matches it
-     * while validation is off.
+     * does not redraw the editors after a plain stop. A disabled server would
+     * not start for a project opened later, so it is enabled right after. No
+     * file matches it while validation is off.
      */
     fun restart(project: Project) {
         val manager = LanguageServerManager.getInstance(project)

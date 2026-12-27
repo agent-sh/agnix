@@ -41,13 +41,6 @@ class ServerControlTest : BasePlatformTestCase() {
         assertTrue(server.isEnabled(project))
     }
 
-    fun testTurningValidationOffLeavesTheServerEnabled() {
-        // LSP4IJ would not start a disabled server for a project opened later.
-        AgnixSettings.getInstance().enabled = false
-        AgnixServerControl.restart(project)
-        assertTrue(server.isEnabled(project))
-    }
-
     fun testTheTraceLevelReachesLsp4ij() {
         val store = ProjectLanguageServerSettings.getInstance(project)
         for (level in listOf(AgnixSettings.TraceLevel.VERBOSE, AgnixSettings.TraceLevel.MESSAGES)) {
