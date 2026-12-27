@@ -11,6 +11,7 @@
 //!
 //! - Real-time diagnostics on file open, change, and save
 //! - Quick-fix code actions for automatic repairs
+//! - Fix-all code actions, `source.fixAll.agnix` for the safe fixes
 //! - Hover documentation for configuration fields
 //! - Supports all agnix validation rules
 //! - Maps agnix diagnostics to LSP diagnostics

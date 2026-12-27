@@ -18,13 +18,17 @@ use tower_lsp::{Client, LanguageServer};
 
 use crate::code_actions::fixes_to_code_actions_with_diagnostic;
 use crate::completion_provider::completion_items_for_document;
-use crate::diagnostic_mapper::{deserialize_fixes, to_lsp_diagnostic, to_lsp_diagnostics};
+use crate::diagnostic_mapper::{
+    deserialize_fixes, fits_text, set_text_id, text_id, to_lsp_diagnostic, to_lsp_diagnostics,
+};
 use crate::hover_provider::hover_at_position;
 
 pub(crate) mod events;
+pub(crate) mod fix_all;
 pub(crate) mod helpers;
 pub(crate) mod revalidation;
 
+use fix_all::{FIX_ALL_ON_SAVE, FIX_ALL_SAFE, FIX_ALL_UNSAFE, asks_for, pin_to_version};
 use helpers::{create_error_diagnostic, normalize_path};
 use revalidation::{ConfigSources, read_config_file};
 #[cfg(test)]
@@ -52,6 +56,9 @@ pub struct Backend {
     pub(crate) config_sources: Arc<Mutex<ConfigSources>>,
     /// Whether the client can watch files for the server. Set by initialize().
     pub(crate) client_watches_files: Arc<AtomicBool>,
+    /// Whether the client supports edits that name the version they are for. It
+    /// has to do so to refuse them once the user has typed. Set by initialize().
+    pub(crate) client_checks_versions: Arc<AtomicBool>,
     /// Workspace root path for boundary validation (security).
     /// Set during initialize() from the client's root_uri.
     pub(crate) workspace_root: Arc<RwLock<Option<PathBuf>>>,
@@ -86,6 +93,7 @@ impl Backend {
             config: Arc::new(ArcSwap::from_pointee(agnix_core::LintConfig::default())),
             config_sources: Arc::new(Mutex::new(ConfigSources::default())),
             client_watches_files: Arc::new(AtomicBool::new(false)),
+            client_checks_versions: Arc::new(AtomicBool::new(false)),
             workspace_root: Arc::new(RwLock::new(None)),
             workspace_root_canonical: Arc::new(RwLock::new(None)),
             documents: Arc::new(RwLock::new(HashMap::new())),
@@ -251,29 +259,14 @@ impl Backend {
         };
 
         // Security: Validate file is within workspace boundaries
-        if let Some(ref workspace_root) = *self.workspace_root.read().await {
-            let (canonical_path, canonical_root) = match file_path.canonicalize() {
-                Ok(path) => {
-                    let root = self
-                        .workspace_root_canonical
-                        .read()
-                        .await
-                        .clone()
-                        .unwrap_or_else(|| normalize_path(workspace_root));
-                    (path, root)
-                }
-                Err(_) => (normalize_path(&file_path), normalize_path(workspace_root)),
-            };
-
-            if !canonical_path.starts_with(&canonical_root) {
-                self.client
-                    .log_message(
-                        MessageType::WARNING,
-                        format!("File outside workspace boundary: {}", uri),
-                    )
-                    .await;
-                return;
-            }
+        if self.is_outside_workspace(&file_path).await {
+            self.client
+                .log_message(
+                    MessageType::WARNING,
+                    format!("File outside workspace boundary: {}", uri),
+                )
+                .await;
+            return;
         }
 
         // Skip generic markdown files in LSP to avoid false positives on
@@ -347,47 +340,81 @@ impl Backend {
 }
 
 impl Backend {
+    /// Whether `path` is outside the workspace root, if there is one.
+    pub(crate) async fn is_outside_workspace(&self, path: &std::path::Path) -> bool {
+        let Some(ref workspace_root) = *self.workspace_root.read().await else {
+            return false;
+        };
+        let (canonical_path, canonical_root) = match path.canonicalize() {
+            Ok(path) => {
+                let root = self
+                    .workspace_root_canonical
+                    .read()
+                    .await
+                    .clone()
+                    .unwrap_or_else(|| normalize_path(workspace_root));
+                (path, root)
+            }
+            Err(_) => (normalize_path(path), normalize_path(workspace_root)),
+        };
+        !canonical_path.starts_with(&canonical_root)
+    }
+
     /// Validate a document's in-memory content and convert the diagnostics
-    /// that belong to it (see [`document_diagnostics`]).
+    /// that belong to it (see [`own_diagnostics`]).
     pub(crate) async fn validate_content_diagnostics(
         &self,
         file_path: PathBuf,
         content: Arc<String>,
     ) -> Vec<Diagnostic> {
-        let config = self.config.load_full();
-        let registry = Arc::clone(&self.registry);
-        let document = file_path.clone();
-        let text = Arc::clone(&content);
-        let result = tokio::task::spawn_blocking(move || {
-            Ok::<_, agnix_core::LintError>(agnix_core::validate_content(
-                &file_path,
-                content.as_str(),
-                &config,
-                &registry,
-            ))
-        })
-        .await;
-
-        match result {
-            Ok(Ok(diagnostics)) => document_diagnostics(
-                &document,
-                &text,
-                self.editor_diagnostics(&document, diagnostics),
-            ),
-            Ok(Err(e)) => vec![create_error_diagnostic(
-                "agnix::validation-error",
-                format!("Validation error: {}", e),
-            )],
+        match self
+            .document_findings(file_path, Arc::clone(&content))
+            .await
+        {
+            Ok(findings) => {
+                let mut diagnostics = to_lsp_diagnostics(findings, &content);
+                set_text_id(&mut diagnostics, &content);
+                diagnostics
+            }
             Err(e) => vec![create_error_diagnostic(
                 "agnix::internal-error",
                 format!("Internal error: {}", e),
             )],
         }
     }
+
+    /// Validate a document's in-memory content. Returns the findings the
+    /// editor shows for it.
+    pub(crate) async fn document_findings(
+        &self,
+        file_path: PathBuf,
+        content: Arc<String>,
+    ) -> std::result::Result<Vec<agnix_core::Diagnostic>, tokio::task::JoinError> {
+        let config = self.config.load_full();
+        let registry = Arc::clone(&self.registry);
+        let document = file_path.clone();
+        let findings = tokio::task::spawn_blocking(move || {
+            agnix_core::validate_content(&file_path, content.as_str(), &config, &registry)
+        })
+        .await?;
+        Ok(own_diagnostics(
+            &document,
+            self.editor_diagnostics(&document, findings),
+        ))
+    }
 }
 
 /// The diagnostics to publish for the document at `document`, which holds
-/// `text`.
+/// `text`: its [`own_diagnostics`], converted.
+pub(crate) fn document_diagnostics(
+    document: &std::path::Path,
+    text: &str,
+    diagnostics: Vec<agnix_core::Diagnostic>,
+) -> Vec<Diagnostic> {
+    to_lsp_diagnostics(own_diagnostics(document, diagnostics), text)
+}
+
+/// The diagnostics that belong to the document at `document`.
 ///
 /// A validator can report on a file other than the one it validates: AMP-003
 /// reports invalid `globs` in the file an AGENTS.md @-mentions, and XP-SK-003
@@ -397,16 +424,14 @@ impl Backend {
 /// dropped: the CLI and project runs report them on their own file, and the
 /// LSP cannot publish them for the other file's URI without overwriting that
 /// file's own diagnostics.
-pub(crate) fn document_diagnostics(
+fn own_diagnostics(
     document: &std::path::Path,
-    text: &str,
     diagnostics: Vec<agnix_core::Diagnostic>,
-) -> Vec<Diagnostic> {
-    let own: Vec<agnix_core::Diagnostic> = diagnostics
+) -> Vec<agnix_core::Diagnostic> {
+    diagnostics
         .into_iter()
         .filter(|diagnostic| same_file(&diagnostic.file, document))
-        .collect();
-    to_lsp_diagnostics(own, text)
+        .collect()
 }
 
 /// Whether two paths name the same file: equal, equal after resolving `.`
@@ -434,14 +459,23 @@ impl Backend {
 #[tower_lsp::async_trait]
 impl LanguageServer for Backend {
     async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
-        let watches_files = params
-            .capabilities
-            .workspace
-            .and_then(|workspace| workspace.did_change_watched_files)
+        let workspace = params.capabilities.workspace.unwrap_or_default();
+        let watches_files = workspace
+            .did_change_watched_files
             .and_then(|watched| watched.dynamic_registration)
             .unwrap_or(false);
         self.client_watches_files
             .store(watches_files, Ordering::SeqCst);
+        let checks_versions = workspace
+            .workspace_edit
+            .and_then(|edit| edit.document_changes)
+            .unwrap_or(false);
+        self.client_checks_versions
+            .store(checks_versions, Ordering::SeqCst);
+        let mut code_action_kinds = vec![CodeActionKind::QUICKFIX];
+        if checks_versions {
+            code_action_kinds.extend([FIX_ALL_ON_SAVE, FIX_ALL_SAFE, FIX_ALL_UNSAFE]);
+        }
 
         // Capture workspace root for path boundary validation
         if let Some(root_uri) = params.root_uri {
@@ -487,7 +521,7 @@ impl LanguageServer for Backend {
                 )),
                 code_action_provider: Some(CodeActionProviderCapability::Options(
                     CodeActionOptions {
-                        code_action_kinds: Some(vec![CodeActionKind::QUICKFIX]),
+                        code_action_kinds: Some(code_action_kinds),
                         ..Default::default()
                     },
                 )),
@@ -557,16 +591,31 @@ impl LanguageServer for Backend {
     async fn code_action(&self, params: CodeActionParams) -> Result<Option<CodeActionResponse>> {
         let uri = &params.text_document.uri;
 
-        // Get document content for byte-to-position conversion
-        let content = match self.get_document_content(uri).await {
-            Some(c) => c,
-            None => return Ok(None),
+        let Some((content, version)) = self.get_document(uri).await else {
+            return Ok(None);
         };
+        // Neovim before 0.13 can open a document as version 0, and applies an
+        // edit for version 0 to any later text.
+        let version = version
+            .filter(|version| *version > 0 && self.client_checks_versions.load(Ordering::SeqCst));
 
-        let mut actions = Vec::new();
+        // Source actions are for a request that names their kind. An answer
+        // can arrive after the user typed on, so a client that does not check
+        // the version gets none: the edit would delete parts of the new text.
+        let only = params.context.only.as_deref();
+        let only = only.filter(|only| !only.is_empty());
+        let mut actions = match only {
+            Some(only) if version.is_some() => self.fix_all_actions(uri, &content, only).await,
+            _ => Vec::new(),
+        };
+        let diagnostics = match only {
+            Some(only) if !asks_for(only, &CodeActionKind::QUICKFIX) => &[],
+            _ => params.context.diagnostics.as_slice(),
+        };
+        let text_id = text_id(&content);
 
         // Extract fixes from diagnostics that overlap with the request range
-        for diag in &params.context.diagnostics {
+        for diag in diagnostics {
             // Check if this diagnostic overlaps with the requested range
             let diag_range = &diag.range;
             let req_range = &params.range;
@@ -575,6 +624,12 @@ impl LanguageServer for Backend {
                 && diag_range.end.line >= req_range.start.line;
 
             if !overlaps {
+                continue;
+            }
+
+            // The client holds diagnostics of an older text while a change is
+            // being validated. Their fixes would edit the wrong place.
+            if !fits_text(diag.data.as_ref(), &text_id) {
                 continue;
             }
 
@@ -587,6 +642,12 @@ impl LanguageServer for Backend {
                     content.as_str(),
                     diag,
                 ));
+            }
+        }
+
+        if let Some(version) = version {
+            for action in &mut actions {
+                pin_to_version(action, version);
             }
         }
 

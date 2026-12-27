@@ -4,6 +4,7 @@ use agnix_core::{Diagnostic, DiagnosticLevel, Fix, RuleMetadata};
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use tower_lsp::lsp_types::{
     CodeDescription, Diagnostic as LspDiagnostic, DiagnosticSeverity, NumberOrString, Position,
     Range, Url,
@@ -11,7 +12,8 @@ use tower_lsp::lsp_types::{
 
 /// Structured payload for `diagnostic.data`, carrying fixes and metadata.
 ///
-/// Serialized as `{ "fixes": [...], "metadata": {...} }`.
+/// Serialized as `{ "fixes": [...], "metadata": {...} }`. The server adds
+/// `"text_id"` for an open document, see [`set_text_id`].
 /// When deserializing, the old format (a plain array of `Fix`) is also
 /// accepted for backward compatibility.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -56,6 +58,33 @@ pub fn deserialize_fixes(data: Option<&JsonValue>) -> Vec<Fix> {
     }
     // Legacy format: plain array of Fix
     serde_json::from_value::<Vec<Fix>>(v.clone()).unwrap_or_default()
+}
+
+/// Identifies the text that byte offsets belong to.
+///
+/// A string, because clients parse JSON numbers into doubles.
+pub fn text_id(content: &str) -> String {
+    let mut hasher = DefaultHasher::new();
+    content.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+/// Note in `data` of each diagnostic with fixes which text its offsets belong
+/// to.
+pub fn set_text_id(diagnostics: &mut [LspDiagnostic], content: &str) {
+    let id = text_id(content);
+    for diagnostic in diagnostics {
+        if let Some(JsonValue::Object(data)) = &mut diagnostic.data {
+            data.insert("text_id".to_string(), id.clone().into());
+        }
+    }
+}
+
+/// Whether the offsets in `data` belong to the text with this id. Data without
+/// an id, from an older format, is taken as it is.
+pub fn fits_text(data: Option<&JsonValue>, id: &str) -> bool {
+    data.and_then(|data| data.get("text_id"))
+        .is_none_or(|text| text == id)
 }
 
 /// Convert an agnix-core diagnostic to an LSP diagnostic.

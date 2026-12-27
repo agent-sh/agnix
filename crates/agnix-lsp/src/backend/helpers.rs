@@ -165,6 +165,15 @@ impl Backend {
         self.documents.read().await.get(uri).cloned()
     }
 
+    /// Get a document's content and the version it has. Both locks are held, in
+    /// the order the events take them, so the two belong together.
+    pub(crate) async fn get_document(&self, uri: &Url) -> Option<(Arc<String>, Option<i32>)> {
+        let documents = self.documents.read().await;
+        let versions = self.document_versions.read().await;
+        let content = documents.get(uri)?.clone();
+        Some((content, versions.get(uri).copied()))
+    }
+
     /// Get the latest document version reported by the client for a URI.
     ///
     /// Returns `None` if the document has not been opened or has been closed.

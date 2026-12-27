@@ -3888,6 +3888,10 @@ cli:
 # ===========================================================================
 lsp:
   suggestion_label: 'Suggestion:'
+  fix_all:
+    on_save: 'Fix agnix issues without deleting anything'
+    safe: 'Fix all safe agnix issues'
+    unsafe: 'Fix all agnix issues, including fixes to review'
   config_not_loaded: 'agnix keeps its previous configuration, because .agnix.toml did not load: %{error}'
   hover:
     name: Name

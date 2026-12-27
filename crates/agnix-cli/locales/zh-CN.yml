@@ -1292,6 +1292,10 @@ cli:
 # ===========================================================================
 lsp:
   suggestion_label: '建议:'
+  fix_all:
+    on_save: '修复 agnix 问题（不删除任何内容）'
+    safe: '应用所有安全的 agnix 修复'
+    unsafe: '应用所有 agnix 修复，包括需要检查的修复'
   config_not_loaded: '.agnix.toml 无法加载，agnix 将继续使用之前的配置：%{error}'
   hover:
     name: 名称

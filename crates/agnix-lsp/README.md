@@ -87,6 +87,11 @@ The extension automatically downloads the `agnix-lsp` binary. See `editors/zed/R
 - Maps diagnostic severity levels (Error, Warning, Info)
 - Rule codes shown in diagnostic messages
 - Quick-fix code actions for auto-fixable diagnostics
+- Fix-all code actions with one edit for the document: `source.fixAll.agnix`
+  (safe fixes that delete nothing, for use on save),
+  `source.agnix.fixAllSafe` (as `agnix --fix-safe`) and
+  `source.agnix.fixAllUnsafe` (as `agnix --fix-unsafe`). The client has to
+  support `workspace.workspaceEdit.documentChanges`
 - Hover documentation for frontmatter fields (name, version, model, etc.)
 - Context-aware completions for frontmatter keys, values, and snippets
 
@@ -126,6 +131,7 @@ agnix-lsp/
 │   ├── backend.rs          # LSP backend facade and LanguageServer wiring
 │   ├── backend/
 │   │   ├── events.rs       # did_open/did_change/did_save/did_close handlers
+│   │   ├── fix_all.rs      # Fix-all code actions
 │   │   ├── helpers.rs      # Diagnostics and path normalization helpers
 │   │   ├── revalidation.rs # Config and project revalidation orchestration
 │   │   └── tests.rs        # Backend unit and regression tests

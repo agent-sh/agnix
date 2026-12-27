@@ -3,6 +3,7 @@
 
 mod client;
 mod columns;
+mod fixes;
 mod lifecycle;
 mod project;
 mod settings;

@@ -11,6 +11,42 @@ use tower_lsp::lsp_types::{
 
 use crate::position::byte_range_to_lsp_range;
 
+/// The text edits that apply `fixes` to `content` together.
+///
+/// Lines added after the last line go in before its line end. The result is the
+/// same, but Neovim before 0.12 adds an empty line to text inserted after it.
+pub(crate) fn fixes_to_text_edits(fixes: &[&Fix], content: &str) -> Vec<TextEdit> {
+    let last_line_end = content
+        .strip_suffix('\n')
+        .map(|text| text.strip_suffix('\r').unwrap_or(text).len());
+    fn added_line<'a>(fix: &'a Fix, content: &str) -> Option<&'a str> {
+        if fix.start_byte == content.len() {
+            fix.replacement.strip_suffix('\n')
+        } else {
+            None
+        }
+    }
+    // Not when another fix touches that line end: edits must not overlap.
+    let last_line_end = last_line_end.filter(|end| {
+        fixes
+            .iter()
+            .all(|fix| fix.end_byte < *end || added_line(fix, content).is_some())
+    });
+    fixes
+        .iter()
+        .map(|fix| match (last_line_end, added_line(fix, content)) {
+            (Some(end), Some(line)) => TextEdit::new(
+                byte_range_to_lsp_range(content, end, end),
+                format!("\n{line}"),
+            ),
+            _ => TextEdit::new(
+                byte_range_to_lsp_range(content, fix.start_byte, fix.end_byte),
+                fix.replacement.clone(),
+            ),
+        })
+        .collect()
+}
+
 /// Convert an agnix-core Fix to an LSP CodeAction.
 ///
 /// Creates a workspace edit that applies the fix's replacement text
@@ -36,15 +72,8 @@ pub fn fix_to_code_action_with_diagnostic(
     content: &str,
     diagnostic: Option<&LspDiagnostic>,
 ) -> CodeAction {
-    let range = byte_range_to_lsp_range(content, fix.start_byte, fix.end_byte);
-
-    let text_edit = TextEdit {
-        range,
-        new_text: fix.replacement.clone(),
-    };
-
     let mut changes = HashMap::new();
-    changes.insert(uri.clone(), vec![text_edit]);
+    changes.insert(uri.clone(), fixes_to_text_edits(&[fix], content));
 
     let workspace_edit = WorkspaceEdit {
         changes: Some(changes),
