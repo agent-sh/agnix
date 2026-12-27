@@ -6,6 +6,9 @@ All notable changes to the "agnix" extension will be documented in this file.
 
 ### Fixed
 
+- **Fix commands apply fixes** - Fix All Issues in File, Fix All Safe Issues and Preview Fixes always said that no automatic fixes were available. They now apply one edit that the server computes for the current text, the same fixes as `agnix --fix-unsafe` and `agnix --fix-safe`, and one undo takes it back. Nothing is applied when the file changed in the meantime. This needs `agnix-lsp` 0.68.0 or later
+- **Fix on save** - `source.fixAll.agnix` in `editor.codeActionsOnSave` applies the safe fixes that delete nothing you wrote
+- **`null` clears a setting in a workspace** - `null` for a version pin, a spec pin or `agnix.locale` in the workspace settings wins over the user settings
 - **Ignore Rule in Project keeps `.agnix.toml` loadable** - the rule goes into the list of the `[rules]` table whatever the layout of the file, and not into a list of `[[overrides]]`
 - **Palette commands ask which rule you mean** - Ignore Rule in Project and Show Rule Documentation offer the rules of the open file. The first disabled a rule named `undefined`, the second failed
 - **`agnix.lspPath` wins** - the server at the path you set runs instead of the downloaded one, and a message says when its version differs or the path is not a program

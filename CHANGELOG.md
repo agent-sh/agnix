@@ -31,6 +31,16 @@ Read this before you upgrade:
   error now (CC-MEM-001). Claude Code does not load it.
 
 ### Added
+- `agnix-lsp` fixes a whole file with one edit. `source.agnix.fixAllSafe` holds
+  the fixes of `agnix --fix-safe`, `source.agnix.fixAllUnsafe` those of
+  `agnix --fix-unsafe`. `source.fixAll.agnix`, for use on save, holds only the
+  safe fixes that delete nothing you wrote. Each edit names the version of
+  the document it is for. The VS Code extension and the Neovim plugin check it,
+  also for fix on save in VS Code, so an old edit never lands in newer text. An
+  editor that does not support versioned edits does not get these actions.
+- `agnix_core::select_fixes_for_content` and `select_text_keeping_fixes` return
+  the fixes to apply to a text, and `Fix::keeps_text` says whether a fix deletes
+  anything.
 - `agnix_core::apply_fixes_with_report` returns every file that was fixed and
   every file that was left alone, with the reason.
 
@@ -170,6 +180,21 @@ Read this before you upgrade:
   versions differ or the path is not a program.
 - VS Code: "Validate Current File" validates the file. It announced a
   validation and sent the server nothing.
+- `agnix-lsp` offers a quick fix only for the text it was computed for. A fix
+  requested right after an edit could remove words from another line.
+- VS Code: "Fix All Issues in File", "Fix All Safe Issues" and "Preview Fixes"
+  apply fixes. They always said that none were available. Fix All does what
+  `agnix --fix-unsafe` does and Fix All Safe what `agnix --fix-safe` does, in
+  one step that one undo takes back. When you type before the answer arrives,
+  nothing is applied, and a message says so.
+- VS Code: `null` in the workspace settings clears a version pin, a spec pin or
+  the locale of the user settings. The user's value was sent to the server.
+- Neovim: `:AgnixFixAll` and `:AgnixFixSafe` fix the whole buffer. They applied
+  nothing: the server refused the request, or Neovim 0.13 the call. They and
+  `:AgnixValidateFile` use the server of the current buffer, also when several
+  projects are open.
+- The fix for an unclosed tag (XML-001) keeps the line end at the end of the
+  file.
 - VS Code: `Ctrl+Shift+P` (`Cmd+Shift+P`) opens the Command Palette again when
   an editor has the focus. Preview Fixes used it as the first key of its own
   shortcut, which is `Ctrl+K Ctrl+Shift+F` (`Cmd+K Cmd+Shift+F`) now.
@@ -281,9 +306,6 @@ Read this before you upgrade:
   the wrong lines, so a tool that applied the fix would damage the file.
 
 ### Known limits
-- VS Code: "Fix All Issues in File", "Fix All Safe Issues" and "Preview Fixes"
-  answer that no fixes are available. Use the quick fix of a finding, or
-  `agnix --fix`.
 - MCP-019 prints the whole command it reports, and text output shows the source
   line of every finding. Do not share that output when the line holds a token.
 - The top-level `severity` setting in `.agnix.toml` and `agnix.severity` in

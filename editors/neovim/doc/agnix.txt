@@ -239,12 +239,16 @@ telescope ~
 
                                                          *:AgnixFixAll*
 :AgnixFixAll
-    Request and apply all code action fixes from the LSP server for the
-    current buffer.
+    Apply all fixes for the current buffer in one edit, also those to
+    review, as `agnix --fix-unsafe` does. Needs agnix-lsp 0.68.0 or later.
 
                                                          *:AgnixFixSafe*
 :AgnixFixSafe
-    Request code actions and apply only those marked as preferred (safe).
+    Like |:AgnixFixAll|, but only with the safe fixes, as
+    `agnix --fix-safe` does.
+
+    To fix on save, ask for the code action kind `source.fixAll.agnix`. It
+    holds the safe fixes that delete nothing you wrote.
 
                                                          *:AgnixIgnoreRule*
 :AgnixIgnoreRule {rule_id}

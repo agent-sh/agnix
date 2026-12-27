@@ -164,8 +164,8 @@ The plugin also reads `.agnix.toml` in the project root. The settings above win 
 | `:AgnixInfo` | Show server status and info |
 | `:AgnixValidateFile` | Trigger re-validation of the current file |
 | `:AgnixShowRules` | Browse rule categories (Telescope or fallback) |
-| `:AgnixFixAll` | Apply all code action fixes |
-| `:AgnixFixSafe` | Apply only preferred (safe) fixes |
+| `:AgnixFixAll` | Apply all fixes for the buffer in one edit, also those to review, as `agnix --fix-unsafe` does |
+| `:AgnixFixSafe` | Apply only the safe fixes for the buffer in one edit, as `agnix --fix-safe` does |
 | `:AgnixIgnoreRule {id}` | Disable a rule in `.agnix.toml` |
 | `:AgnixShowRuleDoc {id}` | Open rule documentation in the browser |
 

@@ -85,7 +85,12 @@ agnix-lsp
 Supported LSP capabilities:
 
 - `textDocument/publishDiagnostics` - real-time validation
-- `textDocument/codeAction` - auto-fix suggestions
+- `textDocument/codeAction` - a `quickfix` for each fixable finding, and on
+  request one edit for the whole document: `source.fixAll.agnix` with the safe
+  fixes that delete nothing (for use on save), `source.agnix.fixAllSafe` with
+  the fixes of `--fix-safe`, `source.agnix.fixAllUnsafe` with those of
+  `--fix-unsafe`. They need a client with
+  `workspace.workspaceEdit.documentChanges`
 - `textDocument/hover` - rule documentation on hover
 - `workspace/didChangeConfiguration` - runtime config updates
 - `workspace/didChangeWatchedFiles` - applies a changed `.agnix.toml`

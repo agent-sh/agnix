@@ -321,7 +321,31 @@ Whatever the editor sends, `agnix-lsp` validates only files inside the root the 
 
 - Real-time diagnostics as you type
 - Quick-fix code actions for auto-fixable issues
+- Code actions that fix a whole file, see [Fix a whole file](#fix-a-whole-file)
 - Hover documentation for frontmatter fields
 - 789 validation rules
 - Status bar indicator (VS Code)
 - Syntax highlighting for SKILL.md (VS Code)
+
+### Fix a whole file
+
+| Code action kind | Holds | Same as |
+|------------------|-------|---------|
+| `source.fixAll.agnix` | The safe fixes that delete nothing you wrote | - |
+| `source.agnix.fixAllSafe` | All safe fixes, also those that remove a key agnix does not know | `agnix --fix-safe` and `agnix --fix` |
+| `source.agnix.fixAllUnsafe` | All fixes, also those to review | `agnix --fix-unsafe` |
+
+Only the first kind is safe to run on save. Editors run `source.fixAll` and every kind below it on save when you ask them to, so it never removes a mistyped key with its value. It corrects letter case, quotes and hyphens, and adds what is missing. The other two run when you ask for them by name.
+
+| Command | Kind |
+|---------|------|
+| VS Code: Fix All Safe Issues; Neovim: `:AgnixFixSafe` | `source.agnix.fixAllSafe` |
+| VS Code: Fix All Issues in File; Neovim: `:AgnixFixAll` | `source.agnix.fixAllUnsafe` |
+
+Each edit names the version of the document it was made for. The VS Code extension and the Neovim plugin check it, and never apply an old edit to newer text. Another editor has to check it itself. `agnix-lsp` offers these kinds only to a client that announces `workspace.workspaceEdit.documentChanges`, and only for a document version above 0. Neovim before 0.13 does not announce it by itself, so a configuration of your own has to set it:
+
+```lua
+local capabilities = vim.lsp.protocol.make_client_capabilities()
+capabilities.workspace.workspaceEdit.documentChanges = true
+```
+

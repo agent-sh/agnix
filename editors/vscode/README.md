@@ -51,15 +51,29 @@ Access via Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`):
 |---------|----------|-------------|
 | `agnix: Validate Current File` | `Ctrl+Shift+V` | Validate active file |
 | `agnix: Validate Workspace` | - | Validate all agent configs including project-level rules (XP-004/005/006, VER-001) |
-| `agnix: Fix All Issues in File` | `Ctrl+Shift+.` | Apply all available fixes |
+| `agnix: Fix All Issues in File` | `Ctrl+Shift+.` | Apply all available fixes in one edit, also those to review, as `agnix --fix-unsafe` does |
 | `agnix: Preview Fixes` | `Ctrl+K Ctrl+Shift+F` | Browse fixes with diff preview |
-| `agnix: Fix All Safe Issues` | `Ctrl+Alt+.` | Apply only safe fixes |
+| `agnix: Fix All Safe Issues` | `Ctrl+Alt+.` | Apply only safe fixes in one edit, as `agnix --fix-safe` does |
 | `agnix: Show All Rules` | - | Browse 789 rules by category |
 
 | `agnix: Show Rule Documentation` | - | Open docs for a rule of the open file |
 | `agnix: Ignore Rule in Project` | - | Pick a rule of the open file and add it to `disabled_rules` in `.agnix.toml` |
 | `agnix: Restart Language Server` | - | Restart the LSP server |
 | `agnix: Show Output Channel` | - | View server logs |
+
+### Fix on save
+
+VS Code can apply fixes when you save:
+
+```json
+{
+  "editor.codeActionsOnSave": {
+    "source.fixAll.agnix": "explicit"
+  }
+}
+```
+
+`source.fixAll.agnix`, and `source.fixAll` for all linters, apply only the safe fixes that delete nothing you wrote. Fixes that remove something, such as a key agnix does not know, need one of the commands above.
 
 ## Context Menu
 
