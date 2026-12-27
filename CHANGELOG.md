@@ -25,7 +25,10 @@ Read this before you upgrade:
   does not make the run fail. A file that could not be written does.
 - `agnix-lsp` exits with 1 when its connection ends without a `shutdown`
   request.
-- `agnix-mcp` reads the project's `.agnix.toml`, so its results can change.
+- `agnix-mcp` reads the project's `.agnix.toml`, so its results can change. It
+  answers `"arguments": null` and an unknown `tools/list` cursor with an error.
+- A CLAUDE.md import that exists only when read from the project root is an
+  error now (CC-MEM-001). Claude Code does not load it.
 
 ### Added
 - `agnix_core::apply_fixes_with_report` returns every file that was fixed and
@@ -172,6 +175,11 @@ Read this before you upgrade:
   shortcut, which is `Ctrl+K Ctrl+Shift+F` (`Cmd+K Cmd+Shift+F`) now.
 - JetBrains: turning "Enable agnix validation" off stops the server and
   removes the findings from the open editors. The server kept running.
+- JetBrains: the plugin starts an `agnix-lsp` in `~/.cargo/bin`,
+  `/opt/homebrew/bin` and other common folders. It found the server, downloaded
+  nothing, and then reported "binary not found".
+- JetBrains: "Trace level" shows the LSP messages in the console of LSP4IJ.
+  Nothing read the setting before.
 - JetBrains: "Restart Language Server" starts the server again. It stopped the
   server and left it off until the next start of the IDE.
 - JetBrains: a server at the configured path is no longer reported as "not
@@ -276,9 +284,10 @@ Read this before you upgrade:
 - VS Code: "Fix All Issues in File", "Fix All Safe Issues" and "Preview Fixes"
   answer that no fixes are available. Use the quick fix of a finding, or
   `agnix --fix`.
-- MCP-019 prints the whole command it reports. Do not share that output when
-  the command holds a token.
-- The `severity` setting in `.agnix.toml` has no effect.
+- MCP-019 prints the whole command it reports, and text output shows the source
+  line of every finding. Do not share that output when the line holds a token.
+- The top-level `severity` setting in `.agnix.toml` and `agnix.severity` in
+  VS Code have no effect. The `[rules.severity]` table works.
 
 ## [0.67.1] - 2026-12-25
 
