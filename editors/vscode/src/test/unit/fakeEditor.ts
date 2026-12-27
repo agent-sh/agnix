@@ -32,6 +32,14 @@ export interface ServerFixAll {
   data: { safe: number; review: number };
 }
 
+type ServerAction = ReturnType<FakeEditor['serverActions']>[number];
+
+/** The edit of an action. Only the second form says which version it is for. */
+interface ServerEdit {
+  changes?: Record<string, FixEdit[]>;
+  documentChanges?: { textDocument: { uri: string; version: number }; edits: FixEdit[] }[];
+}
+
 class Position implements FixPosition {
   constructor(
     readonly line: number,
@@ -49,6 +57,11 @@ class Range {
     this.start = new Position(startLine, startCharacter);
     this.end = new Position(endLine, endCharacter);
   }
+}
+
+interface ProvidedAction {
+  edit?: WorkspaceEdit;
+  command?: { command: string; arguments: unknown[] };
 }
 
 class WorkspaceEdit {
@@ -97,8 +110,12 @@ export class FakeEditor {
   fixAll: ServerFixAll[] = [];
   /** An agnix-lsp from before the fix-all actions. */
   oldServer = false;
+  /** The version of the document the server answers for, when it is behind. */
+  serverVersion?: number;
   /** What the user does while the server computes its answer. */
   whileWaiting = () => {};
+  /** The text of the file when the user closed it and opened it again. */
+  reopenedAs?: string;
   /** Whether VS Code refuses edits, as it does for a read-only file. */
   readOnly = false;
   /** Which entry of a quick pick the user takes. The first one by default. */
@@ -116,6 +133,7 @@ export class FakeEditor {
   private currentText = '';
   private textVersion = 0;
   private readonly documentUri: Uri;
+  private middleware?: { provideCodeActions?: (...args: unknown[]) => Promise<unknown> };
   private readonly commands = new Map<string, (...args: unknown[]) => unknown>();
 
   constructor() {
@@ -172,6 +190,26 @@ export class FakeEditor {
     await this.commands.get(command)!(...args);
   }
 
+  /** The actions VS Code gets for the light bulb, or for `only` on save. */
+  async provideActions(only?: string): Promise<ProvidedAction[]> {
+    const next = async () => this.serverActions(only ? [only] : ['quickfix']).map(this.asAction);
+    const document = this.document();
+    const context = { diagnostics: this.diagnostics(), only: only && { value: only } };
+    const range = new Range(0, 0, 0, 0);
+    const provide = this.middleware?.provideCodeActions ?? next;
+    return (await provide(document, range, context, {}, next)) as ProvidedAction[];
+  }
+
+  /** Apply such an action as VS Code does: first the edit, then the command. */
+  async apply(action: ProvidedAction): Promise<void> {
+    if (action.edit) {
+      this.applyEdit(action.edit);
+    }
+    if (action.command) {
+      await this.run(action.command.command, ...action.command.arguments);
+    }
+  }
+
   dispose(): void {
     fs.rmSync(this.root, { recursive: true });
   }
@@ -200,8 +238,13 @@ export class FakeEditor {
   }
 
   /** What agnix-lsp answers to `textDocument/codeAction`. */
-  private serverActions(only: readonly string[]) {
-    const changes = (edits: FixEdit[]) => ({ changes: { [this.documentUri.toString()]: edits } });
+  private serverActions(only?: readonly string[]) {
+    const uri = this.documentUri.toString();
+    const version = this.serverVersion ?? this.textVersion;
+    const changes = (edits: FixEdit[]): ServerEdit =>
+      this.oldServer
+        ? { changes: { [uri]: edits } }
+        : { documentChanges: [{ textDocument: { uri, version }, edits }] };
     const quickFixes = this.fixes.map((fix) => ({
       title: fix.title,
       kind: 'quickfix',
@@ -218,7 +261,8 @@ export class FakeEditor {
       edit: changes(action.edits),
       data: action.data,
     }));
-    return [...fixAll, ...quickFixes].filter((action) => only.includes(action.kind));
+    // Without `only` the server offers quick fixes and nothing else.
+    return [...fixAll, ...quickFixes].filter((action) => (only ?? ['quickfix']).includes(action.kind));
   }
 
   /** Apply the edits at once. VS Code refuses edits that overlap. */
@@ -248,15 +292,10 @@ export class FakeEditor {
     return before.reduce((sum, line) => sum + line.length + 1, 0) + position.character;
   }
 
-  private vscode(): unknown {
-    const message = (text: string, ...buttons: unknown[]) => {
-      this.shown.push(text);
-      return Promise.resolve(buttons.find((button) => button === this.press));
-    };
-    const nothing = { dispose() {} };
-    const channel = { appendLine() {}, show() {}, dispose() {} };
+  /** The open document. */
+  private document() {
     // A document shows its current text and version, also after a change.
-    const document = Object.defineProperties(
+    return Object.defineProperties(
       {
         uri: this.documentUri,
         fileName: this.documentUri.fsPath,
@@ -268,6 +307,27 @@ export class FakeEditor {
         lineCount: { get: () => this.text.split('\n').length },
       }
     );
+  }
+
+  private readonly asAction = (action: ServerAction) => {
+    const edit = new WorkspaceEdit();
+    const edits =
+      action.edit.documentChanges?.[0].edits ?? action.edit.changes![this.documentUri.toString()];
+    edit.set(this.documentUri, edits.map((e) => ({
+      range: new Range(e.range.start.line, e.range.start.character, e.range.end.line, e.range.end.character),
+      newText: e.newText,
+    })));
+    return { ...action, kind: { value: action.kind }, edit };
+  };
+
+  private vscode(): unknown {
+    const message = (text: string, ...buttons: unknown[]) => {
+      this.shown.push(text);
+      return Promise.resolve(buttons.find((button) => button === this.press));
+    };
+    const nothing = { dispose() {} };
+    const channel = { appendLine() {}, show() {}, dispose() {} };
+    const document = this.document();
     return {
       Range,
       Position,
@@ -324,6 +384,8 @@ export class FakeEditor {
         onDidChangeConfiguration: () => nothing,
         createFileSystemWatcher: () => nothing,
         registerTextDocumentContentProvider: () => nothing,
+        openTextDocument: async () =>
+          this.reopenedAs === undefined ? document : { getText: () => this.reopenedAs },
         applyEdit: async (edit: WorkspaceEdit) => this.applyEdit(edit),
         getConfiguration: () => ({
           get: (key: string, fallback: unknown) => this.settings[key] ?? fallback,
@@ -338,7 +400,11 @@ export class FakeEditor {
 
   private languageClient(): unknown {
     const started = this.started;
-    const sendRequest = async (method: string, params: { context: { only: string[] } }) => {
+    type Params = { context: { only: string[] } };
+    const sendRequest = async (method: string, params: Params, ...token: unknown[]) => {
+      if (token.length > 0 && !token[0]) {
+        throw new Error('the server gets two parameters');
+      }
       if (method !== 'textDocument/codeAction') {
         return null;
       }
@@ -355,15 +421,17 @@ export class FakeEditor {
     const codeActionProvider = () =>
       this.oldServer
         ? { codeActionKinds: ['quickfix'] }
-        : { codeActionKinds: ['quickfix', 'source.fixAll.agnix', 'source.agnix.fixAllUnsafe'] };
-    type ServerAction = ReturnType<FakeEditor['serverActions']>[number];
-    const asAction = (action: ServerAction) => {
-      const edit = new WorkspaceEdit();
-      edit.set(this.documentUri, action.edit.changes[this.documentUri.toString()].map((e) => ({
-        range: new Range(e.range.start.line, e.range.start.character, e.range.end.line, e.range.end.character),
-        newText: e.newText,
-      })));
-      return { ...action, kind: { value: action.kind }, edit };
+        : {
+            codeActionKinds: [
+              'quickfix',
+              'source.fixAll.agnix',
+              'source.agnix.fixAllSafe',
+              'source.agnix.fixAllUnsafe',
+            ],
+          };
+    const asAction = this.asAction;
+    const setMiddleware = (middleware: FakeEditor['middleware']) => {
+      this.middleware = middleware;
     };
     return {
       TransportKind: { stdio: 0 },
@@ -384,8 +452,11 @@ export class FakeEditor {
         constructor(
           _id: string,
           _name: string,
-          private readonly server: { run: { command: string } }
-        ) {}
+          private readonly server: { run: { command: string } },
+          options: { middleware?: FakeEditor['middleware'] }
+        ) {
+          setMiddleware(options.middleware);
+        }
         async start() {
           started.push(this.server.run.command);
           this.running = true;

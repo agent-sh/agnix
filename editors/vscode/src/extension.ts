@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { exec, spawn } from 'child_process';
 import { promisify } from 'util';
+import type { CodeAction, Command } from 'vscode-languageclient/node';
 import {
   LanguageClient,
   LanguageClientOptions,
@@ -177,14 +178,9 @@ export function buildLspConfig(): LspConfig {
   const tools = getUserValue<string[]>('tools');
   if (tools !== undefined) result.tools = tools;
 
-  // Locale - support explicit null to revert to auto-detection
-  const localeInspected = config.inspect<string | null>('locale');
-  if (localeInspected && (localeInspected.workspaceFolderValue !== undefined ||
-                          localeInspected.workspaceValue !== undefined ||
-                          localeInspected.globalValue !== undefined)) {
-    const localeValue = localeInspected.workspaceFolderValue ?? localeInspected.workspaceValue ?? localeInspected.globalValue;
-    result.locale = localeValue; // null is valid (reverts to auto-detection)
-  }
+  // Locale - null is valid (reverts to auto-detection)
+  const locale = getUserValue<string | null>('locale');
+  if (locale !== undefined) result.locale = locale;
 
   // Rules - only include if user set them
   const rulesObj: any = {};
@@ -228,11 +224,8 @@ export function buildLspConfig(): LspConfig {
   let hasVersions = false;
 
   const addVersion = (key: string, field: string) => {
-    const inspected = config.inspect<string | null>(key);
-    if (inspected && (inspected.workspaceFolderValue !== undefined ||
-                      inspected.workspaceValue !== undefined ||
-                      inspected.globalValue !== undefined)) {
-      const value = inspected.workspaceFolderValue ?? inspected.workspaceValue ?? inspected.globalValue;
+    const value = getUserValue<string | null>(key);
+    if (value !== undefined) {
       versionsObj[field] = value; // null is valid (clears pin)
       hasVersions = true;
     }
@@ -253,11 +246,8 @@ export function buildLspConfig(): LspConfig {
   let hasSpecs = false;
 
   const addSpec = (key: string, field: string) => {
-    const inspected = config.inspect<string | null>(key);
-    if (inspected && (inspected.workspaceFolderValue !== undefined ||
-                      inspected.workspaceValue !== undefined ||
-                      inspected.globalValue !== undefined)) {
-      const value = inspected.workspaceFolderValue ?? inspected.workspaceValue ?? inspected.globalValue;
+    const value = getUserValue<string | null>(key);
+    if (value !== undefined) {
       specsObj[field] = value; // null is valid (clears pin)
       hasSpecs = true;
     }
@@ -317,19 +307,158 @@ function extractRuleIds(diagnostics: readonly vscode.Diagnostic[] | undefined): 
   return Array.from(new Set(ids));
 }
 
-function filterAgnixFixActions(
-  actions: readonly vscode.CodeAction[] | undefined
-): vscode.CodeAction[] {
-  if (!actions) {
-    return [];
-  }
-  return actions.filter((action) => {
-    if (!action.edit) {
-      return false;
+/**
+ * The agnix-lsp action with all safe fixes of a document in one edit, as in
+ * `agnix --fix-safe`. `source.fixAll.agnix` is another one: it runs on save, so
+ * it leaves out the fixes that delete something.
+ */
+const FIX_ALL_SAFE = 'source.agnix.fixAllSafe';
+/** The same with every fix, also those to review: `agnix --fix-unsafe`. */
+const FIX_ALL = 'source.agnix.fixAllUnsafe';
+
+/** A code action of agnix-lsp. */
+type AgnixAction = vscode.CodeAction & {
+  /** How many fixes a fix-all edit holds. */
+  data?: { safe: number; review: number };
+  /** The version of the document the edit is for. */
+  version: number;
+};
+
+/**
+ * Ask agnix-lsp for the code actions of a document. The request goes to the
+ * server itself: `vscode.executeCodeActionProvider` returns the actions of
+ * every extension and drops the diagnostics that tell them apart.
+ */
+async function requestActions(
+  server: LanguageClient,
+  document: vscode.TextDocument,
+  kinds: readonly string[] | undefined,
+  range = new vscode.Range(0, 0, document.lineCount, 0),
+  diagnostics: readonly vscode.Diagnostic[] = vscode.languages
+    .getDiagnostics(document.uri)
+    .filter(isAgnixDiagnostic),
+  token?: vscode.CancellationToken
+): Promise<AgnixAction[]> {
+  const toServer = server.code2ProtocolConverter;
+  const version = document.version;
+  const params = {
+    textDocument: toServer.asTextDocumentIdentifier(document),
+    range: toServer.asRange(range),
+    context: { diagnostics: await toServer.asDiagnostics([...diagnostics]), only: kinds },
+  };
+  const actions = await server.sendRequest<(Command | CodeAction)[] | null>(
+    'textDocument/codeAction',
+    params,
+    // An undefined argument would be sent as a second parameter.
+    ...(token ? [token] : [])
+  );
+  const converted = await server.protocol2CodeConverter.asCodeActionResult(actions ?? []);
+  const withEdit: AgnixAction[] = [];
+  converted.forEach((action, i) => {
+    if ('edit' in action && action.edit) {
+      // The conversion drops the version that the server names.
+      const [change] = (actions![i] as CodeAction).edit?.documentChanges ?? [];
+      const named = change && 'textDocument' in change ? change.textDocument.version : null;
+      withEdit.push(Object.assign(action, { version: named ?? version }));
     }
-    const diagnostics = action.diagnostics || [];
-    return diagnostics.some(isAgnixDiagnostic);
   });
+  return withEdit;
+}
+
+function findKind(actions: readonly AgnixAction[], kind: string): AgnixAction | undefined {
+  return actions.find((action) => action.kind?.value === kind);
+}
+
+/** An agnix-lsp older than this extension offers single fixes only. */
+function canFixAll(server: LanguageClient): boolean {
+  const provider = server.initializeResult?.capabilities.codeActionProvider;
+  return typeof provider === 'object' && !!provider.codeActionKinds?.includes(FIX_ALL_SAFE);
+}
+
+/**
+ * Apply the edit of an action, unless the document has another version than the
+ * one it was computed for. Tells the user when nothing was applied, and returns
+ * whether it was.
+ */
+async function applyActionEdit(
+  document: vscode.TextDocument,
+  action: AgnixAction
+): Promise<boolean> {
+  // A closed document keeps its last version, but the file may be open again.
+  const current = await vscode.workspace.openTextDocument(document.uri);
+  if (
+    document.version !== action.version ||
+    (current !== document && current.getText() !== document.getText())
+  ) {
+    vscode.window.showWarningMessage(
+      'No agnix fix was applied, because the file changed in the meantime. Run the command again.'
+    );
+    return false;
+  }
+  if (!(await vscode.workspace.applyEdit(action.edit!))) {
+    vscode.window.showErrorMessage('No agnix fix was applied: VS Code refused the edit.');
+    return false;
+  }
+  return true;
+}
+
+/** Applies an action that VS Code got from `provideActions`. */
+const APPLY_ACTION = 'agnix.applyAction';
+
+/**
+ * The actions for the light bulb and for `editor.codeActionsOnSave`. VS Code
+ * applies an edit without looking at its version. It may do so late, after a
+ * slower extension has answered or another linter has changed the file. So the
+ * edit goes through a command that checks the version.
+ */
+async function provideActions(
+  server: LanguageClient,
+  document: vscode.TextDocument,
+  range: vscode.Range,
+  context: vscode.CodeActionContext,
+  token: vscode.CancellationToken
+): Promise<vscode.CodeAction[] | null> {
+  const only = context.only && [context.only.value];
+  let actions: AgnixAction[];
+  try {
+    actions = await requestActions(server, document, only, range, context.diagnostics, token);
+  } catch (error) {
+    if (token.isCancellationRequested || !server.isRunning()) {
+      return null;
+    }
+    throw error;
+  }
+  return actions.map((action) => {
+    const apply = { ...action };
+    action.edit = undefined;
+    action.command = {
+      title: action.title,
+      command: APPLY_ACTION,
+      arguments: [server, document, apply],
+    };
+    return action;
+  });
+}
+
+async function applyProvidedAction(
+  server: LanguageClient,
+  document: vscode.TextDocument,
+  action: AgnixAction
+): Promise<void> {
+  const kind = action.kind?.value ?? '';
+  if (document.version !== action.version && kind.startsWith('source.')) {
+    // On save another linter can come first. Fix the text it left.
+    const current = findKind(await requestActions(server, document, [kind]), kind);
+    if (!current) {
+      return;
+    }
+    action = current;
+  }
+  await applyActionEdit(document, action);
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : noun.endsWith('x') ? 'es' : 's'}`;
 }
 
 /**
@@ -655,6 +784,7 @@ export async function activate(
 
   context.subscriptions.push(
     vscode.commands.registerCommand('agnix.restart', () => restartClient()),
+    vscode.commands.registerCommand(APPLY_ACTION, applyProvidedAction),
     vscode.commands.registerCommand('agnix.showOutput', () =>
       outputChannel.show()
     ),
@@ -826,9 +956,13 @@ async function startClientInternal(): Promise<LanguageClient | undefined> {
     },
     outputChannel,
     traceOutputChannel: outputChannel,
+    middleware: {
+      provideCodeActions: (document, range, context, token) =>
+        provideActions(nextClient, document, range, context, token),
+    },
   };
 
-  const nextClient = new LanguageClient(
+  const nextClient: LanguageClient = new LanguageClient(
     'agnix',
     'agnix Language Server',
     serverOptions,
@@ -1061,43 +1195,58 @@ async function fixAllInFile(): Promise<void> {
     return;
   }
 
-  // Execute source.fixAll code action
-  const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
-    'vscode.executeCodeActionProvider',
-    editor.document.uri,
-    new vscode.Range(0, 0, editor.document.lineCount, 0),
-    vscode.CodeActionKind.QuickFix.value
-  );
+  await applyFixAll(client, editor.document, false);
+}
 
-  const agnixActions = filterAgnixFixActions(actions);
-
-  if (agnixActions.length === 0) {
-    vscode.window.showInformationMessage(
-      `No automatic agnix fixes available (${agnixDiagnostics.length} issue${agnixDiagnostics.length === 1 ? '' : 's'})`
+/**
+ * Apply all fixes of a document, or the safe ones only. The server returns
+ * them as one edit for the current text, without overlaps and with one fix of
+ * each group of alternatives.
+ */
+async function applyFixAll(
+  server: LanguageClient,
+  document: vscode.TextDocument,
+  safeOnly: boolean
+): Promise<void> {
+  if (!canFixAll(server)) {
+    vscode.window.showErrorMessage(
+      'This version of agnix-lsp cannot fix a whole file. Update agnix-lsp, or apply single fixes with "agnix: Preview Fixes".'
     );
     return;
   }
 
-  let applied = 0;
-  let safeApplied = 0;
-  for (const action of agnixActions) {
-    if (action.edit) {
-      await vscode.workspace.applyEdit(action.edit);
-      applied++;
-      if (action.isPreferred === true) {
-        safeApplied++;
-      }
-    }
+  const actions = await requestActions(server, document, [FIX_ALL_SAFE, FIX_ALL]);
+  const all = findKind(actions, FIX_ALL);
+  if (!all) {
+    const issues = vscode.languages.getDiagnostics(document.uri).filter(isAgnixDiagnostic).length;
+    vscode.window.showInformationMessage(
+      `No automatic agnix fixes available (${plural(issues, 'issue')})`
+    );
+    return;
   }
 
-  if (applied > 0) {
-    const reviewApplied = applied - safeApplied;
+  const review = all.data?.review ?? 0;
+  if (!safeOnly) {
+    if (await applyActionEdit(document, all)) {
+      const safe = all.data?.safe ?? 0;
+      vscode.window.showInformationMessage(
+        `Applied ${plural(safe + review, 'agnix fix')} (${safe} safe, ${review} review)`
+      );
+    }
+    return;
+  }
+
+  const safe = findKind(actions, FIX_ALL_SAFE);
+  if (!safe) {
     vscode.window.showInformationMessage(
-      `Applied ${applied} agnix fixes (${safeApplied} safe, ${reviewApplied} review)`
+      `No safe fixes available (${plural(review, 'review fix')} available). Use "Preview Fixes" to review.`
     );
-  } else {
+    return;
+  }
+  if (await applyActionEdit(document, safe)) {
+    const skipped = review > 0 ? ` (${plural(review, 'review fix')} skipped)` : '';
     vscode.window.showInformationMessage(
-      'No automatic agnix fixes could be applied'
+      `Applied ${plural(safe.data?.safe ?? 0, 'safe agnix fix')}${skipped}`
     );
   }
 }
@@ -1128,24 +1277,18 @@ async function previewFixes(): Promise<void> {
     return;
   }
 
-  const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
-    'vscode.executeCodeActionProvider',
-    document.uri,
-    new vscode.Range(0, 0, document.lineCount, 0),
-    vscode.CodeActionKind.QuickFix.value
-  );
-
-  const agnixActions = filterAgnixFixActions(actions);
+  const actions = await requestActions(client, document, ['quickfix', FIX_ALL_SAFE, FIX_ALL]);
+  const agnixActions = actions.filter((action) => action.kind?.value === 'quickfix');
 
   if (agnixActions.length === 0) {
     vscode.window.showInformationMessage(
-      `No automatic agnix fixes available (${agnixDiagnostics.length} issue${agnixDiagnostics.length === 1 ? '' : 's'})`
+      `No automatic agnix fixes available (${plural(agnixDiagnostics.length, 'issue')})`
     );
     return;
   }
 
   // Build quick pick items with confidence indicators
-  const items: (vscode.QuickPickItem & { action: vscode.CodeAction })[] = agnixActions
+  const items: (vscode.QuickPickItem & { action: AgnixAction })[] = agnixActions
     .map((action) => {
       const isSafe = action.isPreferred === true;
       const confidence = isSafe ? '$(check) Safe' : '$(warning) Review';
@@ -1159,33 +1302,29 @@ async function previewFixes(): Promise<void> {
       };
     });
 
-  if (items.length === 0) {
-    vscode.window.showInformationMessage('No automatic agnix fixes available for this file');
-    return;
+  // Add "Apply All" options at the top. Fixes that overlap or replace each
+  // other count once.
+  const allItems: (vscode.QuickPickItem & { action: AgnixAction })[] = [];
+  const all = findKind(actions, FIX_ALL);
+  if (all) {
+    allItems.push({
+      label: '$(checklist) Apply All Fixes',
+      description: plural((all.data?.safe ?? 0) + (all.data?.review ?? 0), 'fix'),
+      detail: 'Apply all available fixes at once',
+      action: null as unknown as AgnixAction,
+    });
   }
-
-  // Add "Apply All" options at the top
-  const applyAllItem = {
-    label: '$(checklist) Apply All Fixes',
-    description: `${items.length} fixes`,
-    detail: 'Apply all available fixes at once',
-    action: null as unknown as vscode.CodeAction,
-  };
-
-  const safeCount = items.filter((i) => i.action.isPreferred === true).length;
-  const applyAllSafeItem: vscode.QuickPickItem & { action: vscode.CodeAction } = {
-    label: '$(shield) Apply All Safe Fixes',
-    description: `${safeCount} safe fixes`,
-    detail: 'Only apply fixes marked as safe',
-    picked: safeCount === items.length,
-    action: null as unknown as vscode.CodeAction,
-  };
-
-  const allItems: (vscode.QuickPickItem & { action: vscode.CodeAction })[] = [applyAllItem];
-  if (safeCount > 0) {
-    allItems.push(applyAllSafeItem);
+  const allSafe = findKind(actions, FIX_ALL_SAFE);
+  if (allSafe) {
+    allItems.push({
+      label: '$(shield) Apply All Safe Fixes',
+      description: plural(allSafe.data?.safe ?? 0, 'safe fix'),
+      detail: 'Only apply fixes marked as safe',
+      picked: all?.data?.review === 0,
+      action: null as unknown as AgnixAction,
+    });
   }
-  allItems.push({ label: '', kind: vscode.QuickPickItemKind.Separator, action: null as unknown as vscode.CodeAction });
+  allItems.push({ label: '', kind: vscode.QuickPickItemKind.Separator, action: null as unknown as AgnixAction });
   allItems.push(...items);
 
   const selected = await vscode.window.showQuickPick(allItems, {
@@ -1200,13 +1339,12 @@ async function previewFixes(): Promise<void> {
   }
 
   if (selected.label === '$(checklist) Apply All Fixes') {
-    await applyAllFixes(items.map((i) => i.action));
+    await applyFixAll(client, document, false);
     return;
   }
 
-  if (safeCount > 0 && selected.label === '$(shield) Apply All Safe Fixes') {
-    const safeActions = items.filter((i) => i.action.isPreferred === true).map((i) => i.action);
-    await applyAllFixes(safeActions);
+  if (selected.label === '$(shield) Apply All Safe Fixes') {
+    await applyFixAll(client, document, true);
     return;
   }
 
@@ -1265,7 +1403,7 @@ function getEditSummary(edit: vscode.WorkspaceEdit, document: vscode.TextDocumen
  */
 async function showFixPreview(
   document: vscode.TextDocument,
-  action: vscode.CodeAction
+  action: AgnixAction
 ): Promise<void> {
   if (!action.edit) {
     return;
@@ -1351,8 +1489,9 @@ async function showFixPreview(
     );
 
     if (choice === 'Apply Fix') {
-      await vscode.workspace.applyEdit(action.edit);
-      vscode.window.showInformationMessage('Fix applied');
+      if (await applyActionEdit(document, action)) {
+        vscode.window.showInformationMessage('Fix applied');
+      }
     } else if (choice === 'Open Rule Doc') {
       if (ruleIds.length === 1) {
         await showRuleDoc(ruleIds[0]);
@@ -1368,25 +1507,6 @@ async function showFixPreview(
     }
   } finally {
     registration.dispose();
-  }
-}
-
-/**
- * Apply multiple fixes.
- */
-async function applyAllFixes(actions: vscode.CodeAction[]): Promise<void> {
-  let fixCount = 0;
-  for (const action of actions) {
-    if (action.edit) {
-      await vscode.workspace.applyEdit(action.edit);
-      fixCount++;
-    }
-  }
-
-  if (fixCount > 0) {
-    vscode.window.showInformationMessage(`Applied ${fixCount} fixes`);
-  } else {
-    vscode.window.showInformationMessage('No fixes could be applied');
   }
 }
 
@@ -1414,47 +1534,7 @@ async function fixAllSafeInFile(): Promise<void> {
     return;
   }
 
-  const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
-    'vscode.executeCodeActionProvider',
-    editor.document.uri,
-    new vscode.Range(0, 0, editor.document.lineCount, 0),
-    vscode.CodeActionKind.QuickFix.value
-  );
-
-  const agnixActions = filterAgnixFixActions(actions);
-  if (agnixActions.length === 0) {
-    vscode.window.showInformationMessage(
-      `No automatic agnix fixes available (${agnixDiagnostics.length} issue${agnixDiagnostics.length === 1 ? '' : 's'})`
-    );
-    return;
-  }
-
-  // Filter to only safe fixes (isPreferred = true)
-  const safeActions = agnixActions.filter((a) => a.isPreferred === true && a.edit);
-
-  if (safeActions.length === 0) {
-    vscode.window.showInformationMessage(
-      `No safe fixes available (${agnixActions.length} review fix${agnixActions.length === 1 ? '' : 'es'} available). Use "Preview Fixes" to review.`
-    );
-    return;
-  }
-
-  let fixCount = 0;
-  for (const action of safeActions) {
-    if (action.edit) {
-      await vscode.workspace.applyEdit(action.edit);
-      fixCount++;
-    }
-  }
-
-  const skipped = agnixActions.length - fixCount;
-  if (skipped > 0) {
-    vscode.window.showInformationMessage(
-      `Applied ${fixCount} safe agnix fixes (${skipped} review fixes skipped)`
-    );
-  } else {
-    vscode.window.showInformationMessage(`Applied ${fixCount} safe agnix fixes`);
-  }
+  await applyFixAll(client, editor.document, true);
 }
 
 /**
