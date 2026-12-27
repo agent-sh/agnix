@@ -265,11 +265,54 @@ fn plan_fixes(diagnostics: &[Diagnostic], mode: FixApplyMode, fs: &dyn FileSyste
     plan
 }
 
+/// Select the fixes that [`apply_fixes_with_options`] applies to `content`, in
+/// text order.
+///
+/// `diagnostics` must come from validating `content`, which has LF line
+/// endings. The ranges do not overlap and all refer to `content`, so an editor
+/// can apply the fixes as one edit.
+pub fn select_fixes_for_content<'a>(
+    content: &str,
+    diagnostics: &'a [Diagnostic],
+    mode: FixApplyMode,
+) -> Vec<&'a Fix> {
+    let diagnostics: Vec<&Diagnostic> = diagnostics.iter().collect();
+    let mut fixes = select_fixes(&diagnostics, mode);
+    fixes.sort_by_key(|f| std::cmp::Reverse(f.start_byte));
+    let mut fixes = applicable_fixes(content, &fixes);
+    fixes.reverse();
+    fixes
+}
+
+/// The safe fixes of [`select_fixes_for_content`] that keep what the user wrote
+/// (see [`Fix::keeps_text`]). An editor can apply them without being asked, for
+/// example on save.
+pub fn select_text_keeping_fixes<'a>(content: &str, diagnostics: &'a [Diagnostic]) -> Vec<&'a Fix> {
+    let mut fixes = select_fixes_for_content(content, diagnostics, FixApplyMode::SafeOnly);
+    fixes.retain(|fix| fix.keeps_text(content));
+    resolve_dependency_candidates(fixes)
+}
+
 /// Apply fixes to content string, returning new content and applied descriptions.
 /// Fixes must be sorted by start_byte descending to preserve positions.
 fn apply_fixes_to_content(content: &str, fixes: &[&Fix]) -> (String, Vec<String>) {
     let mut result = content.to_string();
     let mut applied = Vec::new();
+
+    for fix in applicable_fixes(content, fixes) {
+        result.replace_range(fix.start_byte..fix.end_byte, &fix.replacement);
+        applied.push(fix.description.clone());
+    }
+
+    applied.reverse();
+
+    (result, applied)
+}
+
+/// Drop the fixes that cannot be applied together. `fixes` must be sorted by
+/// start_byte descending, and so is the result.
+fn applicable_fixes<'a>(content: &str, fixes: &[&'a Fix]) -> Vec<&'a Fix> {
+    let mut applicable = Vec::new();
     let mut last_start = usize::MAX;
     let (planned_groups, planned_descriptions) = planned_dependency_keys(content, fixes);
 
@@ -282,39 +325,24 @@ fn apply_fixes_to_content(content: &str, fixes: &[&Fix]) -> (String, Vec<String>
             }
         }
 
-        // Check end_byte > start_byte first (more fundamental invariant)
-        if fix.end_byte < fix.start_byte {
-            // Log: Invalid fix range (end before start)
-            continue;
-        }
-        // Then check bounds
-        if fix.start_byte > result.len() || fix.end_byte > result.len() {
-            // Log: Fix out of bounds
-            continue;
-        }
-        // Check UTF-8 boundaries
-        if !result.is_char_boundary(fix.start_byte) || !result.is_char_boundary(fix.end_byte) {
-            // Log: UTF-8 boundary violation - this indicates a bug in fix generation
-            // The fix byte offsets don't align with character boundaries
+        // A range outside the text or inside a character indicates a bug in
+        // fix generation
+        if !is_fix_range_applicable(content, fix) {
             continue;
         }
         // Skip overlapping fixes (sorted descending, so check against previous fix start)
         if fix.end_byte > last_start {
-            // Log: Skipping overlapping fix
             continue;
         }
 
-        result.replace_range(fix.start_byte..fix.end_byte, &fix.replacement);
-        applied.push(fix.description.clone());
+        applicable.push(*fix);
         last_start = fix.start_byte;
     }
 
-    applied.reverse();
-
-    (result, applied)
+    applicable
 }
 
-fn select_fixes<'a>(file_diagnostics: &'a [&'a Diagnostic], mode: FixApplyMode) -> Vec<&'a Fix> {
+fn select_fixes<'a>(file_diagnostics: &[&'a Diagnostic], mode: FixApplyMode) -> Vec<&'a Fix> {
     let candidates: Vec<&Fix> = file_diagnostics
         .iter()
         .flat_map(|d| d.fixes.iter())
@@ -486,6 +514,50 @@ mod tests {
 
         assert_eq!(result, "AAA bbb CCC");
         assert_eq!(applied.len(), 2);
+    }
+
+    #[test]
+    fn test_text_keeping_fixes_delete_nothing() {
+        let content = "name: \"-My-Skill-\"\nglob: a # דגש\nversion: 1.0\n";
+        let at = |text: &str| {
+            let start = content.find(text).unwrap();
+            (start, start + text.len())
+        };
+        let fix = |text: &str, replacement: &str, safe: bool| {
+            let (start, end) = at(text);
+            Fix::replace(start, end, replacement, replacement, safe)
+        };
+        let selected = |fixes: Vec<Fix>| -> Vec<String> {
+            let diagnostics = [make_diagnostic("x.md", fixes)];
+            select_text_keeping_fixes(content, &diagnostics)
+                .iter()
+                .map(|fix| fix.replacement.clone())
+                .collect()
+        };
+
+        for kept in [
+            fix("\"-My-Skill-\"", "my-skill", true),
+            fix("version: 1.0", "metadata:\n  version: 1.0", true),
+            Fix::insert(0, "id: 1\n", "id: 1\n", true),
+        ] {
+            assert_eq!(selected(vec![kept.clone()]), [kept.replacement]);
+        }
+        for dropped in [
+            fix("glob: a # דגש\n", "", true),
+            fix("glob: a # דגש", "glob: a", true),
+            fix("1.0", "2.0", true),
+            fix("glob", "globs", false),
+        ] {
+            assert_eq!(selected(vec![dropped]), [] as [String; 0]);
+        }
+
+        // A fix that builds on a dropped one goes with it.
+        let deletion = fix("glob: a # דגש\n", "", true).with_group("glob");
+        let addition = Fix::insert(content.len(), "globs: a\n", "add", true);
+        assert_eq!(
+            selected(vec![deletion, addition.with_dependency("glob")]),
+            [] as [String; 0]
+        );
     }
 
     #[test]

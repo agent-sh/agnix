@@ -360,6 +360,27 @@ impl Fix {
         self.confidence_score() >= FIX_CONFIDENCE_HIGH_THRESHOLD
     }
 
+    /// Whether the fix keeps what the user wrote in `content`.
+    ///
+    /// Every character in the replaced range, apart from spaces, quotes and
+    /// hyphens, has to be in the replacement, in the same order and in either
+    /// case. So a fix that adds text, or corrects quotes or case, keeps it. A
+    /// fix that deletes a key, a value or a comment does not.
+    pub fn keeps_text(&self, content: &str) -> bool {
+        let Some(replaced) = content.get(self.start_byte..self.end_byte) else {
+            return false;
+        };
+        if self.replacement.is_empty() && !replaced.is_empty() {
+            return false;
+        }
+        let mut replacement = self.replacement.chars().flat_map(char::to_lowercase);
+        replaced
+            .chars()
+            .filter(|c| !c.is_whitespace() && !matches!(c, '"' | '\'' | '-'))
+            .flat_map(char::to_lowercase)
+            .all(|c| replacement.any(|new| new == c))
+    }
+
     /// Confidence tier used for certainty filtering.
     pub fn confidence_tier(&self) -> FixConfidenceTier {
         let confidence = self.confidence_score();
