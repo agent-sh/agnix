@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-12-27
+
+This release repairs commands that damaged or replaced your files, runs that looked clean when they were not, and findings that pointed at the wrong place.
+
+Read this before you upgrade:
+
+- `agnix init` keeps an existing config and exits 1. Use `agnix init --force`
+  to replace it.
+- npm `lint()` rejects when agnix printed no report. Catch the rejection where
+  a path can be missing.
+- `*` in `[files].exclude` stays within one directory. `*.md` hid every
+  Markdown file in the project. Write `**/*.md` if that is what you want.
+- Files passed by name follow top-level `exclude`, and an invalid `exclude`
+  pattern stops such a run. This is how pre-commit calls agnix.
+- `--fix` goes on past a symlink or a file it cannot write. A skipped symlink
+  does not make the run fail. A file that could not be written does.
+- `agnix-lsp` exits with 1 when its connection ends without a `shutdown`
+  request.
+- `agnix-mcp` reads the project's `.agnix.toml`, so its results can change.
+
 ### Added
 - `agnix_core::apply_fixes_with_report` returns every file that was fixed and
   every file that was left alone, with the reason.
@@ -152,6 +172,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shortcut, which is `Ctrl+K Ctrl+Shift+F` (`Cmd+K Cmd+Shift+F`) now.
 - JetBrains: turning "Enable agnix validation" off stops the server and
   removes the findings from the open editors. The server kept running.
+- JetBrains: "Restart Language Server" starts the server again. It stopped the
+  server and left it off until the next start of the IDE.
 - JetBrains: a server at the configured path is no longer reported as "not
   found" when a project opens with auto-download off.
 - Neovim: the project root is the nearest directory with a marker, as the
@@ -249,6 +271,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as in a run on a directory.
 - SARIF fix regions are right for files with CRLF line endings. They pointed at
   the wrong lines, so a tool that applied the fix would damage the file.
+
+### Known limits
+- VS Code: "Fix All Issues in File", "Fix All Safe Issues" and "Preview Fixes"
+  answer that no fixes are available. Use the quick fix of a finding, or
+  `agnix --fix`.
+- MCP-019 prints the whole command it reports. Do not share that output when
+  the command holds a token.
+- The `severity` setting in `.agnix.toml` has no effect.
 
 ## [0.67.1] - 2026-12-25
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-12-27
+
+### Changed
+
+- The plugin downloads agnix-lsp 0.68.0. Findings after Hebrew, accents or an emoji are underlined where they are, and a changed `.agnix.toml` takes effect without a restart.
+
 ### Fixed
 
 - The plugin starts an `agnix-lsp` in `~/.cargo/bin`, `/opt/homebrew/bin` and the other common folders. It accepted such a server as installed, downloaded nothing, and then reported "binary not found" because the launch looked only at the configured path, the download and `PATH`.
