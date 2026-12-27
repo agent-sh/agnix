@@ -129,7 +129,9 @@ impl Validator for XmlValidator {
                     }
                     let message = t!("rules.xml_001.message", tag = tag);
                     let suggestion = t!("rules.xml_001.suggestion", tag = tag);
-                    let closing_tag = format!("</{}>", tag);
+                    // A text that ends its last line still does after the fix
+                    let line_end = if content.ends_with('\n') { "\n" } else { "" };
+                    let closing_tag = format!("</{tag}>{line_end}");
 
                     // Create fix: insert closing tag at content end
                     // safe=false because we can't be 100% certain where the user wants it
@@ -593,6 +595,18 @@ Persist the resolved path to a file:
         let mut fixed_content = content.to_string();
         fixed_content.insert_str(fix.start_byte, &fix.replacement);
         assert_eq!(fixed_content, "<tag>some text here</tag>");
+    }
+
+    #[test]
+    fn test_xml_001_fix_keeps_the_final_newline() {
+        let content = "# Title\n\n<tag>\nsome text here\n";
+        let diagnostics =
+            XmlValidator.validate(Path::new("test.md"), content, &LintConfig::default());
+
+        let fix = &diagnostics[0].fixes[0];
+        let mut fixed_content = content.to_string();
+        fixed_content.insert_str(fix.start_byte, &fix.replacement);
+        assert_eq!(fixed_content, format!("{content}</tag>\n"));
     }
 
     #[test]
