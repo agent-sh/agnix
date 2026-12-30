@@ -587,8 +587,8 @@ jobs:
               exit 0
             fi
           else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git config --global user.name "Avi Fenesh"
+            git config --global user.email "aviarchi1994@gmail.com"
             git commit -m "Update agnix to ${TAG}"
             git push origin "$BRANCH"
           fi
@@ -701,8 +701,8 @@ jobs:
             exit 0
           fi
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "Avi Fenesh"
+          git config --global user.email "aviarchi1994@gmail.com"
           git commit -m "Update agnix to v${VERSION}"
           git push --force-with-lease origin "$BRANCH"
 
@@ -829,8 +829,8 @@ jobs:
           GH_TOKEN: ${{ secrets.COMMITTER_TOKEN }}
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "Avi Fenesh"
+          git config --global user.email "aviarchi1994@gmail.com"
           git add website/src/data/siteData.json website/docs/rules/ website/versioned_docs/ website/versioned_sidebars/ website/versions.json website/docusaurus.config.js
           if git diff --cached --quiet; then
             echo "No changes to commit"
