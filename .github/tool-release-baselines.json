@@ -587,7 +587,7 @@
       "validation_status": "implemented",
       "last_known_version": "2.0.31",
       "tracked": true,
-      "notes": "Native static configuration validation. Research and qualified versions: knowledge-base/NATIVE-TOOL-CONTRACTS.md. No extension or command execution. The changelog feed moved from x.ai/changelog/build to grok.com/product/build/changelog (found 2026-12-05; the extractor reads both forms). Baseline 2.0.13 was reviewed on 2026-12-09; its `.cursor/rules/*.mdc` frontmatter reader is a new shared surface, while existing native GRK schemas are unchanged. Latest review: knowledge-base/reviews/2026-12-09-release-triage.md.",
+      "notes": "Native static configuration validation. Research and qualified versions: knowledge-base/NATIVE-TOOL-CONTRACTS.md. No extension or command execution. The changelog feed moved from x.ai/changelog/build to grok.com/product/build/changelog (found 2026-12-05; the extractor reads both forms). Baseline 2.0.13 was reviewed on 2026-12-09; its `.cursor/rules/*.mdc` frontmatter reader is a new shared surface, while existing native GRK schemas are unchanged. Latest review: knowledge-base/reviews/2026-12-30-release-triage.md.",
       "html_url": "https://grok.com/product/build/changelog",
       "content_url": "https://grok.com/product/build/changelog/rss.xml",
       "version_extractor": "grok-build-rss",
@@ -638,7 +638,7 @@
       "release_tag_regex": "^@moonshot-ai/kimi-code@[0-9]+\\.[0-9]+\\.[0-9]+$",
       "last_known_version": "@moonshot-ai/kimi-code@2.11.1",
       "tracked": true,
-      "notes": "Tracks the current Kimi Code CLI release line, not the retired Python kimi-cli. Release tracking is implemented; tool-specific validation remains pending. https://moonshotai.github.io/kimi-code/ For a future validator, 2.9.0 adds a managed policy directory (config.toml, config.d/*.toml, policy.toml, AGENTS.md, rules/*.md, mcp.json, plugins/), reads the project .kimi-code/mcp.json only at the repository root, removes [auto_review], and splits [experimental] per host. 2.10.1 adds [[skills.config]] and [mcp] max_stdio_message_bytes. Neither is validated yet. Latest review: knowledge-base/reviews/2026-12-23-release-triage.md."
+      "notes": "Tracks the current Kimi Code CLI release line, not the retired Python kimi-cli. Release tracking is implemented; tool-specific validation remains pending. https://moonshotai.github.io/kimi-code/ For a future validator, 2.9.0 adds a managed policy directory (config.toml, config.d/*.toml, policy.toml, AGENTS.md, rules/*.md, mcp.json, plugins/), reads the project .kimi-code/mcp.json only at the repository root, removes [auto_review], and splits [experimental] per host. 2.10.1 adds [[skills.config]] and [mcp] max_stdio_message_bytes. Neither is validated yet. Latest review: knowledge-base/reviews/2026-12-30-release-triage.md."
     }
   },
   "excluded_tools": [

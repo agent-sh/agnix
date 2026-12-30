@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Replace the vulnerable HTML minifier used by the documentation build and update minimatch in the website and VS Code extension. Building the website now requires Node.js 22.13 or newer.
 
+### Changed
+- Refresh tool-release baselines for Antigravity CLI 1.6.6, Claude Code v2.1.358,
+  Cursor 3.37.7, Grok Code 2.0.31, Kimi Code 2.11.1, Kiro CLI 3.14.0, OpenCode 2
+  v2.7.0 and Pi v1.12.0, plus the `antigravity-rules` spec-drift baseline hash
+  after verifying all eight releases and `AGY-RL-001` through `AGY-RL-004` need
+  no validator changes.
+
 ## [0.68.0] - 2026-12-27
 
 This release repairs commands that damaged or replaced your files, runs that looked clean when they were not, and findings that pointed at the wrong place.
