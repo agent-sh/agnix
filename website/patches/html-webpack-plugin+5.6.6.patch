@@ -1,0 +1,18 @@
+diff --git a/node_modules/html-webpack-plugin/index.js b/node_modules/html-webpack-plugin/index.js
+--- a/node_modules/html-webpack-plugin/index.js
++++ b/node_modules/html-webpack-plugin/index.js
+@@ -811,3 +811,3 @@
+    */
+-  postProcessHtml(
++  async postProcessHtml(
+     compiler,
+@@ -917,4 +917,2 @@
+             removeRedundantAttributes: true,
+-            removeScriptTypeAttributes: true,
+-            removeStyleLinkTypeAttributes: true,
+             useShortDoctype: true,
+@@ -923,3 +921,3 @@
+     try {
+-      html = require("html-minifier-terser").minify(html, minifyOptions);
++      html = await (await import("html-minifier-terser")).minify(html, minifyOptions);
+     } catch (e) {

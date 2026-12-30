@@ -60,7 +60,7 @@ jobs:
         # covers the shell in those steps too.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: 'website/package-lock.json'
       - uses: dtolnay/rust-toolchain@4be9e76fd7c4901c61fb841f559994984270fce7 # stable
@@ -73,6 +73,8 @@ jobs:
         run: cargo install wasm-pack --version 0.13.1 --locked
       - name: Install website dependencies
         run: npm --prefix website ci
+      - name: Check HTML minification
+        run: node --test website/minify.test.cjs
       - name: Build WASM package
         run: npm --prefix website run build:wasm
       - name: Generate rule docs

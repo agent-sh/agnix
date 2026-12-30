@@ -1,0 +1,23 @@
+diff --git a/node_modules/@docusaurus/bundler/lib/minifyHtml.js b/node_modules/@docusaurus/bundler/lib/minifyHtml.js
+--- a/node_modules/@docusaurus/bundler/lib/minifyHtml.js
++++ b/node_modules/@docusaurus/bundler/lib/minifyHtml.js
+@@ -9,3 +9,2 @@
+ exports.getHtmlMinifier = getHtmlMinifier;
+-const html_minifier_terser_1 = require("html-minifier-terser");
+ const importFaster_1 = require("./importFaster");
+@@ -29,2 +28,3 @@
+ async function getTerserMinifier() {
++    const { minify } = await import("html-minifier-terser");
+     return {
+@@ -32,3 +32,3 @@
+             try {
+-                const code = await (0, html_minifier_terser_1.minify)(html, {
++                const code = await minify(html, {
+                     // When enabled => React hydration errors
+@@ -38,5 +38,3 @@
+                     sortAttributes: false,
+-                    sortClassName: false,
+-                    removeScriptTypeAttributes: true,
+-                    removeStyleLinkTypeAttributes: true,
++                    sortClassNames: false,
+                     useShortDoctype: true,

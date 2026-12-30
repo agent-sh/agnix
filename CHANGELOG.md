@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Replace the vulnerable HTML minifier used by the documentation build and update minimatch in the website and VS Code extension. Building the website now requires Node.js 22.13 or newer.
+
 ## [0.68.0] - 2026-12-27
 
 This release repairs commands that damaged or replaced your files, runs that looked clean when they were not, and findings that pointed at the wrong place.
