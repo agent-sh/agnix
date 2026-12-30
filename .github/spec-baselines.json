@@ -574,14 +574,14 @@
       "antigravity-rules": {
         "url": "https://antigravity.google/docs/rules",
         "content_url": "https://antigravity.google/docs/rules.md",
-        "hash": "be625cba264f6f86bcf14ea9fbc31dc33f8205b3a8ecbedf6db1f1169b0e0341",
+        "hash": "863b05237b6647bda91b74034670eec523bebba094123b4333ddcd00a30fa517",
         "rules": [
           "AGY-RL-001",
           "AGY-RL-002",
           "AGY-RL-003",
           "AGY-RL-004"
         ],
-        "last_checked": "2026-12-23"
+        "last_checked": "2026-12-30"
       },
       "antigravity-discovery": {
         "url": "https://antigravity.google/docs/customization-discovery",
