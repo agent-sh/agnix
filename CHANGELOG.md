@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.68.1] - 2026-12-30
+
 ### Fixed
 - REF-002 reports broken links in Markdown files directly under a skill's `references/` directory, including Kiro skills. Thanks to [@elazar](https://github.com/elazar) for the report.
 - Replace the vulnerable HTML minifier used by the documentation build and update minimatch in the website and VS Code extension. Building the website now requires Node.js 22.13 or newer.
