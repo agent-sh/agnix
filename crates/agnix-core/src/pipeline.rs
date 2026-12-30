@@ -530,6 +530,12 @@ fn detect_with_siblings(path: &Path, config: &LintConfig, project_root: Option<&
         config.fs().as_ref(),
     );
     let detected = crate::file_types::native::refine(path, detected, config, project_root);
+    // A direct skill reference can have an otherwise excluded name (README.md).
+    if detected == FileType::Unknown
+        && crate::rules::imports::is_skill_reference(path, config.fs().as_ref())
+    {
+        return FileType::GenericMarkdown;
+    }
     // REVIEW.md is review instructions only where a reviewer reads it: any
     // REVIEW.md where Claude Code is in use, the root one where only Kiro is.
     // Elsewhere it stays an ordinary Markdown file.
@@ -547,8 +553,18 @@ fn resolve_with_compiled(
     compiled: &CompiledFilesConfig,
     config: &LintConfig,
 ) -> FileType {
+    configured_type(path, root_dir, compiled, config)
+        .unwrap_or_else(|| detect_with_siblings(path, config, root_dir))
+}
+
+fn configured_type(
+    path: &Path,
+    root_dir: Option<&Path>,
+    compiled: &CompiledFilesConfig,
+    config: &LintConfig,
+) -> Option<FileType> {
     if compiled.is_empty() {
-        return detect_with_siblings(path, config, root_dir);
+        return None;
     }
 
     let rel_path = if let Some(root) = config.pattern_root().or(root_dir) {
@@ -564,21 +580,21 @@ fn resolve_with_compiled(
     // Priority: exclude > include_as_memory > include_as_generic > detect
     for pattern in &compiled.exclude {
         if pattern.matches_with(&rel_path, FILES_MATCH_OPTIONS) {
-            return FileType::Unknown;
+            return Some(FileType::Unknown);
         }
     }
     for pattern in &compiled.include_as_memory {
         if pattern.matches_with(&rel_path, FILES_MATCH_OPTIONS) {
-            return FileType::ClaudeMd;
+            return Some(FileType::ClaudeMd);
         }
     }
     for pattern in &compiled.include_as_generic {
         if pattern.matches_with(&rel_path, FILES_MATCH_OPTIONS) {
-            return FileType::GenericMarkdown;
+            return Some(FileType::GenericMarkdown);
         }
     }
 
-    detect_with_siblings(path, config, root_dir)
+    None
 }
 
 /// Resolve file type with config-based overrides.
@@ -694,30 +710,8 @@ fn validate_file_with_type(
     };
     let content = normalize_line_endings(&raw_content);
 
-    let validators = registry.validators_for(file_type);
-    let disabled = &config.rules().disabled_validators;
-    let mut diagnostics = Vec::new();
-    let view = config.for_path(path);
-
-    if disabled.is_empty() {
-        for validator in validators {
-            diagnostics.extend(validator.validate_per_file(path, &content, &view));
-        }
-    } else {
-        let disabled_set: HashSet<&str> = disabled.iter().map(|s| s.as_str()).collect();
-        for validator in validators {
-            if disabled_set.contains(validator.name()) {
-                continue;
-            }
-            diagnostics.extend(validator.validate_per_file(path, &content, &view));
-        }
-    }
-
-    Ok(ValidationOutcome::Success(apply_diagnostic_config(
-        diagnostics,
-        &content,
-        config,
-        path,
+    Ok(ValidationOutcome::Success(validate_resolved(
+        path, &content, file_type, config, registry,
     )))
 }
 
@@ -769,6 +763,27 @@ pub fn validate_content(
 
     let content = normalize_line_endings(content);
 
+    validate_resolved(path, &content, file_type, config, registry)
+}
+
+fn validate_resolved(
+    path: &Path,
+    content: &str,
+    file_type: FileType,
+    config: &LintConfig,
+    registry: &ValidatorRegistry,
+) -> Vec<Diagnostic> {
+    let links_only = file_type == FileType::GenericMarkdown
+        && path.parent().is_some_and(|dir| dir.ends_with("references"))
+        && config.detect_file_type(path) == FileType::Unknown
+        && crate::rules::imports::is_skill_reference(path, config.fs().as_ref())
+        && configured_type(
+            path,
+            config.root_dir().map(|r| r.as_path()),
+            &compile_files_config(config.files_config()),
+            config,
+        )
+        .is_none();
     let validators = registry.validators_for(file_type);
     let disabled = &config.rules().disabled_validators;
     let mut diagnostics = Vec::new();
@@ -778,21 +793,31 @@ pub fn validate_content(
     // without requiring them to be pre-applied to the registry. The LSP creates
     // a single shared registry via with_defaults() and relies on this check to
     // respect per-workspace disabled_validators from the user's LintConfig.
-    if disabled.is_empty() {
-        for validator in validators {
-            diagnostics.extend(validator.validate_per_file(path, &content, &view));
+    let disabled_set: HashSet<&str> = disabled.iter().map(|s| s.as_str()).collect();
+    for validator in validators {
+        if disabled_set.contains(validator.name()) {
+            continue;
         }
-    } else {
-        let disabled_set: HashSet<&str> = disabled.iter().map(|s| s.as_str()).collect();
-        for validator in validators {
-            if disabled_set.contains(validator.name()) {
-                continue;
+        if links_only {
+            // Do not follow @imports or run XML and portability checks in
+            // documents that were otherwise excluded from validation.
+            if validator.name() == "ImportsValidator"
+                && view.rules().imports
+                && view.rules().import_references
+            {
+                crate::rules::imports::validate_markdown_links(
+                    path,
+                    content,
+                    &view,
+                    &mut diagnostics,
+                    config.fs().as_ref(),
+                );
             }
-            diagnostics.extend(validator.validate_per_file(path, &content, &view));
+        } else {
+            diagnostics.extend(validator.validate_per_file(path, content, &view));
         }
     }
-
-    apply_diagnostic_config(diagnostics, &content, config, path)
+    apply_diagnostic_config(diagnostics, content, config, path)
 }
 
 /// Main entry point for validating a project

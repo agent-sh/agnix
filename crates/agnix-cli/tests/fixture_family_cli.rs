@@ -150,7 +150,27 @@ make_cli_test!(
 // REF-001 still fires on generic markdown (tests @import syntax)
 make_cli_test!(test_cli_reports_ref_001_fixtures, "refs", ["REF-001"]);
 
-// REF-002 only fires on agent config files, so we need a CLAUDE.md with broken links
+#[test]
+fn ref_002_checks_only_direct_markdown_references_in_skills() {
+    let temp = tempfile::tempdir().unwrap();
+    for name in ["demo", ".kiro/skills/demo"] {
+        let skill = temp.path().join(name);
+        let refs = skill.join("references");
+        std::fs::create_dir_all(refs.join("nested")).unwrap();
+        std::fs::write(refs.join("guide.md"), "[missing](missing.md)").unwrap();
+        std::fs::write(refs.join("README.md"), "@missing.txt [missing](missing.md)").unwrap();
+        std::fs::write(refs.join("nested/page.md"), "[missing](missing.md)").unwrap();
+        std::fs::write(skill.join("notes.md"), "[missing](missing.md)").unwrap();
+        assert_eq!(count_rule(&run_json(&skill), "REF-002"), 0);
+        std::fs::write(skill.join("SKILL.md"), "# Demo").unwrap();
+        let json = run_json(&skill);
+        assert_eq!(count_rule(&json, "REF-002"), 2, "{name}");
+        assert_eq!(count_rule(&json, "REF-001"), 0);
+        std::fs::write(refs.join("missing.md"), "# Found").unwrap();
+        assert_eq!(count_rule(&run_json(&skill), "REF-002"), 0);
+    }
+}
+
 #[test]
 fn test_cli_reports_ref_002_fixtures() {
     let temp = tempfile::TempDir::new().unwrap();

@@ -360,6 +360,11 @@ impl Validator for ImportsValidator {
         let mut stack = Vec::new();
         let mut seen_diagnostics: HashSet<DiagnosticKey> = HashSet::new();
 
+        // A skill can load any direct reference on demand. Keep general
+        // documentation outside REF-002, including nested reference folders.
+        let check_links =
+            is_agent_config_filename(filename) || is_skill_reference(path, fs.as_ref());
+
         // Kiro resolves no Claude-style `@path` imports in the files it loads:
         // steering links files with `#[[file:...]]`, agents use `file://`
         // prompts, and power steering is handed to the agent raw. An `@word`
@@ -367,7 +372,7 @@ impl Validator for ImportsValidator {
         // tool selector (`@server/tool`), so the @-import rules do not apply.
         // Markdown link checks (REF-002) still run.
         if is_kiro_content(path, fs.as_ref()) {
-            if is_agent_config_filename(filename) {
+            if check_links {
                 validate_markdown_links(path, content, config, &mut diagnostics, fs.as_ref());
             }
             return diagnostics;
@@ -457,16 +462,22 @@ impl Validator for ImportsValidator {
             path,
         );
 
-        // Validate markdown links (REF-002)
-        // Only check agent config files, not generic markdown. Generic markdown
-        // files (plans, research notes, etc.) commonly have broken relative links
-        // that are project documentation issues, not agent configuration problems.
-        if is_agent_config_filename(filename) {
+        if check_links {
             validate_markdown_links(path, content, config, &mut diagnostics, fs.as_ref());
         }
 
         diagnostics
     }
+}
+
+pub(crate) fn is_skill_reference(path: &Path, fs: &dyn FileSystem) -> bool {
+    path.extension().is_some_and(|ext| ext == "md")
+        && path.parent().is_some_and(|dir| {
+            dir.ends_with("references")
+                && dir
+                    .parent()
+                    .is_some_and(|skill| fs.is_file(&skill.join("SKILL.md")))
+        })
 }
 
 fn is_agent_config_filename(filename: &str) -> bool {
@@ -1017,7 +1028,7 @@ fn format_cycle(stack: &[PathBuf], target: &Path) -> String {
 }
 
 /// Validate markdown links in content (REF-002)
-fn validate_markdown_links(
+pub(crate) fn validate_markdown_links(
     path: &Path,
     content: &str,
     config: &PerFileLintConfig<'_>,
