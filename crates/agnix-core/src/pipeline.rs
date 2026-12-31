@@ -488,20 +488,33 @@ fn apply_diagnostic_config(
             if declared.contains(id.as_str()) || emitted.contains(id) {
                 continue;
             }
-            let diagnostic = if let Some(removed) =
-                crate::config::removed_rule_warning("inline suppression", id)
-            {
-                Diagnostic::warning(path.to_owned(), *line, 1, "XP-011", removed.message)
-                    .with_suggestion(removed.suggestion.unwrap_or_default())
-            } else {
-                Diagnostic::warning(
-                    path.to_owned(),
-                    *line,
-                    1,
-                    "XP-011",
-                    t!("rules.xp_011.message", rule = id.as_str()),
-                )
-            };
+            let diagnostic =
+                if let Some((version, replacements)) = crate::config::removed_rule_info(id) {
+                    let message = if replacements.is_empty() {
+                        t!(
+                            "rules.xp_011.removed",
+                            rule = id.as_str(),
+                            version = version
+                        )
+                    } else {
+                        t!(
+                            "rules.xp_011.replaced",
+                            rule = id.as_str(),
+                            version = version,
+                            replacements = replacements.join(", ")
+                        )
+                    };
+                    Diagnostic::warning(path.to_owned(), *line, 1, "XP-011", message)
+                        .with_suggestion(t!("rules.xp_011.suggestion", rule = id.as_str()))
+                } else {
+                    Diagnostic::warning(
+                        path.to_owned(),
+                        *line,
+                        1,
+                        "XP-011",
+                        t!("rules.xp_011.message", rule = id.as_str()),
+                    )
+                };
             diagnostics.push(diagnostic);
         }
     }

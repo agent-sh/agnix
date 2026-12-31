@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update js-yaml and ws in the website and glob in the VS Code test tooling.
 - Check nested scripts and references for missing mentions (AS-023). Skip Claude Code checks in unrecognized client directories such as `.omp/skills/`. Thanks to [@elazar](https://github.com/elazar) for all seven reports.
 
+### Changed
+- Update the Antigravity CLI 1.6.7, Cursor 3.37.9 and Kimi Code 2.12.0 release baselines. None required validator changes.
+
 ## [0.68.1] - 2026-12-30
 
 ### Fixed

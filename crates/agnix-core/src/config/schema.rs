@@ -83,6 +83,13 @@ static REMOVED_RULES: LazyLock<HashMap<String, RemovedRule>> = LazyLock::new(|| 
         .collect()
 });
 
+/// Version and replacement IDs for a retired suppression target.
+pub(crate) fn removed_rule_info(id: &str) -> Option<(&'static str, &'static [String])> {
+    REMOVED_RULES
+        .get(id)
+        .map(|rule| (rule.removed_in.as_str(), rule.replaced_by.as_slice()))
+}
+
 impl LintConfig {
     /// Validate the configuration and return any warnings.
     ///
@@ -186,26 +193,6 @@ impl LintConfig {
     }
 }
 
-pub(crate) fn removed_rule_warning(field: &str, rule_id: &str) -> Option<ConfigWarning> {
-    let removed = REMOVED_RULES.get(rule_id)?;
-    let replacement = if removed.replaced_by.is_empty() {
-        "no direct replacement".to_string()
-    } else {
-        format!("use {}", removed.replaced_by.join(", "))
-    };
-    Some(ConfigWarning {
-        field: field.to_string(),
-        message: format!(
-            "Rule {} was removed in {}: {}",
-            removed.id, removed.removed_in, removed.reason
-        ),
-        suggestion: Some(format!(
-            "Remove {} from {}; {}.",
-            removed.id, field, replacement
-        )),
-    })
-}
-
 /// Validate rule IDs against known prefixes, emitting a `ConfigWarning`
 /// per unknown ID.
 ///
@@ -215,8 +202,23 @@ pub(crate) fn removed_rule_warning(field: &str, rule_id: &str) -> Option<ConfigW
 /// location (`"rules.disabled_rules"` vs `"overrides[N].disabled_rules"`).
 fn validate_rule_ids(field: &str, rule_ids: &[String], warnings: &mut Vec<ConfigWarning>) {
     for rule_id in rule_ids {
-        if let Some(warning) = removed_rule_warning(field, rule_id) {
-            warnings.push(warning);
+        if let Some(removed) = REMOVED_RULES.get(rule_id) {
+            let replacement = if removed.replaced_by.is_empty() {
+                "no direct replacement".to_string()
+            } else {
+                format!("use {}", removed.replaced_by.join(", "))
+            };
+            warnings.push(ConfigWarning {
+                field: field.to_string(),
+                message: format!(
+                    "Rule {} was removed in {}: {}",
+                    removed.id, removed.removed_in, removed.reason
+                ),
+                suggestion: Some(format!(
+                    "Remove {} from {}; {}.",
+                    removed.id, field, replacement
+                )),
+            });
             continue;
         }
         let matches_known = KNOWN_RULE_PREFIXES

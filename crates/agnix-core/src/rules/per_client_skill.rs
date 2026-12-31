@@ -585,6 +585,12 @@ pub(crate) fn resolve_skill_client(path: &Path, config: &LintConfig) -> SkillCli
         .ancestors()
         .find(|dir| dir.ends_with("skills"))
         .and_then(Path::parent)
+        // A hidden repository root still owns ordinary unscoped skills.
+        .filter(|owner| {
+            config
+                .root_dir()
+                .is_none_or(|root| root.as_path() != *owner)
+        })
         .and_then(Path::file_name)
         .and_then(|s| s.to_str())
         .is_some_and(|owner| owner.starts_with('.'))

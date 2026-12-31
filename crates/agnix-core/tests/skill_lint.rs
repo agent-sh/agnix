@@ -44,6 +44,7 @@ fn nested_bundle() {
     for f in [
         "references/sub/deep.md",
         "scripts/lib/helper.sh",
+        "scripts/__pycache__/helper.cpython-312.pyc",
         "references/sub/README.md",
         "references/sub/linked.md",
     ] {
@@ -131,4 +132,24 @@ fn missing_newline() {
         assert!(lint("AGENTS.md", text, "XP-010").is_empty());
     }
     assert!(lint(".mcp.json", "{}", "XP-010").is_empty());
+}
+
+#[test]
+fn hidden_project_is_not_a_client() {
+    let mut config = LintConfig::default();
+    config.set_root_dir(".dotfiles".into());
+    config.set_tools(vec!["claude-code".into()]);
+    let registry = ValidatorRegistry::with_defaults();
+    let text = skill("allowed-tools: read", "Example");
+    for (path, expected) in [
+        (".dotfiles/skills/probe/SKILL.md", true),
+        (".dotfiles/.omp/skills/probe/SKILL.md", false),
+    ] {
+        let hits = validate_content(Path::new(path), &text, &config, &registry);
+        assert_eq!(
+            hits.iter().any(|d| d.rule == "CC-SK-008"),
+            expected,
+            "{path}"
+        );
+    }
 }

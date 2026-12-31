@@ -9,6 +9,9 @@ rules:
   xp_010:
     message: "Markdown 文件末尾缺少换行符"
   xp_011:
+    removed: "规则 %{rule} 已在 %{version} 中移除，没有直接替代规则"
+    replaced: "规则 %{rule} 已在 %{version} 中移除。替代规则：%{replacements}"
+    suggestion: "请从行内抑制注释中删除 %{rule} 并检查仍适用的规则"
     message: "行内抑制注释中存在未知规则 '%{rule}'"
   oc_pol_001:
     suggestion: "使用当前 OpenCode 版本支持的策略操作、字符串 resource，以及 allow 或 deny 的 effect"

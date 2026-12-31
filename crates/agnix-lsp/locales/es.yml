@@ -9,6 +9,9 @@ rules:
   xp_010:
     message: "Falta el salto de línea final en el archivo Markdown"
   xp_011:
+    removed: "La regla %{rule} se eliminó en %{version} sin sustitución directa"
+    replaced: "La regla %{rule} se eliminó en %{version}. Reglas de sustitución: %{replacements}"
+    suggestion: "Quita %{rule} de la supresión en línea y revisa qué reglas siguen siendo aplicables"
     message: "Regla desconocida '%{rule}' en la supresión en línea"
   oc_pol_001:
     suggestion: "Usa una acción de política compatible con tu versión de OpenCode, un recurso de texto y effect allow o deny"

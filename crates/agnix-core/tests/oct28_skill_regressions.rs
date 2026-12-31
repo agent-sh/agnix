@@ -24,10 +24,7 @@ fn as_015_ignored_payloads_do_not_count_toward_upload_size() {
         ("cache/blob.bin", "skills/demo/.ignore", "/cache/\n"),
         ("cache/blob.bin", ".gitignore", "skills/demo/cache/\n"),
     ] {
-        let temp = tempfile::Builder::new()
-            .prefix("project")
-            .tempdir()
-            .unwrap();
+        let temp = tempfile::tempdir().unwrap();
         fs::create_dir(temp.path().join(".git")).unwrap();
         write(temp.path(), "skills/demo/SKILL.md", SKILL);
         write(temp.path(), ignore_path, ignore);

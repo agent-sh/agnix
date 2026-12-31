@@ -9,6 +9,9 @@ rules:
   xp_010:
     message: "Markdown file has no final newline"
   xp_011:
+    removed: "Rule %{rule} was removed in %{version} with no direct replacement"
+    replaced: "Rule %{rule} was removed in %{version}. Replacement rules: %{replacements}"
+    suggestion: "Remove %{rule} from the inline suppression and check which rules still apply"
     message: "Unknown rule '%{rule}' in inline suppression"
   agy_ag_001:
     frontmatter_error: "Antigravity customization needs valid YAML frontmatter."

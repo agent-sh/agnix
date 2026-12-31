@@ -345,10 +345,7 @@ fn overrides_partial_xp004_nested_no_cross_mention() {
 /// independent.
 #[test]
 fn overrides_suppress_skill_validator_rules() {
-    let temp = tempfile::Builder::new()
-        .prefix("project")
-        .tempdir()
-        .unwrap();
+    let temp = tempfile::TempDir::new().unwrap();
     let skill_dir = temp.path().join("skills").join("picky");
     fs::create_dir_all(&skill_dir).unwrap();
     // `FooBarTool` is not a Claude Code tool, so CC-SK-008 fires.

@@ -756,7 +756,7 @@ impl ValidationContext<'_> {
     }
 
     /// Files inside the skill directory, skipping hidden directories,
-    /// `node_modules` and excluded paths. Empty when the skill is not on disk.
+    /// `node_modules`, Python bytecode caches and excluded paths. Empty when the skill is not on disk.
     fn bundled_files(&self) -> Vec<PathBuf> {
         let Some(dir) = self.path.parent() else {
             return Vec::new();
@@ -783,7 +783,9 @@ impl ValidationContext<'_> {
                         .path
                         .file_name()
                         .and_then(|n| n.to_str())
-                        .is_some_and(|s| s.starts_with('.') || s == "node_modules");
+                        .is_some_and(|s| {
+                            s.starts_with('.') || matches!(s, "node_modules" | "__pycache__")
+                        });
                     if !hidden && !crate::pipeline::should_prune_dir(&relative, &patterns) {
                         stack.push(entry.path.clone());
                     }
