@@ -53,6 +53,13 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: node --test scripts/preflight.test.js
 
+      - name: Test Zed registry submission
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          git config --global user.name "Avi Fenesh"
+          git config --global user.email "aviarchi1994@gmail.com"
+          python3 scripts/zed_registry_test.py
+
       - name: Test tool release watcher
         if: matrix.os == 'ubuntu-latest'
         run: |

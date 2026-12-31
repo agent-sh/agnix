@@ -638,85 +638,27 @@ jobs:
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
 
   zed:
-    name: Publish Zed Extension
+    name: Submit Zed registry update
     needs: release
     runs-on: ubuntu-latest
     if: ${{ !contains(github.ref, '-') }}
+    concurrency:
+      group: zed-agnix-registry
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Update Zed extension registry
         env:
           GH_TOKEN: ${{ secrets.COMMITTER_TOKEN }}
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF#refs/tags/v}"
-          export VERSION
-          TAG="v${VERSION}"
-          TAG_SHA="$(git rev-list -n 1 "$TAG")"
-          BRANCH="update-agnix-v${VERSION}"
-
-          WORKDIR="$(mktemp -d)"
-          trap 'rm -rf "$WORKDIR"' EXIT
-          git clone "https://x-access-token:${GH_TOKEN}@github.com/avifenesh/extensions.git" "$WORKDIR/extensions"
-          cd "$WORKDIR/extensions"
-
-          git checkout -B "$BRANCH" origin/main
-          git submodule update --init extensions/agnix
-          git -C extensions/agnix fetch origin "$TAG_SHA"
-          git -C extensions/agnix checkout "$TAG_SHA"
-
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-
-          version = os.environ["VERSION"]
-          path = Path("extensions.toml")
-          lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
-
-          in_agnix = False
-          found_version = False
-          for i, line in enumerate(lines):
-            stripped = line.strip()
-            if stripped.startswith("[") and stripped.endswith("]"):
-              in_agnix = stripped == "[agnix]"
-              continue
-            if in_agnix and stripped.startswith("version = "):
-              found_version = True
-              eol = "\r\n" if line.endswith("\r\n") else "\n"
-              lines[i] = f'version = "{version}"{eol}'
-              break
-
-          if not found_version:
-            raise SystemExit("Could not find [agnix] version line in extensions.toml")
-
-          path.write_text("".join(lines), encoding="utf-8")
-          PY
-
-          git add extensions/agnix extensions.toml
-          if git diff --cached --quiet; then
-            echo "No Zed registry changes required for v${VERSION}"
-            exit 0
-          fi
-
+          gh auth setup-git
           git config --global user.name "Avi Fenesh"
           git config --global user.email "aviarchi1994@gmail.com"
-          git commit -m "Update agnix to v${VERSION}"
-          git push --force-with-lease origin "$BRANCH"
-
-          EXISTING_PR="$(gh pr list --repo avifenesh/extensions --state open --head "avifenesh:${BRANCH}" --json number --jq '.[0].number // empty')"
-          if [ -n "$EXISTING_PR" ]; then
-            echo "PR #${EXISTING_PR} already exists for ${BRANCH}"
-          else
-            gh pr create \
-              --repo avifenesh/extensions \
-              --base main \
-              --head "$BRANCH" \
-              --title "Update agnix to v${VERSION}" \
-              --body "Auto-generated update for the agnix Zed extension release v${VERSION}."
-          fi
+          python3 scripts/zed_registry.py
 
   version-docs:
     name: Version Docs & Push to Main

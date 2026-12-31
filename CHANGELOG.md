@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Submit Zed updates to the upstream registry and reuse the open agnix PR across releases.
+
 ## [0.69.0] - 2026-12-31
 
 ### Added

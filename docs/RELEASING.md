@@ -76,9 +76,14 @@ cargo deny check advisories
 
 3. Verify every publish job, not only the GitHub Release at https://github.com/agent-sh/agnix/releases. Crates and editor publications can fail independently. The workflow publishes `agnix-rules`, then `agnix-core`, then CLI/LSP/MCP; do not manually double-publish.
 
-The Homebrew and Zed jobs open pull requests in their registry repositories.
-Review their diffs, wait for CI and Revuto, and merge those PRs before treating
-the distribution update as complete.
+Review the Homebrew PR and merge it after CI and Revuto pass.
+
+The Zed job submits the tagged commit and extension version to
+[zed-industries/extensions](https://github.com/zed-industries/extensions/pulls).
+It reuses a pending agnix PR when possible. `COMMITTER_TOKEN` must be able to push
+branches to `avifenesh/extensions` and open and edit PRs in the upstream registry.
+A successful job confirms submission. After Zed maintainers merge the PR, verify
+the version on the [marketplace](https://zed.dev/extensions/agnix).
 
 ### Staging the v0.62.0 Intel macOS LSP backfill
 
