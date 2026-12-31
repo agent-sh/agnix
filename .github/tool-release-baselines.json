@@ -376,7 +376,7 @@
       "github_repo": null,
       "html_url": "https://api2.cursor.sh/updates/api/update/darwin/cursor/0.0.1/stable",
       "version_regex": "[0-9]+\\.[0-9]+\\.[0-9]+",
-      "last_known_version": "3.37.7",
+      "last_known_version": "3.37.9",
       "tracked": true,
       "notes": "Tracked via Cursor's stable update endpoint (the same one the desktop app polls). Returns JSON like {\"url\":\"...\",\"name\":\"3.1.17\"}. Channel is hardcoded to 'stable' for darwin; the version is platform-agnostic (same release ships across darwin/linux/win32). Prose changelog at https://cursor.com/changelog (readable in the HTML on 2026-10-22). The endpoint provides no per-patch release notes. The endpoint returned 3.36.4 on 2026-12-23 (#2051).",
       "changes_of_interest": {
@@ -541,7 +541,7 @@
         "mcp"
       ],
       "validation_status": "implemented",
-      "last_known_version": "1.6.6",
+      "last_known_version": "1.6.7",
       "tracked": true,
       "notes": "Native static configuration validation. Read official CLI release notes with agy changelog, documented at https://antigravity.google/docs/cli/commands/changelog, or in the tagged releases and CHANGELOG.md of https://github.com/google-antigravity/antigravity-cli; the old /docs/release-notes URL is unavailable. v1.4.10 has six runtime fixes and byte-identical published settings/plugin schemas. Review: knowledge-base/reviews/2026-10-29-antigravity-opencode-release-triage.md. No extension or command execution during validation. The settings schema covers orchestrator and showThinking from 1.5.14, adaptive colors from 1.5.23, usageIndicators from 1.5.28 and voice from 1.5.30. Custom color schemes, sharedServer and agentViewOnStart are covered from 1.6.0; the plugin schema is unchanged at 1.6.3. 1.6.4 adds terminalTitle and showHeadlessSessions, which the published settings schema does not list yet (2026-12-24). The admin_settings.json controls from 1.5.32 are not in that schema.",
       "html_url": "https://antigravity.google/docs/cli/commands/changelog",
@@ -636,7 +636,7 @@
       "validation_status": "pending",
       "github_repo": "MoonshotAI/kimi-code",
       "release_tag_regex": "^@moonshot-ai/kimi-code@[0-9]+\\.[0-9]+\\.[0-9]+$",
-      "last_known_version": "@moonshot-ai/kimi-code@2.11.1",
+      "last_known_version": "@moonshot-ai/kimi-code@2.12.0",
       "tracked": true,
       "notes": "Tracks the current Kimi Code CLI release line, not the retired Python kimi-cli. Release tracking is implemented; tool-specific validation remains pending. https://moonshotai.github.io/kimi-code/ For a future validator, 2.9.0 adds a managed policy directory (config.toml, config.d/*.toml, policy.toml, AGENTS.md, rules/*.md, mcp.json, plugins/), reads the project .kimi-code/mcp.json only at the repository root, removes [auto_review], and splits [experimental] per host. 2.10.1 adds [[skills.config]] and [mcp] max_stdio_message_bytes. Neither is validated yet. Latest review: knowledge-base/reviews/2026-12-30-release-triage.md."
     }
