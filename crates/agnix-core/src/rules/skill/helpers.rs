@@ -44,6 +44,16 @@ pub(super) fn parse_frontmatter_fields(
                     .and_then(|name| name.to_str())
                     .map(str::to_owned)
             }),
+            // Keep portable grants for PI-SK-001 without changing what Pi accepts.
+            allowed_tools: string("allowed-tools").or_else(|| {
+                let list = value.get("allowed-tools")?.as_sequence()?;
+                Some(
+                    list.iter()
+                        .filter_map(serde_yaml::Value::as_str)
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                )
+            }),
             description: string("description"),
             disable_model_invocation: Some(
                 value
@@ -410,6 +420,7 @@ pub(super) fn directory_size_until(
     config: &LintConfig,
 ) -> u64 {
     let exclude_patterns = compile_excludes_lenient(config);
+    #[cfg(feature = "filesystem")]
     let root_dir = config.root_dir().map(|root| root.as_path()).unwrap_or(path);
     let pattern_root = config.pattern_root().unwrap_or(path);
 

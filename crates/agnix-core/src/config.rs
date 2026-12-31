@@ -18,6 +18,7 @@ const MAX_FILE_PATTERNS: usize = 100;
 mod builder;
 mod rule_filter;
 mod schema;
+pub(crate) use schema::removed_rule_warning;
 
 pub use builder::LintConfigBuilder;
 pub use rule_filter::PerFileLintConfig;

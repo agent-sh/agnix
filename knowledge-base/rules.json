@@ -1,8 +1,8 @@
 {
   "description": "Machine-readable source of truth for all validation rules. When adding a new rule, add it here AND in VALIDATION-RULES.md. CI parity tests enforce sync.",
   "version": "1.1.0",
-  "total_rules": 789,
-  "last_updated": "2026-12-24",
+  "total_rules": 794,
+  "last_updated": "2026-12-31",
   "schema": {
     "evidence": {
       "source_type": "spec|vendor_docs|vendor_code|paper|community",
@@ -1183,6 +1183,31 @@
       },
       "good_example": "---\nname: report\ndescription: Use when writing weekly reports.\n---\n",
       "bad_example": "---\nname: report\ndescription: \"[TODO: describe the skill]\"\n---\n"
+    },
+    {
+      "id": "AS-028",
+      "name": "Unclosed Skill Code Fence",
+      "severity": "MEDIUM",
+      "category": "agent-skills",
+      "evidence": {
+        "source_type": "spec",
+        "source_urls": [
+          "https://spec.commonmark.org/0.31.2/#fenced-code-blocks"
+        ],
+        "verified_on": "2026-12-31",
+        "applies_to": {},
+        "normative_level": "BEST_PRACTICE",
+        "tests": {
+          "unit": false,
+          "fixtures": false,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "bad_example": "~~~sh\necho hello",
+      "good_example": "~~~sh\necho hello\n~~~"
     },
     {
       "id": "CC-AG-001",
@@ -4815,6 +4840,33 @@
       },
       "good_example": "---\nname: status\ndescription: Shows branch status. Use when asked for status.\n---\nBranch: !`git branch --show-current`\n\nSee reference/injection-syntax.md for how the placeholder is written.",
       "bad_example": "---\nname: status\ndescription: Shows branch status. Use when asked for status.\n---\nWrite the placeholder like this:\n\n```markdown\nBranch: !`git branch --show-current`\n```"
+    },
+    {
+      "id": "CC-SK-036",
+      "name": "Tool Grant Without a Body Mention",
+      "severity": "LOW",
+      "category": "claude-skills",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://code.claude.com/docs/en/skills"
+        ],
+        "verified_on": "2026-12-31",
+        "applies_to": {
+          "tool": "claude-code"
+        },
+        "normative_level": "BEST_PRACTICE",
+        "tests": {
+          "unit": false,
+          "fixtures": false,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "bad_example": "allowed-tools: Bash(git:*)\n---\nRun `uv test`.",
+      "good_example": "allowed-tools: Bash(git:*)\n---\nRun `git status`."
     },
     {
       "id": "CC-SET-001",
@@ -18726,6 +18778,57 @@
       "bad_example": "# CLAUDE.md\n\n@docs/style-guide.md\n@docs/testing.md\n\n(.cursor/ exists, so Cursor reads this file but does not inline the imports)"
     },
     {
+      "id": "XP-010",
+      "name": "Missing Final Newline in Markdown",
+      "severity": "LOW",
+      "category": "cross-platform",
+      "evidence": {
+        "source_type": "community",
+        "source_urls": [
+          "https://github.com/DavidAnson/markdownlint/blob/main/doc/md047.md"
+        ],
+        "verified_on": "2026-12-31",
+        "applies_to": {},
+        "normative_level": "BEST_PRACTICE",
+        "tests": {
+          "unit": false,
+          "fixtures": false,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": true,
+        "fix_safety": "safe"
+      },
+      "bad_example": "Last line (no newline at EOF)",
+      "good_example": "Last line followed by a newline"
+    },
+    {
+      "id": "XP-011",
+      "name": "Stale Inline Suppression",
+      "severity": "MEDIUM",
+      "category": "cross-platform",
+      "evidence": {
+        "source_type": "vendor_docs",
+        "source_urls": [
+          "https://github.com/agent-sh/agnix/blob/main/docs/CONFIGURATION.md"
+        ],
+        "verified_on": "2026-12-31",
+        "applies_to": {},
+        "normative_level": "BEST_PRACTICE",
+        "tests": {
+          "unit": false,
+          "fixtures": false,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "bad_example": "<!-- agnix-disable AS-007 -->",
+      "good_example": "<!-- agnix-disable AS-002 -->"
+    },
+    {
       "id": "XP-SK-001",
       "name": "Skill Uses Client-Specific Features",
       "severity": "LOW",
@@ -22078,6 +22181,33 @@
       }
     },
     {
+      "id": "PI-SK-001",
+      "name": "Unrecognized Pi Tool Name",
+      "severity": "MEDIUM",
+      "category": "pi",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/earendil-works/pi/blob/v1.12.0/packages/coding-agent/src/core/tools/index.ts"
+        ],
+        "verified_on": "2026-12-31",
+        "applies_to": {
+          "tool": "pi"
+        },
+        "normative_level": "BEST_PRACTICE",
+        "tests": {
+          "unit": false,
+          "fixtures": true,
+          "e2e": true
+        }
+      },
+      "fix": {
+        "autofix": false
+      },
+      "bad_example": "allowed-tools: Read Bash",
+      "good_example": "allowed-tools: read bash"
+    },
+    {
       "id": "AGY-CFG-001",
       "name": "Invalid Antigravity Configuration JSON",
       "severity": "HIGH",
@@ -23413,12 +23543,12 @@
   "categories": {
     "agent-skills": {
       "prefix": "AS",
-      "count": 22,
+      "count": 23,
       "description": "Agent Skills specification rules"
     },
     "claude-skills": {
       "prefix": "CC-SK",
-      "count": 29,
+      "count": 30,
       "description": "Claude Code Skills rules"
     },
     "claude-hooks": {
@@ -23518,7 +23648,7 @@
     },
     "cross-platform": {
       "prefix": "XP",
-      "count": 11,
+      "count": 13,
       "description": "Cross-platform compatibility rules"
     },
     "cursor-skills": {
@@ -23638,7 +23768,7 @@
     },
     "pi": {
       "prefix": "PI",
-      "count": 19,
+      "count": 20,
       "description": "Pi native configuration validation"
     },
     "antigravity": {

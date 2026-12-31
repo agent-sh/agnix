@@ -11,7 +11,6 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use rayon::iter::ParallelBridge;
 #[cfg(feature = "filesystem")]
 use rayon::prelude::*;
-#[cfg(feature = "filesystem")]
 use rust_i18n::t;
 
 use crate::config::LintConfig;
@@ -173,6 +172,7 @@ fn compile_files_config(files: &crate::config::FilesConfig) -> CompiledFilesConf
 
 #[derive(Default)]
 pub(crate) struct InlineSuppressions {
+    unknown: Vec<(usize, String)>,
     file_all: bool,
     file_rules: HashSet<String>,
     line_all: HashSet<usize>,
@@ -426,22 +426,27 @@ fn collect_inline_suppressions(content: &str, path: &Path) -> InlineSuppressions
     };
     for (idx, line) in masked.lines().enumerate() {
         let line_no = idx + 1;
-        let has_next_line = marker_payload(line, "agnix-disable-next-line", prefixes);
-        if let Some(payload) = has_next_line {
-            add_line_suppression(
-                &mut suppressions,
-                line_no + 1,
-                parse_suppression_rules(payload),
-            );
-        }
-        if let Some(payload) = marker_payload(line, "agnix: noqa", prefixes) {
-            add_line_suppression(&mut suppressions, line_no, parse_suppression_rules(payload));
-        }
-        if has_next_line.is_none()
-            && let Some(payload) = marker_payload(line, "agnix-disable", prefixes)
-        {
+        for (marker, target) in [
+            ("agnix-disable-next-line", Some(line_no + 1)),
+            ("agnix: noqa", Some(line_no)),
+            ("agnix-disable", None),
+        ] {
+            let Some(payload) = marker_payload(line, marker, prefixes) else {
+                continue;
+            };
             let rules = parse_suppression_rules(payload);
-            if rules.is_empty() {
+            static KNOWN: std::sync::LazyLock<HashSet<&'static str>> =
+                std::sync::LazyLock::new(|| {
+                    agnix_rules::RULES_DATA.iter().map(|(id, _)| *id).collect()
+                });
+            for rule in &rules {
+                if !KNOWN.contains(rule.as_str()) {
+                    suppressions.unknown.push((line_no, rule.clone()));
+                }
+            }
+            if let Some(target) = target {
+                add_line_suppression(&mut suppressions, target, rules);
+            } else if rules.is_empty() {
                 suppressions.file_all = true;
             } else {
                 suppressions.file_rules.extend(rules);
@@ -464,9 +469,43 @@ fn apply_diagnostic_config(
     content: &str,
     config: &LintConfig,
     path: &Path,
+    registry: &ValidatorRegistry,
+    file_type: FileType,
 ) -> Vec<Diagnostic> {
-    apply_severity_overrides(&mut diagnostics, config);
     let suppressions = InlineSuppressions::of(content, path, config);
+    if registry.builtin_checks
+        && !suppressions.unknown.is_empty()
+        && config.for_path(path).is_rule_enabled("XP-011")
+    {
+        // Custom validators can declare rules outside the built-in catalog.
+        let declared: HashSet<_> = registry
+            .validators_for(file_type)
+            .iter()
+            .flat_map(|v| v.metadata().rule_ids.iter().copied())
+            .collect();
+        let emitted: HashSet<_> = diagnostics.iter().map(|d| d.rule.clone()).collect();
+        for (line, id) in &suppressions.unknown {
+            if declared.contains(id.as_str()) || emitted.contains(id) {
+                continue;
+            }
+            let diagnostic = if let Some(removed) =
+                crate::config::removed_rule_warning("inline suppression", id)
+            {
+                Diagnostic::warning(path.to_owned(), *line, 1, "XP-011", removed.message)
+                    .with_suggestion(removed.suggestion.unwrap_or_default())
+            } else {
+                Diagnostic::warning(
+                    path.to_owned(),
+                    *line,
+                    1,
+                    "XP-011",
+                    t!("rules.xp_011.message", rule = id.as_str()),
+                )
+            };
+            diagnostics.push(diagnostic);
+        }
+    }
+    apply_severity_overrides(&mut diagnostics, config);
     diagnostics.retain(|diag| !suppressions.cover(&diag.rule, diag.line));
     diagnostics
 }
@@ -530,9 +569,9 @@ fn detect_with_siblings(path: &Path, config: &LintConfig, project_root: Option<&
         config.fs().as_ref(),
     );
     let detected = crate::file_types::native::refine(path, detected, config, project_root);
-    // A direct skill reference can have an otherwise excluded name (README.md).
+    // A skill reference can have an otherwise excluded name (README.md).
     if detected == FileType::Unknown
-        && crate::rules::imports::is_skill_reference(path, config.fs().as_ref())
+        && crate::rules::imports::is_bundled_markdown(path, config.fs().as_ref())
     {
         return FileType::GenericMarkdown;
     }
@@ -773,10 +812,10 @@ fn validate_resolved(
     config: &LintConfig,
     registry: &ValidatorRegistry,
 ) -> Vec<Diagnostic> {
-    let links_only = file_type == FileType::GenericMarkdown
-        && path.parent().is_some_and(|dir| dir.ends_with("references"))
+    let bundled = crate::rules::imports::is_bundled_markdown(path, config.fs().as_ref());
+    let bundle_only = file_type == FileType::GenericMarkdown
+        && bundled
         && config.detect_file_type(path) == FileType::Unknown
-        && crate::rules::imports::is_skill_reference(path, config.fs().as_ref())
         && configured_type(
             path,
             config.root_dir().map(|r| r.as_path()),
@@ -798,10 +837,11 @@ fn validate_resolved(
         if disabled_set.contains(validator.name()) {
             continue;
         }
-        if links_only {
+        if bundle_only {
             // Do not follow @imports or run XML and portability checks in
             // documents that were otherwise excluded from validation.
             if validator.name() == "ImportsValidator"
+                && crate::rules::imports::is_skill_reference(path, config.fs().as_ref())
                 && view.rules().imports
                 && view.rules().import_references
             {
@@ -817,7 +857,66 @@ fn validate_resolved(
             diagnostics.extend(validator.validate_per_file(path, content, &view));
         }
     }
-    apply_diagnostic_config(diagnostics, content, config, path)
+    if registry.builtin_checks
+        && !disabled_set.contains("SkillValidator")
+        && view.is_rule_enabled("AS-028")
+        && (file_type == FileType::Skill || bundled)
+        && registry
+            .validators_for(FileType::Skill)
+            .iter()
+            .any(|v| v.name() == "SkillValidator")
+    {
+        use crate::schemas::agents_md::{MarkdownIssueType, check_markdown_validity};
+        let parts = crate::parsers::frontmatter::split_frontmatter(content);
+        let offset = if parts.has_frontmatter && parts.has_closing {
+            parts.body_start
+        } else {
+            0
+        };
+        for issue in check_markdown_validity(&content[offset..]) {
+            if matches!(issue.issue_type, MarkdownIssueType::UnclosedCodeBlock) {
+                let line = issue.line + content[..offset].matches('\n').count();
+                diagnostics.push(Diagnostic::warning(
+                    path.to_owned(),
+                    line,
+                    issue.column,
+                    "AS-028",
+                    t!("rules.agm_001.unclosed_fence", line = line),
+                ));
+            }
+        }
+    }
+    if registry.builtin_checks
+        && !content.is_empty()
+        && !content.ends_with('\n')
+        && path
+            .extension()
+            .and_then(|s| s.to_str())
+            .is_some_and(|ext| {
+                ["md", "mdc", "markdown"]
+                    .iter()
+                    .any(|t| ext.eq_ignore_ascii_case(t))
+            })
+        && view.is_rule_enabled("XP-010")
+    {
+        let last = content.rsplit('\n').next().unwrap_or_default();
+        diagnostics.push(
+            Diagnostic::info(
+                path.to_owned(),
+                content.lines().count(),
+                last.chars().count() + 1,
+                "XP-010",
+                t!("rules.xp_010.message"),
+            )
+            .with_fix(crate::diagnostics::Fix::insert(
+                content.len(),
+                "\n",
+                "Append a final newline",
+                true,
+            )),
+        );
+    }
+    apply_diagnostic_config(diagnostics, content, config, path, registry, file_type)
 }
 
 /// Main entry point for validating a project

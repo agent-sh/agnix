@@ -2,6 +2,14 @@
 # Rules - Validator diagnostic messages, suggestions, assumptions, fixes
 # ===========================================================================
 rules:
+  cc_sk_036:
+    message: "No use of '%{tool}' found in the skill body. Check delegated work and bundled files before removing it."
+  pi_sk_001:
+    message: "'%{tool}' is not a built-in Pi tool. Check the spelling or confirm an extension provides it."
+  xp_010:
+    message: "Markdown file has no final newline"
+  xp_011:
+    message: "Unknown rule '%{rule}' in inline suppression"
   agy_ag_001:
     frontmatter_error: "Antigravity customization needs valid YAML frontmatter."
     frontmatter_suggestion: "Add a complete frontmatter object with the required native fields."

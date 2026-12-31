@@ -1610,6 +1610,23 @@ impl<'a> ValidationContext<'a> {
             .as_ref()
             .map(|tools| split_tool_list(tools));
 
+        if self.config.is_rule_enabled("CC-SK-036")
+            && let Some(tools) = &allowed_tool_list
+            && schema.context.as_deref() != Some("fork")
+            && schema.agent.is_none()
+        {
+            let body = &self.content[self.parts.body_start..];
+            for tool in unmentioned_grants(body, tools) {
+                self.diagnostics.push(Diagnostic::info(
+                    self.path.to_path_buf(),
+                    allowed_tools_line,
+                    allowed_tools_col,
+                    "CC-SK-036",
+                    t!("rules.cc_sk_036.message", tool = tool),
+                ));
+            }
+        }
+
         // CC-SK-007: Unrestricted Bash warning
         if self.config.is_rule_enabled("CC-SK-007") {
             if let Some(ref tools) = allowed_tool_list {
@@ -2402,6 +2419,8 @@ const RULE_IDS: &[&str] = &[
     "AS-024",
     "AS-026",
     "AS-027",
+    "AS-028",
+    "PI-SK-001",
     "CC-SK-001",
     "CC-SK-002",
     "CC-SK-004",
@@ -2431,6 +2450,7 @@ const RULE_IDS: &[&str] = &[
     "CC-SK-033",
     "CC-SK-034",
     "CC-SK-035",
+    "CC-SK-036",
     "CC-PL-020",
     "XP-SK-002",
     "XP-SK-003",
@@ -2442,6 +2462,61 @@ pub struct SkillValidator;
 /// Helper to check if a tool name is valid for skills (either known or properly formatted MCP tool).
 fn is_valid_skill_tool_name(tool: &str) -> bool {
     is_valid_mcp_tool_format(tool, KNOWN_TOOLS)
+}
+
+/// Look for evidence of use, without interpreting shell syntax or reading scripts.
+fn unmentioned_grants<'a>(body: &str, tools: &[&'a str]) -> Vec<&'a str> {
+    use crate::parsers::markdown::{CodeRegion, code_regions};
+    use std::collections::HashSet;
+    let words: HashSet<_> = body
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .collect();
+    if words
+        .iter()
+        .any(|w| w.eq_ignore_ascii_case("subagent") || w.eq_ignore_ascii_case("subagents"))
+        || tools
+            .iter()
+            .any(|t| matches!(t.split('(').next(), Some("Agent" | "Task")))
+    {
+        return Vec::new();
+    }
+    let mut commands = HashSet::new();
+    for region in code_regions(body) {
+        let text = match region {
+            CodeRegion::Inline { start, end } => &body[start..end],
+            CodeRegion::Fence { info, text, .. }
+                if matches!(
+                    info.split_whitespace().next(),
+                    None | Some("sh" | "bash" | "zsh" | "shell" | "console")
+                ) =>
+            {
+                text
+            }
+            _ => continue,
+        };
+        commands.extend(
+            text.split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, '_' | '-' | '.' | '+')),
+        );
+    }
+    tools
+        .iter()
+        .copied()
+        .filter(|tool| {
+            if let Some(cmd) = tool
+                .strip_prefix("Bash(")
+                .and_then(|s| s.strip_suffix(":*)"))
+            {
+                return !cmd.is_empty()
+                    && cmd
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | '+'))
+                    && !commands.contains(cmd);
+            }
+            KNOWN_TOOLS.contains(tool)
+                && !matches!(*tool, "Bash" | "PowerShell")
+                && !words.contains(*tool)
+        })
+        .collect()
 }
 
 /// Derive Claude Code's command name when frontmatter omits `name`.
@@ -2532,6 +2607,36 @@ impl Validator for SkillValidator {
 
         // Phase 5: Compatibility validation (AS-011)
         ctx.validate_compatibility(&frontmatter);
+
+        if ctx.client == SkillClient::Pi
+            && ctx.config.is_rule_enabled("PI-SK-001")
+            && let Some(value) = frontmatter.allowed_tools.as_deref()
+        {
+            // Pi extensions may register more tools. This is advisory only.
+            const BUILTINS: &[&str] = &[
+                "read",
+                "bash",
+                "powershell",
+                "edit",
+                "write",
+                "grep",
+                "find",
+                "ls",
+            ];
+            let (line, col) = ctx.frontmatter_key_line_col("allowed-tools");
+            for tool in split_tool_list(value) {
+                let name = tool.split('(').next().unwrap_or(tool);
+                if !BUILTINS.contains(&name) {
+                    ctx.diagnostics.push(Diagnostic::warning(
+                        path.to_path_buf(),
+                        line,
+                        col,
+                        "PI-SK-001",
+                        t!("rules.pi_sk_001.message", tool = name),
+                    ));
+                }
+            }
+        }
 
         // Phases 6-15: Claude Code skill rules (CC-SK-*). These encode Claude
         // Code's skill schema (Claude-only fields, tool list, model values,

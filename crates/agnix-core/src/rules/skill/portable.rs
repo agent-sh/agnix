@@ -951,7 +951,7 @@ impl ValidationContext<'_> {
         }
     }
 
-    /// AS-023: a file directly under `scripts/` or `references/` that neither
+    /// AS-023: a file anywhere under `scripts/` or `references/` that neither
     /// SKILL.md nor another bundled Markdown or script file mentions by path
     /// or name.
     fn report_unreferenced(&mut self, dir: &Path, files: &[PathBuf], texts: &[(PathBuf, String)]) {
@@ -969,7 +969,7 @@ impl ValidationContext<'_> {
                 .components()
                 .filter_map(|c| c.as_os_str().to_str())
                 .collect();
-            let [folder, name] = parts.as_slice() else {
+            let [folder, .., name] = parts.as_slice() else {
                 continue;
             };
             if !matches!(*folder, "scripts" | "references") {
@@ -999,7 +999,7 @@ impl ValidationContext<'_> {
             if mentioned_elsewhere(name) || (stem.len() >= 3 && mentioned_elsewhere(stem)) {
                 continue;
             }
-            reported.push(format!("{folder}/{name}"));
+            reported.push(parts.join("/"));
         }
         let (line, col) = self.line_col_at(self.parts.body_start.min(self.content.len()));
         for path in reported {

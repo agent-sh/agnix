@@ -3255,7 +3255,10 @@ fn test_as_015_respects_configured_excludes() {
 // `[files].exclude` and crosses directories in top-level `exclude`.
 #[test]
 fn test_bundled_files_read_exclude_patterns_as_the_walk_does() {
-    let temp_dir = tempfile::tempdir().expect("Failed to create temp dir");
+    let temp_dir = tempfile::Builder::new()
+        .prefix("project")
+        .tempdir()
+        .expect("Failed to create temp dir");
     let skill_dir = temp_dir.path().join("skills").join("demo");
     let script = skill_dir.join("scripts").join("run.sh");
     fs::create_dir_all(script.parent().unwrap()).expect("Failed to create scripts");

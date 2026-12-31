@@ -3,7 +3,7 @@
 Real-time validation for AI agent configuration files in VS Code.
 Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=avifenesh.agnix).
 
-**789 rules** | **Real-time diagnostics** | **Auto-fix** | **Completion** | **Multi-tool support**
+**794 rules** | **Real-time diagnostics** | **Auto-fix** | **Completion** | **Multi-tool support**
 
 
 ## Features
@@ -11,7 +11,7 @@ Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/item
 - **Real-time validation** - Diagnostics as you type
 - **Context-aware completions** - Frontmatter keys, values, and snippets
 - **JSON Schema validation and autocomplete for `.agnix.toml` config files**
-- **Validates 789 rules** - From official specs and best practices
+- **Validates 794 rules** - From official specs and best practices
 
 - **Diagnostics panel** - Sidebar tree view of all issues by file
 - **CodeLens** - Rule info shown inline above problematic lines
@@ -54,7 +54,7 @@ Access via Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`):
 | `agnix: Fix All Issues in File` | `Ctrl+Shift+.` | Apply all available fixes in one edit, also those to review, as `agnix --fix-unsafe` does |
 | `agnix: Preview Fixes` | `Ctrl+K Ctrl+Shift+F` | Browse fixes with diff preview |
 | `agnix: Fix All Safe Issues` | `Ctrl+Alt+.` | Apply only safe fixes in one edit, as `agnix --fix-safe` does |
-| `agnix: Show All Rules` | - | Browse 789 rules by category |
+| `agnix: Show All Rules` | - | Browse 794 rules by category |
 
 | `agnix: Show Rule Documentation` | - | Open docs for a rule of the open file |
 | `agnix: Ignore Rule in Project` | - | Pick a rule of the open file and add it to `disabled_rules` in `.agnix.toml` |

@@ -2459,8 +2459,9 @@ fn test_fix_safe_skips_structural_as_004() {
 
     // Structural AS-004 fix is NOT safe, should NOT be applied
     assert_eq!(
-        content_after, original_content,
-        "--fix-safe should not apply structural AS-004 fix"
+        content_after,
+        format!("{original_content}\n"),
+        "--fix-safe should append the missing newline without applying structural AS-004"
     );
 }
 

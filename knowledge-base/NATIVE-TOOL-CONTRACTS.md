@@ -18,7 +18,7 @@ Pi and Antigravity publish machine-readable schemas. Agnix bundles seven normali
 
 | Tool | Files and resource roots | Rule groups |
 |---|---|---|
-| Pi | User `~/.pi/agent/` or `$PI_CODING_AGENT_DIR`; project `.pi/`; settings, models, keybindings, MCP, package manifests, JSON themes, Markdown prompts and skills | `PI-CFG`, `PI-MDL`, `PI-KB`, `PI-MCP`, `PI-PKG`, `PI-TH`, `PI-PR`, applicable shared skill/MCP rules |
+| Pi | User `~/.pi/agent/` or `$PI_CODING_AGENT_DIR`; project `.pi/`; settings, models, keybindings, MCP, package manifests, JSON themes, Markdown prompts and skills | `PI-CFG`, `PI-MDL`, `PI-KB`, `PI-MCP`, `PI-PKG`, `PI-TH`, `PI-PR`, `PI-SK`, applicable shared skill/MCP rules |
 | Antigravity CLI | `~/.gemini/antigravity-cli/` settings and keybindings; `.agents/`, `.agent/` and `~/.gemini/config/` rules, registries, MCP and hooks; native agents and plugin manifests | `AGY-CFG`, `AGY-KB`, `AGY-MCP`, `AGY-PL`, `AGY-HK`, `AGY-RL`, `AGY-AG`, applicable shared skill/MCP rules |
 | Grok Code | `.grok/`, `$GROK_HOME`, system `/etc/grok/requirements.toml`; TOML settings, roles, personas and sandbox profiles; JSON hooks, marketplace indexes and LSP config; plugin manifests, Markdown agents, rules and skills; JavaScript workflow modules | `GRK-CFG`, `GRK-SBX`, `GRK-MCP`, `GRK-HK`, `GRK-PL`, `GRK-AG`, `GRK-SK`, `GRK-WF`, applicable shared skill/MCP rules |
 

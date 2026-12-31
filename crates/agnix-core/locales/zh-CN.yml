@@ -2,6 +2,14 @@
 # Rules - Validator diagnostic messages, suggestions, assumptions, fixes
 # ===========================================================================
 rules:
+  cc_sk_036:
+    message: "技能正文中未发现使用 '%{tool}'。移除前请检查委派的任务和附带文件。"
+  pi_sk_001:
+    message: "'%{tool}' 不是 Pi 内置工具。请检查拼写或确认扩展是否提供该工具。"
+  xp_010:
+    message: "Markdown 文件末尾缺少换行符"
+  xp_011:
+    message: "行内抑制注释中存在未知规则 '%{rule}'"
   oc_pol_001:
     suggestion: "使用当前 OpenCode 版本支持的策略操作、字符串 resource，以及 allow 或 deny 的 effect"
   oc_agm_003:

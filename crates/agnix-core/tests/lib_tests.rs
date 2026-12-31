@@ -489,7 +489,7 @@ fn test_validate_file_skill() {
     let skill_path = skill_dir.join("SKILL.md");
     std::fs::write(
         &skill_path,
-        "---\nname: test-skill\ndescription: Use when testing\n---\nBody",
+        "---\nname: test-skill\ndescription: Use when testing\n---\nBody\n",
     )
     .unwrap();
 
@@ -3744,7 +3744,7 @@ fn test_files_checked_with_no_diagnostics() {
     std::fs::create_dir_all(&skill_dir).unwrap();
     std::fs::write(
         skill_dir.join("SKILL.md"),
-        "---\nname: code-review\ndescription: Use when reviewing code\n---\nBody",
+        "---\nname: code-review\ndescription: Use when reviewing code\n---\nBody\n",
     )
     .unwrap();
 
@@ -3753,7 +3753,7 @@ fn test_files_checked_with_no_diagnostics() {
     std::fs::create_dir_all(&skill_dir2).unwrap();
     std::fs::write(
         skill_dir2.join("SKILL.md"),
-        "---\nname: test-runner\ndescription: Use when running tests\n---\nBody",
+        "---\nname: test-runner\ndescription: Use when running tests\n---\nBody\n",
     )
     .unwrap();
 
@@ -4966,14 +4966,14 @@ fn test_validate_project_file_input_valid_file_no_errors() {
     // Valid CLAUDE.md
     std::fs::write(
         temp.path().join("CLAUDE.md"),
-        "# Project\n\nInstructions here.",
+        "# Project\n\nInstructions here.\n",
     )
     .unwrap();
 
     // Sibling with violations (should not be scanned)
     std::fs::write(
         temp.path().join("SKILL.md"),
-        "---\nname: deploy-prod\ndescription: Deploys\n---\nBody",
+        "---\nname: deploy-prod\ndescription: Deploys\n---\nBody\n",
     )
     .unwrap();
 

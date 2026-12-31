@@ -1,7 +1,7 @@
 # Rules Reference
 
-This section contains all `789` validation rules generated from `knowledge-base/rules.json`.
-`117` rules have automatic fixes.
+This section contains all `794` validation rules generated from `knowledge-base/rules.json`.
+`118` rules have automatic fixes.
 
 | Rule | Name | Severity | Category | Auto-Fix |
 |------|------|----------|----------|----------|
@@ -45,6 +45,7 @@ This section contains all `789` validation rules generated from `knowledge-base/
 | [AS-025](./generated/as-025.md) | Duplicate Skill Name Across Skill Roots | LOW | Agent Skills | No |
 | [AS-026](./generated/as-026.md) | Generic Reference Pointer Without Load Condition | LOW | Agent Skills | No |
 | [AS-027](./generated/as-027.md) | Unfinished TODO Scaffold Placeholder in Skill | MEDIUM | Agent Skills | No |
+| [AS-028](./generated/as-028.md) | Unclosed Skill Code Fence | MEDIUM | Agent Skills | No |
 | [CC-AG-001](./generated/cc-ag-001.md) | Missing Name Field | HIGH | Claude Agents | Yes (unsafe) |
 | [CC-AG-002](./generated/cc-ag-002.md) | Missing Description Field | HIGH | Claude Agents | Yes (unsafe) |
 | [CC-AG-003](./generated/cc-ag-003.md) | Invalid Model Value | HIGH | Claude Agents | Yes (unsafe) |
@@ -165,6 +166,7 @@ This section contains all `789` validation rules generated from `knowledge-base/
 | [CC-SK-033](./generated/cc-sk-033.md) | Vague Skill Name | LOW | Claude Skills | No |
 | [CC-SK-034](./generated/cc-sk-034.md) | Long Reference File Without Table of Contents | LOW | Claude Skills | No |
 | [CC-SK-035](./generated/cc-sk-035.md) | Injection Example Runs at Skill Load | HIGH | Claude Skills | No |
+| [CC-SK-036](./generated/cc-sk-036.md) | Tool Grant Without a Body Mention | LOW | Claude Skills | No |
 | [CC-SET-001](./generated/cc-set-001.md) | Invalid prUrlTemplate Setting | MEDIUM | Claude Settings | No |
 | [CC-SET-002](./generated/cc-set-002.md) | Non-boolean channelsEnabled Setting | MEDIUM | Claude Settings | Yes (unsafe) |
 | [CC-SET-003](./generated/cc-set-003.md) | Invalid worktree.baseRef Value | MEDIUM | Claude Settings | No |
@@ -636,6 +638,8 @@ This section contains all `789` validation rules generated from `knowledge-base/
 | [XP-005](./generated/xp-005.md) | Conflicting Tool Constraints | MEDIUM | Cross-Platform | No |
 | [XP-006](./generated/xp-006.md) | Several Tools' Instruction Files Without a Note | LOW | Cross-Platform | No |
 | [XP-008](./generated/xp-008.md) | CLAUDE.md @-Imports Cursor Does Not Inline | MEDIUM | Cross-Platform | No |
+| [XP-010](./generated/xp-010.md) | Missing Final Newline in Markdown | LOW | Cross-Platform | Yes (safe) |
+| [XP-011](./generated/xp-011.md) | Stale Inline Suppression | MEDIUM | Cross-Platform | No |
 | [XP-SK-001](./generated/xp-sk-001.md) | Skill Uses Client-Specific Features | LOW | Cross-Platform | No |
 | [XP-SK-002](./generated/xp-sk-002.md) | Hardcoded User Directory Path In Skill | MEDIUM | Cross-Platform | No |
 | [XP-SK-003](./generated/xp-sk-003.md) | Hardcoded Secret in Skill Files | MEDIUM | Cross-Platform | No |
@@ -751,6 +755,7 @@ This section contains all `789` validation rules generated from `knowledge-base/
 | [PI-TH-002](./generated/pi-th-002.md) | Invalid Pi Theme Resolution | HIGH | pi | No |
 | [PI-PR-001](./generated/pi-pr-001.md) | Invalid Pi Prompt YAML | HIGH | pi | No |
 | [PI-PR-002](./generated/pi-pr-002.md) | Ignored Pi Prompt Metadata | MEDIUM | pi | No |
+| [PI-SK-001](./generated/pi-sk-001.md) | Unrecognized Pi Tool Name | MEDIUM | pi | No |
 | [AGY-CFG-001](./generated/agy-cfg-001.md) | Invalid Antigravity Configuration JSON | HIGH | antigravity | No |
 | [AGY-CFG-002](./generated/agy-cfg-002.md) | Invalid Antigravity Setting | HIGH | antigravity | No |
 | [AGY-CFG-003](./generated/agy-cfg-003.md) | Misplaced Antigravity Customization | MEDIUM | antigravity | No |

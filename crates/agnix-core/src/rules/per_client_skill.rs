@@ -37,6 +37,8 @@ pub(crate) enum SkillClient {
     /// baseline applies; no client's field list does, and neither do the
     /// Claude Code rules (Claude Code does not read `.agents/skills/`).
     Shared,
+    /// A client directory such as .omp/skills, distinct from an unscoped skill.
+    OtherClient,
     Unknown,
 }
 
@@ -578,6 +580,18 @@ pub(crate) fn resolve_skill_client(path: &Path, config: &LintConfig) -> SkillCli
         return SkillClient::ClaudeCode;
     }
 
+    // Only infer an unrecognized client after checking explicit plugin ownership.
+    if path
+        .ancestors()
+        .find(|dir| dir.ends_with("skills"))
+        .and_then(Path::parent)
+        .and_then(Path::file_name)
+        .and_then(|s| s.to_str())
+        .is_some_and(|owner| owner.starts_with('.'))
+    {
+        return SkillClient::OtherClient;
+    }
+
     let mut from_tools = config
         .tools()
         .iter()
@@ -683,6 +697,7 @@ fn rule_id_for_client(client: SkillClient) -> Option<&'static str> {
         | SkillClient::Grok
         | SkillClient::Gemini
         | SkillClient::Shared
+        | SkillClient::OtherClient
         | SkillClient::Unknown => None,
     }
 }
@@ -704,7 +719,7 @@ fn client_display_name(client: SkillClient) -> &'static str {
         SkillClient::Antigravity => "Antigravity CLI",
         SkillClient::Grok => "Grok Code",
         SkillClient::Shared => "several clients",
-        SkillClient::Unknown => "Unknown",
+        SkillClient::OtherClient | SkillClient::Unknown => "Unknown",
     }
 }
 
@@ -1537,7 +1552,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         assert_eq!(
             resolve_skill_client(
-                &temp.path().join("skills/review/SKILL.md"),
+                &temp.path().join("project/skills/review/SKILL.md"),
                 &LintConfig::default()
             ),
             SkillClient::Unknown

@@ -472,12 +472,22 @@ impl Validator for ImportsValidator {
 
 pub(crate) fn is_skill_reference(path: &Path, fs: &dyn FileSystem) -> bool {
     path.extension().is_some_and(|ext| ext == "md")
-        && path.parent().is_some_and(|dir| {
-            dir.ends_with("references")
-                && dir
-                    .parent()
-                    .is_some_and(|skill| fs.is_file(&skill.join("SKILL.md")))
-        })
+        && path.parent().is_some_and(|dir| is_reference_dir(dir, fs))
+}
+
+fn is_reference_dir(dir: &Path, fs: &dyn FileSystem) -> bool {
+    dir.ends_with("references")
+        && dir
+            .parent()
+            .is_some_and(|skill| fs.is_file(&skill.join("SKILL.md")))
+}
+
+pub(crate) fn is_bundled_markdown(path: &Path, fs: &dyn FileSystem) -> bool {
+    path.extension().is_some_and(|ext| ext == "md")
+        && path
+            .ancestors()
+            .skip(1)
+            .any(|dir| is_reference_dir(dir, fs))
 }
 
 fn is_agent_config_filename(filename: &str) -> bool {

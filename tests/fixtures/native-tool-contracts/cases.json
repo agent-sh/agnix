@@ -1,5 +1,10 @@
 [
   {
+    "rule": "PI-SK-001",
+    "path": ".pi/skills/demo/SKILL.md",
+    "content": "---\nname: demo\ndescription: Use when checking tools.\nallowed-tools: read UnknownTool\n---\nRead a file.\n"
+  },
+  {
     "rule": "PI-CFG-001",
     "path": ".pi/settings.json",
     "content": "{"

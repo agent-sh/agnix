@@ -239,7 +239,7 @@ Claude Code quotes one-line values when the YAML does not parse, then parses aga
 <a id="as-023"></a>
 ### AS-023 [LOW] Bundled File Not Mentioned in the Skill
 **Requirement**: Bundled scripts and references SHOULD be listed so the agent knows they exist: "List available scripts in your `SKILL.md` so the agent knows they exist"; VS Code: "If a file isn't referenced in the instructions, it won't be loaded."; Codex skill-creator: "Link each reference from `SKILL.md` or another relevant resource and explain when it should be read."
-**Detection**: Each file directly under `scripts/` or `references/` (names starting with `_` or `.`, and README.md, skipped) whose file name, or file stem of three or more characters, appears in no other skill file (SKILL.md, bundled Markdown, scripts). Info level.
+**Detection**: Each file at any depth under `scripts/` or `references/` (names starting with `_` or `.`, and README.md, skipped) whose file name, or file stem of three or more characters, appears in no other skill file (SKILL.md, bundled Markdown, scripts). Info level.
 **Fix**: No auto-fix - list the file in SKILL.md with when to use it, or remove it
 **Source**: agentskills.io/skill-creation/using-scripts, code.visualstudio.com/docs/agent-customization/agent-skills
 
@@ -270,6 +270,12 @@ Claude Code quotes one-line values when the YAML does not parse, then parses aga
 **Detection**: A `description` starting with `[TODO:`, or a body line (outside code) matching `^[ ]{0,3}\[TODO:[^\n]*\][ \t]*$` (the quick_validate.py pattern)
 **Fix**: No auto-fix - replace the placeholder with real text
 **Source**: openai/codex skill-creator quick_validate.py, google-gemini/gemini-cli validate_skill.cjs
+
+### AS-028 [MEDIUM] Unclosed Skill Code Fence
+**Requirement**: Close code fences so later instructions remain prose.
+**Detection**: An opening fence in SKILL.md or Markdown under references/ has no matching closing fence. Frontmatter is skipped.
+**Fix**: Close the fence where the example ends.
+**Source**: https://spec.commonmark.org/0.31.2/#fenced-code-blocks
 
 ## CLAUDE CODE RULES (SKILLS)
 
@@ -478,6 +484,12 @@ Claude Code quotes one-line values when the YAML does not parse, then parses aga
 **Detection**: a recognized inline placeholder (`!` at the start of a line or after whitespace, a backtick, a command, a closing backtick on the same line) that sits inside an inline code span, or on a line inside a fenced block whose info string starts with `markdown`, `md` or `mdx`; a ```` ```! ```` opener line inside another fenced block; and, anywhere in the body, a recognized inline placeholder whose command is a stand-in word (`command`, `cmd`, `<command>`, `<cmd>`, `...`, `…`, `your-command`, `your_command`, `shell-command`, case-insensitive). One error per occurrence. A real command in a fenced block with no info string or a non-Markdown language is not reported: wrapping injected output in a fence is a normal pattern. Placeholders Claude Code does not recognize belong to CC-SK-028.
 **Fix**: Manual - move the documentation of the syntax to a reference file, which the preprocessor does not read, or write the example so that the `!` does not follow whitespace
 **Source**: code.claude.com/docs/en/skills, github.com/agent-sh/agnix/issues/1932 (observed on Claude Code 2.1.336)
+
+### CC-SK-036 [LOW] Tool Grant Without a Body Mention
+**Requirement**: Keep only the tool grants a skill needs.
+**Detection**: A Bash(cmd:*) command is absent from shell fences and inline code, or a bare built-in tool name is missing from the body. Skips delegated skills, PowerShell and MCP. This heuristic does not follow scripts or references.
+**Fix**: Review the grant before removing it.
+**Source**: https://code.claude.com/docs/en/skills
 
 <a id="cc-set-001"></a>
 ### CC-SET-001 [MEDIUM] Invalid prUrlTemplate Setting
@@ -5450,6 +5462,18 @@ agent: reviewer
 **Fix**: No auto-fix - put the instructions Cursor needs in CLAUDE.md itself or in `.cursor/rules/`, and keep `@` imports for Claude Code
 **Source**: cursor.com/help/customization/rules, cursor.com/docs/rules
 
+### XP-010 [LOW] Missing Final Newline in Markdown
+**Requirement**: End Markdown files with a newline.
+**Detection**: A nonempty validated .md, .mdc or .markdown file lacks a final newline. Extra newlines are preserved.
+**Fix**: Append one newline (safe auto-fix).
+**Source**: https://github.com/DavidAnson/markdownlint/blob/main/doc/md047.md
+
+### XP-011 [MEDIUM] Stale Inline Suppression
+**Requirement**: Use active rule IDs in inline suppressions.
+**Detection**: An inline disable, disable-next-line or noqa comment names a removed or unknown rule. Reports the comment line.
+**Fix**: Replace retired IDs where possible or correct the spelling.
+**Source**: https://github.com/agent-sh/agnix/blob/main/docs/CONFIGURATION.md
+
 <a id="xp-sk-001"></a>
 ### XP-SK-001 [LOW] Skill Uses Client-Specific Features
 **Requirement**: Skills SHOULD keep client-specific frontmatter out of the top level for portability: the spec defines `metadata` so "Clients can use this to store additional properties not defined by the Agent Skills spec", and the reference validator (skills-ref) reports "Unexpected fields in frontmatter" for any other top-level key.
@@ -5664,10 +5688,10 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 
 | Category | Total Rules | HIGH | MEDIUM | LOW | Auto-Fixable |
 |----------|-------------|------|--------|-----|--------------|
-| Pi | 19 | 15 | 3 | 1 | 0 |
+| Pi | 20 | 15 | 4 | 1 | 0 |
 | Antigravity CLI | 18 | 12 | 6 | 0 | 0 |
 | Grok Code | 25 | 13 | 11 | 1 | 0 |
-| Agent Skills | 22 | 11 | 6 | 5 | 7 |
+| Agent Skills | 23 | 11 | 7 | 5 | 7 |
 | AGENTS.md | 6 | 0 | 1 | 5 | 1 |
 | Amp Checks | 9 | 4 | 4 | 1 | 3 |
 | Amp Skills | 3 | 0 | 2 | 1 | 1 |
@@ -5680,14 +5704,14 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Claude Code Review | 4 | 0 | 3 | 1 | 0 |
 | Claude MCP | 5 | 2 | 2 | 1 | 1 |
 | Claude Settings | 36 | 2 | 33 | 1 | 12 |
-| Claude Skills | 29 | 10 | 9 | 10 | 6 |
+| Claude Skills | 30 | 10 | 9 | 11 | 6 |
 | Cline | 14 | 6 | 7 | 1 | 2 |
 | Cline Skills | 2 | 0 | 2 | 0 | 1 |
 | Codex CLI | 86 | 32 | 38 | 16 | 4 |
 | Codex Skills | 4 | 0 | 2 | 2 | 1 |
 | GitHub Copilot | 33 | 13 | 13 | 7 | 7 |
 | Copilot Skills | 2 | 0 | 2 | 0 | 1 |
-| Cross-Platform | 11 | 0 | 6 | 5 | 0 |
+| Cross-Platform | 13 | 0 | 7 | 6 | 1 |
 | Cursor | 39 | 14 | 14 | 11 | 8 |
 | Cursor Skills | 1 | 0 | 1 | 0 | 1 |
 | Gemini Agents | 6 | 4 | 1 | 1 | 0 |
@@ -5712,7 +5736,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Windsurf | 16 | 4 | 7 | 5 | 0 |
 | Windsurf Skills | 1 | 0 | 1 | 0 | 1 |
 | XML | 3 | 0 | 3 | 0 | 3 |
-| **TOTAL** | **789** | **297** | **347** | **145** | **117** |
+| **TOTAL** | **794** | **297** | **350** | **147** | **118** |
 
 
 ---
@@ -5740,11 +5764,11 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 
 ---
 
-**Total Coverage**: 789 validation rules across 48 categories
+**Total Coverage**: 794 validation rules across 48 categories
 
 **Knowledge Base**: 11,036 lines, 320KB, 75+ sources
-**Certainty**: 297 HIGH, 347 MEDIUM, 145 LOW
-**Auto-Fixable**: 117 rules (15%)
+**Certainty**: 297 HIGH, 350 MEDIUM, 147 LOW
+**Auto-Fixable**: 118 rules (15%)
 
 ## Pi Native Configuration
 
@@ -5899,6 +5923,12 @@ Detection: Pi ignores non-string description and argument-hint metadata and uses
 Applies to: `pi`; qualified configuration reference `>=1.4.0`.
 
 Sources: [reference 1](https://github.com/earendil-works/pi/blob/v1.5.2/packages/coding-agent/docs/configuration.md), [reference 2](https://github.com/earendil-works/pi/blob/v1.5.2/packages/coding-agent/docs/settings.md), [reference 3](https://github.com/earendil-works/pi/tree/v1.5.2/packages/coding-agent/src).
+
+### PI-SK-001 [MEDIUM] Unrecognized Pi Tool Name
+**Requirement**: Check portable allowed-tools metadata against Pi built-ins. Pi does not enforce this field.
+**Detection**: A name outside read, bash, powershell, edit, write, grep, find and ls (case-sensitive). Extensions can add names.
+**Fix**: Check spelling and installed extensions.
+**Source**: https://github.com/earendil-works/pi/blob/v1.12.0/packages/coding-agent/src/core/tools/index.ts
 
 ## Antigravity CLI Native Configuration
 

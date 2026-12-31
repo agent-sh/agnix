@@ -2,6 +2,14 @@
 # Rules - Validator diagnostic messages, suggestions, assumptions, fixes
 # ===========================================================================
 rules:
+  cc_sk_036:
+    message: "No se encontró uso de '%{tool}' en el cuerpo. Revisa las tareas delegadas y los archivos adjuntos antes de eliminarlo."
+  pi_sk_001:
+    message: "'%{tool}' no es una herramienta integrada de Pi. Comprueba el nombre o si una extensión la proporciona."
+  xp_010:
+    message: "Falta el salto de línea final en el archivo Markdown"
+  xp_011:
+    message: "Regla desconocida '%{rule}' en la supresión en línea"
   oc_pol_001:
     suggestion: "Usa una acción de política compatible con tu versión de OpenCode, un recurso de texto y effect allow o deny"
   oc_agm_003:

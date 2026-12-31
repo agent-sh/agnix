@@ -134,6 +134,8 @@ pub struct ValidatorRegistry {
     /// to this pre-built slice.
     validators: HashMap<FileType, Vec<Box<dyn Validator>>>,
     disabled_validators: HashSet<String>,
+    // Shared pipeline rules must not leak into custom-only registries.
+    pub(crate) builtin_checks: bool,
 }
 
 impl ValidatorRegistry {
@@ -142,12 +144,14 @@ impl ValidatorRegistry {
         Self {
             validators: HashMap::new(),
             disabled_validators: HashSet::new(),
+            builtin_checks: false,
         }
     }
 
     /// Create a registry pre-populated with built-in validators.
     pub fn with_defaults() -> Self {
         let mut registry = Self::new();
+        registry.builtin_checks = true;
         registry.register_defaults();
         registry
     }
@@ -314,6 +318,8 @@ impl Default for ValidatorRegistry {
 pub struct ValidatorRegistryBuilder {
     entries: Vec<(FileType, Option<&'static str>, ValidatorFactory)>,
     disabled_validators: HashSet<String>,
+    // Shared pipeline rules must not leak into custom-only registries.
+    pub(crate) builtin_checks: bool,
 }
 
 impl ValidatorRegistryBuilder {
@@ -322,6 +328,7 @@ impl ValidatorRegistryBuilder {
         Self {
             entries: Vec::new(),
             disabled_validators: HashSet::new(),
+            builtin_checks: false,
         }
     }
 
@@ -330,6 +337,7 @@ impl ValidatorRegistryBuilder {
     /// This method is additive: calling it multiple times will register
     /// duplicate factories. For most use cases, call it once.
     pub fn with_defaults(&mut self) -> &mut Self {
+        self.builtin_checks = true;
         self.with_provider(&BuiltinProvider)
     }
 
@@ -379,6 +387,7 @@ impl ValidatorRegistryBuilder {
         let mut registry = ValidatorRegistry {
             validators: HashMap::new(),
             disabled_validators: std::mem::take(&mut self.disabled_validators),
+            builtin_checks: self.builtin_checks,
         };
         for &(file_type, name, factory) in &self.entries {
             match name {

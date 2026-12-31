@@ -211,6 +211,8 @@ Supported markers:
 | `agnix-disable-next-line RULE-ID` | Suppress one or more following-line rules |
 | `agnix-disable RULE-ID` | Suppress one or more rules for the whole file |
 
+XP-011 warns on the comment line when a rule ID is unknown or retired. The warning lists replacements when available. Other valid IDs in the same comment still apply.
+
 For rules that compare files, such as XP-004 and AS-025, a marker in either file is enough.
 
 ### Generate Schema
