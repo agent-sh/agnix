@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-31
+
+### Added
+- Warn about unclosed code fences in skills and their Markdown references (AS-028), unfamiliar Pi tool names (PI-SK-001) and stale inline suppressions (XP-011).
+- Report Claude Code grants with no matching mention in the skill body (CC-SK-036) and missing final newlines in Markdown (XP-010). Both are informational. The newline has a safe fix.
+
+### Fixed
+- Check nested scripts and references for missing mentions (AS-023). Skip Claude Code checks in unrecognized client directories such as `.omp/skills/`. Thanks to [@elazar](https://github.com/elazar) for all seven reports.
+
 ## [0.68.1] - 2026-12-30
 
 ### Changed
