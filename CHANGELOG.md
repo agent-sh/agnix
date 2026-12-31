@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Report Claude Code grants with no matching mention in the skill body (CC-SK-036) and missing final newlines in Markdown (XP-010). Both are informational. The newline has a safe fix.
 
 ### Fixed
+- Remove unused Read, Glob and Grep grants from both copies of the agnix skill.
+- Update js-yaml and ws in the website and glob in the VS Code test tooling.
 - Check nested scripts and references for missing mentions (AS-023). Skip Claude Code checks in unrecognized client directories such as `.omp/skills/`. Thanks to [@elazar](https://github.com/elazar) for all seven reports.
 
 ## [0.68.1] - 2026-12-30

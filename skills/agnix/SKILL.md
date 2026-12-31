@@ -1,7 +1,7 @@
 ---
 name: agnix
 description: "Use when user asks to 'lint agent configs', 'validate skills', 'check CLAUDE.md', 'validate hooks', 'lint MCP'. Validates agent configuration files against 794 rules."
-allowed-tools: Bash(agnix:*), Bash(cargo:*), Read, Glob, Grep
+allowed-tools: Bash(agnix:*), Bash(cargo:*)
 ---
 
 # agnix
