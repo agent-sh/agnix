@@ -84,7 +84,13 @@ def submit(work, version, sha, upstream, fork):
     git("update-index", "--cacheinfo", f"160000,{sha},{GITLINK}")
     if git("diff", "--cached", "--name-only"):
         git("commit", "-m", title)
-        git("push", "fork", f"HEAD:refs/heads/{branch}")
+        try:
+            git("push", "fork", f"HEAD:refs/heads/{branch}")
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError(
+                "Zed fork push failed. If GitHub rejected upstream workflow changes, "
+                "check COMMITTER_TOKEN workflow permissions (docs/RELEASING.md)."
+            ) from exc
 
     if pr:
         if pr["title"] != title:

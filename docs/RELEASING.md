@@ -82,6 +82,11 @@ The Zed job submits the tagged commit and extension version to
 [zed-industries/extensions](https://github.com/zed-industries/extensions/pulls).
 It reuses a pending agnix PR when possible. `COMMITTER_TOKEN` must be able to push
 branches to `avifenesh/extensions` and open and edit PRs in the upstream registry.
+New branches start from upstream main and can include workflow changes missing
+from the fork. A classic personal access token needs the `workflow` scope for
+these pushes in addition to public repository access. For a fine-grained token,
+check Workflows write access on the fork and PR access upstream.
+
 A successful job confirms submission. After Zed maintainers merge the PR, verify
 the version on the [marketplace](https://zed.dev/extensions/agnix).
 
