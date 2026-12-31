@@ -1199,7 +1199,7 @@
         "normative_level": "BEST_PRACTICE",
         "tests": {
           "unit": false,
-          "fixtures": false,
+          "fixtures": true,
           "e2e": true
         }
       },
@@ -4858,7 +4858,7 @@
         "normative_level": "BEST_PRACTICE",
         "tests": {
           "unit": false,
-          "fixtures": false,
+          "fixtures": true,
           "e2e": true
         }
       },
@@ -18792,7 +18792,7 @@
         "normative_level": "BEST_PRACTICE",
         "tests": {
           "unit": false,
-          "fixtures": false,
+          "fixtures": true,
           "e2e": true
         }
       },
@@ -18818,7 +18818,7 @@
         "normative_level": "BEST_PRACTICE",
         "tests": {
           "unit": false,
-          "fixtures": false,
+          "fixtures": true,
           "e2e": true
         }
       },

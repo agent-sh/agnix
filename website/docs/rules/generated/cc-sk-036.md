@@ -28,7 +28,7 @@ keywords: ["CC-SK-036", "tool grant without a body mention", "claude skills", "v
 ## Test Coverage Metadata
 
 - Unit tests: `false`
-- Fixture tests: `false`
+- Fixture tests: `true`
 - E2E tests: `true`
 
 ## Examples

@@ -5,6 +5,22 @@
 # rules that fire for accurate evaluation.
 
 cases:
+  - file: fixtures/pi/.pi/skills/tool-name/SKILL.md
+    expected: [PI-SK-001]
+    description: "Pi built-ins use lowercase names"
+
+  - file: fixtures/skills/stale-comment/SKILL.md
+    expected: [XP-011]
+    description: "Removed rule in a file suppression"
+
+  - file: fixtures/skills/unclosed-fence/SKILL.md
+    expected: [AS-028]
+    description: "Shell fence left open"
+
+  - file: fixtures/skills/missing-newline/SKILL.md
+    expected: [XP-010]
+    description: "Missing newline at the end of a skill"
+
   # ===== Skill Rules (AS-*, CC-SK-*) =====
 
   - file: fixtures/skills/missing-frontmatter/SKILL.md
@@ -20,8 +36,8 @@ cases:
     description: "Invalid skill name (underscores) triggers AS-004"
 
   - file: fixtures/invalid/skills/deploy-prod/SKILL.md
-    expected: [CC-SK-006, CC-SK-007, AS-020]
-    description: "Dangerous deploy-prod with unknown tools triggers multiple rules"
+    expected: [CC-SK-006, CC-SK-007, AS-020, CC-SK-036]
+    description: "Deploy skill grants Read and Write without mentioning either in its body"
 
   - file: fixtures/invalid/skills/unknown-tool/SKILL.md
     expected: [AS-017, CC-SK-008]
