@@ -1,5 +1,12 @@
 [
   {
+    "file": "omp-mcp-schema.json",
+    "source_url": "https://raw.githubusercontent.com/can1357/oh-my-pi/v19.9.1/packages/coding-agent/src/config/mcp-schema.json",
+    "source_sha256": "faa029ff1d95cd75d4b5dfc55125da8150a5e485a98f1144fdfbc63efb233c6c",
+    "constraint_sha256": "faa029ff1d95cd75d4b5dfc55125da8150a5e485a98f1144fdfbc63efb233c6c",
+    "verified_on": "2027-01-01"
+  },
+  {
     "file": "antigravity-plugin.json",
     "source_url": "https://antigravity.google/schemas/v1/plugin.json",
     "source_sha256": "0eea5e483af6f03fa099f32b065d2924a323f1a616ed0323cfa0b7a74ff9543c",

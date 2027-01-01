@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "agnix-derived static constraints: can1357/oh-my-pi v19.9.1 (commit a1f4b2567db4f911da9f62486a7c2030d35055d2), packages/coding-agent/src/config/models-config-schema-bundle.ts (ModelsConfigSchema, ProviderConfigSchema, ModelDefinitionSchema). Upstream ships this schema only as ArkType definitions, so this is a derived JSON Schema subset. additionalProperties stays open because OMP's normalizer drops unknown keys before schema validation. Do not hand-edit; regenerate from the pinned source.",
+  "type": "object",
+  "properties": {
+    "providers": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/provider" }
+    },
+    "providerIcons": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "fallbackImageCountBudget": {
+      "anyOf": [
+        { "type": "string", "enum": ["off"] },
+        { "type": "number", "exclusiveMinimum": 0 }
+      ]
+    }
+  },
+  "$defs": {
+    "provider": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "ollama",
+            "llama.cpp",
+            "lm-studio",
+            "openai-models-list",
+            "proxy",
+            "litellm",
+            "openrouter",
+            "apple-foundation-models"
+          ]
+        },
+        "baseUrl": { "type": "string", "minLength": 1 },
+        "apiKey": { "type": "string" },
+        "api": {
+          "type": "string",
+          "enum": [
+            "openai-completions",
+            "openai-responses",
+            "openai-codex-responses",
+            "azure-openai-responses",
+            "anthropic-messages",
+            "bedrock-converse-stream",
+            "google-generative-ai",
+            "google-vertex",
+            "openrouter-decisions",
+            "openai-decisions",
+            "google-decisions",
+            "workers-ai-systemone",
+            "liquid-systemone",
+            "nace-systemone",
+            "ollama-systemone",
+            "subq-systemone",
+            "stencil-systemone",
+            "typesafe"
+          ]
+        },
+        "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+        "authHeader": { "type": "boolean" },
+        "auth": { "type": "string", "enum": ["apiKey", "none", "oauth"] },
+        "models": { "type": "array", "items": { "$ref": "#/$defs/model" } },
+        "modelOverrides": {
+          "type": "object",
+          "additionalProperties": { "type": "object" }
+        },
+        "disableStrictTools": { "type": "boolean" },
+        "transport": { "type": "string", "enum": ["pi-native"] },
+        "guardrailIdentifier": { "type": "string" },
+        "guardrailVersion": { "type": "string" },
+        "guardrailTrace": {
+          "type": "string",
+          "enum": ["enabled", "disabled", "enabled_full"]
+        },
+        "requestMetadata": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "api": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "minLength": 1 },
+        "baseUrl": { "type": "string" },
+        "reasoning": { "type": "boolean" },
+        "input": { "type": "array", "items": { "type": "string" } },
+        "contextWindow": { "type": "number" },
+        "maxContextWindow": { "type": "number" },
+        "maxTokens": { "type": "number" },
+        "supportsTools": { "type": "boolean" },
+        "premiumMultiplier": { "type": "number" },
+        "voice": { "type": "string" },
+        "speechFormats": { "type": "array", "items": { "type": "string" } },
+        "omitMaxOutputTokens": { "type": "boolean" },
+        "sideTurnCache": {
+          "type": "string",
+          "enum": ["always", "turn-end", "never"]
+        },
+        "preferWebsockets": { "type": "boolean" },
+        "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+        "contextPromotionTarget": { "type": "string" },
+        "compactionModel": { "type": "string" },
+        "imageCountBudget": { "type": "number" }
+      },
+      "required": ["id"]
+    }
+  }
+}

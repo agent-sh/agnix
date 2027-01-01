@@ -1,0 +1,3161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "agnix-derived static constraints: can1357/oh-my-pi v19.9.1 (commit a1f4b2567db4f911da9f62486a7c2030d35055d2), extracted from register({id, type, enumValues}) declarations across packages/coding-agent/src/**. Dotted paths use config.yml's top-level sections; nested leaves are validated by type. This file declares the known settings only; the validator (OMP-CFG-002) flags any unknown dotted leaf, recursing into containers so known nested leaves still validate, and flags a container only when nothing below it matches a known setting. CLI-written runtime state (setupComplete, approvals) is allowlisted via runtime_keys. This file is generated - do not hand-edit.",
+  "settings": {
+    "act.enabled": {
+      "type": "enum",
+      "source": "tools/settings.ts",
+      "enum": [
+        "auto",
+        "on",
+        "off"
+      ]
+    },
+    "advisor.continueSeverity": {
+      "type": "enum",
+      "source": "advisor/settings.ts"
+    },
+    "advisor.enabled": {
+      "type": "boolean",
+      "source": "advisor/settings.ts"
+    },
+    "advisor.evictStaleResults": {
+      "type": "boolean",
+      "source": "advisor/settings.ts"
+    },
+    "advisor.immuneTurns": {
+      "type": "number",
+      "source": "advisor/settings.ts"
+    },
+    "advisor.maxNotesPerUpdate": {
+      "type": "number",
+      "source": "advisor/settings.ts"
+    },
+    "advisor.reviewInterval": {
+      "type": "number",
+      "source": "advisor/settings.ts"
+    },
+    "advisor.reviewMode": {
+      "type": "enum",
+      "source": "advisor/settings.ts"
+    },
+    "advisor.syncBacklog": {
+      "type": "enum",
+      "source": "advisor/settings.ts"
+    },
+    "archive.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "ask.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "ask.notify": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "on",
+        "off"
+      ]
+    },
+    "ask.timeout": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "astEdit.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "astGrep.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "async.maxJobs": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "async.printWake": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "async.widgets": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "auth.accountPolicies": {
+      "type": "array",
+      "source": "config/model-settings.ts"
+    },
+    "auth.broker.extensions": {
+      "type": "boolean",
+      "source": "config/model-settings.ts"
+    },
+    "auth.broker.token": {
+      "type": "string",
+      "source": "config/model-settings.ts",
+      "credential": true
+    },
+    "auth.broker.url": {
+      "type": "string",
+      "source": "config/model-settings.ts"
+    },
+    "auth.encrypt": {
+      "type": "boolean",
+      "source": "config/model-settings.ts"
+    },
+    "auth.gateway.extensions": {
+      "type": "boolean",
+      "source": "config/model-settings.ts"
+    },
+    "auth.unpausedProviders": {
+      "type": "array",
+      "source": "config/model-settings.ts"
+    },
+    "autocompleteMaxVisible": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "autolearn.autoContinue": {
+      "type": "boolean",
+      "source": "autolearn/settings.ts"
+    },
+    "autolearn.enabled": {
+      "type": "boolean",
+      "source": "autolearn/settings.ts"
+    },
+    "bash.allowCompoundCommands": {
+      "type": "boolean",
+      "source": "exec/settings.ts"
+    },
+    "bash.allowedEnvVars": {
+      "type": "array",
+      "source": "exec/settings.ts"
+    },
+    "bash.direnv": {
+      "type": "enum",
+      "source": "exec/settings.ts",
+      "enum": [
+        "auto",
+        "off"
+      ]
+    },
+    "bash.direnvLoadTimeoutMs": {
+      "type": "number",
+      "source": "exec/settings.ts"
+    },
+    "bash.gitGuard": {
+      "type": "boolean",
+      "source": "exec/settings.ts"
+    },
+    "bash.patterns": {
+      "type": "array",
+      "source": "exec/settings.ts"
+    },
+    "bashInterceptor.enabled": {
+      "type": "boolean",
+      "source": "exec/settings.ts"
+    },
+    "bashInterceptor.patterns": {
+      "type": "array",
+      "source": "exec/settings.ts"
+    },
+    "binja.installDir": {
+      "type": "string",
+      "source": "binja/settings.ts"
+    },
+    "binja.python": {
+      "type": "string",
+      "source": "binja/settings.ts"
+    },
+    "branchSummary.enabled": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "branchSummary.reserveTokens": {
+      "type": "number",
+      "source": "session/context-settings.ts"
+    },
+    "browser.cdpUrl": {
+      "type": "string",
+      "source": "tools/browser/settings.ts"
+    },
+    "browser.cmux": {
+      "type": "boolean",
+      "source": "tools/browser/settings.ts"
+    },
+    "browser.enabled": {
+      "type": "boolean",
+      "source": "tools/browser/settings.ts"
+    },
+    "browser.freezeOnTurnEnd": {
+      "type": "boolean",
+      "source": "tools/browser/settings.ts"
+    },
+    "browser.headless": {
+      "type": "boolean",
+      "source": "tools/browser/settings.ts"
+    },
+    "browser.idleCloseSec": {
+      "type": "number",
+      "source": "tools/browser/settings.ts"
+    },
+    "browser.relay": {
+      "type": "boolean",
+      "source": "tools/browser/settings.ts"
+    },
+    "browser.relayBrowser": {
+      "type": "enum",
+      "source": "tools/browser/settings.ts",
+      "enum": [
+        "auto"
+      ]
+    },
+    "browser.relayUrl": {
+      "type": "string",
+      "source": "tools/browser/settings.ts"
+    },
+    "browser.screenshotDir": {
+      "type": "string",
+      "source": "tools/browser/settings.ts"
+    },
+    "browser.tern": {
+      "type": "boolean",
+      "source": "tools/browser/settings.ts"
+    },
+    "browser.webkit": {
+      "type": "boolean",
+      "source": "tools/browser/settings.ts"
+    },
+    "browser.webkitPath": {
+      "type": "string",
+      "source": "tools/browser/settings.ts"
+    },
+    "btw.inject": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "btw.ternActions": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "checkpoint.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "claudeResets.keepCredits": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "claudeResets.minBlockedMinutes": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "claudeResets.salvageHorizonHours": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "codexResets.expirySalvage": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "codexResets.keepCredits": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "codexResets.minBlockedMinutes": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "codexResets.salvageHorizonHours": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "collab.autoStart": {
+      "type": "enum",
+      "source": "collab/settings.ts",
+      "enum": [
+        "off",
+        "view",
+        "control"
+      ]
+    },
+    "collab.displayName": {
+      "type": "string",
+      "source": "collab/settings.ts"
+    },
+    "collab.relayUrl": {
+      "type": "string",
+      "source": "collab/settings.ts"
+    },
+    "collab.webUrl": {
+      "type": "string",
+      "source": "collab/settings.ts"
+    },
+    "colorBlindMode": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "commands.enableClaudeProject": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
+    "commands.enableOpencodeProject": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
+    "commit.cacheEnabled": {
+      "type": "boolean",
+      "source": "commit/settings.ts"
+    },
+    "commit.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "commit.mapReduceEnabled": {
+      "type": "boolean",
+      "source": "commit/settings.ts"
+    },
+    "compaction.asyncEnabled": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.autoContinue": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.dropUseless": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.enabled": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.experimentalContextManagement": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.handoffSaveToDisk": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.handoffTimeoutSeconds": {
+      "type": "number",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.idleEnabled": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.idleMethodOrder": {
+      "type": "array",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.idleThresholdTokens": {
+      "type": "number",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.idleTimeoutSeconds": {
+      "type": "number",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.keepRecentTokens": {
+      "type": "number",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.methodOrder": {
+      "type": "array",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.midTurnEnabled": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.modelThresholds": {
+      "type": "record",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.modelThresholdsEnabled": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.remoteStreamingV2Enabled": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.reserveTokens": {
+      "type": "number",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.snapcompactReminder": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.spotlightTargetTokens": {
+      "type": "number",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.summaryMaxTokens": {
+      "type": "number",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.supersedeReads": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.thresholdPercent": {
+      "type": "number",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.thresholdTokens": {
+      "type": "number",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.v2RetainedMessageBudget": {
+      "type": "number",
+      "source": "session/context-settings.ts"
+    },
+    "completion.notify": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "on",
+        "off"
+      ]
+    },
+    "composer.bar": {
+      "type": "array",
+      "source": "modes/settings.ts"
+    },
+    "composer.predictionAlternatives": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "composer.predictionTimeoutMs": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "composer.predictions": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "composer.providerIcon": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "composer.recallClearedDrafts": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "composer.shape": {
+      "type": "string",
+      "source": "modes/settings.ts"
+    },
+    "composer.tokenRate": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "computer.agentCursor": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "computer.display": {
+      "type": "string",
+      "source": "tools/settings.ts"
+    },
+    "computer.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "computer.maxHeight": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "computer.maxWidth": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "computer.takeover": {
+      "type": "enum",
+      "source": "tools/settings.ts",
+      "enum": [
+        "fallback",
+        "foreground",
+        "always",
+        "refuse"
+      ]
+    },
+    "context.applyToolChangesImmediately": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "contextFiles.extra": {
+      "type": "array",
+      "source": "session/context-settings.ts"
+    },
+    "contextPromotion.enabled": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "debug.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "defaultThinkingLevel": {
+      "type": "enum",
+      "source": "session/settings.ts"
+    },
+    "dev.autoqa": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "dev.autoqaConsent": {
+      "type": "enum",
+      "source": "tools/settings.ts",
+      "enum": [
+        "unset",
+        "granted",
+        "denied"
+      ]
+    },
+    "dev.autoqaPush.endpoint": {
+      "type": "string",
+      "source": "tools/settings.ts"
+    },
+    "dev.autoqaPush.token": {
+      "type": "string",
+      "source": "tools/settings.ts",
+      "credential": true
+    },
+    "dev.perfPush.endpoint": {
+      "type": "string",
+      "source": "perf/settings.ts"
+    },
+    "dev.perfPush.token": {
+      "type": "string",
+      "source": "perf/settings.ts",
+      "credential": true
+    },
+    "dev.perfSampling": {
+      "type": "boolean",
+      "source": "perf/settings.ts"
+    },
+    "disabledProviders": {
+      "type": "array",
+      "source": "config/model-settings.ts"
+    },
+    "disassembler.backend": {
+      "type": "enum",
+      "source": "disasm/settings.ts",
+      "enum": [
+        "auto",
+        "ghidra",
+        "ida",
+        "binja",
+        "none"
+      ]
+    },
+    "disassembler.idleCloseSec": {
+      "type": "number",
+      "source": "disasm/settings.ts"
+    },
+    "disassembler.maxOpen": {
+      "type": "number",
+      "source": "disasm/settings.ts"
+    },
+    "display.advisorCollapsedLines": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "display.cacheMissMarker": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "display.collapseCompacted": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "display.pinnedAgents": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "off",
+        "collapsed",
+        "full"
+      ]
+    },
+    "display.requestStatusDelaySeconds": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "display.shellVisualization": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "display.shimmer": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "classic",
+        "kitt",
+        "disabled"
+      ]
+    },
+    "display.smoothStreaming": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "display.stepSummaries": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "display.subagentLivePreview": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "display.toolActivity": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "detailed",
+        "concise",
+        "hidden"
+      ]
+    },
+    "display.usage.enabled": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "display.usage.items": {
+      "type": "array",
+      "source": "modes/settings.ts"
+    },
+    "doubleEscapeAction": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "rewind",
+        "tree",
+        "none"
+      ]
+    },
+    "edit.autoRepair.enabled": {
+      "type": "boolean",
+      "source": "edit/settings.ts"
+    },
+    "edit.blackbox.enabled": {
+      "type": "boolean",
+      "source": "edit/settings.ts"
+    },
+    "edit.blockAutoGenerated": {
+      "type": "boolean",
+      "source": "edit/settings.ts"
+    },
+    "edit.enforceSeenLines": {
+      "type": "boolean",
+      "source": "edit/settings.ts"
+    },
+    "edit.fuzzyMatch": {
+      "type": "boolean",
+      "source": "edit/settings.ts"
+    },
+    "edit.fuzzyThreshold": {
+      "type": "number",
+      "source": "edit/settings.ts"
+    },
+    "edit.magic.model": {
+      "type": "string",
+      "source": "edit/settings.ts"
+    },
+    "edit.mode": {
+      "type": "enum",
+      "source": "edit/settings.ts",
+      "enum": [
+        "magic",
+        "none"
+      ]
+    },
+    "edit.modelVariants": {
+      "type": "record",
+      "source": "edit/settings.ts"
+    },
+    "edit.recoverInlineEdits": {
+      "type": "boolean",
+      "source": "edit/settings.ts"
+    },
+    "edit.streamingAbort": {
+      "type": "boolean",
+      "source": "edit/settings.ts"
+    },
+    "emojiAutocomplete": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "enabledExtensions": {
+      "type": "array",
+      "source": "extensibility/settings.ts"
+    },
+    "enabledModels": {
+      "type": "array",
+      "source": "config/model-settings.ts"
+    },
+    "error.notify": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "on",
+        "off"
+      ]
+    },
+    "eval.autoProvision": {
+      "type": "boolean",
+      "source": "eval/settings.ts"
+    },
+    "eval.envPassthrough.names": {
+      "type": "array",
+      "source": "eval/settings.ts"
+    },
+    "eval.envPassthrough.prefixes": {
+      "type": "array",
+      "source": "eval/settings.ts"
+    },
+    "eval.js": {
+      "type": "boolean",
+      "source": "eval/settings.ts"
+    },
+    "eval.py": {
+      "type": "boolean",
+      "source": "eval/settings.ts"
+    },
+    "eval.tools.enabled": {
+      "type": "boolean",
+      "source": "eval/settings.ts"
+    },
+    "eval.workpool.freshAgents": {
+      "type": "boolean",
+      "source": "eval/settings.ts"
+    },
+    "exa.enabled": {
+      "type": "boolean",
+      "source": "web/settings.ts"
+    },
+    "exa.searchDelayMs": {
+      "type": "number",
+      "source": "web/settings.ts"
+    },
+    "exa.searchMode": {
+      "type": "enum",
+      "source": "web/settings.ts",
+      "enum": [
+        "lite",
+        "full"
+      ]
+    },
+    "expandThinkingBlocks": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "extendedContext": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "extensionHandlers.modeControl": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
+    "extensionHandlers.toolCallTimeoutMs": {
+      "type": "number",
+      "source": "extensibility/settings.ts"
+    },
+    "extensionRenderers.assistantText": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
+    "extensionRenderers.transcriptPresenters": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
+    "extensions": {
+      "type": "array",
+      "source": "extensibility/settings.ts"
+    },
+    "externalThinking": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "features.unexpectedStopDetection": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "none",
+        "mechanical",
+        "smart"
+      ]
+    },
+    "features.yieldToAsk": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "auto",
+        "on",
+        "off"
+      ]
+    },
+    "fetch.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "find.enabled": {
+      "type": "enum",
+      "source": "tools/settings.ts",
+      "enum": [
+        "auto",
+        "on",
+        "off"
+      ]
+    },
+    "find.hitThreshold": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "find.timeoutMs": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "find.verifyModel": {
+      "type": "string",
+      "source": "tools/settings.ts"
+    },
+    "followUpMode": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "all",
+        "one-at-a-time"
+      ]
+    },
+    "ghidra.installDir": {
+      "type": "string",
+      "source": "ghidra/settings.ts"
+    },
+    "ghidra.python": {
+      "type": "string",
+      "source": "ghidra/settings.ts"
+    },
+    "git.childRepoDiscovery": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "git.enabled": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "github.cache.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "github.cache.hardTtlSec": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "github.cache.softTtlSec": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "github.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "gitlab.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "glob.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "goal.continuationModes": {
+      "type": "array",
+      "source": "goals/settings.ts"
+    },
+    "goal.enabled": {
+      "type": "boolean",
+      "source": "goals/settings.ts"
+    },
+    "goal.statusInFooter": {
+      "type": "boolean",
+      "source": "goals/settings.ts"
+    },
+    "grep.contextAfter": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "grep.contextBefore": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "grep.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "hideThinkingBlock": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "hindsight.apiToken": {
+      "type": "string",
+      "source": "hindsight/settings.ts",
+      "credential": true
+    },
+    "hindsight.apiUrl": {
+      "type": "string",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.autoRecall": {
+      "type": "boolean",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.autoRetain": {
+      "type": "boolean",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.bankId": {
+      "type": "string",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.bankIdPrefix": {
+      "type": "string",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.bankMission": {
+      "type": "string",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.debug": {
+      "type": "boolean",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.globalScope": {
+      "type": "boolean",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.mentalModelAutoSeed": {
+      "type": "boolean",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.mentalModelMaxRenderChars": {
+      "type": "number",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.mentalModelMaxTokens": {
+      "type": "number",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.mentalModelsEnabled": {
+      "type": "boolean",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.recallBudget": {
+      "type": "enum",
+      "source": "hindsight/settings.ts",
+      "enum": [
+        "low",
+        "mid",
+        "high"
+      ]
+    },
+    "hindsight.recallContextTurns": {
+      "type": "number",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.recallMaxQueryChars": {
+      "type": "number",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.recallMaxTokens": {
+      "type": "number",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.recallTimeoutMs": {
+      "type": "number",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.recallTypes": {
+      "type": "array",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.reflectTimeoutMs": {
+      "type": "number",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.requestTimeoutMs": {
+      "type": "number",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.retainContext": {
+      "type": "string",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.retainEveryNTurns": {
+      "type": "number",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.retainMission": {
+      "type": "string",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.retainMode": {
+      "type": "enum",
+      "source": "hindsight/settings.ts",
+      "enum": [
+        "full-session",
+        "last-turn"
+      ]
+    },
+    "hindsight.retainOverlapTurns": {
+      "type": "number",
+      "source": "hindsight/settings.ts"
+    },
+    "hindsight.retainTimeoutMs": {
+      "type": "number",
+      "source": "hindsight/settings.ts"
+    },
+    "ida.installDir": {
+      "type": "string",
+      "source": "ida/settings.ts"
+    },
+    "ida.python": {
+      "type": "string",
+      "source": "ida/settings.ts"
+    },
+    "images.blockImages": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "images.describeForTextModels": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "images.evictionStep": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "images.noAutoResize": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "images.questionRouting": {
+      "type": "enum",
+      "source": "tools/settings.ts",
+      "enum": [
+        "auto",
+        "active"
+      ]
+    },
+    "images.questionTimeoutMs": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "images.urls.backends": {
+      "type": "array",
+      "source": "blob-broker/settings.ts"
+    },
+    "images.urls.bindHost": {
+      "type": "string",
+      "source": "blob-broker/settings.ts"
+    },
+    "images.urls.command": {
+      "type": "string",
+      "source": "blob-broker/settings.ts"
+    },
+    "images.urls.credentials": {
+      "type": "record",
+      "source": "blob-broker/settings.ts",
+      "credential": true
+    },
+    "images.urls.enabled": {
+      "type": "boolean",
+      "source": "blob-broker/settings.ts"
+    },
+    "images.urls.options": {
+      "type": "record",
+      "source": "blob-broker/settings.ts"
+    },
+    "images.urls.publicBaseUrl": {
+      "type": "string",
+      "source": "blob-broker/settings.ts"
+    },
+    "images.urls.sshRemotePort": {
+      "type": "number",
+      "source": "blob-broker/settings.ts"
+    },
+    "images.urls.sshTarget": {
+      "type": "string",
+      "source": "blob-broker/settings.ts"
+    },
+    "images.urls.ttlHours": {
+      "type": "number",
+      "source": "blob-broker/settings.ts"
+    },
+    "includeModelInPrompt": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "includeWorkspaceTree": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "inlineToolDescriptors": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "auto",
+        "on",
+        "off"
+      ]
+    },
+    "input.bareExitOnEmptySession": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "input.bareSlashCommands": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "input.confirmClear": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "off",
+        "double",
+        "confirm"
+      ]
+    },
+    "input.confirmExit": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "off",
+        "double",
+        "confirm"
+      ]
+    },
+    "input.confirmInterrupt": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "input.continueShortcuts": {
+      "type": "array",
+      "source": "modes/settings.ts"
+    },
+    "interruptMode": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "immediate",
+        "wait"
+      ]
+    },
+    "isolation.backend": {
+      "type": "enum",
+      "source": "task/settings.ts",
+      "enum": [
+        "auto",
+        "apfs",
+        "btrfs",
+        "zfs",
+        "reflink",
+        "overlayfs",
+        "projfs",
+        "block-clone",
+        "rcopy"
+      ]
+    },
+    "launch.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "launch.ownerNotifications": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "launch.persist": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "live.apiKey": {
+      "type": "string",
+      "source": "live/settings.ts",
+      "credential": true
+    },
+    "live.autoGain": {
+      "type": "boolean",
+      "source": "live/settings.ts"
+    },
+    "live.echoCancellation": {
+      "type": "boolean",
+      "source": "live/settings.ts"
+    },
+    "live.endpoint": {
+      "type": "string",
+      "source": "live/settings.ts"
+    },
+    "live.idleStopMinutes": {
+      "type": "number",
+      "source": "live/settings.ts"
+    },
+    "live.inputDevice": {
+      "type": "string",
+      "source": "live/settings.ts"
+    },
+    "live.model": {
+      "type": "enum",
+      "source": "live/settings.ts"
+    },
+    "live.noiseSuppression": {
+      "type": "boolean",
+      "source": "live/settings.ts"
+    },
+    "live.outputDevice": {
+      "type": "string",
+      "source": "live/settings.ts"
+    },
+    "live.provider": {
+      "type": "enum",
+      "source": "live/settings.ts",
+      "enum": [
+        "auto",
+        "codex",
+        "stencil"
+      ]
+    },
+    "live.sleepPrevention": {
+      "type": "enum",
+      "source": "live/settings.ts",
+      "enum": [
+        "off",
+        "idle",
+        "display"
+      ]
+    },
+    "live.voice": {
+      "type": "string",
+      "source": "live/settings.ts"
+    },
+    "loop.conditionTimeoutMs": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "loop.mode": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "prompt",
+        "compact",
+        "reset"
+      ]
+    },
+    "lsp.diagnosticsDeduplicate": {
+      "type": "boolean",
+      "source": "lsp/settings.ts"
+    },
+    "lsp.diagnosticsOnEdit": {
+      "type": "boolean",
+      "source": "lsp/settings.ts"
+    },
+    "lsp.diagnosticsOnWrite": {
+      "type": "boolean",
+      "source": "lsp/settings.ts"
+    },
+    "lsp.enabled": {
+      "type": "boolean",
+      "source": "lsp/settings.ts"
+    },
+    "lsp.formatOnWrite": {
+      "type": "boolean",
+      "source": "lsp/settings.ts"
+    },
+    "lsp.lazy": {
+      "type": "boolean",
+      "source": "lsp/settings.ts"
+    },
+    "lsp.localBinaries": {
+      "type": "boolean",
+      "source": "lsp/settings.ts"
+    },
+    "lsp.projectConfig": {
+      "type": "boolean",
+      "source": "lsp/settings.ts"
+    },
+    "lsp.requestTimeout": {
+      "type": "number",
+      "source": "lsp/settings.ts"
+    },
+    "lsp.shared": {
+      "type": "boolean",
+      "source": "lsp/settings.ts"
+    },
+    "lsp.workspaceDiagnostics": {
+      "type": "boolean",
+      "source": "lsp/settings.ts"
+    },
+    "magicKeywords.enabled": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "marketplace.autoUpdate": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "off",
+        "notify",
+        "auto"
+      ]
+    },
+    "mcp.acpServers": {
+      "type": "array",
+      "source": "mcp/settings.ts"
+    },
+    "mcp.allowedServers": {
+      "type": "array",
+      "source": "mcp/settings.ts"
+    },
+    "mcp.builtinTransforms": {
+      "type": "boolean",
+      "source": "mcp/settings.ts"
+    },
+    "mcp.enableProjectConfig": {
+      "type": "boolean",
+      "source": "mcp/settings.ts"
+    },
+    "mcp.evalNamespaces": {
+      "type": "boolean",
+      "source": "mcp/settings.ts"
+    },
+    "mcp.idleStopMinutes": {
+      "type": "number",
+      "source": "mcp/settings.ts"
+    },
+    "mcp.namespaceThreshold": {
+      "type": "number",
+      "source": "mcp/settings.ts"
+    },
+    "mcp.notificationDebounceMs": {
+      "type": "number",
+      "source": "mcp/settings.ts"
+    },
+    "mcp.notifications": {
+      "type": "boolean",
+      "source": "mcp/settings.ts"
+    },
+    "mcp.renderMarkdownResults": {
+      "type": "boolean",
+      "source": "mcp/settings.ts"
+    },
+    "mcp.shared": {
+      "type": "boolean",
+      "source": "mcp/settings.ts"
+    },
+    "mcp.startupTimeoutMs": {
+      "type": "number",
+      "source": "mcp/settings.ts"
+    },
+    "media.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "memories.enabled": {
+      "type": "boolean",
+      "source": "memories/settings.ts"
+    },
+    "memories.fallbackTokenLimit": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.maxRolloutAgeDays": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.maxRolloutsPerStartup": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.phase1InputTokenLimit": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.phase2HeartbeatSeconds": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.phase2LeaseSeconds": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.phase2RetryDelaySeconds": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.rolloutPayloadPercent": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.stage1Concurrency": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.stage1RetryDelaySeconds": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.summaryInjectionTokenLimit": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.threadScanLimit": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memory.backend": {
+      "type": "enum",
+      "source": "memory-backend/settings.ts",
+      "enum": [
+        "off",
+        "local",
+        "hindsight",
+        "mnemopi",
+        "sharpshooter"
+      ]
+    },
+    "minP": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "mnemopi.autoRecall": {
+      "type": "boolean",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.autoRetain": {
+      "type": "boolean",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.bank": {
+      "type": "string",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.dbPath": {
+      "type": "string",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.denseMinCosine": {
+      "type": "number",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.embeddingApiKey": {
+      "type": "string",
+      "source": "mnemopi/settings.ts",
+      "credential": true
+    },
+    "mnemopi.embeddingApiUrl": {
+      "type": "string",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.embeddingInputType": {
+      "type": "boolean",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.embeddingModel": {
+      "type": "string",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.embeddingQueryPrefix": {
+      "type": "string",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.embeddingVariant": {
+      "type": "enum",
+      "source": "mnemopi/settings.ts",
+      "enum": [
+        "en",
+        "multilingual"
+      ]
+    },
+    "mnemopi.enhancedRecall": {
+      "type": "boolean",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.injectionTokenLimit": {
+      "type": "number",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.llmApiKey": {
+      "type": "string",
+      "source": "mnemopi/settings.ts",
+      "credential": true
+    },
+    "mnemopi.llmBaseUrl": {
+      "type": "string",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.llmMode": {
+      "type": "enum",
+      "source": "mnemopi/settings.ts",
+      "enum": [
+        "none",
+        "smol",
+        "remote"
+      ]
+    },
+    "mnemopi.llmModel": {
+      "type": "string",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.noEmbeddings": {
+      "type": "boolean",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.polyphonicRecall": {
+      "type": "boolean",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.proactiveLinking": {
+      "type": "boolean",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.recallRelevance": {
+      "type": "enum",
+      "source": "mnemopi/settings.ts",
+      "enum": [
+        "auto",
+        "on",
+        "off"
+      ]
+    },
+    "mnemopi.retainEveryNTurns": {
+      "type": "number",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.scoping": {
+      "type": "enum",
+      "source": "mnemopi/settings.ts",
+      "enum": [
+        "global",
+        "per-project",
+        "per-project-tagged"
+      ]
+    },
+    "model.loopGuard.checkAssistantContent": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "model.loopGuard.enabled": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "model.loopGuard.toolCallReminder": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "model.toolCallLoopGuard.enabled": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "model.toolCallLoopGuard.exemptTools": {
+      "type": "array",
+      "source": "session/settings.ts"
+    },
+    "model.toolCallLoopGuard.threshold": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "modelPresets": {
+      "type": "record",
+      "source": "config/model-settings.ts"
+    },
+    "modelRoleStorage": {
+      "type": "enum",
+      "source": "config/model-settings.ts",
+      "enum": [
+        "global",
+        "project",
+        "session"
+      ]
+    },
+    "modelRoles": {
+      "type": "record",
+      "source": "config/model-settings.ts"
+    },
+    "omitThinking": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "ovnfs.path": {
+      "type": "string",
+      "source": "task/settings.ts"
+    },
+    "paste.autoFileThreshold": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "paste.largeMenuThreshold": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "personality": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "default",
+        "friendly",
+        "pragmatic",
+        "none"
+      ]
+    },
+    "plan.autosave": {
+      "type": "boolean",
+      "source": "plan-mode/settings.ts"
+    },
+    "plan.autosaveDir": {
+      "type": "string",
+      "source": "plan-mode/settings.ts"
+    },
+    "plan.defaultOnStartup": {
+      "type": "boolean",
+      "source": "plan-mode/settings.ts"
+    },
+    "plan.enabled": {
+      "type": "boolean",
+      "source": "plan-mode/settings.ts"
+    },
+    "plugins.doctor.loadExtensions": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
+    "power.sleepPrevention": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "off",
+        "idle",
+        "display",
+        "system"
+      ]
+    },
+    "presencePenalty": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "prewalk.auto": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "off",
+        "suggest",
+        "on",
+        "escalate"
+      ]
+    },
+    "prewalk.autoTarget": {
+      "type": "string",
+      "source": "session/settings.ts"
+    },
+    "prewalk.enabled": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "prewalk.escalateTimeoutMs": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "prewalk.from": {
+      "type": "string",
+      "source": "session/settings.ts"
+    },
+    "prewalk.into": {
+      "type": "string",
+      "source": "session/settings.ts"
+    },
+    "proseOnlyThinking": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.anthropic.cacheKeepalive": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.anthropic.dumpRefusals": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.anthropic.serverSideFallback": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.anthropic.slowMode": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "off",
+        "auto"
+      ]
+    },
+    "providers.antigravity-cli.conversationSweep": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.autoThinkingMaxEffort": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "xhigh",
+        "max"
+      ]
+    },
+    "providers.cacheRetention": {
+      "type": "enum",
+      "source": "session/settings.ts"
+    },
+    "providers.cacheWarming": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "off",
+        "streaming",
+        "idle"
+      ]
+    },
+    "providers.cacheWarmingCompactPercent": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "providers.cacheWarmingCompactTokens": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "providers.cacheWarmingStrategy": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "auto",
+        "keepalive",
+        "compact"
+      ]
+    },
+    "providers.deltaTunnel": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.fetch": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "auto",
+        "local",
+        "parallel",
+        "firecrawl",
+        "jina"
+      ]
+    },
+    "providers.fireworksTier": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "standard",
+        "priority"
+      ]
+    },
+    "providers.geminiStreamToolArguments": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.kimiApiFormat": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "auto",
+        "openai",
+        "anthropic"
+      ]
+    },
+    "providers.maxInFlightRequests": {
+      "type": "record",
+      "source": "session/settings.ts"
+    },
+    "providers.muse-code.storeResponses": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.ollama-cloud.maxConcurrency": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "providers.openai-codex.daybreak": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.openaiExternalWebAccess": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.openaiLiveSteering": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.openaiResponsesWebsockets": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.openaiWebsockets": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "auto",
+        "off",
+        "on"
+      ]
+    },
+    "providers.openrouterVariant": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "default",
+        "nitro",
+        "floor",
+        "online",
+        "exacto"
+      ]
+    },
+    "providers.streamFirstEventTimeoutSeconds": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "providers.streamIdleTimeoutSeconds": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "providers.tinyModelDevice": {
+      "type": "enum",
+      "source": "session/settings.ts"
+    },
+    "providers.tinyModelDtype": {
+      "type": "enum",
+      "source": "session/settings.ts"
+    },
+    "providers.webKeyless": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.webSearchProviderChoice": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "providers.webSearchTimeoutSeconds": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "pty.notify": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "on",
+        "off"
+      ]
+    },
+    "python.interpreter": {
+      "type": "string",
+      "source": "eval/settings.ts"
+    },
+    "python.kernelMode": {
+      "type": "enum",
+      "source": "eval/settings.ts",
+      "enum": [
+        "session",
+        "per-call"
+      ]
+    },
+    "ratchet.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "read.defaultLimit": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "read.renderMarkdown": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "read.summarize.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "read.summarize.minBodyLines": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "read.summarize.minCommentLines": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "read.summarize.minTotalLines": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "read.summarize.prose": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "read.summarize.unfoldLimit": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "read.summarize.unfoldUntil": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "read.toolResultPreview": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "readLineNumbers": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "recap.enabled": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "recap.idleSeconds": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "repetitionPenalty": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "retry.baseDelayMs": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "retry.enabled": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "retry.fallbackChains": {
+      "type": "record",
+      "source": "session/settings.ts"
+    },
+    "retry.fallbackOn": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "any",
+        "usage-limit",
+        "except-usage-limit"
+      ]
+    },
+    "retry.fallbackRevertPolicy": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "cooldown-expiry",
+        "never"
+      ]
+    },
+    "retry.modelFallback": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "retry.rateLimitWalksChain": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "retry.usageAwareFallback": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "retry.usageReservePct": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "retry.usageReservePolicy": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "confirm",
+        "auto",
+        "fail-closed"
+      ]
+    },
+    "retry.waitForUsageReset": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "searxng.basicPassword": {
+      "type": "string",
+      "source": "web/settings.ts",
+      "credential": true
+    },
+    "searxng.basicUsername": {
+      "type": "string",
+      "source": "web/settings.ts"
+    },
+    "searxng.endpoint": {
+      "type": "string",
+      "source": "web/settings.ts"
+    },
+    "searxng.token": {
+      "type": "string",
+      "source": "web/settings.ts",
+      "credential": true
+    },
+    "secrets.enabled": {
+      "type": "enum",
+      "source": "secrets/settings.ts",
+      "enum": [
+        "auto",
+        "on",
+        "off"
+      ]
+    },
+    "security.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "session.maxCost": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "session.warnCost": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "session.worktreeScope": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "directory",
+        "repo"
+      ]
+    },
+    "setupVersion": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "share.redactSecrets": {
+      "type": "boolean",
+      "source": "commands/settings.ts"
+    },
+    "share.serverUrl": {
+      "type": "string",
+      "source": "commands/settings.ts"
+    },
+    "share.store": {
+      "type": "enum",
+      "source": "commands/settings.ts",
+      "enum": [
+        "blob",
+        "gist"
+      ]
+    },
+    "sharpshooter.injectionTokenLimit": {
+      "type": "number",
+      "source": "sharpshooter/settings.ts"
+    },
+    "sharpshooter.intervalMinutes": {
+      "type": "number",
+      "source": "sharpshooter/settings.ts"
+    },
+    "sharpshooter.minPromptLength": {
+      "type": "number",
+      "source": "sharpshooter/settings.ts"
+    },
+    "sharpshooter.model": {
+      "type": "string",
+      "source": "sharpshooter/settings.ts"
+    },
+    "shellMinimizer.enabled": {
+      "type": "boolean",
+      "source": "exec/settings.ts"
+    },
+    "shellMinimizer.except": {
+      "type": "array",
+      "source": "exec/settings.ts"
+    },
+    "shellMinimizer.legacyFilters": {
+      "type": "boolean",
+      "source": "exec/settings.ts"
+    },
+    "shellMinimizer.maxCaptureBytes": {
+      "type": "number",
+      "source": "exec/settings.ts"
+    },
+    "shellMinimizer.only": {
+      "type": "array",
+      "source": "exec/settings.ts"
+    },
+    "shellMinimizer.settingsPath": {
+      "type": "string",
+      "source": "exec/settings.ts"
+    },
+    "shellMinimizer.sourceOutlineLevel": {
+      "type": "enum",
+      "source": "exec/settings.ts",
+      "enum": [
+        "default",
+        "aggressive"
+      ]
+    },
+    "shellPath": {
+      "type": "string",
+      "source": "exec/settings.ts"
+    },
+    "showHardwareCursor": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "skillful": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "skills.customDirectories": {
+      "type": "array",
+      "source": "extensibility/settings.ts"
+    },
+    "skills.enableClaudeProject": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
+    "skills.enablePiUser": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
+    "skills.enabled": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
+    "skills.ignoredSkills": {
+      "type": "array",
+      "source": "extensibility/settings.ts"
+    },
+    "skills.includeSkills": {
+      "type": "array",
+      "source": "extensibility/settings.ts"
+    },
+    "skills.manualSkills": {
+      "type": "array",
+      "source": "extensibility/settings.ts"
+    },
+    "skills.registryUrl": {
+      "type": "string",
+      "source": "extensibility/settings.ts"
+    },
+    "snapcompact.shape": {
+      "type": "enum",
+      "source": "session/context-settings.ts",
+      "enum": [
+        "auto"
+      ]
+    },
+    "snapcompact.systemPrompt": {
+      "type": "enum",
+      "source": "session/context-settings.ts",
+      "enum": [
+        "none",
+        "agents-md",
+        "all"
+      ]
+    },
+    "snapcompact.toolResults": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "speech.cloud": {
+      "type": "boolean",
+      "source": "tts/settings.ts"
+    },
+    "speech.enabled": {
+      "type": "boolean",
+      "source": "tts/settings.ts"
+    },
+    "speech.enhanced": {
+      "type": "boolean",
+      "source": "tts/settings.ts"
+    },
+    "speech.mode": {
+      "type": "enum",
+      "source": "tts/settings.ts",
+      "enum": [
+        "all",
+        "assistant",
+        "yield"
+      ]
+    },
+    "speech.speed": {
+      "type": "number",
+      "source": "tts/settings.ts"
+    },
+    "speech.voice": {
+      "type": "enum",
+      "source": "tts/settings.ts"
+    },
+    "spelling.autocomplete": {
+      "type": "enum",
+      "source": "modes/settings.ts"
+    },
+    "spelling.autocorrect": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "spelling.typoDetection": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "spotlight.experiment.enabled": {
+      "type": "boolean",
+      "source": "spotlight/settings.ts"
+    },
+    "spotlight.experiment.find": {
+      "type": "boolean",
+      "source": "spotlight/settings.ts"
+    },
+    "spotlight.experiment.holdout": {
+      "type": "number",
+      "source": "spotlight/settings.ts"
+    },
+    "spotlight.experiment.scoreFree": {
+      "type": "number",
+      "source": "spotlight/settings.ts"
+    },
+    "spotlight.experiment.tools": {
+      "type": "array",
+      "source": "spotlight/settings.ts"
+    },
+    "spotlight.model": {
+      "type": "string",
+      "source": "spotlight/settings.ts"
+    },
+    "spotlight.thinking": {
+      "type": "enum",
+      "source": "spotlight/settings.ts",
+      "enum": [
+        "low",
+        "med",
+        "high",
+        "max"
+      ]
+    },
+    "spotlight.timeoutMs": {
+      "type": "number",
+      "source": "spotlight/settings.ts"
+    },
+    "spotlight.url": {
+      "type": "string",
+      "source": "spotlight/settings.ts"
+    },
+    "ssh.multiplexing": {
+      "type": "boolean",
+      "source": "ssh/settings.ts"
+    },
+    "startup.changelogMode": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "summary",
+        "expanded",
+        "hidden"
+      ]
+    },
+    "startup.checkUpdate": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "startup.modelScopeNotice": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "startup.quiet": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "startup.setupWizard": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "startup.showSplash": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "statusLine.compactThinkingLevel": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "statusLine.contextLine": {
+      "type": "enum",
+      "source": "modes/settings.ts"
+    },
+    "statusLine.leftSegments": {
+      "type": "array",
+      "source": "modes/settings.ts"
+    },
+    "statusLine.preset": {
+      "type": "enum",
+      "source": "modes/settings.ts"
+    },
+    "statusLine.rightSegments": {
+      "type": "array",
+      "source": "modes/settings.ts"
+    },
+    "statusLine.segmentOptions": {
+      "type": "record",
+      "source": "modes/settings.ts"
+    },
+    "statusLine.separator": {
+      "type": "enum",
+      "source": "modes/settings.ts"
+    },
+    "statusLine.sessionAccent": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "statusLine.showHookStatus": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "statusLine.transparent": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "steeringMode": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "all",
+        "one-at-a-time"
+      ]
+    },
+    "steeringTarget": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "steer",
+        "aside"
+      ]
+    },
+    "stream.redactPatterns": {
+      "type": "array",
+      "source": "stream/settings.ts"
+    },
+    "stream.serverUrl": {
+      "type": "string",
+      "source": "stream/settings.ts"
+    },
+    "stt.enabled": {
+      "type": "boolean",
+      "source": "stt/settings.ts"
+    },
+    "stt.language": {
+      "type": "string",
+      "source": "stt/settings.ts"
+    },
+    "symbolPreset": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "unicode",
+        "nerd",
+        "ascii"
+      ]
+    },
+    "systemPromptTemplates": {
+      "type": "record",
+      "source": "session/settings.ts"
+    },
+    "task.agentAccountPools": {
+      "type": "record",
+      "source": "task/settings.ts"
+    },
+    "task.agentAdvisor": {
+      "type": "record",
+      "source": "task/settings.ts"
+    },
+    "task.agentCacheRetentionOverrides": {
+      "type": "record",
+      "source": "task/settings.ts"
+    },
+    "task.agentCompactionThresholdOverrides": {
+      "type": "record",
+      "source": "task/settings.ts"
+    },
+    "task.agentIdleTtlMs": {
+      "type": "number",
+      "source": "task/settings.ts"
+    },
+    "task.agentMcp": {
+      "type": "record",
+      "source": "task/settings.ts"
+    },
+    "task.agentModelOverrides": {
+      "type": "record",
+      "source": "task/settings.ts"
+    },
+    "task.agentPrewalk": {
+      "type": "record",
+      "source": "task/settings.ts"
+    },
+    "task.agentPrewalkAuto": {
+      "type": "record",
+      "source": "task/settings.ts"
+    },
+    "task.agentServiceTierOverrides": {
+      "type": "record",
+      "source": "task/settings.ts"
+    },
+    "task.agentSoftRequestBudget": {
+      "type": "record",
+      "source": "task/settings.ts"
+    },
+    "task.agentSpotlightOverrides": {
+      "type": "record",
+      "source": "task/settings.ts"
+    },
+    "task.autoParallel": {
+      "type": "enum",
+      "source": "task/settings.ts",
+      "enum": [
+        "off",
+        "suggest",
+        "on"
+      ]
+    },
+    "task.batch": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.capEffortAtParent": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.completionProbe": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.crossInstance": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.disabledAgents": {
+      "type": "array",
+      "source": "task/settings.ts"
+    },
+    "task.eager": {
+      "type": "enum",
+      "source": "task/settings.ts",
+      "enum": [
+        "default",
+        "preferred",
+        "always"
+      ]
+    },
+    "task.enableEffort": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.enableLsp": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.isolation.apply": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.isolation.commits": {
+      "type": "enum",
+      "source": "task/settings.ts",
+      "enum": [
+        "generic",
+        "ai"
+      ]
+    },
+    "task.isolation.enabled": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.isolation.merge": {
+      "type": "enum",
+      "source": "task/settings.ts",
+      "enum": [
+        "patch",
+        "branch"
+      ]
+    },
+    "task.maxConcurrency": {
+      "type": "number",
+      "source": "task/settings.ts"
+    },
+    "task.maxEffort": {
+      "type": "enum",
+      "source": "task/settings.ts"
+    },
+    "task.maxEffortByModel": {
+      "type": "record",
+      "source": "task/settings.ts"
+    },
+    "task.maxIdleAgents": {
+      "type": "number",
+      "source": "task/settings.ts"
+    },
+    "task.maxRecursionDepth": {
+      "type": "number",
+      "source": "task/settings.ts"
+    },
+    "task.maxRuntimeMs": {
+      "type": "number",
+      "source": "task/settings.ts"
+    },
+    "task.peerMessaging": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.pendingJobs": {
+      "type": "enum",
+      "source": "task/settings.ts",
+      "enum": [
+        "handoff",
+        "block"
+      ]
+    },
+    "task.perCallModel": {
+      "type": "enum",
+      "source": "task/settings.ts",
+      "enum": [
+        "off",
+        "eval",
+        "on"
+      ]
+    },
+    "task.perCallModelAllow": {
+      "type": "array",
+      "source": "task/settings.ts"
+    },
+    "task.prewalk": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.promptCacheFanout": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.showResolvedModelBadge": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.softRequestBudget": {
+      "type": "number",
+      "source": "task/settings.ts"
+    },
+    "task.softRequestBudgetNotice": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.speculativeLaunch": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.steps": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.structured": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "task.workerThreads": {
+      "type": "number",
+      "source": "task/settings.ts"
+    },
+    "tasks.todoClearDelay": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "telemetry.otlpExportEnabled": {
+      "type": "boolean",
+      "source": "telemetry-settings.ts"
+    },
+    "temperature": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "terminal.programStatus": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "terminal.showImages": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "terminal.showProgress": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "textVerbosity": {
+      "type": "enum",
+      "source": "session/settings.ts",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "theme.dark": {
+      "type": "string",
+      "source": "modes/settings.ts"
+    },
+    "theme.light": {
+      "type": "string",
+      "source": "modes/settings.ts"
+    },
+    "thinkingBudgets.minimal": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "thinkingProgressUpdates": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "thinkingTitles": {
+      "type": "boolean",
+      "source": "session/settings.ts"
+    },
+    "tier.advisor": {
+      "type": "enum",
+      "source": "session/settings.ts"
+    },
+    "tier.anthropic": {
+      "type": "enum",
+      "source": "session/settings.ts"
+    },
+    "tier.devin": {
+      "type": "enum",
+      "source": "session/settings.ts"
+    },
+    "tier.google": {
+      "type": "enum",
+      "source": "session/settings.ts"
+    },
+    "tier.openai": {
+      "type": "enum",
+      "source": "session/settings.ts"
+    },
+    "tier.subagent": {
+      "type": "enum",
+      "source": "session/settings.ts"
+    },
+    "title.generator": {
+      "type": "enum",
+      "source": "utils/title-settings.ts",
+      "enum": [
+        "fork",
+        "tiny"
+      ]
+    },
+    "title.icons": {
+      "type": "enum",
+      "source": "utils/title-settings.ts",
+      "enum": [
+        "nf+emoji",
+        "emoji",
+        "boring"
+      ]
+    },
+    "title.refreshAfterPrompts": {
+      "type": "number",
+      "source": "utils/title-settings.ts"
+    },
+    "title.refreshOnReplan": {
+      "type": "boolean",
+      "source": "utils/title-settings.ts"
+    },
+    "todo.backend": {
+      "type": "string",
+      "source": "tools/settings.ts"
+    },
+    "todo.eager": {
+      "type": "enum",
+      "source": "tools/settings.ts",
+      "enum": [
+        "default",
+        "preferred",
+        "always"
+      ]
+    },
+    "todo.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "todo.midRunNudges": {
+      "type": "enum",
+      "source": "tools/settings.ts",
+      "enum": [
+        "off",
+        "capped",
+        "backoff"
+      ]
+    },
+    "todo.reminders": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "todo.remindersMax": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "toolInterceptor.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "toolInterceptor.rules": {
+      "type": "array",
+      "source": "tools/settings.ts"
+    },
+    "tools.abortOnFabricatedResult": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "tools.agentCursorStyle": {
+      "type": "enum",
+      "source": "tools/settings.ts",
+      "enum": [
+        "raster",
+        "umbra"
+      ]
+    },
+    "tools.approval": {
+      "type": "record",
+      "source": "tools/settings.ts"
+    },
+    "tools.approvalKeys": {
+      "type": "enum",
+      "source": "tools/settings.ts",
+      "enum": [
+        "default",
+        "strict"
+      ]
+    },
+    "tools.approvalMode": {
+      "type": "enum",
+      "source": "tools/settings.ts",
+      "enum": [
+        "always-ask",
+        "always-ask-cached",
+        "write",
+        "yolo"
+      ]
+    },
+    "tools.artifactHeadBytes": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "tools.artifactMaxBytes": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "tools.artifactSpillThreshold": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "tools.artifactTailBytes": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "tools.artifactTailLines": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "tools.commandDocs": {
+      "type": "enum",
+      "source": "tools/settings.ts",
+      "enum": [
+        "inline",
+        "builtins",
+        "catalog"
+      ]
+    },
+    "tools.commandInline": {
+      "type": "array",
+      "source": "tools/settings.ts"
+    },
+    "tools.commandNotices": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "tools.commands": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "tools.format": {
+      "type": "enum",
+      "source": "session/context-settings.ts",
+      "enum": [
+        "auto",
+        "native",
+        "glm",
+        "hermes",
+        "kimi",
+        "xml",
+        "anthropic",
+        "deepseek",
+        "harmony",
+        "qwen3",
+        "gemini",
+        "gemma",
+        "minimax"
+      ]
+    },
+    "tools.intentTracing": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "tools.maxTimeout": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "tools.outputMaxColumns": {
+      "type": "number",
+      "source": "tools/settings.ts"
+    },
+    "tools.restrictedFolders": {
+      "type": "array",
+      "source": "tools/settings.ts"
+    },
+    "tools.textToolCallModels": {
+      "type": "record",
+      "source": "session/context-settings.ts"
+    },
+    "tools.textToolCalls": {
+      "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "topK": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "topP": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "treeFilterMode": {
+      "type": "enum",
+      "source": "modes/settings.ts"
+    },
+    "tts.localSpeed": {
+      "type": "number",
+      "source": "tts/settings.ts"
+    },
+    "tts.localVoice": {
+      "type": "enum",
+      "source": "tts/settings.ts"
+    },
+    "ttsr.builtinRules": {
+      "type": "boolean",
+      "source": "export/ttsr-settings.ts"
+    },
+    "ttsr.contextMode": {
+      "type": "enum",
+      "source": "export/ttsr-settings.ts",
+      "enum": [
+        "discard",
+        "keep"
+      ]
+    },
+    "ttsr.disabledRules": {
+      "type": "array",
+      "source": "export/ttsr-settings.ts"
+    },
+    "ttsr.enabled": {
+      "type": "boolean",
+      "source": "export/ttsr-settings.ts"
+    },
+    "ttsr.interruptMode": {
+      "type": "enum",
+      "source": "export/ttsr-settings.ts",
+      "enum": [
+        "never",
+        "prose-only",
+        "tool-only",
+        "always"
+      ]
+    },
+    "ttsr.judge": {
+      "type": "enum",
+      "source": "export/ttsr-settings.ts",
+      "enum": [
+        "auto",
+        "on",
+        "off"
+      ]
+    },
+    "ttsr.repeatGap": {
+      "type": "number",
+      "source": "export/ttsr-settings.ts"
+    },
+    "ttsr.repeatMode": {
+      "type": "enum",
+      "source": "export/ttsr-settings.ts",
+      "enum": [
+        "once",
+        "after-gap"
+      ]
+    },
+    "tui.autoGraph": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "auto",
+        "smart",
+        "always",
+        "off"
+      ]
+    },
+    "tui.codeFrame": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.codexResetFireworks": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.colorfulMarkdown": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.copyOnSelect": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.exitTranscript": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.fullscreenMouse": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.hyperlinks": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "off",
+        "auto",
+        "always"
+      ]
+    },
+    "tui.imeSafeCursor": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.maxFps": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "tui.maxInlineImageColumns": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "tui.maxInlineImageRows": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "tui.maxInlineImages": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "tui.motion": {
+      "type": "enum",
+      "source": "modes/settings.ts"
+    },
+    "tui.mouse": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.reactions": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.renderEmbeds": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.renderMermaid": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.renderSvg": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.resizeScrollback": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "append",
+        "rebuild",
+        "preserve"
+      ]
+    },
+    "tui.screen": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "inline",
+        "fullscreen"
+      ]
+    },
+    "tui.scrollbar": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.showLinkUrl": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.spinnerInterval": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "tui.textSizing": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.tight": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.titlePrefix": {
+      "type": "string",
+      "source": "modes/settings.ts"
+    },
+    "tui.titleSpinner": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "braille",
+        "centered",
+        "pulse",
+        "dots",
+        "line"
+      ]
+    },
+    "tui.titleState": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.vimMode": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.vimModeDisplay": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "text",
+        "icon",
+        "none"
+      ]
+    },
+    "tui.vimShowCommand": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.vimStartMode": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "insert",
+        "normal"
+      ]
+    },
+    "tui.vimYankToClipboard": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "tui.wheelLines": {
+      "type": "number",
+      "source": "modes/settings.ts"
+    },
+    "update.auto": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
+    "update.channel": {
+      "type": "enum",
+      "source": "modes/settings.ts",
+      "enum": [
+        "stable",
+        "canary"
+      ]
+    },
+    "usage.refreshInterval": {
+      "type": "enum",
+      "source": "config/model-settings.ts",
+      "enum": [
+        "30s",
+        "1m",
+        "5m",
+        "off"
+      ]
+    },
+    "vault.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "wait.idleTimeout": {
+      "type": "string",
+      "source": "tools/settings.ts"
+    },
+    "web_search.enabled": {
+      "type": "boolean",
+      "source": "tools/settings.ts"
+    },
+    "workspace.additionalDirectories": {
+      "type": "array",
+      "source": "session/context-settings.ts"
+    },
+    "worktree.base": {
+      "type": "string",
+      "source": "task/settings.ts"
+    },
+    "worktree.cleanSource": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "worktree.clone": {
+      "type": "boolean",
+      "source": "task/settings.ts"
+    },
+    "worktree.onExit": {
+      "type": "enum",
+      "source": "task/settings.ts",
+      "enum": [
+        "keep",
+        "ask",
+        "remove",
+        "force"
+      ]
+    },
+    "worktree.onStart": {
+      "type": "enum",
+      "source": "task/settings.ts",
+      "enum": [
+        "off",
+        "ask",
+        "create"
+      ]
+    }
+  },
+  "runtime_keys": [
+    "setupComplete",
+    "approvals"
+  ]
+}
