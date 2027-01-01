@@ -32,6 +32,7 @@ pub(crate) enum SkillClient {
     Pi,
     Antigravity,
     Grok,
+    Omp,
     /// A skill directory several clients read (`.agents/skills/`), under a
     /// scope that does not narrow it to one of them. The Agent Skills
     /// baseline applies; no client's field list does, and neither do the
@@ -58,6 +59,7 @@ const AGENTS_SKILLS_READERS: &[SkillClient] = &[
     SkillClient::Gemini,
     SkillClient::Pi,
     SkillClient::Antigravity,
+    SkillClient::Omp,
 ];
 
 /// Universal frontmatter fields supported by the Agent Skills specification.
@@ -187,6 +189,13 @@ const DEVIN_SKILL_FIELDS: &[&str] = &[
 fn client_skill_fields(client: SkillClient, path: &Path) -> &'static [&'static str] {
     match client {
         SkillClient::Pi => &["disable-model-invocation"],
+        SkillClient::Omp => &[
+            "globs",
+            "alwaysApply",
+            "hide",
+            "enabled",
+            "disable-model-invocation",
+        ],
         SkillClient::Grok => &[
             "when-to-use",
             "when_to_use",
@@ -301,8 +310,38 @@ pub(crate) fn claude_field_rule_applies(client: SkillClient, config: &LintConfig
 /// Iterates path components looking for the `skills` directory name, then
 /// checks the parent component for a known client directory marker.
 pub(crate) fn detect_client(path: &Path) -> SkillClient {
+    if crate::file_types::native::omp_relocated_agent_skills(path) {
+        return SkillClient::Omp;
+    }
     if crate::file_types::native::pi_resource(path, "skills") {
         return SkillClient::Pi;
+    }
+    // `.omp/skills/`, `~/.omp/agent/skills/` and named-profile agent dirs.
+    if crate::file_types::native::components(path)
+        .iter()
+        .any(|part| part == ".omp")
+        && crate::file_types::native::sequence(
+            &crate::file_types::native::components(path),
+            &["skills"],
+        )
+    {
+        // Only the native OMP roots own their skills: a `skills/` folder
+        // elsewhere under a `.omp` ancestor is not OMP's.
+        let parts = crate::file_types::native::components(path);
+        if let Some(idx) = parts.iter().rposition(|part| part == ".omp") {
+            let tail = &parts[idx + 1..];
+            if tail.first().is_some_and(|part| part == "skills")
+                || tail.first().is_some_and(|part| part == "agent")
+                    && tail.get(1).is_some_and(|part| part == "skills")
+                || tail.len() >= 3
+                    && tail[0] == "profiles"
+                    && tail[2] == "agent"
+                    && tail.get(3).is_some_and(|part| part == "skills")
+                || tail.len() >= 3 && tail[0] == "plugins" && tail[2] == "skills"
+            {
+                return SkillClient::Omp;
+            }
+        }
     }
     let native_parts = crate::file_types::native::components(path);
     let grok = crate::file_types::native::grok_relative(path);
@@ -482,6 +521,7 @@ fn skill_client_from_tool_str(tool: &str) -> Option<SkillClient> {
         "pi" | "pi-coding-agent" => SkillClient::Pi,
         "antigravity" | "agy" => SkillClient::Antigravity,
         "grok-code" | "grok" => SkillClient::Grok,
+        "omp" | "oh-my-pi" => SkillClient::Omp,
         "claude-code" => SkillClient::ClaudeCode,
         "codex" => SkillClient::Codex,
         "opencode" => SkillClient::OpenCode,
@@ -574,6 +614,7 @@ pub(crate) fn resolve_skill_client(path: &Path, config: &LintConfig) -> SkillCli
             crate::file_types::native::Tool::Pi => SkillClient::Pi,
             crate::file_types::native::Tool::Antigravity => SkillClient::Antigravity,
             crate::file_types::native::Tool::Grok => SkillClient::Grok,
+            crate::file_types::native::Tool::Omp => SkillClient::Omp,
         };
     }
     if is_claude_plugin_skill(path, config) {
@@ -613,6 +654,7 @@ pub(crate) fn resolve_skill_client(path: &Path, config: &LintConfig) -> SkillCli
         TargetTool::Pi => SkillClient::Pi,
         TargetTool::Antigravity => SkillClient::Antigravity,
         TargetTool::GrokCode => SkillClient::Grok,
+        TargetTool::Omp => SkillClient::Omp,
         TargetTool::ClaudeCode => SkillClient::ClaudeCode,
         TargetTool::Codex => SkillClient::Codex,
         TargetTool::Cursor => SkillClient::Cursor,
@@ -701,6 +743,7 @@ fn rule_id_for_client(client: SkillClient) -> Option<&'static str> {
         | SkillClient::Pi
         | SkillClient::Antigravity
         | SkillClient::Grok
+        | SkillClient::Omp
         | SkillClient::Gemini
         | SkillClient::Shared
         | SkillClient::OtherClient
@@ -724,6 +767,7 @@ fn client_display_name(client: SkillClient) -> &'static str {
         SkillClient::Pi => "Pi",
         SkillClient::Antigravity => "Antigravity CLI",
         SkillClient::Grok => "Grok Code",
+        SkillClient::Omp => "Oh My Pi",
         SkillClient::Shared => "several clients",
         SkillClient::OtherClient | SkillClient::Unknown => "Unknown",
     }
@@ -1251,6 +1295,89 @@ mod tests {
                 "{folder}"
             );
         }
+    }
+
+    #[test]
+    fn test_detect_client_omp_plugin_skills() {
+        assert_eq!(
+            detect_client(Path::new(".omp/plugins/demo/skills/review/SKILL.md")),
+            SkillClient::Omp
+        );
+        assert_eq!(
+            detect_client(Path::new("~/.omp/plugins/demo/skills/review/SKILL.md")),
+            SkillClient::Omp
+        );
+        // A bare `plugins` folder without a `skills` segment is not a skill.
+        assert_ne!(
+            detect_client(Path::new(".omp/plugins/demo/SKILL.md")),
+            SkillClient::Omp
+        );
+    }
+
+    #[test]
+    fn test_detect_client_omp_agent_and_profile_skills() {
+        assert_eq!(
+            detect_client(Path::new("~/.omp/agent/skills/review/SKILL.md")),
+            SkillClient::Omp
+        );
+        assert_eq!(
+            detect_client(Path::new(
+                "~/.omp/profiles/work/agent/skills/review/SKILL.md"
+            )),
+            SkillClient::Omp
+        );
+    }
+
+    #[test]
+    fn test_detect_client_omp_project_skills() {
+        assert_eq!(
+            detect_client(Path::new(".omp/skills/review/SKILL.md")),
+            SkillClient::Omp
+        );
+    }
+
+    #[test]
+    fn test_omp_skill_fields_are_supported() {
+        let path = Path::new(".omp/skills/review/SKILL.md");
+        for field in ["globs", "alwaysApply", "hide", "enabled"] {
+            assert!(is_field_supported(SkillClient::Omp, path, field), "{field}");
+        }
+        assert!(!is_field_supported(
+            SkillClient::Omp,
+            path,
+            "unrelated-field"
+        ));
+    }
+
+    #[test]
+    fn test_skill_client_from_tool_str_omp() {
+        assert_eq!(skill_client_from_tool_str("omp"), Some(SkillClient::Omp));
+        assert_eq!(
+            skill_client_from_tool_str("oh-my-pi"),
+            Some(SkillClient::Omp)
+        );
+    }
+
+    #[test]
+    fn test_resolve_skill_client_omp_via_tools_and_target() {
+        let path = Path::new(".agents/skills/my-skill/SKILL.md");
+        let mut by_tools = LintConfig::default();
+        by_tools.set_tools(vec!["omp".to_string()]);
+        assert_eq!(resolve_skill_client(path, &by_tools), SkillClient::Omp);
+        // The `selected()` match only runs for paths `detect_client`
+        // leaves Unknown.
+        assert_eq!(
+            resolve_skill_client(Path::new("notes/SKILL.md"), &by_tools),
+            SkillClient::Omp
+        );
+        // The target arm only runs for paths `detect_client` leaves
+        // Unknown; `.agents/skills/` resolves through the shared path.
+        let mut by_target = LintConfig::default();
+        by_target.set_target(TargetTool::Omp);
+        assert_eq!(
+            resolve_skill_client(Path::new("notes/SKILL.md"), &by_target),
+            SkillClient::Omp
+        );
     }
 
     #[test]
