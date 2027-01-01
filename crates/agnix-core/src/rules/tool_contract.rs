@@ -30,6 +30,11 @@ pub(crate) enum Schema {
     GrokSandbox,
     GrokMarketplace,
     GrokLsp,
+    /// OMP `models.yml`, derived from the ArkType bundle in
+    /// `models-config-schema-bundle.ts` (v19.9.1).
+    OmpModels,
+    /// OMP `mcp.json`, vendored verbatim from `mcp-schema.json` (v19.9.1).
+    OmpMcp,
 }
 
 impl Schema {
@@ -51,11 +56,13 @@ impl Schema {
             | Self::GrokSandbox
             | Self::GrokMarketplace
             | Self::GrokLsp => include_str!("../schemas/grok_contract.json"),
+            Self::OmpModels => include_str!("../schemas/omp-models.json"),
+            Self::OmpMcp => include_str!("../schemas/vendor/omp-mcp-schema.json"),
         }
     }
 
     fn validator(self) -> &'static jsonschema::Validator {
-        static SCHEMAS: LazyLock<[jsonschema::Validator; 14]> = LazyLock::new(|| {
+        static SCHEMAS: LazyLock<[jsonschema::Validator; 16]> = LazyLock::new(|| {
             [
                 Schema::PiSettings,
                 Schema::PiModels,
@@ -71,6 +78,8 @@ impl Schema {
                 Schema::GrokSandbox,
                 Schema::GrokMarketplace,
                 Schema::GrokLsp,
+                Schema::OmpModels,
+                Schema::OmpMcp,
             ]
             .map(|schema| {
                 let mut value: Value = serde_json::from_str(schema.source())

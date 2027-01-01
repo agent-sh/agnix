@@ -407,7 +407,7 @@ impl ValidatorRegistryBuilder {
 ///
 /// Used by `BuiltinProvider` (via `debug_assert_eq!`) and tests to catch
 /// accidental additions or removals without updating all providers.
-const EXPECTED_BUILTIN_COUNT: usize = 169;
+const EXPECTED_BUILTIN_COUNT: usize = 171;
 
 /// Tool onboarding validators, kept separate from legacy-client providers.
 struct NativeToolProvider;
@@ -433,6 +433,7 @@ impl ValidatorProvider for NativeToolProvider {
                 antigravity_validator,
             ),
             (FileType::PiConfig, Some("PiValidator"), pi_validator),
+            (FileType::OmpConfig, Some("OmpValidator"), omp_validator),
             (FileType::GrokConfig, Some("GrokValidator"), grok_validator),
             (FileType::GrokAgent, Some("GrokValidator"), grok_validator),
             (FileType::GrokRule, Some("GrokValidator"), grok_validator),
@@ -922,6 +923,7 @@ impl ValidatorProvider for MiscProvider {
             ),
             (FileType::Mcp, Some("McpValidator"), mcp_validator),
             (FileType::PiConfig, Some("McpValidator"), mcp_validator),
+            (FileType::OmpConfig, Some("McpValidator"), mcp_validator),
             (
                 FileType::AntigravityConfig,
                 Some("McpValidator"),
@@ -1301,6 +1303,10 @@ fn pi_validator() -> Box<dyn Validator> {
 
 fn grok_validator() -> Box<dyn Validator> {
     Box::new(crate::rules::grok::GrokValidator)
+}
+
+fn omp_validator() -> Box<dyn Validator> {
+    Box::new(crate::rules::omp::OmpValidator)
 }
 
 fn antigravity_validator() -> Box<dyn Validator> {
@@ -2179,7 +2185,8 @@ mod tests {
                 | FileType::GrokConfig
                 | FileType::GrokRule
                 | FileType::GrokAgent
-                | FileType::GrokWorkflow => (),
+                | FileType::GrokWorkflow
+                | FileType::OmpConfig => (),
                 FileType::Unknown => {
                     panic!("Unknown must not appear in validatable_types")
                 }
@@ -2778,8 +2785,9 @@ mod tests {
         // added 2; McpValidator on Gemini agents, skills and Amp skill
         // `mcp.json` (MCP-018/028 coverage) added 3; KiroReviewRulesValidator
         // on REVIEW_RULES.yaml added 1; REVIEW.md (ReviewMd) runs
-        // ReviewMdValidator and the three generic Markdown validators, 4 more.
-        assert_eq!(MiscProvider.named_validators().len(), 89);
+        // ReviewMdValidator and the three generic Markdown validators, 4 more;
+        // McpValidator on OmpConfig (OMP MCP server-level checks) added 1.
+        assert_eq!(MiscProvider.named_validators().len(), 90);
     }
 
     #[test]

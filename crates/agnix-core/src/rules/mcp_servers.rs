@@ -1047,6 +1047,18 @@ fn client_servers(file_type: FileType, path: &Path, content: &str) -> Vec<(Strin
                     .and_then(|r| r.get("mcpServers")),
             )
         }
+        FileType::OmpConfig => {
+            // OMP's other agent files are YAML; only `mcp.json` holds
+            // servers. OmpValidator checks the rest of each file.
+            if path.file_name().and_then(|p| p.to_str()) != Some("mcp.json") {
+                return Vec::new();
+            }
+            map_entries(
+                parse_jsonc(content.trim_start_matches('\u{feff}'))
+                    .as_ref()
+                    .and_then(|r| r.get("mcpServers")),
+            )
+        }
         FileType::GrokConfig => {
             if path.extension().and_then(|e| e.to_str()) == Some("toml") {
                 let Some(root) = toml::from_str::<toml::Value>(content)
@@ -1250,6 +1262,7 @@ pub(crate) fn is_client_config_with_mcp(file_type: FileType) -> bool {
         FileType::OpenCodeConfig
             | FileType::PiConfig
             | FileType::AntigravityConfig
+            | FileType::OmpConfig
             | FileType::GrokConfig
             | FileType::AntigravityAgent
             | FileType::GrokAgent
