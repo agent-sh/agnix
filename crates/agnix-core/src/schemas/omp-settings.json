@@ -13,7 +13,12 @@
     },
     "advisor.continueSeverity": {
       "type": "enum",
-      "source": "advisor/settings.ts"
+      "source": "advisor/settings.ts",
+      "enum": [
+        "nit",
+        "concern",
+        "blocker"
+      ]
     },
     "advisor.enabled": {
       "type": "boolean",
@@ -37,11 +42,22 @@
     },
     "advisor.reviewMode": {
       "type": "enum",
-      "source": "advisor/settings.ts"
+      "source": "advisor/settings.ts",
+      "enum": [
+        "turn",
+        "agent-end"
+      ]
     },
     "advisor.syncBacklog": {
       "type": "enum",
-      "source": "advisor/settings.ts"
+      "source": "advisor/settings.ts",
+      "enum": [
+        "off",
+        "1",
+        "3",
+        "5",
+        "strict"
+      ]
     },
     "archive.enabled": {
       "type": "boolean",
@@ -504,7 +520,17 @@
     },
     "defaultThinkingLevel": {
       "type": "enum",
-      "source": "session/settings.ts"
+      "source": "session/settings.ts",
+      "enum": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "persistent",
+        "auto"
+      ]
     },
     "dev.autoqa": {
       "type": "boolean",
@@ -1211,7 +1237,11 @@
     },
     "live.model": {
       "type": "enum",
-      "source": "live/settings.ts"
+      "source": "live/settings.ts",
+      "enum": [
+        "openai/gpt-live-1.1",
+        "xai/grok-voice-3.0"
+      ]
     },
     "live.noiseSuppression": {
       "type": "boolean",
@@ -1714,7 +1744,13 @@
     },
     "providers.cacheRetention": {
       "type": "enum",
-      "source": "session/settings.ts"
+      "source": "session/settings.ts",
+      "enum": [
+        "auto",
+        "short",
+        "long",
+        "none"
+      ]
     },
     "providers.cacheWarming": {
       "type": "enum",
@@ -1836,11 +1872,41 @@
     },
     "providers.tinyModelDevice": {
       "type": "enum",
-      "source": "session/settings.ts"
+      "source": "session/settings.ts",
+      "enum": [
+        "gpu",
+        "cpu",
+        "metal",
+        "webgpu",
+        "cuda",
+        "dml",
+        "coreml",
+        "auto",
+        "wasm",
+        "webnn",
+        "webnn-gpu",
+        "webnn-cpu",
+        "webnn-npu"
+      ]
     },
     "providers.tinyModelDtype": {
       "type": "enum",
-      "source": "session/settings.ts"
+      "source": "session/settings.ts",
+      "enum": [
+        "q4",
+        "q4f16",
+        "q8",
+        "fp16",
+        "fp32",
+        "int8",
+        "uint8",
+        "bnb4",
+        "q2",
+        "q2f16",
+        "q1",
+        "q1f16",
+        "auto"
+      ]
     },
     "providers.webKeyless": {
       "type": "boolean",
@@ -2198,11 +2264,32 @@
     },
     "speech.voice": {
       "type": "enum",
-      "source": "tts/settings.ts"
+      "source": "tts/settings.ts",
+      "enum": [
+        "harper",
+        "hadley",
+        "delia",
+        "everly",
+        "easton",
+        "preston",
+        "miles",
+        "trevor",
+        "maeve",
+        "bryony",
+        "edwin",
+        "hugh"
+      ]
     },
     "spelling.autocomplete": {
       "type": "enum",
-      "source": "modes/settings.ts"
+      "source": "modes/settings.ts",
+      "enum": [
+        "off",
+        "auto",
+        "ngram",
+        "smollm",
+        "apple"
+      ]
     },
     "spelling.autocorrect": {
       "type": "boolean",
@@ -2293,7 +2380,13 @@
     },
     "statusLine.contextLine": {
       "type": "enum",
-      "source": "modes/settings.ts"
+      "source": "modes/settings.ts",
+      "enum": [
+        "off",
+        "percentage",
+        "annotated",
+        "embedded"
+      ]
     },
     "statusLine.leftSegments": {
       "type": "array",
@@ -2301,7 +2394,16 @@
     },
     "statusLine.preset": {
       "type": "enum",
-      "source": "modes/settings.ts"
+      "source": "modes/settings.ts",
+      "enum": [
+        "default",
+        "minimal",
+        "compact",
+        "full",
+        "nerd",
+        "ascii",
+        "custom"
+      ]
     },
     "statusLine.rightSegments": {
       "type": "array",
@@ -2313,7 +2415,16 @@
     },
     "statusLine.separator": {
       "type": "enum",
-      "source": "modes/settings.ts"
+      "source": "modes/settings.ts",
+      "enum": [
+        "powerline",
+        "powerline-thin",
+        "slash",
+        "pipe",
+        "block",
+        "none",
+        "ascii"
+      ]
     },
     "statusLine.sessionAccent": {
       "type": "boolean",
@@ -2496,7 +2607,15 @@
     },
     "task.maxEffort": {
       "type": "enum",
-      "source": "task/settings.ts"
+      "source": "task/settings.ts",
+      "enum": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
     },
     "task.maxEffortByModel": {
       "type": "record",
@@ -2630,27 +2749,69 @@
     },
     "tier.advisor": {
       "type": "enum",
-      "source": "session/settings.ts"
+      "source": "session/settings.ts",
+      "enum": [
+        "inherit",
+        "none",
+        "auto",
+        "default",
+        "flex",
+        "scale",
+        "priority",
+        "ultrafast"
+      ]
     },
     "tier.anthropic": {
       "type": "enum",
-      "source": "session/settings.ts"
+      "source": "session/settings.ts",
+      "enum": [
+        "none",
+        "priority"
+      ]
     },
     "tier.devin": {
       "type": "enum",
-      "source": "session/settings.ts"
+      "source": "session/settings.ts",
+      "enum": [
+        "none",
+        "priority"
+      ]
     },
     "tier.google": {
       "type": "enum",
-      "source": "session/settings.ts"
+      "source": "session/settings.ts",
+      "enum": [
+        "none",
+        "flex",
+        "priority"
+      ]
     },
     "tier.openai": {
       "type": "enum",
-      "source": "session/settings.ts"
+      "source": "session/settings.ts",
+      "enum": [
+        "none",
+        "auto",
+        "default",
+        "flex",
+        "scale",
+        "priority",
+        "ultrafast"
+      ]
     },
     "tier.subagent": {
       "type": "enum",
-      "source": "session/settings.ts"
+      "source": "session/settings.ts",
+      "enum": [
+        "inherit",
+        "none",
+        "auto",
+        "default",
+        "flex",
+        "scale",
+        "priority",
+        "ultrafast"
+      ]
     },
     "title.generator": {
       "type": "enum",
@@ -2847,7 +3008,15 @@
     },
     "treeFilterMode": {
       "type": "enum",
-      "source": "modes/settings.ts"
+      "source": "modes/settings.ts",
+      "enum": [
+        "branches",
+        "default",
+        "no-tools",
+        "user-only",
+        "labeled-only",
+        "all"
+      ]
     },
     "tts.localSpeed": {
       "type": "number",
@@ -2855,7 +3024,21 @@
     },
     "tts.localVoice": {
       "type": "enum",
-      "source": "tts/settings.ts"
+      "source": "tts/settings.ts",
+      "enum": [
+        "harper",
+        "hadley",
+        "delia",
+        "everly",
+        "easton",
+        "preston",
+        "miles",
+        "trevor",
+        "maeve",
+        "bryony",
+        "edwin",
+        "hugh"
+      ]
     },
     "ttsr.builtinRules": {
       "type": "boolean",
@@ -2973,7 +3156,12 @@
     },
     "tui.motion": {
       "type": "enum",
-      "source": "modes/settings.ts"
+      "source": "modes/settings.ts",
+      "enum": [
+        "full",
+        "reduced",
+        "none"
+      ]
     },
     "tui.mouse": {
       "type": "boolean",
