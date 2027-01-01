@@ -70,6 +70,8 @@ local NATIVE_DIRECTORIES = {
   '/etc/grok/',
   '/.grok-plugin/',
   '/.antigravity-plugin/',
+  '/.omp/',
+  '/.omp-plugin/',
 }
 
 --- Directories below which OpenCode loads agents, commands, tools and plugins.

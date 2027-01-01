@@ -299,7 +299,7 @@ cargo install agnix-lsp
 - `REVIEW.md` - Review instructions, linted where the repository shows Claude Code or Kiro
 - `REVIEW_RULES.yaml` - Kiro reviewer rules, at the root of a Kiro project
 - `.grok/workflows/*.js` - Grok Build workflow modules
-- Codex CLI, OpenCode, Kiro, Pi, Antigravity CLI, Grok Build, Gemini CLI, Cline, Amp and Windsurf configuration files
+- Codex CLI, OpenCode, Kiro, Pi, Antigravity CLI, Grok Build, Oh My Pi (OMP), Gemini CLI, Cline, Amp and Windsurf configuration files
 
 The full list by tool is in the [VS Code extension README](../editors/vscode/README.md#supported-file-types).
 
@@ -323,7 +323,7 @@ Whatever the editor sends, `agnix-lsp` validates only files inside the root the 
 - Quick-fix code actions for auto-fixable issues
 - Code actions that fix a whole file, see [Fix a whole file](#fix-a-whole-file)
 - Hover documentation for frontmatter fields
-- 794 validation rules
+- 808 validation rules
 - Status bar indicator (VS Code)
 - Syntax highlighting for SKILL.md (VS Code)
 

@@ -12,7 +12,7 @@ Provides real-time validation of AI agent configuration files (CLAUDE.md, AGENTS
 - Real-time diagnostics as you type
 - Quick-fix code actions for auto-fixable issues
 - Hover documentation for configuration fields
-- 787 validation rules across 48 categories, including Pi, Antigravity CLI and Grok Code
+- 808 validation rules across 49 categories, including Pi, Antigravity CLI, Grok Code and Oh My Pi (OMP)
 - Commands for server management and rule browsing
 - Optional Telescope integration
 - `:checkhealth` support
@@ -205,6 +205,7 @@ A file gets diagnostics only when it is inside the root the plugin gives the ser
 | Pi | `.pi/settings.json`, `.pi/models.json`, `.pi/keybindings.json`, `.pi/mcp.json` (and the same files in `~/.pi/agent/`), `.pi/prompts/*.md`, `.pi/themes/*.json`, `SYSTEM.md`, `APPEND_SYSTEM.md` |
 | Antigravity CLI | `.agents/mcp_config.json`, `.agents/hooks.json`, `.agents/rules.json`, `.agents/rules/*.md` (also in `.agent/`, `_agents/` and `_agent/`), and the same files, `settings.json` and plugins in `~/.gemini/config/` and `~/.gemini/antigravity-cli/` |
 | Grok Build | `.grok/config.toml`, `requirements.toml`, `sandbox.toml`, `lsp.json` (also in `/etc/grok/`), `.grok/personas/*.toml`, `.grok/roles/*.toml`, `.grok/hooks/*.json`, `.grok/rules/*.md`, `.grok/agents/*.md`, `.grok/plugins/`, `.grok/workflows/*.js`, `.grok-plugin/marketplace.json` |
+| Oh My Pi (OMP) | `~/.omp/agent/config.yml`, `models.yml`, `keybindings.yml` (and the same files in a project `.omp/`), `.omp/mcp.json`, `.omp/skills/**/*.md`, `.omp/plugins/`, `.omp-plugin/plugin.json`, `.omp-plugin/marketplace.json` |
 
 `REVIEW.md` is linted where the repository shows Claude Code or Kiro, and `REVIEW_RULES.yaml` at the root of a Kiro project.
 

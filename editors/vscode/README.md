@@ -3,7 +3,7 @@
 Real-time validation for AI agent configuration files in VS Code.
 Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=avifenesh.agnix).
 
-**794 rules** | **Real-time diagnostics** | **Auto-fix** | **Completion** | **Multi-tool support**
+**808 rules** | **Real-time diagnostics** | **Auto-fix** | **Completion** | **Multi-tool support**
 
 
 ## Features
@@ -11,14 +11,14 @@ Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/item
 - **Real-time validation** - Diagnostics as you type
 - **Context-aware completions** - Frontmatter keys, values, and snippets
 - **JSON Schema validation and autocomplete for `.agnix.toml` config files**
-- **Validates 794 rules** - From official specs and best practices
+- **Validates 808 rules** - From official specs and best practices
 
 - **Diagnostics panel** - Sidebar tree view of all issues by file
 - **CodeLens** - Rule info shown inline above problematic lines
 - **Quick-fix preview** - See diff before applying fixes
 - **Safe fixes** - Apply only high-confidence fixes automatically
 - **Ignore rules** - Disable rules directly from the editor
-- **Multi-tool** - Claude Code, Codex CLI, OpenCode, Kiro, Pi, Antigravity CLI, Grok Code, GitHub Copilot, Cline, Cursor, Amp, Gemini CLI, Windsurf (Devin Desktop)
+- **Multi-tool** - Claude Code, Codex CLI, OpenCode, Kiro, Pi, Antigravity CLI, Grok Code, Oh My Pi (OMP), GitHub Copilot, Cline, Cursor, Amp, Gemini CLI, Windsurf (Devin Desktop)
 
 ![Validation in action](assets/vscode-validation.png)
 
@@ -42,6 +42,7 @@ The extension starts when the workspace contains one of these files and sends th
 | Pi | `.pi/settings.json`, `.pi/models.json`, `.pi/keybindings.json`, `.pi/mcp.json` (and the same files in `~/.pi/agent/`), `.pi/prompts/*.md`, `.pi/themes/*.json`, `SYSTEM.md`, `APPEND_SYSTEM.md`, and the `package.json` of a Pi package |
 | Antigravity CLI | `.agents/mcp_config.json`, `.agents/hooks.json`, `.agents/rules.json`, `.agents/rules/*.md` (also in `.agent/`, `_agents/` and `_agent/`), and the same files, `settings.json` and plugins in `~/.gemini/config/` and `~/.gemini/antigravity-cli/` |
 | Grok Build | `.grok/config.toml`, `requirements.toml`, `sandbox.toml`, `lsp.json` (also in `/etc/grok/`), `.grok/personas/*.toml`, `.grok/roles/*.toml`, `.grok/hooks/*.json`, `.grok/rules/*.md`, `.grok/agents/*.md`, `.grok/plugins/`, `.grok/workflows/*.js`, `.grok-plugin/marketplace.json` |
+| Oh My Pi (OMP) | `~/.omp/agent/config.yml`, `models.yml`, `keybindings.yml` (and the same files in a project `.omp/`), `.omp/mcp.json`, `.omp/skills/**/*.md`, `.omp/plugins/`, `.omp-plugin/plugin.json`, `.omp-plugin/marketplace.json` |
 
 ## Commands
 
@@ -54,7 +55,7 @@ Access via Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`):
 | `agnix: Fix All Issues in File` | `Ctrl+Shift+.` | Apply all available fixes in one edit, also those to review, as `agnix --fix-unsafe` does |
 | `agnix: Preview Fixes` | `Ctrl+K Ctrl+Shift+F` | Browse fixes with diff preview |
 | `agnix: Fix All Safe Issues` | `Ctrl+Alt+.` | Apply only safe fixes in one edit, as `agnix --fix-safe` does |
-| `agnix: Show All Rules` | - | Browse 794 rules by category |
+| `agnix: Show All Rules` | - | Browse 808 rules by category |
 
 | `agnix: Show Rule Documentation` | - | Open docs for a rule of the open file |
 | `agnix: Ignore Rule in Project` | - | Pick a rule of the open file and add it to `disabled_rules` in `.agnix.toml` |
@@ -137,6 +138,7 @@ Enable or disable validation rule categories. All default to `true`.
 | `agnix.rules.pi` | PI-* | Pi configuration |
 | `agnix.rules.antigravity` | AGY-* | Antigravity CLI configuration |
 | `agnix.rules.grokCode` | GRK-* | Grok Code configuration |
+| `agnix.rules.omp` | OMP-* | Oh My Pi (OMP) configuration |
 | `agnix.rules.disabledRules` | - | Specific rule IDs to disable |
 
 ### Version Pinning

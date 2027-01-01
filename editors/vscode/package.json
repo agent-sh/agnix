@@ -169,7 +169,14 @@
     "workspaceContains:**/.grok/hooks/**/*.json",
     "workspaceContains:**/.grok/rules/**/*.md",
     "workspaceContains:**/.grok/plugins/**/*.json",
-    "workspaceContains:**/{.grok,etc/grok}/workflows/*.js"
+    "workspaceContains:**/{.grok,etc/grok}/workflows/*.js",
+    "workspaceContains:**/.omp/{config,models,keybindings}.{yml,yaml}",
+    "workspaceContains:**/.omp/agent/{config,models,keybindings}.{yml,yaml}",
+    "workspaceContains:**/.omp/mcp.json",
+    "workspaceContains:**/.omp/agent/mcp.json",
+    "workspaceContains:**/.omp/skills/**/*.md",
+    "workspaceContains:**/.omp/plugins/**/*.json",
+    "workspaceContains:**/.omp-plugin/{plugin,marketplace}.json"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -345,6 +352,12 @@
           "description": "Enable Grok Code configuration validation (GRK-* rules)",
           "scope": "resource"
         },
+        "agnix.rules.omp": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable Oh My Pi configuration validation (OMP-* rules)",
+          "scope": "resource"
+        },
         "agnix.rules.disabledRules": {
           "type": "array",
           "items": {
@@ -376,6 +389,12 @@
           "type": ["string", "null"],
           "default": null,
           "description": "Grok Build CLI version pin (qualified through 1.0.70)",
+          "scope": "resource"
+        },
+        "agnix.versions.omp": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Oh My Pi version pin (qualified at v19.9.1)",
           "scope": "resource"
         },
         "agnix.versions.codex": {

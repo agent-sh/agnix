@@ -38,7 +38,9 @@ object AgnixFileTypes {
         "/.gemini/antigravity-cli/",
         "/etc/grok/",
         "/.grok-plugin/",
-        "/.antigravity-plugin/"
+        "/.antigravity-plugin/",
+        "/.omp/",
+        "/.omp-plugin/"
     )
 
     private val NATIVE_SUFFIXES = listOf(".md", ".json", ".toml")
@@ -265,6 +267,15 @@ object AgnixFileTypes {
         "**/.grok/rules/**/*.md",
         "**/.grok/plugins/**/*.json",
         "**/{.grok,etc/grok}/workflows/*.js",
+
+        // Oh My Pi (YAML-first, Pi lineage).
+        "**/.omp/{config,models,keybindings}.{yml,yaml}",
+        "**/.omp/agent/{config,models,keybindings}.{yml,yaml}",
+        "**/.omp/mcp.json",
+        "**/.omp/agent/mcp.json",
+        "**/.omp/skills/**/*.md",
+        "**/.omp/plugins/**/*.json",
+        "**/.omp-plugin/{plugin,marketplace}.json",
 
         // Cursor rules outside .cursor/rules/ are sent too; the server skips them.
         "**/*.mdc"

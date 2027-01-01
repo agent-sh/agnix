@@ -8,7 +8,7 @@ Install from the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/30
 
 Features:
 
-- Validation for `SKILL.md`, `CLAUDE.md`, `AGENTS.md`, `.claude/settings.json`, `*.mcp.json`, `.cursor/rules/*.mdc`, `REVIEW.md`, `REVIEW_RULES.yaml`, and the Markdown, JSON and TOML configuration files of Codex CLI, OpenCode, Kiro, Pi, Grok Build and other tools
+- Validation for `SKILL.md`, `CLAUDE.md`, `AGENTS.md`, `.claude/settings.json`, `*.mcp.json`, `.cursor/rules/*.mdc`, `REVIEW.md`, `REVIEW_RULES.yaml`, and the Markdown, JSON and TOML configuration files of Codex CLI, OpenCode, Kiro, Pi, Grok Build, Oh My Pi (OMP) and other tools
 - Diagnostics with quick fixes and hover docs through `agnix-lsp`
 - Native Markdown highlighting and preview, including for `SKILL.md`
 - Automatic `agnix-lsp` install/update via LSP4IJ server installer flow
@@ -41,6 +41,7 @@ Only files inside the open project are linted. LSP4IJ gives the server the proje
 | Pi | `.pi/settings.json`, `.pi/models.json`, `.pi/keybindings.json`, `.pi/mcp.json` (and the same files in `~/.pi/agent/`), `.pi/prompts/*.md`, `.pi/themes/*.json`, `SYSTEM.md`, `APPEND_SYSTEM.md` |
 | Antigravity CLI | `.agents/mcp_config.json`, `.agents/hooks.json`, `.agents/rules.json`, `.agents/rules/*.md` (also in `.agent/`, `_agents/` and `_agent/`), and the same files, `settings.json` and plugins in `~/.gemini/config/` and `~/.gemini/antigravity-cli/` |
 | Grok Build | `.grok/config.toml`, `requirements.toml`, `sandbox.toml`, `lsp.json` (also in `/etc/grok/`), `.grok/personas/*.toml`, `.grok/roles/*.toml`, `.grok/hooks/*.json`, `.grok/rules/*.md`, `.grok/agents/*.md`, `.grok/plugins/`, `.grok-plugin/marketplace.json` |
+| Oh My Pi (OMP) | `~/.omp/agent/config.yml`, `models.yml`, `keybindings.yml` (and the same files in a project `.omp/`), `.omp/mcp.json`, `.omp/skills/**/*.md`, `.omp/plugins/`, `.omp-plugin/plugin.json`, `.omp-plugin/marketplace.json` |
 
 `REVIEW.md` is linted where the repository shows Claude Code or Kiro, and `REVIEW_RULES.yaml` at the root of a Kiro project.
 

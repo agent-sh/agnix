@@ -111,6 +111,7 @@ interface LspConfig {
     pi?: boolean;
     antigravity?: boolean;
     grok_code?: boolean;
+    omp?: boolean;
     skills?: boolean;
     hooks?: boolean;
     agents?: boolean;
@@ -130,6 +131,7 @@ interface LspConfig {
     pi?: string | null;
     antigravity?: string | null;
     grok_code?: string | null;
+    omp?: string | null;
     claude_code?: string | null;
     codex?: string | null;
     cursor?: string | null;
@@ -210,6 +212,7 @@ export function buildLspConfig(): LspConfig {
   addRule('rules.pi', 'pi');
   addRule('rules.antigravity', 'antigravity');
   addRule('rules.grokCode', 'grok_code');
+  addRule('rules.omp', 'omp');
 
   const disabledRules = getUserValue<string[]>('rules.disabledRules');
   if (disabledRules !== undefined) {
@@ -235,6 +238,7 @@ export function buildLspConfig(): LspConfig {
   addVersion('versions.pi', 'pi');
   addVersion('versions.antigravity', 'antigravity');
   addVersion('versions.grokCode', 'grok_code');
+  addVersion('versions.omp', 'omp');
   addVersion('versions.codex', 'codex');
   addVersion('versions.cursor', 'cursor');
   addVersion('versions.copilot', 'copilot');
