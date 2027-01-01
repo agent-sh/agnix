@@ -274,6 +274,7 @@ fn file_type_enum_covers_all_variants() {
         agnix_core::FileType::GrokRule,
         agnix_core::FileType::GrokAgent,
         agnix_core::FileType::GrokWorkflow,
+        agnix_core::FileType::OmpConfig,
         agnix_core::FileType::Skill,
         agnix_core::FileType::ClaudeMd,
         agnix_core::FileType::Agent,
@@ -355,7 +356,7 @@ fn file_type_enum_covers_all_variants() {
 
     assert_eq!(
         variants.len(),
-        86,
+        87,
         "A new FileType variant may have been added or removed. Please update this test's variant list and the match statement below."
     );
 
@@ -370,6 +371,7 @@ fn file_type_enum_covers_all_variants() {
             agnix_core::FileType::GrokRule => {}
             agnix_core::FileType::GrokAgent => {}
             agnix_core::FileType::GrokWorkflow => {}
+            agnix_core::FileType::OmpConfig => {}
             agnix_core::FileType::Skill => {}
             agnix_core::FileType::ClaudeMd => {}
             agnix_core::FileType::Agent => {}
@@ -635,6 +637,7 @@ fn target_tool_covers_all_variants() {
         agnix_core::config::TargetTool::Pi,
         agnix_core::config::TargetTool::Antigravity,
         agnix_core::config::TargetTool::GrokCode,
+        agnix_core::config::TargetTool::Omp,
         agnix_core::config::TargetTool::Generic,
         agnix_core::config::TargetTool::ClaudeCode,
         agnix_core::config::TargetTool::Cursor,
@@ -647,6 +650,7 @@ fn target_tool_covers_all_variants() {
             agnix_core::config::TargetTool::Pi => {}
             agnix_core::config::TargetTool::Antigravity => {}
             agnix_core::config::TargetTool::GrokCode => {}
+            agnix_core::config::TargetTool::Omp => {}
             agnix_core::config::TargetTool::Generic => {}
             agnix_core::config::TargetTool::ClaudeCode => {}
             agnix_core::config::TargetTool::Cursor => {}

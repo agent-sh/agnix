@@ -230,6 +230,7 @@ pub fn normalize_tool_name(tool: &str) -> Option<&'static str> {
         "pi-coding-agent" => "pi",
         "agy" => "antigravity",
         "grok" => "grok-code",
+        "oh-my-pi" => "omp",
         _ => tool,
     };
     VALID_TOOLS

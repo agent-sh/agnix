@@ -98,6 +98,7 @@
         "kiro_steering": true,
         "mcp": true,
         "memory": true,
+        "omp": true,
         "opencode": true,
         "output_styles": true,
         "pi": true,
@@ -143,6 +144,7 @@
         "cursor": null,
         "grok_code": null,
         "kiro": null,
+        "omp": null,
         "opencode": null,
         "pi": null
       }
@@ -332,6 +334,11 @@
           "type": "boolean",
           "default": true
         },
+        "omp": {
+          "description": "Enable Oh My Pi (OMP) native configuration rules (OMP-*).",
+          "type": "boolean",
+          "default": true
+        },
         "opencode": {
           "description": "Enable OpenCode validation rules (OC-*)",
           "type": "boolean",
@@ -473,6 +480,11 @@
           "const": "GrokCode"
         },
         {
+          "description": "Oh My Pi (OMP) coding agent.",
+          "type": "string",
+          "const": "Omp"
+        },
+        {
           "description": "Generic Agent Skills standard",
           "type": "string",
           "const": "Generic"
@@ -553,6 +565,14 @@
         },
         "kiro": {
           "description": "Kiro CLI version for version-aware validation (e.g., \"2.32.1\"). 2.x selects the V2 agent engine and 3.x or later the V3 engine; unpinned, each Kiro file is checked against the engines its own fields target",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "omp": {
+          "description": "Oh My Pi version qualified for its native configuration contracts.",
           "type": [
             "string",
             "null"

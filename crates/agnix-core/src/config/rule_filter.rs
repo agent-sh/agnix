@@ -104,6 +104,7 @@ impl<'a> DefaultRuleFilter<'a> {
             "pi" => user_tool.eq_ignore_ascii_case("pi-coding-agent"),
             "antigravity" => user_tool.eq_ignore_ascii_case("agy"),
             "grok-code" => user_tool.eq_ignore_ascii_case("grok"),
+            "omp" => user_tool.eq_ignore_ascii_case("oh-my-pi"),
             _ => false,
         }
     }
@@ -126,6 +127,7 @@ impl<'a> DefaultRuleFilter<'a> {
             s if s.starts_with("PI-") => self.rules.pi,
             s if s.starts_with("AGY-") => self.rules.antigravity,
             s if s.starts_with("GRK-") => self.rules.grok_code,
+            s if s.starts_with("OMP-") => self.rules.omp,
             s if s.starts_with("AMP-") => self.rules.amp_checks,
             s if s.starts_with("CC-HK-") => self.rules.hooks,
             s if s.starts_with("CC-AG-") => self.rules.agents,

@@ -2055,7 +2055,7 @@ fn test_help_shows_target_possible_values() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     // Help should list exact possible values for --target
     assert!(
-        stdout.contains("[possible values: pi, antigravity, grok-code, generic, claude-code, cursor, codex, kiro]"),
+        stdout.contains("[possible values: pi, antigravity, grok-code, omp, generic, claude-code, cursor, codex, kiro]"),
         "Help should show exact possible target values, got: {}",
         stdout
     );
@@ -2064,6 +2064,41 @@ fn test_help_shows_target_possible_values() {
 // ============================================================================
 // JSON Output files_checked Accuracy Tests (Issue #127)
 // ============================================================================
+
+#[test]
+fn test_target_omp_enables_omp_rules() {
+    use std::fs;
+
+    let temp_dir = tempfile::tempdir().unwrap();
+    let omp_dir = temp_dir.path().join(".omp");
+    fs::create_dir_all(&omp_dir).unwrap();
+    fs::write(omp_dir.join("config.yml"), "notASetting: 1\n").unwrap();
+
+    let mut cmd = agnix();
+    let output = cmd
+        .arg(temp_dir.path().to_str().unwrap())
+        .arg("--format")
+        .arg("json")
+        .arg("--target")
+        .arg("omp")
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let json: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    let diagnostics = json["diagnostics"].as_array().unwrap();
+    assert!(
+        diagnostics
+            .iter()
+            .any(|d| d["rule"].as_str() == Some("OMP-CFG-002")),
+        "--target omp should run OMP rules, got: {stdout}"
+    );
+}
 
 #[test]
 fn test_format_json_files_checked_counts_all_validated_files() {

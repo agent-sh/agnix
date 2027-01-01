@@ -31,6 +31,9 @@ pub enum FileType {
     GrokAgent,
     /// Grok JavaScript workflow modules (`.grok/workflows/<name>.js`).
     GrokWorkflow,
+    /// Oh My Pi (OMP) YAML/JSON configuration: config.yml, models.yml,
+    /// keybindings.yml, mcp.json and plugin/marketplace manifests.
+    OmpConfig,
     /// SKILL.md files
     Skill,
     /// CLAUDE.md, AGENTS.md files
@@ -255,6 +258,7 @@ impl fmt::Display for FileType {
             FileType::GrokRule => "GrokRule",
             FileType::GrokAgent => "GrokAgent",
             FileType::GrokWorkflow => "GrokWorkflow",
+            FileType::OmpConfig => "OmpConfig",
             FileType::Skill => "Skill",
             FileType::ClaudeMd => "ClaudeMd",
             FileType::Agent => "Agent",
@@ -369,6 +373,7 @@ mod tests {
             (FileType::CursorAgent, "CursorAgent"),
             (FileType::CursorEnvironment, "CursorEnvironment"),
             (FileType::CursorRulesLegacy, "CursorRulesLegacy"),
+            (FileType::OmpConfig, "OmpConfig"),
             (FileType::CursorCliConfig, "CursorCliConfig"),
             (FileType::CursorPermissions, "CursorPermissions"),
             (FileType::CursorPlugin, "CursorPlugin"),

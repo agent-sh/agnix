@@ -56,6 +56,8 @@ pub enum TargetArg {
     Antigravity,
     #[value(alias = "grok")]
     GrokCode,
+    #[value(alias = "oh-my-pi")]
+    Omp,
     #[default]
     Generic,
     #[value(name = "claude-code")]
@@ -81,6 +83,7 @@ impl From<TargetArg> for TargetTool {
             TargetArg::Pi => TargetTool::Pi,
             TargetArg::Antigravity => TargetTool::Antigravity,
             TargetArg::GrokCode => TargetTool::GrokCode,
+            TargetArg::Omp => TargetTool::Omp,
             TargetArg::Generic => TargetTool::Generic,
             TargetArg::ClaudeCode => TargetTool::ClaudeCode,
             TargetArg::Cursor => TargetTool::Cursor,

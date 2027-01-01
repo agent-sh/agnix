@@ -11,6 +11,7 @@ pub(crate) enum Tool {
     Pi,
     Antigravity,
     Grok,
+    Omp,
 }
 
 fn foreign_plugin_namespace(path: &Path) -> bool {
@@ -49,6 +50,7 @@ pub(crate) fn selected(config: &crate::config::LintConfig) -> Option<Tool> {
             "pi" | "pi-coding-agent" => Some(Tool::Pi),
             "antigravity" | "agy" => Some(Tool::Antigravity),
             "grok-code" | "grok" => Some(Tool::Grok),
+            "omp" | "oh-my-pi" => Some(Tool::Omp),
             _ => None,
         }
     }
@@ -373,7 +375,11 @@ fn remap_home(path: &Path, home: &Path, namespace: &Path) -> Option<std::path::P
 }
 
 fn native_path(path: &Path) -> std::path::PathBuf {
-    for (variable, namespace) in [("PI_CODING_AGENT_DIR", ".pi/agent"), ("GROK_HOME", ".grok")] {
+    for (variable, namespace) in [
+        ("PI_CONFIG_DIR", ".omp"),
+        ("PI_CODING_AGENT_DIR", ".pi/agent"),
+        ("GROK_HOME", ".grok"),
+    ] {
         if let Some(remapped) = std::env::var_os(variable)
             .and_then(|home| remap_home(path, Path::new(&home), Path::new(namespace)))
         {
@@ -471,12 +477,125 @@ pub(crate) fn antigravity_plugin_root_file(path: &Path) -> bool {
     antigravity_tail(&parts).is_some_and(|tail| tail.len() == 3 && tail[0] == "plugins")
 }
 
+/// The YAML config files OMP reads from the agent directory that
+/// `PI_CODING_AGENT_DIR` relocates. Pi's own config files are JSON, so the
+/// YAML names identify OMP even though the variable is shared.
+fn omp_agent_dir_file(path: &Path) -> bool {
+    omp_agent_dir_file_with(path, std::env::var_os("PI_CODING_AGENT_DIR").as_deref())
+}
+
+/// Pure form of `omp_agent_dir_file` for tests: `agent_dir` is the value of
+/// `PI_CODING_AGENT_DIR`, if set.
+fn omp_agent_dir_file_with(path: &Path, agent_dir: Option<&std::ffi::OsStr>) -> bool {
+    let Some(dir) = agent_dir else {
+        return false;
+    };
+    // Only the agent root itself: a descendant such as `agent/sub/config.yml`
+    // is not an OMP agent config file.
+    let Ok(tail) = path.strip_prefix(Path::new(dir)) else {
+        return false;
+    };
+    tail.components().count() == 1
+        && matches!(
+            tail.file_name().and_then(|name| name.to_str()),
+            Some(
+                "config.yml"
+                    | "config.yaml"
+                    | "models.yml"
+                    | "models.yaml"
+                    | "keybindings.yml"
+                    | "keybindings.yaml"
+            )
+        )
+}
+
+/// Skills under the `PI_CODING_AGENT_DIR` agent directory when OMP is the
+/// configured tool. `PI_CODING_AGENT_DIR` is shared with Pi (both read
+/// skills there), but `PI_CONFIG_DIR` is OMP-only, so its presence is the
+/// signal that a relocated agent dir belongs to OMP. Without it the Pi
+/// check wins, as before.
+pub(crate) fn omp_relocated_agent_skills(path: &Path) -> bool {
+    omp_relocated_agent_skills_with(
+        path,
+        std::env::var_os("PI_CONFIG_DIR").is_some(),
+        std::env::var_os("PI_CODING_AGENT_DIR").as_deref(),
+    )
+}
+
+/// Pure form of `omp_relocated_agent_skills` for tests.
+fn omp_relocated_agent_skills_with(
+    path: &Path,
+    config_dir_set: bool,
+    agent_dir: Option<&std::ffi::OsStr>,
+) -> bool {
+    if !config_dir_set {
+        return false;
+    }
+    let Some(dir) = agent_dir else {
+        return false;
+    };
+    let Ok(tail) = path.strip_prefix(Path::new(dir)) else {
+        return false;
+    };
+    tail.components()
+        .next()
+        .is_some_and(|part| part.as_os_str() == "skills")
+}
+
 pub(crate) fn detect(path: &Path) -> Option<FileType> {
+    if omp_agent_dir_file(path) {
+        return Some(FileType::OmpConfig);
+    }
     let path = native_path(path);
     let parts = components(&path);
     let filename = parts.last()?.as_str();
     let is_md = filename.ends_with(".md");
     let is_json = filename.ends_with(".json");
+    if let Some(index) = parts
+        .iter()
+        .rposition(|part| part == ".omp" || part == ".omp-plugin")
+    {
+        let tail = &parts[index + 1..];
+        if parts[index] == ".omp-plugin" && matches!(filename, "plugin.json" | "marketplace.json") {
+            return Some(FileType::OmpConfig);
+        }
+        if parts[index] == ".omp-plugin" {
+            return None;
+        }
+        // Strip a named profile (`profiles/<name>/agent/`) or the plain
+        // user-level `agent/` prefix; project-level files sit directly
+        // under `.omp/`.
+        let tail = if tail.len() >= 3 && tail[0] == "profiles" && tail[2] == "agent" {
+            &tail[3..]
+        } else if tail.first().is_some_and(|part| part == "agent") {
+            &tail[1..]
+        } else {
+            tail
+        };
+        if filename == "skill.md" && tail.first().is_some_and(|part| part == "skills") {
+            return Some(FileType::Skill);
+        }
+        if tail.len() == 1
+            && matches!(
+                filename,
+                "config.yml"
+                    | "config.yaml"
+                    | "models.yml"
+                    | "models.yaml"
+                    | "keybindings.yml"
+                    | "keybindings.yaml"
+                    | "mcp.json"
+            )
+        {
+            return Some(FileType::OmpConfig);
+        }
+        if tail.first().is_some_and(|part| part == "plugins")
+            && tail.len() >= 3
+            && matches!(filename, "plugin.json" | "marketplace.json")
+        {
+            return Some(FileType::OmpConfig);
+        }
+    }
     if parts
         .iter()
         .rev()
@@ -620,6 +739,132 @@ pub(crate) fn detect(path: &Path) -> Option<FileType> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn omp_config_files_detect_under_every_omp_namespace() {
+        for path in [
+            // Project-level.
+            ".omp/config.yml",
+            ".omp/config.yaml",
+            ".omp/models.yml",
+            ".omp/models.yaml",
+            ".omp/keybindings.yml",
+            ".omp/mcp.json",
+            "packages/api/.omp/config.yml",
+            // User-level agent dir.
+            "/home/me/.omp/agent/config.yml",
+            "/home/me/.omp/agent/models.yml",
+            "/home/me/.omp/agent/keybindings.yml",
+            "/home/me/.omp/agent/mcp.json",
+            // Named profile.
+            "/home/me/.omp/profiles/work/agent/config.yml",
+            "/home/me/.omp/profiles/work/agent/models.yaml",
+            // Plugin and marketplace manifests.
+            ".omp-plugin/marketplace.json",
+            ".omp-plugin/plugin.json",
+            ".omp/plugins/demo/plugin.json",
+            ".omp/plugins/demo/marketplace.json",
+        ] {
+            assert_eq!(detect(Path::new(path)), Some(FileType::OmpConfig), "{path}");
+        }
+    }
+
+    #[test]
+    fn omp_detection_rejects_lookalikes_and_other_clients() {
+        for path in [
+            ".omp/config.toml",
+            ".omp/settings.json",
+            ".omp/agent/config.json",
+            ".omp/agent/models.json",
+            ".omp/mcp.yaml",
+            ".ompx/agent/config.yml",
+            "omp/agent/config.yml",
+            ".pi/agent/config.yml",
+            ".omp/agent/skills/review/SKILL.md",
+            ".omp/agent/prompts/review.md",
+            ".omp/hooks/pre/foo.sh",
+            ".omp/themes/dark.json",
+            ".omp/plugins/demo/notes.md",
+        ] {
+            assert_ne!(detect(Path::new(path)), Some(FileType::OmpConfig), "{path}");
+        }
+    }
+
+    #[test]
+    fn omp_skills_detect_as_skills() {
+        for path in [
+            ".omp/skills/review/SKILL.md",
+            "/home/me/.omp/agent/skills/review/SKILL.md",
+            "/home/me/.omp/profiles/work/agent/skills/review/SKILL.md",
+        ] {
+            assert_eq!(detect(Path::new(path)), Some(FileType::Skill), "{path}");
+        }
+    }
+
+    #[test]
+    fn omp_agent_dir_files_require_the_agent_root_itself() {
+        let agent = std::ffi::OsStr::new("/tmp/omp-agent");
+        for path in [
+            "/tmp/omp-agent/config.yml",
+            "/tmp/omp-agent/models.yaml",
+            "/tmp/omp-agent/keybindings.yml",
+        ] {
+            assert!(
+                omp_agent_dir_file_with(Path::new(path), Some(agent)),
+                "{path}"
+            );
+        }
+        for path in [
+            "/tmp/omp-agent/sub/config.yml",
+            "/tmp/omp-agent/skills/review/SKILL.md",
+            "/tmp/other/config.yml",
+        ] {
+            assert!(
+                !omp_agent_dir_file_with(Path::new(path), Some(agent)),
+                "{path}"
+            );
+        }
+        assert!(!omp_agent_dir_file_with(
+            Path::new("/tmp/omp-agent/config.yml"),
+            None
+        ));
+    }
+
+    #[test]
+    fn omp_relocated_agent_skills_require_omp_config_dir_signal() {
+        let agent = std::ffi::OsStr::new("/tmp/omp-agent");
+        assert!(omp_relocated_agent_skills_with(
+            Path::new("/tmp/omp-agent/skills/review/SKILL.md"),
+            true,
+            Some(agent),
+        ));
+        // Without PI_CONFIG_DIR the Pi check keeps precedence.
+        assert!(!omp_relocated_agent_skills_with(
+            Path::new("/tmp/omp-agent/skills/review/SKILL.md"),
+            false,
+            Some(agent),
+        ));
+        assert!(!omp_relocated_agent_skills_with(
+            Path::new("/tmp/omp-agent/config.yml"),
+            true,
+            Some(agent),
+        ));
+        // No agent dir configured at all.
+        assert!(!omp_relocated_agent_skills_with(
+            Path::new("/tmp/omp-agent/skills/review/SKILL.md"),
+            true,
+            None,
+        ));
+    }
+
+    #[test]
+    fn omp_plugin_manifest_other_files_are_not_detected() {
+        assert_eq!(detect(Path::new(".omp-plugin/foo.json")), None);
+        assert_eq!(
+            detect(Path::new(".omp-plugin/marketplace.json")),
+            Some(FileType::OmpConfig)
+        );
+    }
 
     #[test]
     fn grok_workflows_are_the_js_files_directly_in_a_workflows_folder() {

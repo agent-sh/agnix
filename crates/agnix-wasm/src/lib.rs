@@ -172,6 +172,8 @@ pub fn get_supported_file_types() -> JsValue {
         (".grok/config.toml", "GrokConfig"),
         (".grok/agents/review.md", "GrokAgent"),
         (".grok/workflows/survey.js", "GrokWorkflow"),
+        (".omp/config.yml", "OmpConfig"),
+        (".omp/models.yml", "OmpConfig"),
     ];
 
     serde_wasm_bindgen::to_value(&types).unwrap_or(JsValue::NULL)
@@ -192,6 +194,7 @@ pub fn get_supported_tools() -> JsValue {
         ("pi", "Pi"),
         ("antigravity", "Antigravity CLI"),
         ("grok-code", "Grok Code"),
+        ("omp", "Oh My Pi"),
         ("amp", "amp"),
     ];
 

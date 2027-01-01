@@ -79,6 +79,8 @@ pub struct VsCodeRules {
     pub antigravity: Option<bool>,
     /// Enable Grok Code native configuration validation.
     pub grok_code: Option<bool>,
+    /// Enable Oh My Pi native configuration validation.
+    pub omp: Option<bool>,
     /// Enable skills validation (AS-*, CC-SK-*)
     #[serde(default)]
     pub skills: Option<bool>,
@@ -167,6 +169,13 @@ pub struct VsCodeVersions {
         deserialize_with = "present_nullable"
     )]
     pub grok_code: Option<Option<String>>,
+    /// Oh My Pi version pin.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_nullable"
+    )]
+    pub omp: Option<Option<String>>,
     /// Claude Code version (e.g., "1.0.0")
     #[serde(
         default,
@@ -350,6 +359,9 @@ impl VsCodeRules {
         if let Some(value) = self.grok_code {
             config.grok_code = value;
         }
+        if let Some(value) = self.omp {
+            config.omp = value;
+        }
         if let Some(v) = self.skills {
             config.skills = v;
         }
@@ -410,6 +422,9 @@ impl VsCodeVersions {
         }
         if let Some(ref value) = self.grok_code {
             config.grok_code = value.clone();
+        }
+        if let Some(ref value) = self.omp {
+            config.omp = value.clone();
         }
         if let Some(ref value) = self.claude_code {
             config.claude_code = value.clone();

@@ -40,6 +40,9 @@ pub struct ToolVersions {
     /// Grok Build CLI version for release-specific configuration advice.
     #[serde(default)]
     pub grok_code: Option<String>,
+    /// Oh My Pi version qualified for its native configuration contracts.
+    #[serde(default)]
+    pub omp: Option<String>,
     /// Claude Code version (e.g., "1.0.0")
     #[serde(default)]
     #[schemars(description = "Claude Code version for version-aware validation (e.g., \"1.0.0\")")]
@@ -857,6 +860,10 @@ pub struct RuleConfig {
     #[serde(default = "default_true")]
     pub grok_code: bool,
 
+    /// Enable Oh My Pi (OMP) native configuration rules (OMP-*).
+    #[serde(default = "default_true")]
+    pub omp: bool,
+
     /// Deprecated no-op retained so older configs still parse: Roo Code
     /// support was removed (discontinued 2026-05-15).
     #[serde(default = "default_true")]
@@ -974,6 +981,7 @@ impl Default for RuleConfig {
             pi: true,
             antigravity: true,
             grok_code: true,
+            omp: true,
             roo_code: true,
             windsurf: true,
             kiro_steering: true,
@@ -1004,6 +1012,8 @@ pub enum TargetTool {
     Antigravity,
     /// Grok Build coding agent.
     GrokCode,
+    /// Oh My Pi (OMP) coding agent.
+    Omp,
     /// Generic Agent Skills standard
     Generic,
     /// Claude Code specific
@@ -1024,6 +1034,7 @@ impl TargetTool {
             TargetTool::Pi => Some("pi"),
             TargetTool::Antigravity => Some("antigravity"),
             TargetTool::GrokCode => Some("grok-code"),
+            TargetTool::Omp => Some("omp"),
             TargetTool::Generic => None,
             TargetTool::ClaudeCode => Some("claude-code"),
             TargetTool::Cursor => Some("cursor"),
