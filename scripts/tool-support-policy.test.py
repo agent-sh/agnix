@@ -11,7 +11,7 @@ ROOT = Path(os.environ.get('AGNIX_POLICY_ROOT', Path(__file__).resolve().parents
 EXPECTED = {
     'claude-code': 's', 'codex': 's',
     'kiro': 'a', 'opencode': 'a', 'opencode-v2': 'a', 'pi': 'a',
-    'antigravity': 'b', 'grok-code': 'b',
+    'antigravity': 'b', 'grok-code': 'b', 'oh-my-pi': 'b',
     'muse-code': 'c', 'kimi-code': 'c',
     'copilot': 'd', 'cline': 'd', 'cursor': 'd', 'gemini-cli': 'd',
     'agentskills-spec': 's',

@@ -1,8 +1,8 @@
 {
   "description": "Machine-readable source of truth for all validation rules. When adding a new rule, add it here AND in VALIDATION-RULES.md. CI parity tests enforce sync.",
   "version": "1.1.0",
-  "total_rules": 794,
-  "last_updated": "2026-12-31",
+  "total_rules": 808,
+  "last_updated": "2027-01-01",
   "schema": {
     "evidence": {
       "source_type": "spec|vendor_docs|vendor_code|paper|community",
@@ -23538,6 +23538,388 @@
       },
       "good_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * phase: Explore -- Read the code\n * phase: Report -- Merge the notes\n * ---\n */\nexport default async function survey() {}\n",
       "bad_example": "/**\n * ---\n * name: survey\n * description: Survey a topic\n * phase: Explore -- Read the code\n * phase: Explore -- Read the tests\n * ---\n */\nexport default async function survey() {}\n"
+    },
+    {
+      "id": "OMP-CFG-001",
+      "name": "Invalid OMP Configuration YAML",
+      "severity": "HIGH",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/modes/settings.ts",
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/settings-defs.ts",
+          "https://omp.sh/docs/settings"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-CFG-002",
+      "name": "Unknown OMP Setting",
+      "severity": "MEDIUM",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/modes/settings.ts",
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/settings-defs.ts",
+          "https://omp.sh/docs/settings"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-CFG-003",
+      "name": "Invalid OMP Setting Value",
+      "severity": "MEDIUM",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/modes/settings.ts",
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/settings-defs.ts",
+          "https://omp.sh/docs/settings"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-CFG-004",
+      "name": "Literal Credential in OMP Configuration",
+      "severity": "MEDIUM",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/modes/settings.ts",
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/settings-defs.ts",
+          "https://omp.sh/docs/settings"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "BEST_PRACTICE",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-MDL-001",
+      "name": "Invalid OMP Models Definition",
+      "severity": "HIGH",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/models-config-schema-bundle.ts",
+          "https://omp.sh/docs/models"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-MDL-002",
+      "name": "Literal API Key in OMP Models",
+      "severity": "MEDIUM",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/models-config-schema-bundle.ts",
+          "https://omp.sh/docs/models"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "BEST_PRACTICE",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-MDL-003",
+      "name": "Duplicate Model ID in OMP Provider",
+      "severity": "HIGH",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/models-config-schema-bundle.ts",
+          "https://omp.sh/docs/models"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-KB-001",
+      "name": "Unknown OMP Keybinding Action",
+      "severity": "MEDIUM",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/keybindings/app-keybindings.ts",
+          "https://omp.sh/docs/keybindings"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "SHOULD",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-KB-002",
+      "name": "Invalid OMP Keybinding Binding",
+      "severity": "HIGH",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/keybindings/app-keybindings.ts",
+          "https://omp.sh/docs/keybindings"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-KB-003",
+      "name": "Malformed OMP Keybinding Chord",
+      "severity": "MEDIUM",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/keybindings/app-keybindings.ts",
+          "https://omp.sh/docs/keybindings"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-MCP-001",
+      "name": "Invalid OMP MCP Configuration",
+      "severity": "HIGH",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/mcp-schema.json",
+          "https://omp.sh/docs/mcp-config"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-MCP-002",
+      "name": "Literal Secret in OMP MCP Configuration",
+      "severity": "MEDIUM",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/mcp-schema.json",
+          "https://omp.sh/docs/mcp-config"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "BEST_PRACTICE",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-PL-001",
+      "name": "OMP Plugin Manifest Missing Name",
+      "severity": "HIGH",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/docs/marketplace.md",
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/docs/plugins.md"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
+    },
+    {
+      "id": "OMP-PL-002",
+      "name": "Invalid OMP Marketplace Catalog",
+      "severity": "HIGH",
+      "category": "omp",
+      "evidence": {
+        "source_type": "vendor_code",
+        "source_urls": [
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/docs/marketplace.md",
+          "https://github.com/can1357/oh-my-pi/blob/v19.9.1/docs/plugins.md"
+        ],
+        "verified_on": "2027-01-01",
+        "applies_to": {
+          "tool": "omp",
+          "version_range": ">=19.0.0"
+        },
+        "normative_level": "MUST",
+        "tests": {
+          "unit": true,
+          "fixtures": true,
+          "e2e": false
+        }
+      },
+      "fix": {
+        "autofix": false
+      }
     }
   ],
   "categories": {
@@ -23780,6 +24162,11 @@
       "prefix": "GRK",
       "count": 25,
       "description": "Grok Build native configuration validation"
+    },
+    "omp": {
+      "prefix": "OMP",
+      "count": 14,
+      "description": "Oh My Pi native configuration rules"
     }
   },
   "authoring": {

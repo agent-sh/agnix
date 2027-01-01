@@ -245,6 +245,74 @@ rules:
     use_an_object_with_the_fields_documented: "Use an object with the fields documented for this configuration file."
     configuration_field_field_violates_the_documented_constraint: "Configuration field %{field} violates the documented %{keyword} constraint."
     use_the_value_types_and_choices_in: "Use the value types and choices in the tool's configuration reference."
+  omp_cfg_001:
+    parse_error: "Invalid OMP YAML configuration."
+    parse_suggestion: "Correct the YAML syntax; this configuration cannot be loaded."
+    root_object: "Configuration must contain a YAML mapping at its root."
+    root_object_suggestion: "Use an object with the settings documented for this configuration file."
+  omp_cfg_002:
+    unknown_message: "Unknown OMP setting '%{key}'."
+    unknown_suggestion: "Remove it or check the spelling against the OMP settings reference."
+  omp_cfg_003:
+    type_message: "Setting '%{key}' must be of type %{expected}."
+    type_suggestion: "Use a value of the documented type for this setting."
+    enum_message: "Setting '%{key}' must be one of: %{values}."
+    enum_suggestion: "Choose one of the documented values for this setting."
+  omp_cfg_004:
+    credential_message: "Setting '%{key}' contains a literal credential."
+    credential_suggestion: "Use an environment reference such as $VAR instead of a literal value."
+  omp_mdl_001:
+    parse_error: "Invalid OMP YAML models definition."
+    parse_suggestion: "Correct the YAML syntax; this definition cannot be loaded."
+    root_object: "Models definition must contain a YAML mapping at its root."
+    root_object_suggestion: "Use an object with the providers documented for OMP models."
+    schema_message: "Models field %{field} violates the documented %{keyword} constraint."
+    schema_suggestion: "Use the value types and choices in the OMP models reference."
+  omp_mdl_002:
+    literal_message: "Provider '%{provider}' contains a literal apiKey."
+    literal_suggestion: "Use an environment reference such as $VAR instead of a literal API key."
+    header_message: "Provider '%{provider}' header '%{header}' contains a literal secret."
+    header_suggestion: "Use an environment reference such as $VAR instead of a literal secret."
+  omp_mdl_003:
+    duplicate_message: "Provider '%{provider}' repeats model id '%{id}'."
+    duplicate_suggestion: "Give each model in a provider a distinct id."
+  omp_kb_001:
+    unknown_message: "Unknown OMP keybinding action '%{action}'."
+    unknown_suggestion: "Remove it or check the spelling against the OMP keybinding reference."
+  omp_kb_002:
+    parse_error: "Invalid OMP YAML keybindings definition."
+    parse_suggestion: "Correct the YAML syntax; this definition cannot be loaded."
+    root_object: "Keybindings definition must contain a YAML mapping at its root."
+    root_object_suggestion: "Use an object mapping keybinding actions to chords."
+    shape_message: "Binding for '%{action}' must be a chord string or an array of chord strings."
+    shape_suggestion: "Use a chord string, an array of chord strings, or an empty array to unbind."
+  omp_kb_003:
+    chord_message: "Malformed chord '%{chord}' for '%{action}'."
+    chord_suggestion: "Use modifiers such as ctrl, alt, shift or super joined with + to a final key."
+  omp_mcp_001:
+    parse_error: "Invalid OMP MCP JSON configuration."
+    parse_suggestion: "Correct the JSON syntax; this configuration cannot be loaded."
+    schema_message: "MCP field %{field} violates the documented %{keyword} constraint."
+    schema_suggestion: "Use the value types and choices in the OMP MCP reference."
+  omp_mcp_002:
+    secret_message: "MCP field '%{key}' contains a literal secret."
+    secret_suggestion: "Use an environment reference such as $VAR instead of a literal value."
+    header_message: "MCP header '%{header}' contains a literal value."
+    header_suggestion: "Use an environment reference such as $VAR instead of a literal header value."
+  omp_pl_001:
+    parse_error: "Invalid OMP plugin manifest JSON."
+    parse_suggestion: "Correct the JSON syntax; this manifest cannot be loaded."
+    missing_name: "Plugin manifest must declare a non-empty 'name'."
+    missing_name_suggestion: "Add a 'name' field to plugin.json."
+  omp_pl_002:
+    parse_error: "Invalid OMP marketplace catalog JSON."
+    parse_suggestion: "Correct the JSON syntax; this catalog cannot be loaded."
+    missing_name: "Marketplace catalog must declare a non-empty 'name'."
+    missing_owner: "Marketplace catalog must declare 'owner.name'."
+    missing_plugins: "Marketplace catalog must declare a 'plugins' array."
+    missing_entry_name: "Marketplace plugin entry must declare a non-empty 'name'."
+    missing_entry_source: "Marketplace plugin entry must declare a non-empty 'source'."
+    missing_suggestion: "Add the missing field to marketplace.json."
   pi_cfg_001:
     pi_models_json_does_not_accept_block: "Pi models.json does not accept block comments."
     use_line_comments_or_ordinary_json: "Use // line comments or ordinary JSON."

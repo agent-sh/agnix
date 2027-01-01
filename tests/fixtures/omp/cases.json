@@ -1,0 +1,72 @@
+[
+  {
+    "rule": "OMP-CFG-001",
+    "path": ".omp/config.yml",
+    "content": "theme: [unclosed\n"
+  },
+  {
+    "rule": "OMP-CFG-002",
+    "path": ".omp/config.yml",
+    "content": "notASetting: 1\n"
+  },
+  {
+    "rule": "OMP-CFG-003",
+    "path": ".omp/config.yml",
+    "content": "symbolPreset: nonsense\n"
+  },
+  {
+    "rule": "OMP-CFG-004",
+    "path": ".omp/config.yml",
+    "content": "live:\n  apiKey: sk-live-1234567890abcdef\n"
+  },
+  {
+    "rule": "OMP-MDL-001",
+    "path": ".omp/agent/models.yml",
+    "content": "providers:\n  x:\n    api: not-a-real-api\n"
+  },
+  {
+    "rule": "OMP-MDL-002",
+    "path": ".omp/agent/models.yml",
+    "content": "providers:\n  x:\n    apiKey: sk-secret-1234567890abcdef\n"
+  },
+  {
+    "rule": "OMP-MDL-003",
+    "path": ".omp/agent/models.yml",
+    "content": "providers:\n  x:\n    models:\n      - id: dup\n      - id: dup\n"
+  },
+  {
+    "rule": "OMP-KB-001",
+    "path": ".omp/agent/keybindings.yml",
+    "content": "app.nope.action: Ctrl+X\n"
+  },
+  {
+    "rule": "OMP-KB-002",
+    "path": ".omp/agent/keybindings.yml",
+    "content": "app.clear: 42\n"
+  },
+  {
+    "rule": "OMP-KB-003",
+    "path": ".omp/agent/keybindings.yml",
+    "content": "app.clear: \"Ctrl+\"\n"
+  },
+  {
+    "rule": "OMP-MCP-001",
+    "path": ".omp/mcp.json",
+    "content": "{\"mcpServers\": {\"bad\": {\"type\": \"carrier-pigeon\"}}}"
+  },
+  {
+    "rule": "OMP-MCP-002",
+    "path": ".omp/mcp.json",
+    "content": "{\"mcpServers\": {\"x\": {\"type\": \"stdio\", \"command\": \"node\", \"env\": {\"API_KEY\": \"sk-live-1234567890abcdef\"}}}}"
+  },
+  {
+    "rule": "OMP-PL-001",
+    "path": ".omp/plugins/demo/plugin.json",
+    "content": "{\"version\": \"1.0.0\"}"
+  },
+  {
+    "rule": "OMP-PL-002",
+    "path": ".omp-plugin/marketplace.json",
+    "content": "{\"owner\": {\"name\": \"x\"}, \"plugins\": []}"
+  }
+]

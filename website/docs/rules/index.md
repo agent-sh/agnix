@@ -1,6 +1,6 @@
 # Rules Reference
 
-This section contains all `794` validation rules generated from `knowledge-base/rules.json`.
+This section contains all `808` validation rules generated from `knowledge-base/rules.json`.
 `118` rules have automatic fixes.
 
 | Rule | Name | Severity | Category | Auto-Fix |
@@ -799,3 +799,17 @@ This section contains all `794` validation rules generated from `knowledge-base/
 | [GRK-WF-002](./generated/grk-wf-002.md) | Grok Workflow Front-Matter Key Refused | HIGH | grok | No |
 | [GRK-WF-003](./generated/grk-wf-003.md) | Invalid Grok Workflow Name or Description | HIGH | grok | No |
 | [GRK-WF-004](./generated/grk-wf-004.md) | Repeated Grok Workflow Phase Title | MEDIUM | grok | No |
+| [OMP-CFG-001](./generated/omp-cfg-001.md) | Invalid OMP Configuration YAML | HIGH | omp | No |
+| [OMP-CFG-002](./generated/omp-cfg-002.md) | Unknown OMP Setting | MEDIUM | omp | No |
+| [OMP-CFG-003](./generated/omp-cfg-003.md) | Invalid OMP Setting Value | MEDIUM | omp | No |
+| [OMP-CFG-004](./generated/omp-cfg-004.md) | Literal Credential in OMP Configuration | MEDIUM | omp | No |
+| [OMP-MDL-001](./generated/omp-mdl-001.md) | Invalid OMP Models Definition | HIGH | omp | No |
+| [OMP-MDL-002](./generated/omp-mdl-002.md) | Literal API Key in OMP Models | MEDIUM | omp | No |
+| [OMP-MDL-003](./generated/omp-mdl-003.md) | Duplicate Model ID in OMP Provider | HIGH | omp | No |
+| [OMP-KB-001](./generated/omp-kb-001.md) | Unknown OMP Keybinding Action | MEDIUM | omp | No |
+| [OMP-KB-002](./generated/omp-kb-002.md) | Invalid OMP Keybinding Binding | HIGH | omp | No |
+| [OMP-KB-003](./generated/omp-kb-003.md) | Malformed OMP Keybinding Chord | MEDIUM | omp | No |
+| [OMP-MCP-001](./generated/omp-mcp-001.md) | Invalid OMP MCP Configuration | HIGH | omp | No |
+| [OMP-MCP-002](./generated/omp-mcp-002.md) | Literal Secret in OMP MCP Configuration | MEDIUM | omp | No |
+| [OMP-PL-001](./generated/omp-pl-001.md) | OMP Plugin Manifest Missing Name | HIGH | omp | No |
+| [OMP-PL-002](./generated/omp-pl-002.md) | Invalid OMP Marketplace Catalog | HIGH | omp | No |

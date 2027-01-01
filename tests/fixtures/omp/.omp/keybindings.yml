@@ -1,0 +1,3 @@
+app.model.cycleForward: Ctrl+P
+app.plan.toggle: [Alt+Shift+P, F2]
+tui.editor.redo: []

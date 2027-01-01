@@ -1,0 +1,5 @@
+{
+  "name": "my-marketplace",
+  "owner": { "name": "Your Name" },
+  "plugins": [{ "name": "demo", "source": "./plugins/demo" }]
+}

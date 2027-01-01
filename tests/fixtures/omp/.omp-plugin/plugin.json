@@ -1,0 +1,5 @@
+{
+  "name": "demo-plugin",
+  "description": "Example OMP plugin.",
+  "version": "0.1.0"
+}

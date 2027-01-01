@@ -229,6 +229,7 @@ def main(fix: bool = False) -> int:
 
     category_labels = {
         "pi": "Pi",
+        "omp": "Oh My Pi (OMP)",
         "antigravity": "Antigravity CLI",
         "grok": "Grok Code",
         "agent-skills": "Agent Skills",
@@ -308,6 +309,7 @@ def main(fix: bool = False) -> int:
     spec_table = parse_spec_table(spec_lines[spec_start:spec_end])
     spec_map = {
         "Pi": ["pi"],
+        "Oh My Pi (OMP)": ["omp"],
         "Antigravity CLI": ["antigravity"],
         "Grok Code": ["grok"],
         "Skills": ["agent-skills", "claude-skills"],

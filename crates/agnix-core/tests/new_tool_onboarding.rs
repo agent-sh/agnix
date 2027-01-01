@@ -831,7 +831,7 @@ fn grok_plugin_helper_files_and_component_directories_are_not_config_documents()
 
 #[test]
 fn selecting_a_native_tool_does_not_reclassify_foreign_plugin_namespaces() {
-    for tool in ["antigravity", "grok-code"] {
+    for tool in ["antigravity", "grok-code", "omp"] {
         let mut config = LintConfig::default();
         config.set_tools(vec![tool.into()]);
         for namespace in [
@@ -853,9 +853,11 @@ fn selecting_a_native_tool_does_not_reclassify_foreign_plugin_namespaces() {
                 &ValidatorRegistry::with_defaults(),
             );
             assert!(
-                !found
-                    .iter()
-                    .any(|d| d.rule.starts_with("AGY-") || d.rule.starts_with("GRK-")),
+                !found.iter().any(|d| {
+                    d.rule.starts_with("AGY-")
+                        || d.rule.starts_with("GRK-")
+                        || d.rule.starts_with("OMP-")
+                }),
                 "{tool} {namespace}: {found:?}"
             );
         }
@@ -885,10 +887,18 @@ fn every_native_rule_has_localized_diagnostics_and_suggestions() {
 #[test]
 #[ignore = "run by the isolated locale integration test"]
 fn native_locale_fixture_child() {
-    let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+    let mut cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
         "../../../tests/fixtures/native-tool-contracts/cases.json"
     ))
     .unwrap();
+    // OMP cases live in their own fixture file; the gate covers every
+    // OMP-* rule too, not only the PI/AGY/GRK contract cases.
+    cases.extend(
+        serde_json::from_str::<Vec<serde_json::Value>>(include_str!(
+            "../../../tests/fixtures/omp/cases.json"
+        ))
+        .unwrap(),
+    );
     let registry = ValidatorRegistry::with_defaults();
     for case in cases {
         let rule = case["rule"].as_str().unwrap();

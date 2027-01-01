@@ -1,0 +1,8 @@
+providers:
+  anthropic:
+    api: anthropic-messages
+    apiKey: $ANTHROPIC_API_KEY
+    models:
+      - id: claude-sonnet-4-5
+        name: Sonnet 4.5
+        contextWindow: 200000

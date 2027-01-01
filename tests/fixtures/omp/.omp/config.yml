@@ -1,0 +1,6 @@
+# Valid OMP project configuration.
+theme:
+  dark: gruvbox-dark
+setupComplete: true
+modelRoles:
+  default: anthropic/claude-sonnet-4-5

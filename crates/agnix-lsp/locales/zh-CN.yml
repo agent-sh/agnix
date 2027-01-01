@@ -253,6 +253,74 @@ rules:
     use_an_object_with_the_fields_documented: "请使用包含此配置文件所需文档字段的对象。"
     configuration_field_field_violates_the_documented_constraint: "配置字段 %{field} 不符合文档规定的 %{keyword} 约束。"
     use_the_value_types_and_choices_in: "请使用工具配置参考中规定的值类型和选项。"
+  omp_cfg_001:
+    parse_error: "无效的 OMP YAML 配置。"
+    parse_suggestion: "请修正 YAML 语法；此配置无法加载。"
+    root_object: "配置根节点必须是 YAML 映射。"
+    root_object_suggestion: "请使用包含此配置文件文档化设置的映射。"
+  omp_cfg_002:
+    unknown_message: "未知的 OMP 设置 '%{key}'。"
+    unknown_suggestion: "请删除它，或对照 OMP 设置参考检查拼写。"
+  omp_cfg_003:
+    type_message: "设置 '%{key}' 必须是 %{expected} 类型。"
+    type_suggestion: "请使用此设置文档化的类型值。"
+    enum_message: "设置 '%{key}' 必须是以下之一：%{values}。"
+    enum_suggestion: "请选择此设置文档化的值之一。"
+  omp_cfg_004:
+    credential_message: "设置 '%{key}' 包含字面量凭据。"
+    credential_suggestion: "请使用 $VAR 等环境变量引用，而不是字面量值。"
+  omp_mdl_001:
+    parse_error: "OMP YAML 模型定义无效。"
+    parse_suggestion: "请修正 YAML 语法；此定义无法加载。"
+    root_object: "模型定义根部必须包含 YAML 映射。"
+    root_object_suggestion: "请使用包含 OMP 模型文档化提供方的对象。"
+    schema_message: "模型字段 %{field} 违反了文档化的 %{keyword} 约束。"
+    schema_suggestion: "请使用 OMP 模型参考中的类型和选项。"
+  omp_mdl_002:
+    literal_message: "提供方 '%{provider}' 包含字面量 apiKey。"
+    literal_suggestion: "请使用 $VAR 等环境变量引用，而不是字面量 API 密钥。"
+    header_message: "提供方 '%{provider}' 的标头 '%{header}' 包含字面量密钥。"
+    header_suggestion: "请使用 $VAR 等环境变量引用，而不是字面量密钥。"
+  omp_mdl_003:
+    duplicate_message: "提供方 '%{provider}' 重复了模型 id '%{id}'。"
+    duplicate_suggestion: "请为提供方的每个模型使用不同的 id。"
+  omp_kb_001:
+    unknown_message: "未知的 OMP 按键绑定动作 '%{action}'。"
+    unknown_suggestion: "请删除它，或对照 OMP 按键绑定参考检查拼写。"
+  omp_kb_002:
+    parse_error: "OMP YAML 按键绑定定义无效。"
+    parse_suggestion: "请修正 YAML 语法；此定义无法加载。"
+    root_object: "按键绑定定义根部必须包含 YAML 映射。"
+    root_object_suggestion: "请使用将按键绑定动作映射到和弦的对象。"
+    shape_message: "'%{action}' 的绑定必须是和弦字符串或和弦字符串数组。"
+    shape_suggestion: "请使用和弦字符串、和弦字符串数组，或空数组解除绑定。"
+  omp_kb_003:
+    chord_message: "'%{action}' 的和弦 '%{chord}' 格式错误。"
+    chord_suggestion: "请使用 ctrl、alt、shift 或 super 等修饰键以 + 连接到最终按键。"
+  omp_mcp_001:
+    parse_error: "无效的 OMP MCP JSON 配置。"
+    parse_suggestion: "请修正 JSON 语法；此配置无法加载。"
+    schema_message: "MCP 字段 %{field} 违反了文档化的 %{keyword} 约束。"
+    schema_suggestion: "请使用 OMP MCP 参考中的类型和选项。"
+  omp_mcp_002:
+    secret_message: "MCP 字段 '%{key}' 包含字面量密钥。"
+    secret_suggestion: "请使用 $VAR 等环境变量引用，而不是字面量值。"
+    header_message: "MCP 头 '%{header}' 包含字面量值。"
+    header_suggestion: "请使用 $VAR 等环境变量引用，而不是字面量头值。"
+  omp_pl_001:
+    parse_error: "OMP 插件清单 JSON 无效。"
+    parse_suggestion: "请修正 JSON 语法；此清单无法加载。"
+    missing_name: "插件清单必须声明非空的 'name'。"
+    missing_name_suggestion: "请在 plugin.json 中添加 'name' 字段。"
+  omp_pl_002:
+    parse_error: "OMP 市场目录 JSON 无效。"
+    parse_suggestion: "请修正 JSON 语法；此目录无法加载。"
+    missing_name: "市场目录必须声明非空的 'name'。"
+    missing_owner: "市场目录必须声明 'owner.name'。"
+    missing_plugins: "市场目录必须声明 'plugins' 数组。"
+    missing_entry_name: "市场插件条目必须声明非空的 'name'。"
+    missing_entry_source: "市场插件条目必须声明非空的 'source'。"
+    missing_suggestion: "请在 marketplace.json 中添加缺失的字段。"
   pi_cfg_001:
     pi_models_json_does_not_accept_block: "Pi 的 models.json 不支持块注释。"
     use_line_comments_or_ordinary_json: "请使用 // 行注释或标准 JSON。"

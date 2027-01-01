@@ -5689,6 +5689,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Category | Total Rules | HIGH | MEDIUM | LOW | Auto-Fixable |
 |----------|-------------|------|--------|-----|--------------|
 | Pi | 20 | 15 | 4 | 1 | 0 |
+| Oh My Pi (OMP) | 14 | 7 | 7 | 0 | 0 |
 | Antigravity CLI | 18 | 12 | 6 | 0 | 0 |
 | Grok Code | 25 | 13 | 11 | 1 | 0 |
 | Agent Skills | 23 | 11 | 7 | 5 | 7 |
@@ -5736,7 +5737,7 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 | Windsurf | 16 | 4 | 7 | 5 | 0 |
 | Windsurf Skills | 1 | 0 | 1 | 0 | 1 |
 | XML | 3 | 0 | 3 | 0 | 3 |
-| **TOTAL** | **794** | **297** | **350** | **147** | **118** |
+| **TOTAL** | **808** | **304** | **357** | **147** | **118** |
 
 
 ---
@@ -5764,10 +5765,10 @@ pub fn validate_skill(path: &Path, content: &str) -> Vec<Diagnostic> {
 
 ---
 
-**Total Coverage**: 794 validation rules across 48 categories
+**Total Coverage**: 808 validation rules across 49 categories
 
 **Knowledge Base**: 11,036 lines, 320KB, 75+ sources
-**Certainty**: 297 HIGH, 350 MEDIUM, 147 LOW
+**Certainty**: 304 HIGH, 357 MEDIUM, 147 LOW
 **Auto-Fixable**: 118 rules (15%)
 
 ## Pi Native Configuration
@@ -6285,3 +6286,117 @@ Detection: Both branches are warnings, which is why the rule is MEDIUM. Two `pha
 Applies to: `grok-code`; `>=2.0.5`, the release whose changelog introduces JavaScript workflows. A `grok_code` pin below 2.0.5 is not checked.
 
 Sources: [workflows guide](https://docs.grok.com/build/features/workflows), [changelog](https://grok.com/product/build/changelog).
+
+## Oh My Pi (OMP) Native Configuration
+
+### OMP-CFG-001 [HIGH] Invalid OMP Configuration YAML
+
+Detection: `config.yml` and `config.yaml` must parse as YAML with an object at the root.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [settings.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/modes/settings.ts), [settings](https://omp.sh/docs/settings).
+
+### OMP-CFG-002 [MEDIUM] Unknown OMP Setting
+
+Detection: Every leaf in a settings file must be a setting declared by the upstream `register({...})` declarations, or a runtime key written by the CLI itself (`setupComplete`, `approvals`). Unknown containers are flagged once, at the container, when nothing below them matches a known setting.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [settings.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/modes/settings.ts), [settings-defs.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/settings-defs.ts), [settings](https://omp.sh/docs/settings).
+
+### OMP-CFG-003 [MEDIUM] Invalid OMP Setting Value
+
+Detection: Known settings must use their declared type (string, number, boolean, array, record) and, where declared, one of the declared enum values.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [settings.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/modes/settings.ts), [settings](https://omp.sh/docs/settings).
+
+### OMP-CFG-004 [MEDIUM] Literal Credential in OMP Configuration
+
+Detection: Credential-typed settings (for example `live.apiKey`) must use an environment reference (`$VAR`, `env:`, `${...}`), not a literal value.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [live/settings.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/live/settings.ts), [settings](https://omp.sh/docs/settings).
+
+### OMP-MDL-001 [HIGH] Invalid OMP Models Definition
+
+Detection: `models.yml` must satisfy the ArkType bundle in `models-config-schema-bundle.ts`: provider `api` is a closed enum, each model requires an `id`, and numeric fields must be numbers.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [models-config-schema-bundle.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/models-config-schema-bundle.ts), [models](https://omp.sh/docs/models).
+
+### OMP-MDL-002 [MEDIUM] Literal API Key in OMP Models
+
+Detection: Provider `apiKey` values must be environment references, not literals.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [models-config-schema-bundle.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/models-config-schema-bundle.ts), [models](https://omp.sh/docs/models).
+
+### OMP-MDL-003 [HIGH] Duplicate Model ID in OMP Provider
+
+Detection: A provider's `models` array must not repeat an `id`.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [models-config-schema-bundle.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/models-config-schema-bundle.ts), [models](https://omp.sh/docs/models).
+
+### OMP-KB-001 [MEDIUM] Unknown OMP Keybinding Action
+
+Detection: Every key in `keybindings.yml` must be an action ID declared in the keybinding tables (for example `app.model.cycleForward`, `tui.editor.redo`).
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [app-keybindings.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/keybindings/app-keybindings.ts), [keybindings](https://omp.sh/docs/keybindings).
+
+### OMP-KB-002 [HIGH] Invalid OMP Keybinding Binding
+
+Detection: A binding must be a chord string or an array of chord strings; an empty array unbinds the action.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [app-keybindings.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/keybindings/app-keybindings.ts), [keybindings](https://omp.sh/docs/keybindings).
+
+### OMP-KB-003 [MEDIUM] Malformed OMP Keybinding Chord
+
+Detection: Chords are modifiers (`ctrl`, `alt`, `shift`, `super` and synonyms) joined with `+` to a final key: a single character, a named key (`enter`, `esc`, `space`, ...) or `F1`-`F24`. Duplicate modifiers, empty segments and unknown modifiers are reported.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [app-keybindings.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/keybindings/app-keybindings.ts), [keybindings](https://omp.sh/docs/keybindings).
+
+### OMP-MCP-001 [HIGH] Invalid OMP MCP Configuration
+
+Detection: `mcp.json` must satisfy the published `mcp-schema.json` (vendored verbatim): an object with an `mcpServers` map, `stdio` servers requiring `command`, `http`/`sse` servers requiring `url`, and a closed `type` enum.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [mcp-schema.json](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/mcp-schema.json), [mcp-config](https://omp.sh/docs/mcp-config).
+
+### OMP-MCP-002 [MEDIUM] Literal Secret in OMP MCP Configuration
+
+Detection: Credential fields (`apiKey`, `clientSecret`, `token`, `password`, `secret`), secret-named `env` entries, and `headers` values must be environment references, not literals.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [mcp-schema.json](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/mcp-schema.json), [mcp-config](https://omp.sh/docs/mcp-config).
+
+### OMP-PL-001 [HIGH] OMP Plugin Manifest Missing Name
+
+Detection: A `plugin.json` manifest must declare a non-empty string `name`.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [marketplace.md](https://github.com/can1357/oh-my-pi/blob/v19.9.1/docs/marketplace.md), [plugins.md](https://github.com/can1357/oh-my-pi/blob/v19.9.1/docs/plugins.md).
+
+### OMP-PL-002 [HIGH] Invalid OMP Marketplace Catalog
+
+Detection: A `.omp-plugin/marketplace.json` catalog must declare `name`, `owner.name`, and a `plugins` array whose entries each declare `name` and `source`.
+
+Applies to: `omp`; qualified configuration reference `>=19.9.1`.
+
+Sources: [marketplace.md](https://github.com/can1357/oh-my-pi/blob/v19.9.1/docs/marketplace.md).
