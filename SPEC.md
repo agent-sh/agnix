@@ -1,6 +1,6 @@
 # agnix Technical Reference
 
-> Linter for agent configs. 787 rules across 48 categories.
+> Linter for agent configs. 808 rules across 49 categories.
 
 
 ## What agnix Validates
@@ -8,6 +8,7 @@
 | Type | Files | Rules |
 |------|-------|-------|
 | Pi | .pi/settings.json, models.json, mcp.json, keybindings.json, themes, prompts and Pi package resources | 20 |
+| Oh My Pi (OMP) | ~/.omp/agent/config.yml, models.yml, keybindings.yml, .omp/config.yml, mcp.json, plugin.json, marketplace.json | 14 |
 | Antigravity CLI | Native settings, .agents/rules, agents, hooks.json, mcp_config.json and plugin manifests | 18 |
 | Grok Code | .grok/config.toml, sandbox profiles, agents, personas, roles, hooks, plugins and workflows | 25 |
 | Skills | SKILL.md | 53 |
@@ -304,6 +305,7 @@ When `target` is set to a specific tool, only relevant rules run:
 | Category | Config Key | Rules | Description |
 |----------|------------|-------|-------------|
 | Pi | `pi` | PI-* | Pi native configuration validation |
+| Oh My Pi (OMP) | `omp` | OMP-* | Oh My Pi native configuration validation |
 | Antigravity CLI | `antigravity` | AGY-* | Antigravity CLI native configuration validation |
 | Grok Code | `grok_code` | GRK-* | Grok Build native configuration validation |
 | Skills | `skills` | AS-*, CC-SK-* | Agent skill validation |

@@ -47,7 +47,7 @@ editors/
 ├── vscode/         # VS Code extension
 ├── jetbrains/      # JetBrains IDE plugin
 └── zed/            # Zed extension
-knowledge-base/     # 794 rules, 75+ sources, rules.json
+knowledge-base/     # 808 rules, 75+ sources, rules.json
 
 tests/fixtures/     # Test cases by category
 ```
@@ -101,7 +101,7 @@ CI runs lint and the workspace merge contracts on owner PRs and pushes to main; 
 
 ## Rules reference
 
-794 rules defined in `knowledge-base/rules.json` (source of truth), 794 validation rules across 68 validators. Human-readable docs: `knowledge-base/VALIDATION-RULES.md`. IDs are `[CATEGORY]-[NUMBER]` (AS-004, CC-HK-001).
+808 rules defined in `knowledge-base/rules.json` (source of truth), 808 validation rules across 69 validators. Human-readable docs: `knowledge-base/VALIDATION-RULES.md`. IDs are `[CATEGORY]-[NUMBER]` (AS-004, CC-HK-001).
 
 ### Adding a rule
 
@@ -110,11 +110,11 @@ CI runs lint and the workspace merge contracts on owner PRs and pushes to main; 
 
 ## Tool support tiers
 
-Tiers set maintenance priority. Coverage is tracked separately: eleven tools on the active roster have validators; two entries below are planned. See knowledge-base/RESEARCH-TRACKING.md and .github/tool-release-baselines.json for coverage and monitoring.
+Tiers set maintenance priority. Coverage is tracked separately: twelve tools on the active roster have validators; two entries below are planned. See knowledge-base/RESEARCH-TRACKING.md and .github/tool-release-baselines.json for coverage and monitoring.
 
 - **S** (test always): Claude Code, Codex CLI
 - **A** (test on major changes): Kiro CLI, OpenCode, Pi
-- **B** (test on significant changes): Antigravity CLI, Grok Code
+- **B** (test on significant changes): Antigravity CLI, Grok Code, Oh My Pi (OMP)
 - **C** (community-reported maintenance): Muse Code, Kimi Code (validators pending)
 - **D** (nice-to-have maintenance): GitHub Copilot, Cline, Cursor, legacy Gemini CLI
 
@@ -122,7 +122,7 @@ Tiers set maintenance priority. Coverage is tracked separately: eleven tools on 
 
 **Removed**: Roo Code (discontinued 2026-05-15; validators removed in 0.59.0).
 
-The roster is owner-selected. A tier assignment does not establish validation coverage. Pi, Antigravity CLI, Grok Code and Kimi Code releases are monitored automatically. Muse Code remains manually monitored. Agent Skills and MCP standards remain monitored independently.
+The roster is owner-selected. A tier assignment does not establish validation coverage. Pi, Antigravity CLI, Grok Code and Kimi Code releases are monitored automatically. Oh My Pi is manually monitored pending a release watcher. Muse Code remains manually monitored. Agent Skills and MCP standards remain monitored independently.
 
 ## Validation scope
 

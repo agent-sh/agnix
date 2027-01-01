@@ -492,6 +492,16 @@
         ]
       }
     },
+    "oh-my-pi": {
+      "tier": "b",
+      "display_name": "Oh My Pi (OMP)",
+      "description": "Oh My Pi (OMP) configuration files",
+      "validators": ["omp", "per_client_skill", "skill", "mcp"],
+      "config_paths": [".omp/", "~/.omp/agent/"],
+      "github_repo": "can1357/oh-my-pi",
+      "release_tag_regex": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "last_known_version": "v19.9.1"
+    },
     "pi": {
       "tier": "a",
       "display_name": "Pi",

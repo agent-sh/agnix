@@ -35,6 +35,7 @@ Eleven tools on the active roster have validators. Muse Code and Kimi Code have 
 |------|---------------|-------------------|------------|-----------|---------------|-------------|
 | Antigravity CLI | `~/.gemini/antigravity-cli/settings.json`, keybindings; `.agents/` and `~/.gemini/config/` MCP, hooks, rules and agents; plugin manifests and skills | https://antigravity.google/docs/getting-started?tab=cli | Automated installer manifest and schema/doc drift | Weekly | 2026-12-31 (1.6.7) | AGY, AS, MCP |
 | Grok Code | `.grok/` and `$GROK_HOME`: config, sandbox, requirements, roles, personas, agents, hooks, plugins, workflows, skills and MCP | https://docs.grok.com/build/cli/reference | Automated Grok Build changelog RSS (grok.com) and reference drift | Weekly | 2026-12-30 (2.0.31) | GRK, AS, MCP |
+| Oh My Pi (OMP) | `~/.omp/agent/` and project `.omp/`: YAML config, models and keybindings; JSON MCP, plugin manifests and `.omp-plugin/` marketplaces; skills | https://omp.sh/docs | Manual GitHub releases review (can1357/oh-my-pi); no automated watcher yet | Weekly | 2026-12-31 (v19.9.1) | OMP, AS, MCP |
 
 ### C Tier (community-reported maintenance)
 
