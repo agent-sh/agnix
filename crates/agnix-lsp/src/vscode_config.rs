@@ -481,6 +481,7 @@ fn parse_target(s: &str) -> Option<TargetTool> {
         "Pi" => Some(TargetTool::Pi),
         "Antigravity" => Some(TargetTool::Antigravity),
         "GrokCode" => Some(TargetTool::GrokCode),
+        "Omp" => Some(TargetTool::Omp),
         _ => None,
     }
 }
@@ -707,6 +708,7 @@ mod tests {
         assert_eq!(parse_target("Pi"), Some(TargetTool::Pi));
         assert_eq!(parse_target("Antigravity"), Some(TargetTool::Antigravity));
         assert_eq!(parse_target("GrokCode"), Some(TargetTool::GrokCode));
+        assert_eq!(parse_target("Omp"), Some(TargetTool::Omp));
         assert_eq!(parse_target("invalid"), None);
     }
 

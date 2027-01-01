@@ -707,6 +707,7 @@ fn resolve_shared_skill_client(path: &Path, config: &LintConfig) -> SkillClient 
     match config.target() {
         TargetTool::Pi => SkillClient::Pi,
         TargetTool::Antigravity => SkillClient::Antigravity,
+        TargetTool::Omp => SkillClient::Omp,
         TargetTool::GrokCode => SkillClient::Shared,
         TargetTool::Codex => SkillClient::Codex,
         TargetTool::Cursor => SkillClient::Cursor,

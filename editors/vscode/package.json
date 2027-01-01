@@ -218,7 +218,7 @@
         },
         "agnix.target": {
           "type": "string",
-          "enum": ["Generic", "ClaudeCode", "Cursor", "Codex", "Kiro", "Pi", "Antigravity", "GrokCode"],
+          "enum": ["Generic", "ClaudeCode", "Cursor", "Codex", "Kiro", "Pi", "Antigravity", "GrokCode", "Omp"],
           "default": "Generic",
           "description": "Target tool for validation (deprecated: use agnix.tools instead)",
           "scope": "resource"

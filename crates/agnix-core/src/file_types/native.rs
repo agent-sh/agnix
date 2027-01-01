@@ -481,12 +481,21 @@ pub(crate) fn antigravity_plugin_root_file(path: &Path) -> bool {
 /// `PI_CODING_AGENT_DIR` relocates. Pi's own config files are JSON, so the
 /// YAML names identify OMP even though the variable is shared.
 fn omp_agent_dir_file(path: &Path) -> bool {
-    omp_agent_dir_file_with(path, std::env::var_os("PI_CODING_AGENT_DIR").as_deref())
+    omp_agent_dir_file_with(
+        path,
+        std::env::var_os("PI_CONFIG_DIR").is_some(),
+        std::env::var_os("PI_CODING_AGENT_DIR").as_deref(),
+    )
 }
 
-/// Pure form of `omp_agent_dir_file` for tests: `agent_dir` is the value of
-/// `PI_CODING_AGENT_DIR`, if set.
-fn omp_agent_dir_file_with(path: &Path, agent_dir: Option<&std::ffi::OsStr>) -> bool {
+/// Pure form of `omp_agent_dir_file` for tests: `config_dir_set` is
+/// whether `PI_CONFIG_DIR` is set (an OMP-only signal), and `agent_dir`
+/// is the value of `PI_CODING_AGENT_DIR`, if set.
+fn omp_agent_dir_file_with(
+    path: &Path,
+    config_dir_set: bool,
+    agent_dir: Option<&std::ffi::OsStr>,
+) -> bool {
     let Some(dir) = agent_dir else {
         return false;
     };
@@ -495,18 +504,23 @@ fn omp_agent_dir_file_with(path: &Path, agent_dir: Option<&std::ffi::OsStr>) -> 
     let Ok(tail) = path.strip_prefix(Path::new(dir)) else {
         return false;
     };
-    tail.components().count() == 1
-        && matches!(
-            tail.file_name().and_then(|name| name.to_str()),
-            Some(
-                "config.yml"
-                    | "config.yaml"
-                    | "models.yml"
-                    | "models.yaml"
-                    | "keybindings.yml"
-                    | "keybindings.yaml"
-            )
+    if tail.components().count() != 1 {
+        return false;
+    }
+    // YAML names identify OMP even though the variable is shared with Pi,
+    // whose config files are JSON. `mcp.json` is shared by both, so it
+    // needs the OMP-only `PI_CONFIG_DIR` signal to claim it.
+    matches!(
+        tail.file_name().and_then(|name| name.to_str()),
+        Some(
+            "config.yml"
+                | "config.yaml"
+                | "models.yml"
+                | "models.yaml"
+                | "keybindings.yml"
+                | "keybindings.yaml"
         )
+    ) || (config_dir_set && tail.file_name().and_then(|name| name.to_str()) == Some("mcp.json"))
 }
 
 /// Skills under the `PI_CODING_AGENT_DIR` agent directory when OMP is the
@@ -810,7 +824,7 @@ mod tests {
             "/tmp/omp-agent/keybindings.yml",
         ] {
             assert!(
-                omp_agent_dir_file_with(Path::new(path), Some(agent)),
+                omp_agent_dir_file_with(Path::new(path), false, Some(agent)),
                 "{path}"
             );
         }
@@ -820,13 +834,26 @@ mod tests {
             "/tmp/other/config.yml",
         ] {
             assert!(
-                !omp_agent_dir_file_with(Path::new(path), Some(agent)),
+                !omp_agent_dir_file_with(Path::new(path), false, Some(agent)),
                 "{path}"
             );
         }
         assert!(!omp_agent_dir_file_with(
             Path::new("/tmp/omp-agent/config.yml"),
+            false,
             None
+        ));
+        // `mcp.json` is shared with Pi: only claimed when `PI_CONFIG_DIR`
+        // marks the agent dir as OMP.
+        assert!(!omp_agent_dir_file_with(
+            Path::new("/tmp/omp-agent/mcp.json"),
+            false,
+            Some(agent)
+        ));
+        assert!(omp_agent_dir_file_with(
+            Path::new("/tmp/omp-agent/mcp.json"),
+            true,
+            Some(agent)
         ));
     }
 
