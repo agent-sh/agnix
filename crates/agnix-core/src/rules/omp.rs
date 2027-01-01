@@ -579,21 +579,19 @@ fn check_settings_node(cx: &mut YamlCx<'_>, node: &Value, path: &str) -> bool {
                     }
                 }
             }
-        } else if value.is_object() {
-            // Unknown container: recurse so known leaves still validate,
-            // and flag the container only if nothing below matched.
-            let found = check_settings_node(cx, value, &child);
-            any_known |= found;
-            if !found && cx.enabled("OMP-CFG-002") {
-                cx.push_at_key(
-                    DiagnosticLevel::Warning,
-                    "OMP-CFG-002",
-                    key,
-                    t!("rules.omp_cfg_002.unknown_message", key = child.as_str()).as_ref(),
-                    t!("rules.omp_cfg_002.unknown_suggestion").as_ref(),
-                );
-            }
+        } else if value.is_object()
+            && SETTINGS
+                .keys()
+                .any(|known| known.starts_with(&format!("{child}.")))
+        {
+            // Container on the path to known settings (e.g. `auth`):
+            // recurse without flagging the prefix itself.
+            any_known |= check_settings_node(cx, value, &child);
         } else if cx.enabled("OMP-CFG-002") {
+            // Unknown key: flag once, whether scalar or container.
+            // Descendants of an unknown key can never match a known
+            // setting (settings are keyed by full dotted path), so
+            // recursing only produces duplicate flags for one typo.
             cx.push_at_key(
                 DiagnosticLevel::Warning,
                 "OMP-CFG-002",
@@ -642,6 +640,9 @@ fn check_models(cx: &mut YamlCx<'_>, value: &Value) {
     let Some(providers) = value.get("providers").and_then(Value::as_object) else {
         return;
     };
+    // File-global 0-based index of `id` entries, so a duplicate anchors
+    // at its own line across providers, not always the second entry.
+    let mut id_occurrence = 0usize;
     for (provider_id, provider) in providers {
         if let Some(api_key) = provider.get("apiKey").and_then(Value::as_str) {
             if api_key.len() >= 8 && !is_env_reference(api_key) && cx.enabled("OMP-MDL-002") {
@@ -670,12 +671,14 @@ fn check_models(cx: &mut YamlCx<'_>, value: &Value) {
                 flag_secret_headers(cx, provider_id, model.get("headers"), "headers");
             }
             if let Some(id) = model.get("id").and_then(Value::as_str) {
+                let occurrence = id_occurrence;
+                id_occurrence += 1;
                 if !seen.insert(id.to_string()) && cx.enabled("OMP-MDL-003") {
                     cx.push_at_key_occurrence(
                         DiagnosticLevel::Error,
                         "OMP-MDL-003",
                         "id",
-                        1,
+                        occurrence,
                         t!(
                             "rules.omp_mdl_003.duplicate_message",
                             provider = provider_id.as_str(),
@@ -878,7 +881,9 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
         match node {
             Value::Object(object) => {
                 for (key, value) in object {
-                    if SECRET_KEYS.contains(&key.as_str())
+                    if SECRET_KEYS
+                        .iter()
+                        .any(|secret_key| secret_key.eq_ignore_ascii_case(key))
                         && let Some(secret) = value.as_str()
                         && secret.len() >= 8
                         && !is_env_reference(secret)

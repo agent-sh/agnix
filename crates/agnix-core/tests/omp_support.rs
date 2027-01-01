@@ -76,6 +76,47 @@ fn none(path: &str, content: &str, prefix: &str) -> bool {
 }
 
 #[test]
+fn omp_config_unknown_container_flags_once() {
+    // One typo'd container must produce one OMP-CFG-002, not one per
+    // descendant: descendants of an unknown key can never be known
+    // settings (settings are keyed by full dotted path).
+    let found = rules(
+        ".omp/config.yml",
+        "notARealSetting:\n  childA: 1\n  childB:\n    grandchild: 2\n",
+    );
+    assert_eq!(
+        found
+            .iter()
+            .filter(|id| id.as_str() == "OMP-CFG-002")
+            .count(),
+        1,
+        "unknown container must flag exactly once, got {found:?}"
+    );
+}
+
+#[test]
+fn omp_config_enum_values_are_validated() {
+    // All 121 enum settings now carry value lists (resolved from
+    // upstream v19.9.1), including the four previously unlisted.
+    for bad in [
+        "treeFilterMode: bogus\n",
+        "defaultThinkingLevel: bogus\n",
+        "live.model: bogus\n",
+        "tier.openai: bogus\n",
+    ] {
+        assert!(
+            has(".omp/config.yml", bad, "OMP-CFG-003"),
+            "{bad:?} must flag OMP-CFG-003"
+        );
+    }
+    assert!(none(
+        ".omp/config.yml",
+        "treeFilterMode: branches\ndefaultThinkingLevel: high\nlive.model: openai/gpt-live-1.1\ntier.openai: flex\n",
+        "OMP-"
+    ));
+}
+
+#[test]
 fn omp_config_depth_three_settings_do_not_flag_parent() {
     // auth.broker.token is a depth-3 setting: nested YAML must not flag
     // `auth` or `auth.broker` as unknown.
@@ -213,6 +254,24 @@ fn omp_toggle_disables_omp_rules() {
     assert!(
         found.iter().all(|d| !d.rule.starts_with("OMP-")),
         "omp = false must silence OMP rules, got {found:?}"
+    );
+}
+
+#[test]
+fn omp_models_duplicate_id_at_third_model_anchors_at_own_line() {
+    // The occurrence index is file-global: a duplicate that is the
+    // third `id:` entry must anchor at line 6, not always at the
+    // second `id:` entry.
+    let content = "providers:\n  acme:\n    models:\n      - id: first\n      - id: second\n      - id: first\n";
+    let found = diagnostics(".omp/models.yml", content);
+    let duplicate = found
+        .iter()
+        .find(|d| d.rule == "OMP-MDL-003")
+        .expect("OMP-MDL-003 fires");
+    assert_eq!(
+        duplicate.line, 6,
+        "duplicate id must anchor at its own line, got line {}",
+        duplicate.line
     );
 }
 
@@ -639,6 +698,24 @@ fn omp_marketplace_missing_plugins_is_flagged() {
         r#"{"name": "m", "owner": {"name": "x"}}"#,
         "OMP-PL-002"
     ));
+}
+
+#[test]
+fn omp_mcp_secret_keys_match_case_insensitively() {
+    // Secret-key matching ignores case: `APIKey` and `PASSWORD` are
+    // the same keys as `apiKey` and `password`.
+    let found = rules(
+        ".omp/mcp.json",
+        r#"{"mcpServers": {"local": {"APIKey": "literal-secret-value", "PASSWORD": "another-literal-secret"}}}"#,
+    );
+    assert_eq!(
+        found
+            .iter()
+            .filter(|id| id.as_str() == "OMP-MCP-002")
+            .count(),
+        2,
+        "both mixed-case secret keys must flag, got {found:?}"
+    );
 }
 
 #[test]
