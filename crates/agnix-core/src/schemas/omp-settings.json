@@ -128,6 +128,10 @@
       "type": "array",
       "source": "config/model-settings.ts"
     },
+    "autoResume": {
+      "type": "boolean",
+      "source": "modes/settings.ts"
+    },
     "autocompleteMaxVisible": {
       "type": "number",
       "source": "modes/settings.ts"
@@ -138,6 +142,14 @@
     },
     "autolearn.enabled": {
       "type": "boolean",
+      "source": "autolearn/settings.ts"
+    },
+    "autolearn.maxTurns": {
+      "type": "number",
+      "source": "autolearn/settings.ts"
+    },
+    "autolearn.minToolCalls": {
+      "type": "number",
       "source": "autolearn/settings.ts"
     },
     "bash.allowCompoundCommands": {
@@ -158,6 +170,10 @@
     },
     "bash.direnvLoadTimeoutMs": {
       "type": "number",
+      "source": "exec/settings.ts"
+    },
+    "bash.enabled": {
+      "type": "boolean",
       "source": "exec/settings.ts"
     },
     "bash.gitGuard": {
@@ -324,12 +340,28 @@
       "type": "boolean",
       "source": "commit/settings.ts"
     },
+    "commit.cacheTtlDays": {
+      "type": "number",
+      "source": "commit/settings.ts"
+    },
+    "commit.changelogMaxDiffChars": {
+      "type": "number",
+      "source": "commit/settings.ts"
+    },
     "commit.enabled": {
       "type": "boolean",
       "source": "tools/settings.ts"
     },
+    "commit.mapBatchTokenBudget": {
+      "type": "number",
+      "source": "commit/settings.ts"
+    },
     "commit.mapReduceEnabled": {
       "type": "boolean",
+      "source": "commit/settings.ts"
+    },
+    "commit.mapReduceThreshold": {
+      "type": "number",
       "source": "commit/settings.ts"
     },
     "compaction.asyncEnabled": {
@@ -394,6 +426,10 @@
     },
     "compaction.modelThresholdsEnabled": {
       "type": "boolean",
+      "source": "session/context-settings.ts"
+    },
+    "compaction.remoteEndpoint": {
+      "type": "string",
       "source": "session/context-settings.ts"
     },
     "compaction.remoteStreamingV2Enabled": {
@@ -514,6 +550,10 @@
       "type": "boolean",
       "source": "session/context-settings.ts"
     },
+    "cycleOrder": {
+      "type": "array",
+      "source": "config/model-settings.ts"
+    },
     "debug.enabled": {
       "type": "boolean",
       "source": "tools/settings.ts"
@@ -566,6 +606,10 @@
     "dev.perfSampling": {
       "type": "boolean",
       "source": "perf/settings.ts"
+    },
+    "disabledExtensions": {
+      "type": "array",
+      "source": "extensibility/settings.ts"
     },
     "disabledProviders": {
       "type": "array",
@@ -861,6 +905,62 @@
         "one-at-a-time"
       ]
     },
+    "gc.archive": {
+      "type": "boolean",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.autoCompress": {
+      "type": "boolean",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.blobs": {
+      "type": "boolean",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.coldArchiveAfterDays": {
+      "type": "number",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.compress": {
+      "type": "boolean",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.compressAfterDays": {
+      "type": "number",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.retainNewestGlobal": {
+      "type": "number",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.retainNewestPerCwd": {
+      "type": "number",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.stale": {
+      "type": "boolean",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.staleRetainDays": {
+      "type": "number",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.staleRetainNewest": {
+      "type": "number",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.strip": {
+      "type": "boolean",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.stripAfterDays": {
+      "type": "number",
+      "source": "cli/gc-settings.ts"
+    },
+    "gc.wal": {
+      "type": "boolean",
+      "source": "cli/gc-settings.ts"
+    },
     "ghidra.installDir": {
       "type": "string",
       "source": "ghidra/settings.ts"
@@ -958,6 +1058,10 @@
       "type": "string",
       "source": "hindsight/settings.ts"
     },
+    "hindsight.conversationTags": {
+      "type": "array",
+      "source": "hindsight/settings.ts"
+    },
     "hindsight.debug": {
       "type": "boolean",
       "source": "hindsight/settings.ts"
@@ -1046,6 +1150,30 @@
     "hindsight.retainTimeoutMs": {
       "type": "number",
       "source": "hindsight/settings.ts"
+    },
+    "hindsight.scoping": {
+      "type": "enum",
+      "source": "hindsight/settings.ts",
+      "enum": [
+        "global",
+        "per-project",
+        "per-project-tagged",
+        "per-project-tagged",
+        "memory",
+        "Hindsight",
+        "Hindsight Scoping",
+        "global = one shared bank; per-project = isolated bank per cwd; per-project-tagged = shared bank with project tags so global + project memories merge on recall",
+        "global",
+        "Global",
+        "One shared bank \u2014 every project sees the same memories",
+        "per-project",
+        "Per project",
+        "Isolated bank per cwd basename \u2014 projects cannot see each other's memories",
+        "per-project-tagged",
+        "Per project (tagged)",
+        "Shared bank, retains tagged with project:<cwd>. Recall surfaces project + untagged global memories together",
+        "hindsightActive"
+      ]
     },
     "ida.installDir": {
       "type": "string",
@@ -1197,6 +1325,10 @@
         "block-clone",
         "rcopy"
       ]
+    },
+    "judgment.attemptTimeoutMs": {
+      "type": "number",
+      "source": "config/model-settings.ts"
     },
     "launch.enabled": {
       "type": "boolean",
@@ -1403,11 +1535,19 @@
       "type": "number",
       "source": "memories/settings.ts"
     },
+    "memories.maxRawMemoriesForGlobal": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
     "memories.maxRolloutAgeDays": {
       "type": "number",
       "source": "memories/settings.ts"
     },
     "memories.maxRolloutsPerStartup": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.minRolloutIdleHours": {
       "type": "number",
       "source": "memories/settings.ts"
     },
@@ -1432,6 +1572,10 @@
       "source": "memories/settings.ts"
     },
     "memories.stage1Concurrency": {
+      "type": "number",
+      "source": "memories/settings.ts"
+    },
+    "memories.stage1LeaseSeconds": {
       "type": "number",
       "source": "memories/settings.ts"
     },
@@ -1476,6 +1620,10 @@
     },
     "mnemopi.dbPath": {
       "type": "string",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.debug": {
+      "type": "boolean",
       "source": "mnemopi/settings.ts"
     },
     "mnemopi.denseMinCosine": {
@@ -1553,6 +1701,18 @@
       "type": "boolean",
       "source": "mnemopi/settings.ts"
     },
+    "mnemopi.recallContextTurns": {
+      "type": "number",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.recallLimit": {
+      "type": "number",
+      "source": "mnemopi/settings.ts"
+    },
+    "mnemopi.recallMaxQueryChars": {
+      "type": "number",
+      "source": "mnemopi/settings.ts"
+    },
     "mnemopi.recallRelevance": {
       "type": "enum",
       "source": "mnemopi/settings.ts",
@@ -1599,8 +1759,16 @@
       "type": "number",
       "source": "session/settings.ts"
     },
+    "modelPreset": {
+      "type": "string",
+      "source": "config/model-settings.ts"
+    },
     "modelPresets": {
       "type": "record",
+      "source": "config/model-settings.ts"
+    },
+    "modelProviderOrder": {
+      "type": "array",
       "source": "config/model-settings.ts"
     },
     "modelRoleStorage": {
@@ -1615,6 +1783,22 @@
     "modelRoles": {
       "type": "record",
       "source": "config/model-settings.ts"
+    },
+    "modelTags": {
+      "type": "record",
+      "source": "config/model-settings.ts"
+    },
+    "models.noJudge": {
+      "type": "boolean",
+      "source": "config/auxiliary-model-policy.ts"
+    },
+    "models.noSpotlight": {
+      "type": "boolean",
+      "source": "config/auxiliary-model-policy.ts"
+    },
+    "models.offline": {
+      "type": "boolean",
+      "source": "config/auxiliary-model-policy.ts"
     },
     "omitThinking": {
       "type": "boolean",
@@ -2029,6 +2213,14 @@
         "never"
       ]
     },
+    "retry.maxDelayMs": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "retry.maxRetries": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
     "retry.modelFallback": {
       "type": "boolean",
       "source": "session/settings.ts"
@@ -2067,8 +2259,24 @@
       "type": "string",
       "source": "web/settings.ts"
     },
+    "searxng.categories": {
+      "type": "string",
+      "source": "web/settings.ts"
+    },
     "searxng.endpoint": {
       "type": "string",
+      "source": "web/settings.ts"
+    },
+    "searxng.engines": {
+      "type": "string",
+      "source": "web/settings.ts"
+    },
+    "searxng.language": {
+      "type": "string",
+      "source": "web/settings.ts"
+    },
+    "searxng.safesearch": {
+      "type": "number",
       "source": "web/settings.ts"
     },
     "searxng.token": {
@@ -2141,6 +2349,10 @@
       "type": "string",
       "source": "sharpshooter/settings.ts"
     },
+    "shellCommandPrefix": {
+      "type": "string",
+      "source": "exec/settings.ts"
+    },
     "shellMinimizer.enabled": {
       "type": "boolean",
       "source": "exec/settings.ts"
@@ -2189,11 +2401,27 @@
       "type": "array",
       "source": "extensibility/settings.ts"
     },
+    "skills.enableAgentsProject": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
+    "skills.enableAgentsUser": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
     "skills.enableClaudeProject": {
       "type": "boolean",
       "source": "extensibility/settings.ts"
     },
+    "skills.enablePiProject": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
     "skills.enablePiUser": {
+      "type": "boolean",
+      "source": "extensibility/settings.ts"
+    },
+    "skills.enableSkillCommands": {
       "type": "boolean",
       "source": "extensibility/settings.ts"
     },
@@ -2470,6 +2698,16 @@
       "type": "string",
       "source": "stt/settings.ts"
     },
+    "stt.submitTrigger": {
+      "type": "enum",
+      "source": "stt/settings.ts",
+      "enum": [
+        "never",
+        "release",
+        "release-complete",
+        "say-submit"
+      ]
+    },
     "symbolPreset": {
       "type": "enum",
       "source": "modes/settings.ts",
@@ -2735,7 +2973,27 @@
       "type": "string",
       "source": "modes/settings.ts"
     },
+    "thinkingBudgets.high": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "thinkingBudgets.low": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "thinkingBudgets.max": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "thinkingBudgets.medium": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
     "thinkingBudgets.minimal": {
+      "type": "number",
+      "source": "session/settings.ts"
+    },
+    "thinkingBudgets.xhigh": {
       "type": "number",
       "source": "session/settings.ts"
     },

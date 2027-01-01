@@ -336,6 +336,24 @@ fn omp_config_flags_unknown_settings() {
 }
 
 #[test]
+fn omp_config_accepts_domain_settings_from_live_install() {
+    // Settings declared outside `config/` (extensibility, gc, skills
+    // domains) are part of the contract; the live `~/.omp/agent/
+    // config.yml` carries `disabledExtensions`, which an earlier
+    // extraction pass missed.
+    assert!(none(
+        ".omp/config.yml",
+        "disabledExtensions: []\nenabledExtensions: [foo]\nskills:\n  enablePiProject: true\ngc:\n  retainNewestGlobal: 10\n",
+        "OMP-"
+    ));
+    assert!(has(
+        ".omp/config.yml",
+        "disabledExtensions: not-a-list\n",
+        "OMP-CFG-003"
+    ));
+}
+
+#[test]
 fn omp_config_flags_wrong_types_and_enum_values() {
     assert!(has(
         ".omp/config.yml",
