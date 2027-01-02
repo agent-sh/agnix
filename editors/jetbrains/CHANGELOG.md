@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.70.0] - 2027-01-02
+
+### Added
+- The plugin downloads agnix-lsp 0.70.0, which adds Oh My Pi (OMP) validation (14 `OMP-*` rules, bringing the catalog to 808 rules) and sends `.omp/mcp.json`, `.omp/skills/**/*.md`, `.omp/plugins/` and `.omp-plugin/{plugin,marketplace}.json` to `agnix-lsp`. Thanks to [@elazar](https://github.com/elazar) (#2120).
+
+### Changed
+- Update `CUR-016`, `CUR-031` and `CUR-037` for Cursor's updated `.cursor/environment.json` schema (`platform`, `virtualization`, `baseInstall`, Windows `shell` and macOS `xcode`) (#2110, #2121).
+
+### Fixed
+- Validate agent and MCP config files such as `.mcp.json` even when listed in the user's global Git ignore (`core.excludesFile`), while counting `core.excludesFile` across personal Claude files (`CC-MEM-020`) with Git's repository `.gitignore` precedence. Thanks to [@elazar](https://github.com/elazar) for the reports (#2118, #2119).
+
 ## [0.69.0] - 2026-12-31
 
 ### Added

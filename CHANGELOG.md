@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.70.0] - 2027-01-02
+
 ### Added
-- Oh My Pi (OMP) native configuration validation (tier B, v19.9.1): YAML settings, models and keybindings under `~/.omp/agent/` and `.omp/` (OMP-CFG-001-004, OMP-MDL-001-003, OMP-KB-001-003), MCP (OMP-MCP-001-002) and plugin/marketplace manifests (OMP-PL-001-002). OMP skills use the shared skill rules.
+- Oh My Pi (OMP) native configuration validation (tier B, v19.9.1): YAML settings, models and keybindings under `~/.omp/agent/` and `.omp/` (OMP-CFG-001-004, OMP-MDL-001-003, OMP-KB-001-003), MCP (OMP-MCP-001-002) and plugin/marketplace manifests (OMP-PL-001-002), bringing the catalog to 808 rules across 69 validators. OMP skills use the shared skill rules. Thanks to [@elazar](https://github.com/elazar) (#2120).
 
 ### Changed
 - Update `CUR-016`, `CUR-031` and `CUR-037` for Cursor's updated `.cursor/environment.json` schema (`platform`, `virtualization`, `baseInstall`, Windows `shell` and macOS `xcode`), and refresh the Cursor 3.37.16 and D-tier spec-drift baselines (#2110, #2121).
