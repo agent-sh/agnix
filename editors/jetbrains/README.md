@@ -19,7 +19,7 @@ Features:
 
 ## Supported Files
 
-The plugin sends these files to `agnix-lsp`. A common name is sent only in the directory that makes it an agent file: `.claude/settings.json` is, `.vscode/settings.json` is not. Besides the table, the plugin sends every `.mdc` file and every Markdown, JSON and TOML file below `.pi/`, `.grok/`, `.agents/`, `.agent/`, `_agents/`, `_agent/`, `.gemini/config/`, `.gemini/antigravity-cli/`, `.grok-plugin/`, `.antigravity-plugin/` or a directory `etc/grok/`; the server skips those that are not agent files. No other Markdown, JSON, TOML or YAML file is sent.
+The plugin sends these files to `agnix-lsp`. A common name is sent only in the directory that makes it an agent file: `.claude/settings.json` is, `.vscode/settings.json` is not. Besides the table, the plugin sends every `.mdc` file and every Markdown, JSON and TOML file below `.pi/`, `.grok/`, `.omp/`, `.agents/`, `.agent/`, `_agents/`, `_agent/`, `.gemini/config/`, `.gemini/antigravity-cli/`, `.grok-plugin/`, `.antigravity-plugin/`, `.omp-plugin/` or a directory `etc/grok/`; the server skips those that are not agent files. No other Markdown, JSON, TOML or YAML file is sent.
 
 Directory names, and the file names and extensions inside them, match without regard to case, as on the server (`.KIRO/HOOKS/audit.JSON` is sent). A name that counts in any directory, such as `SKILL.md` or `REVIEW.md`, needs its exact case.
 
@@ -41,7 +41,7 @@ Only files inside the open project are linted. LSP4IJ gives the server the proje
 | Pi | `.pi/settings.json`, `.pi/models.json`, `.pi/keybindings.json`, `.pi/mcp.json` (and the same files in `~/.pi/agent/`), `.pi/prompts/*.md`, `.pi/themes/*.json`, `SYSTEM.md`, `APPEND_SYSTEM.md` |
 | Antigravity CLI | `.agents/mcp_config.json`, `.agents/hooks.json`, `.agents/rules.json`, `.agents/rules/*.md` (also in `.agent/`, `_agents/` and `_agent/`), and the same files, `settings.json` and plugins in `~/.gemini/config/` and `~/.gemini/antigravity-cli/` |
 | Grok Build | `.grok/config.toml`, `requirements.toml`, `sandbox.toml`, `lsp.json` (also in `/etc/grok/`), `.grok/personas/*.toml`, `.grok/roles/*.toml`, `.grok/hooks/*.json`, `.grok/rules/*.md`, `.grok/agents/*.md`, `.grok/plugins/`, `.grok-plugin/marketplace.json` |
-| Oh My Pi (OMP) | `~/.omp/agent/config.yml`, `models.yml`, `keybindings.yml` (and the same files in a project `.omp/`), `.omp/mcp.json`, `.omp/skills/**/*.md`, `.omp/plugins/`, `.omp-plugin/plugin.json`, `.omp-plugin/marketplace.json` |
+| Oh My Pi (OMP) | `.omp/mcp.json`, `~/.omp/agent/mcp.json`, `.omp/skills/**/*.md` (also in `~/.omp/agent/skills/` and `~/.omp/profiles/*/agent/skills/`), `.omp/plugins/`, `.omp-plugin/plugin.json`, `.omp-plugin/marketplace.json` |
 
 `REVIEW.md` is linted where the repository shows Claude Code or Kiro, and `REVIEW_RULES.yaml` at the root of a Kiro project.
 
@@ -50,7 +50,7 @@ Not sent, because their file names cannot be mapped to the server without touchi
 | Files | Why |
 |-------|-----|
 | Grok Build workflows (`.grok/workflows/*.js`), OpenCode tools and plugins (`.ts`, `.js`, `.mts`, `.mjs`, `.cts`, `.cjs`) | Any name with a JavaScript or TypeScript extension |
-| `.codex/config.yaml` (`.yml`), Kiro `permissions.yaml`, `.kiro/workflows/*.workflow.yaml` (`.yml`), and misnamed Kiro files in `.yaml`, `.yml`, `.jsonc` or `.json5` | Common or free YAML and JSONC names |
+| `.codex/config.yaml` (`.yml`), Oh My Pi `.omp/{config,models,keybindings}.yml` (`.yaml`, and in `~/.omp/agent/` and `~/.omp/profiles/*/agent/`), Kiro `permissions.yaml`, `.kiro/workflows/*.workflow.yaml` (`.yml`), and misnamed Kiro files in `.yaml`, `.yml`, `.jsonc` or `.json5` | Common or free YAML and JSONC names |
 | `.amp/settings.jsonc` | A common JSONC name |
 | `.codex/rules/*.rules` | Any name with the `.rules` extension |
 | `.clinerules/**/*.txt`, Cline hook scripts (`.clinerules/hooks/`, `.cline/hooks/`) | Any text file name; hook scripts have any extension or none |

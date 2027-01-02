@@ -7,14 +7,19 @@
 //! Settings constraints are derived from the upstream `register({...})`
 //! declarations (`packages/coding-agent/src/config/*`) and models
 //! constraints from `models-config-schema-bundle.ts`; both live in
-//! `schemas/omp-*.json` and are never fetched at runtime. Diagnostics
-//! anchor on the line of the offending key (YAML carries no source spans
-//! in the parser we use), falling back to the file start.
+//! `schemas/omp-*.json` and are never fetched at runtime. YAML spans come
+//! from `granit_parser` (`config_span::YamlSpans`) and JSON spans from
+//! `schemas::kiro_json`, falling back to the file start.
 
 use crate::{
     config::PerFileLintConfig,
     diagnostics::{Diagnostic, DiagnosticLevel},
-    rules::{Validator, ValidatorMetadata, tool_contract::Schema},
+    rules::{
+        Validator, ValidatorMetadata,
+        config_span::{Seg as SpanSeg, YamlSpans, json_entry_offset, json_offset, line_col},
+        tool_contract::Schema,
+    },
+    schemas::kiro_json::{JsonDocument, parse_json_document},
 };
 use rust_i18n::t;
 use serde_json::{Map, Value};
@@ -99,12 +104,14 @@ impl Validator for OmpValidator {
     }
 }
 
-/// Diagnostics for one YAML file, anchored by key line.
+/// Diagnostics for one OMP YAML or JSON file, anchored by AST spans.
 pub(crate) struct YamlCx<'a> {
     pub path: &'a Path,
     content: &'a str,
     pub config: &'a PerFileLintConfig<'a>,
     pub diagnostics: Vec<Diagnostic>,
+    yaml_spans: Option<YamlSpans<'a>>,
+    json_doc: Option<JsonDocument>,
 }
 
 impl<'a> YamlCx<'a> {
@@ -114,6 +121,8 @@ impl<'a> YamlCx<'a> {
             content,
             config,
             diagnostics: Vec::new(),
+            yaml_spans: None,
+            json_doc: None,
         }
     }
 
@@ -140,178 +149,32 @@ impl<'a> YamlCx<'a> {
             .push(diagnostic.with_suggestion(suggestion));
     }
 
-    /// The first line holding `key:` (YAML) or `"key":` (JSON), or the
-    /// file start.
-    fn key_line(&self, key: &str) -> usize {
-        self.key_line_occurrence(key, 0)
-    }
-
-    /// Resolve a key path (e.g. `providers` / `id` / `models` / index
-    /// 1 / `reasoning`) to a line, by building an indentation tree
-    /// and following the path through it. Repeated leaf names under
-    /// different parents or array entries therefore anchor at the
-    /// entry actually diagnosed. When the path runs past what the
-    /// file contains (inline objects, missing fields), the deepest
-    /// matched parent's line is returned instead of a same-named
-    /// key elsewhere. `occurrence` counts repeated paths; only the
-    /// first match is distinguished by `Index` segments, so the
-    /// parameter is retained for callers but the tree lookup is
-    /// positional.
-    fn key_line_path(&self, path: &[Seg], occurrence: usize) -> usize {
-        let _ = occurrence;
+    fn pos_for_path(&self, path: &[Seg]) -> (usize, usize) {
         if path.is_empty() {
-            return 1;
+            return (1, 1);
         }
-        resolve_frames(&self.build_tree(), path).unwrap_or(1)
+        let segs = as_span_segs(path);
+        if let Some(doc) = &self.json_doc {
+            return json_offset(&doc.root, &segs)
+                .map_or((1, 1), |offset| line_col(self.content, offset));
+        }
+        if let Some(spans) = &self.yaml_spans {
+            return spans.pos(&segs);
+        }
+        (1, 1)
     }
 
-    /// Build an indentation tree of mapping keys and list items from
-    /// the raw content. A list item at the same indent as its parent
-    /// key (valid YAML) stays nested under that key; a sibling item
-    /// at the same indent closes the previous one.
-    fn build_tree(&self) -> Vec<Frame> {
-        let mut roots: Vec<Frame> = Vec::new();
-        let mut stack: Vec<Frame> = Vec::new();
-        let push_frame = |frame: Frame, stack: &mut Vec<Frame>, roots: &mut Vec<Frame>| {
-            // Close frames this new frame dedents out of, attaching
-            // each completed frame to its parent (or the roots).
-            while let Some(top) = stack.last() {
-                let pop = if matches!(frame.kind, FrameKind::Item) {
-                    top.indent > frame.indent
-                        || (matches!(top.kind, FrameKind::Item) && top.indent == frame.indent)
-                } else {
-                    top.indent >= frame.indent
-                };
-                if !pop {
-                    break;
-                }
-                let done = stack.pop().expect("top checked above");
-                match stack.last_mut() {
-                    Some(parent) => parent.children.push(done),
-                    None => roots.push(done),
-                }
-            }
-            stack.push(frame);
-        };
-        for (index, line) in self.content.lines().enumerate() {
-            let indent = line.len() - line.trim_start().len();
-            let trimmed = line.trim_start();
-            if trimmed.is_empty() || trimmed.starts_with('#') {
-                continue;
-            }
-            match trimmed.strip_prefix("- ") {
-                Some(rest) => {
-                    push_frame(
-                        Frame {
-                            kind: FrameKind::Item,
-                            line: index + 1,
-                            indent,
-                            children: Vec::new(),
-                        },
-                        &mut stack,
-                        &mut roots,
-                    );
-                    if let Some(key) = entry_key(rest) {
-                        push_frame(
-                            Frame {
-                                kind: FrameKind::Key(key),
-                                line: index + 1,
-                                indent: indent + 2,
-                                children: Vec::new(),
-                            },
-                            &mut stack,
-                            &mut roots,
-                        );
-                    }
-                }
-                None => {
-                    if let Some(key) = entry_key(trimmed) {
-                        push_frame(
-                            Frame {
-                                kind: FrameKind::Key(key),
-                                line: index + 1,
-                                indent,
-                                children: Vec::new(),
-                            },
-                            &mut stack,
-                            &mut roots,
-                        );
-                    }
-                }
-            }
+    fn pos_for_entry(&self, array_path: &[Seg], index: usize) -> (usize, usize) {
+        let mut segs = as_span_segs(array_path);
+        if let Some(doc) = &self.json_doc {
+            return json_entry_offset(&doc.root, &segs, index)
+                .map_or((1, 1), |offset| line_col(self.content, offset));
         }
-        while let Some(done) = stack.pop() {
-            match stack.last_mut() {
-                Some(parent) => parent.children.push(done),
-                None => roots.push(done),
-            }
+        segs.push(SpanSeg::Index(index));
+        if let Some(spans) = &self.yaml_spans {
+            return spans.pos(&segs);
         }
-        roots
-    }
-
-    /// Line of the first key inside entry `index` of the array at
-    /// `array_path` (YAML `- ` items or JSON `{` objects), falling
-    /// back to the array key's own line. Used when a field is
-    /// missing, so the diagnostic anchors at the entry itself
-    /// instead of at a same-named key elsewhere.
-    fn key_line_entry(&self, array_path: &[Seg], index: usize) -> usize {
-        let array_line = self.key_line_path(array_path, 0);
-        let mut entry_indent: Option<usize> = None;
-        let mut count = 0usize;
-        let mut in_target = false;
-        for (offset, line) in self.content.lines().skip(array_line).enumerate() {
-            let line_no = array_line + offset + 1;
-            let indent = line.len() - line.trim_start().len();
-            let trimmed = line.trim_start();
-            if trimmed.is_empty() || trimmed.starts_with('#') {
-                continue;
-            }
-            let entry_start = trimmed.starts_with("- ") || trimmed.starts_with('{');
-            if entry_start {
-                if entry_indent.is_none() {
-                    entry_indent = Some(indent);
-                }
-                if Some(indent) == entry_indent {
-                    if count == index {
-                        // Inline entries (`{ "name": "a" }`, `- id: x`)
-                        // anchor at their own line.
-                        if trimmed.contains('}')
-                            || entry_key(trimmed.trim_start_matches("- ")).is_some()
-                        {
-                            return line_no;
-                        }
-                        in_target = true;
-                    } else {
-                        count += 1;
-                        in_target = false;
-                    }
-                } else if Some(indent) < entry_indent {
-                    break;
-                }
-                continue;
-            }
-            if in_target && Some(indent) > entry_indent && entry_key(trimmed).is_some() {
-                return line_no;
-            }
-        }
-        array_line
-    }
-
-    fn key_line_occurrence(&self, key: &str, occurrence: usize) -> usize {
-        self.content
-            .lines()
-            .enumerate()
-            .filter(|(_, line)| {
-                // YAML keys may appear as list items (`- id: x`) as well
-                // as bare mapping keys.
-                let trimmed = line
-                    .trim_start()
-                    .strip_prefix("- ")
-                    .unwrap_or_else(|| line.trim_start());
-                trimmed.starts_with(&format!("{key}:")) || line.contains(&format!("\"{key}\":"))
-            })
-            .nth(occurrence)
-            .map_or(1, |(index, _)| index + 1)
+        (1, 1)
     }
 
     /// Parse JSON, emitting `rule` with the parser's line/column on error.
@@ -323,7 +186,10 @@ impl<'a> YamlCx<'a> {
             .strip_prefix('\u{feff}')
             .unwrap_or(self.content);
         match serde_json::from_str(input) {
-            Ok(value) => Some(value),
+            Ok(value) => {
+                self.json_doc = parse_json_document(self.content, false).ok();
+                Some(value)
+            }
             Err(error) => {
                 if self.enabled(rule) {
                     let message_key = format!("{prefix}.parse_error");
@@ -350,24 +216,22 @@ impl<'a> YamlCx<'a> {
         message: impl Into<String>,
         suggestion: impl Into<String>,
     ) {
-        let line = self.key_line(key);
-        self.push_at(level, rule, line, 1, message, suggestion);
+        self.push_at_key_path(level, rule, &seg_keys(&[key]), 0, message, suggestion);
     }
 
-    /// Anchor at the `occurrence`-th appearance of the full key `path`,
-    /// so repeated leaf names under different parents point at the
-    /// entry actually diagnosed.
+    /// Anchor at the full key `path` so repeated leaf names under
+    /// different parents or array entries point at the entry diagnosed.
     fn push_at_key_path(
         &mut self,
         level: DiagnosticLevel,
         rule: &str,
         path: &[Seg],
-        occurrence: usize,
+        _occurrence: usize,
         message: impl Into<String>,
         suggestion: impl Into<String>,
     ) {
-        let line = self.key_line_path(path, occurrence);
-        self.push_at(level, rule, line, 1, message, suggestion);
+        let (line, column) = self.pos_for_path(path);
+        self.push_at(level, rule, line, column, message, suggestion);
     }
 
     /// Anchor a missing-field diagnostic at entry `index` of the
@@ -381,8 +245,8 @@ impl<'a> YamlCx<'a> {
         message: impl Into<String>,
         suggestion: impl Into<String>,
     ) {
-        let line = self.key_line_entry(array_path, index);
-        self.push_at(level, rule, line, 1, message, suggestion);
+        let (line, column) = self.pos_for_entry(array_path, index);
+        self.push_at(level, rule, line, column, message, suggestion);
     }
 
     /// Parse YAML to a JSON object. Emits `rule` on syntax errors or a
@@ -395,7 +259,10 @@ impl<'a> YamlCx<'a> {
             .unwrap_or(self.content);
         let parsed: Result<serde_yaml::Value, _> = serde_yaml::from_str(input);
         let value = match parsed {
-            Ok(value) => yaml_to_json(value),
+            Ok(value) => {
+                self.yaml_spans = YamlSpans::parse(self.content);
+                yaml_to_json(value)
+            }
             Err(error) => {
                 if self.enabled(rule) {
                     let (line, column) = error
@@ -445,68 +312,13 @@ enum Seg {
     Index(usize),
 }
 
-/// One node of the indentation tree built from raw content: a mapping
-/// key or a list item, with the line it starts on.
-struct Frame {
-    kind: FrameKind,
-    line: usize,
-    indent: usize,
-    children: Vec<Frame>,
-}
-
-enum FrameKind {
-    Key(String),
-    Item,
-}
-
-/// Follow `path` through the tree, returning the line of the final
-/// frame. When the path runs past what the tree contains, the line
-/// of the deepest matched frame is returned instead.
-fn resolve_frames(frames: &[Frame], path: &[Seg]) -> Option<usize> {
-    let (head, rest) = path.split_first()?;
-    match head {
-        Seg::Index(index) => {
-            let item = frames
-                .iter()
-                .filter(|frame| matches!(frame.kind, FrameKind::Item))
-                .nth(*index)?;
-            match resolve_frames(&item.children, rest) {
-                Some(line) => Some(line),
-                None => Some(item.line),
-            }
-        }
-        Seg::Key(_) => {
-            // Greedy: a flat `secrets.enabled:` frame matches the
-            // join of several leading Key segments; nested frames
-            // match one each. Longest first so the flat form wins.
-            for take in (1..=path.len()).rev() {
-                if path[..take]
-                    .iter()
-                    .any(|segment| matches!(segment, Seg::Index(_)))
-                {
-                    continue;
-                }
-                let joined = path[..take]
-                    .iter()
-                    .map(|segment| match segment {
-                        Seg::Key(name) => name.as_str(),
-                        Seg::Index(_) => "",
-                    })
-                    .collect::<Vec<_>>()
-                    .join(".");
-                if let Some(child) = frames
-                    .iter()
-                    .find(|frame| matches!(&frame.kind, FrameKind::Key(name) if *name == joined))
-                {
-                    return match resolve_frames(&child.children, &path[take..]) {
-                        Some(line) => Some(line),
-                        None => Some(child.line),
-                    };
-                }
-            }
-            None
-        }
-    }
+fn as_span_segs(path: &[Seg]) -> Vec<SpanSeg<'_>> {
+    path.iter()
+        .map(|seg| match seg {
+            Seg::Key(key) => SpanSeg::Key(key.as_str()),
+            Seg::Index(index) => SpanSeg::Index(*index),
+        })
+        .collect()
 }
 
 fn seg_keys(parts: &[&str]) -> Vec<Seg> {
@@ -516,61 +328,18 @@ fn seg_keys(parts: &[&str]) -> Vec<Seg> {
         .collect()
 }
 
-/// Extract the key from a mapping entry line (`key:`, `"key":`,
-/// `'key':`, or a list item's first key), or `None` for
-/// scalar/comment/blank lines. Plain keys end at the first `:` followed
-/// by whitespace or end of line, so dotted and slashed names such as
-/// `llama.cpp:` and `org/name:` are accepted.
-fn entry_key(text: &str) -> Option<String> {
-    if let Some(rest) = text.strip_prefix('"') {
-        let mut key = String::new();
-        let mut chars = rest.chars();
-        while let Some(c) = chars.next() {
-            match c {
-                '"' => {
-                    return chars.as_str().trim_start().starts_with(':').then_some(key);
-                }
-                '\\' => {
-                    if let Some(next) = chars.next() {
-                        key.push(match next {
-                            'n' => '\n',
-                            't' => '\t',
-                            other => other,
-                        });
-                    }
-                }
-                other => key.push(other),
-            }
-        }
-        return None;
+fn yaml_key_to_string(key: serde_yaml::Value) -> String {
+    use serde_yaml::Value as Yaml;
+    match key {
+        Yaml::String(value) => value,
+        Yaml::Bool(value) => value.to_string(),
+        Yaml::Number(number) => number.to_string(),
+        Yaml::Null => "null".to_string(),
+        Yaml::Tagged(tagged) => yaml_key_to_string(tagged.value),
+        other => serde_yaml::to_string(&other)
+            .map(|text| text.trim().to_string())
+            .unwrap_or_default(),
     }
-    if let Some(rest) = text.strip_prefix('\'') {
-        let mut key = String::new();
-        let mut chars = rest.chars();
-        while let Some(c) = chars.next() {
-            if c == '\'' {
-                if chars.as_str().starts_with('\'') {
-                    chars.next();
-                    key.push('\'');
-                } else {
-                    return chars.as_str().trim_start().starts_with(':').then_some(key);
-                }
-            } else {
-                key.push(c);
-            }
-        }
-        return None;
-    }
-    for (i, c) in text.char_indices() {
-        if c == ':' {
-            let rest = &text[i + 1..];
-            if rest.is_empty() || rest.starts_with(|ch: char| ch.is_whitespace()) {
-                let key = text[..i].trim_end();
-                return (!key.is_empty()).then(|| key.to_string());
-            }
-        }
-    }
-    None
 }
 
 fn yaml_to_json(value: serde_yaml::Value) -> Value {
@@ -596,9 +365,7 @@ fn yaml_to_json(value: serde_yaml::Value) -> Value {
         Yaml::Mapping(mapping) => {
             let mut object = Map::new();
             for (key, value) in mapping {
-                if let Yaml::String(key) = key {
-                    object.insert(key, yaml_to_json(value));
-                }
+                object.insert(yaml_key_to_string(key), yaml_to_json(value));
             }
             Value::Object(object)
         }
@@ -676,6 +443,40 @@ fn type_matches(kind: &str, value: &Value) -> bool {
     }
 }
 
+fn is_command_config_value(value: &str) -> bool {
+    value
+        .strip_prefix('!')
+        .is_some_and(|command| !command.trim().is_empty())
+}
+
+fn is_bare_env_var_name(value: &str) -> bool {
+    let mut bytes = value.bytes();
+    let Some(first) = bytes.next() else {
+        return false;
+    };
+    if !(first.is_ascii_uppercase() || first == b'_') {
+        return false;
+    }
+    if !bytes.all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_') {
+        return false;
+    }
+    if !value.bytes().any(|b| b.is_ascii_uppercase()) {
+        return false;
+    }
+    // AWS access key IDs are 20 uppercase alphanumeric characters without underscores.
+    !(value.len() == 20
+        && !value.contains('_')
+        && (value.starts_with("AKIA") || value.starts_with("ASIA")))
+}
+
+/// True when `value` uses one of the two reference forms resolved by
+/// `resolveConfigValue` in `models.yml`: a `!command` helper or a bare
+/// environment variable name (`ANTHROPIC_API_KEY`). OMP does not expand
+/// `$VAR` or `${VAR}` in `models.yml`.
+fn is_models_value_reference(value: &str) -> bool {
+    is_command_config_value(value) || is_bare_env_var_name(value)
+}
+
 fn is_env_reference(value: &str) -> bool {
     value.starts_with('$')
         || value.starts_with("env:")
@@ -685,7 +486,15 @@ fn is_env_reference(value: &str) -> bool {
         || value
             .split_whitespace()
             .any(|part| part.starts_with('$') && part.len() > 1)
-        || value.split(['-', '_', '/']).any(|part| part.starts_with('$') && part.len() > 1)
+        || value
+            .split(['-', '_', '/'])
+            .any(|part| part.starts_with('$') && part.len() > 1)
+}
+
+/// In `mcp.json`, OMP supports both discovery-time `${VAR}` expansion and
+/// pre-connect `!command` / bare environment-variable resolution.
+fn is_mcp_value_reference(value: &str) -> bool {
+    is_env_reference(value) || is_models_value_reference(value)
 }
 
 /// True when any string leaf under `node` looks like a literal secret
@@ -735,26 +544,33 @@ fn secret_shaped_name(name: &str, needles: &[&str]) -> bool {
         .any(|token| needles.iter().any(|needle| token == needle))
 }
 
-/// True when a header value is secret-shaped: an `Authorization`-style
-/// scheme, or a secret-shaped header name carrying a long literal.
+fn secret_header_shape(header: &str, value: &str) -> bool {
+    value.starts_with("Bearer ")
+        || value.starts_with("Basic ")
+        || secret_shaped_name(
+            header,
+            &[
+                "AUTHORIZATION",
+                "COOKIE",
+                "TOKEN",
+                "SECRET",
+                "KEY",
+                "CREDENTIAL",
+                "PASSWORD",
+                "AUTH",
+            ],
+        )
+}
+
+/// True when a header value in `mcp.json` is secret-shaped and literal.
 fn header_is_secret(header: &str, value: &str) -> bool {
-    value.len() >= 8
-        && !is_env_reference(value)
-        && (value.starts_with("Bearer ")
-            || value.starts_with("Basic ")
-            || secret_shaped_name(
-                header,
-                &[
-                    "AUTHORIZATION",
-                    "COOKIE",
-                    "TOKEN",
-                    "SECRET",
-                    "KEY",
-                    "CREDENTIAL",
-                    "PASSWORD",
-                    "AUTH",
-                ],
-            ))
+    value.len() >= 8 && !is_mcp_value_reference(value) && secret_header_shape(header, value)
+}
+
+/// True when a header value in `models.yml` is secret-shaped and not a
+/// `!command` or bare environment-variable reference.
+fn header_is_secret_in_models(header: &str, value: &str) -> bool {
+    value.len() >= 8 && !is_models_value_reference(value) && secret_header_shape(header, value)
 }
 
 /// Walk a settings object, returning whether any leaf under `path` matched
@@ -953,7 +769,10 @@ fn check_models(cx: &mut YamlCx<'_>, value: &Value) {
     };
     for (provider_id, provider) in providers {
         if let Some(api_key) = provider.get("apiKey").and_then(Value::as_str) {
-            if api_key.len() >= 8 && !is_env_reference(api_key) && cx.enabled("OMP-MDL-002") {
+            if (api_key.starts_with('$')
+                || (api_key.len() >= 8 && !is_models_value_reference(api_key)))
+                && cx.enabled("OMP-MDL-002")
+            {
                 cx.push_at_key_path(
                     DiagnosticLevel::Warning,
                     "OMP-MDL-002",
@@ -1020,7 +839,9 @@ fn flag_secret_headers(cx: &mut YamlCx<'_>, provider: &str, base: &[Seg], header
     };
     for (header, value) in entries {
         if let Some(text) = value.as_str() {
-            if header_is_secret(header, text) {
+            if header_is_secret_in_models(header, text)
+                || (text.starts_with('$') && secret_header_shape(header, text))
+            {
                 let mut path: Vec<Seg> = base.to_vec();
                 path.push(Seg::Key(header.clone()));
                 cx.push_at_key_path(
@@ -1072,6 +893,7 @@ const NAMED_KEYS: &[&str] = &[
     "backspace",
     "delete",
     "insert",
+    "clear",
     "home",
     "end",
     "pageup",
@@ -1086,20 +908,37 @@ fn valid_chord(chord: &str) -> bool {
     if chord.is_empty() {
         return false;
     }
-    let segments: Vec<&str> = chord.split('+').collect();
-    if segments.iter().any(|segment| segment.is_empty()) {
-        return false;
-    }
     let mut modifiers = HashSet::new();
-    for segment in &segments[..segments.len() - 1] {
-        let lowered = segment.to_ascii_lowercase();
-        if !CHORD_MODIFIERS.contains(&lowered.as_str()) || !modifiers.insert(lowered) {
+    let mut rest = chord;
+    loop {
+        let mut matched = None;
+        for &modifier in CHORD_MODIFIERS {
+            // Require a `+` and a remaining key after it so `ctrl+` fails while `ctrl++` peels `ctrl+` and leaves `+`.
+            if rest.len() > modifier.len() + 1
+                && rest.as_bytes()[modifier.len()] == b'+'
+                && rest[..modifier.len()].eq_ignore_ascii_case(modifier)
+            {
+                matched = Some(modifier);
+                break;
+            }
+        }
+        let Some(modifier) = matched else {
+            break;
+        };
+        let canonical = match modifier {
+            "control" => "ctrl",
+            "option" => "alt",
+            "meta" | "cmd" | "command" => "super",
+            other => other,
+        };
+        if !modifiers.insert(canonical) {
             return false;
         }
+        rest = &rest[modifier.len() + 1..];
     }
-    let key = segments[segments.len() - 1].to_ascii_lowercase();
+    let key = rest.to_ascii_lowercase();
     NAMED_KEYS.contains(&key.as_str())
-        || (key.len() == 1 && key.chars().next().is_some_and(|c| c.is_ascii()))
+        || (rest.len() == 1 && rest.chars().next().is_some_and(|c| c.is_ascii_graphic()))
         || (key.starts_with('f') && key[1..].parse::<u32>().is_ok_and(|n| (1..=24).contains(&n)))
 }
 
@@ -1227,7 +1066,7 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
                         .any(|secret_key| secret_key.eq_ignore_ascii_case(key))
                         && let Some(secret) = value.as_str()
                         && secret.len() >= 8
-                        && !is_env_reference(secret)
+                        && !is_mcp_value_reference(secret)
                     {
                         let mut entry_path: Vec<Seg> = path.to_vec();
                         entry_path.push(Seg::Key(key.clone()));
@@ -1280,7 +1119,7 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
                             if let Some(secret) = entry.as_str() {
                                 if secret_env_key(name)
                                     && secret.len() >= 8
-                                    && !is_env_reference(secret)
+                                    && !is_mcp_value_reference(secret)
                                 {
                                     let mut entry_path: Vec<Seg> = path.to_vec();
                                     entry_path.push(Seg::Key(key.clone()));
@@ -1385,6 +1224,48 @@ fn check_plugin_manifest(cx: &mut YamlCx<'_>, value: &Value) {
     }
 }
 
+fn non_empty_str(object: &Map<String, Value>, key: &str) -> bool {
+    object
+        .get(key)
+        .and_then(Value::as_str)
+        .is_some_and(|value| !value.is_empty())
+}
+
+fn optional_str(object: &Map<String, Value>, key: &str) -> bool {
+    object.get(key).is_none_or(Value::is_string)
+}
+
+fn valid_marketplace_source(source: &Value) -> bool {
+    match source {
+        Value::String(text) => !text.is_empty(),
+        Value::Object(object) => match object.get("source").and_then(Value::as_str) {
+            Some("github") => {
+                non_empty_str(object, "repo")
+                    && optional_str(object, "ref")
+                    && optional_str(object, "sha")
+            }
+            Some("url") => {
+                non_empty_str(object, "url")
+                    && optional_str(object, "ref")
+                    && optional_str(object, "sha")
+            }
+            Some("git-subdir") => {
+                non_empty_str(object, "url")
+                    && non_empty_str(object, "path")
+                    && optional_str(object, "ref")
+                    && optional_str(object, "sha")
+            }
+            Some("npm") => {
+                non_empty_str(object, "package")
+                    && optional_str(object, "version")
+                    && optional_str(object, "registry")
+            }
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
 fn check_marketplace(cx: &mut YamlCx<'_>, value: &Value) {
     if !cx.enabled("OMP-PL-002") {
         return;
@@ -1442,19 +1323,33 @@ fn check_marketplace(cx: &mut YamlCx<'_>, value: &Value) {
                         t!("rules.omp_pl_002.missing_suggestion").as_ref(),
                     );
                 }
-                if entry
-                    .get("source")
-                    .and_then(Value::as_str)
-                    .is_none_or(|source| source.is_empty())
-                {
-                    cx.push_at_entry(
-                        DiagnosticLevel::Error,
-                        "OMP-PL-002",
-                        &seg_keys(&["plugins"]),
-                        index,
-                        t!("rules.omp_pl_002.missing_entry_source").as_ref(),
-                        t!("rules.omp_pl_002.missing_suggestion").as_ref(),
-                    );
+                match entry.get("source") {
+                    Some(source) if valid_marketplace_source(source) => {}
+                    Some(_) => {
+                        let path = vec![
+                            Seg::Key("plugins".to_string()),
+                            Seg::Index(index),
+                            Seg::Key("source".to_string()),
+                        ];
+                        cx.push_at_key_path(
+                            DiagnosticLevel::Error,
+                            "OMP-PL-002",
+                            &path,
+                            0,
+                            t!("rules.omp_pl_002.missing_entry_source").as_ref(),
+                            t!("rules.omp_pl_002.missing_suggestion").as_ref(),
+                        );
+                    }
+                    None => {
+                        cx.push_at_entry(
+                            DiagnosticLevel::Error,
+                            "OMP-PL-002",
+                            &seg_keys(&["plugins"]),
+                            index,
+                            t!("rules.omp_pl_002.missing_entry_source").as_ref(),
+                            t!("rules.omp_pl_002.missing_suggestion").as_ref(),
+                        );
+                    }
                 }
             }
         }
@@ -1481,7 +1376,12 @@ mod tests {
             "Shift+Ctrl+P",
             "Esc",
             "Return",
+            "Clear",
+            "Ctrl+Clear",
             "?",
+            "+",
+            "Ctrl++",
+            "Shift+Alt++",
             "F5",
             "ctrl+shift+z",
             "super+a",
@@ -1489,7 +1389,16 @@ mod tests {
         ] {
             assert!(valid_chord(chord), "{chord}");
         }
-        for chord in ["", "Ctrl+", "Meta+X+Y", "Ctrl+Ctrl+P", "Hyper+P", "Ctrl+"] {
+        for chord in [
+            "",
+            " ",
+            "Ctrl+",
+            "Ctrl++a",
+            "Meta+X+Y",
+            "Ctrl+Ctrl+P",
+            "Ctrl+Control+P",
+            "Hyper+P",
+        ] {
             assert!(!valid_chord(chord), "{chord}");
         }
     }

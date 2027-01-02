@@ -278,9 +278,9 @@ rules:
     schema_suggestion: "请使用 OMP 模型参考中的类型和选项。"
   omp_mdl_002:
     literal_message: "提供方 '%{provider}' 包含字面量 apiKey。"
-    literal_suggestion: "请使用 $VAR 等环境变量引用，而不是字面量 API 密钥。"
+    literal_suggestion: "请使用裸环境变量名（例如 ANTHROPIC_API_KEY）或 !command 辅助命令，而不是字面量 API 密钥。"
     header_message: "提供方 '%{provider}' 的标头 '%{header}' 包含字面量密钥。"
-    header_suggestion: "请使用 $VAR 等环境变量引用，而不是字面量密钥。"
+    header_suggestion: "请使用裸环境变量名或 !command 辅助命令，而不是字面量密钥。"
   omp_mdl_003:
     duplicate_message: "提供方 '%{provider}' 重复了模型 id '%{id}'。"
     duplicate_suggestion: "请为提供方的每个模型使用不同的 id。"
@@ -319,7 +319,7 @@ rules:
     missing_owner: "市场目录必须声明 'owner.name'。"
     missing_plugins: "市场目录必须声明 'plugins' 数组。"
     missing_entry_name: "市场插件条目必须声明非空的 'name'。"
-    missing_entry_source: "市场插件条目必须声明非空的 'source'。"
+    missing_entry_source: "市场插件条目必须声明有效的 'source' 字符串或来源对象。"
     missing_suggestion: "请在 marketplace.json 中添加缺失的字段。"
   pi_cfg_001:
     pi_models_json_does_not_accept_block: "Pi 的 models.json 不支持块注释。"

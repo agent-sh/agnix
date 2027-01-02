@@ -6323,7 +6323,7 @@ Sources: [live/settings.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/pac
 
 ### OMP-MDL-001 [HIGH] Invalid OMP Models Definition
 
-Detection: `models.yml` must satisfy the ArkType bundle in `models-config-schema-bundle.ts`: provider `api` is a closed enum, each model requires an `id`, and numeric fields must be numbers.
+Detection: `models.yml` must satisfy the ArkType bundle in `models-config-schema-bundle.ts`: provider `api`, `type` and `discovery.type` are closed enums, each model requires an `id`, and numeric fields must be numbers.
 
 Applies to: `omp`; qualified configuration reference `>=19.9.1`.
 
@@ -6331,11 +6331,11 @@ Sources: [models-config-schema-bundle.ts](https://github.com/can1357/oh-my-pi/bl
 
 ### OMP-MDL-002 [MEDIUM] Literal API Key in OMP Models
 
-Detection: Provider `apiKey` values must be environment references, not literals.
+Detection: Provider `apiKey` and secret-shaped `headers` values in `models.yml` must use a bare environment variable name (for example `ANTHROPIC_API_KEY`) or a `!command` helper, matching `resolveConfigValue`, rather than literals or unexpanded `$VAR` strings.
 
 Applies to: `omp`; qualified configuration reference `>=19.9.1`.
 
-Sources: [models-config-schema-bundle.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/models-config-schema-bundle.ts), [models](https://omp.sh/docs/models).
+Sources: [resolve-config-value.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/resolve-config-value.ts), [models](https://omp.sh/docs/models).
 
 ### OMP-MDL-003 [HIGH] Duplicate Model ID in OMP Provider
 
@@ -6363,11 +6363,11 @@ Sources: [app-keybindings.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/p
 
 ### OMP-KB-003 [MEDIUM] Malformed OMP Keybinding Chord
 
-Detection: Chords are modifiers (`ctrl`, `alt`, `shift`, `super` and synonyms) joined with `+` to a final key: a single character, a named key (`enter`, `esc`, `space`, ...) or `F1`-`F24`. Duplicate modifiers, empty segments and unknown modifiers are reported.
+Detection: Chords are modifiers (`ctrl`, `alt`, `shift`, `super` and synonyms) joined with `+` to a final key: a single printable ASCII character (including `+` as in `ctrl++`), a named key (`enter`, `esc`, `clear`, `space`, ...) or `F1`-`F24`. Duplicate modifiers, empty segments and unknown modifiers are reported.
 
 Applies to: `omp`; qualified configuration reference `>=19.9.1`.
 
-Sources: [app-keybindings.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/keybindings/app-keybindings.ts), [keybindings](https://omp.sh/docs/keybindings).
+Sources: [key-id.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/config/keybindings/key-id.ts), [keybindings](https://omp.sh/docs/keybindings).
 
 ### OMP-MCP-001 [HIGH] Invalid OMP MCP Configuration
 
@@ -6395,8 +6395,8 @@ Sources: [marketplace.md](https://github.com/can1357/oh-my-pi/blob/v19.9.1/docs/
 
 ### OMP-PL-002 [HIGH] Invalid OMP Marketplace Catalog
 
-Detection: A `.omp-plugin/marketplace.json` catalog must declare `name`, `owner.name`, and a `plugins` array whose entries each declare `name` and `source`.
+Detection: A `.omp-plugin/marketplace.json` catalog must declare `name`, `owner.name`, and a `plugins` array whose entries each declare `name` and a valid `source` (a non-empty path/name string or a `github`, `url`, `git-subdir` or `npm` source object).
 
 Applies to: `omp`; qualified configuration reference `>=19.9.1`.
 
-Sources: [marketplace.md](https://github.com/can1357/oh-my-pi/blob/v19.9.1/docs/marketplace.md).
+Sources: [marketplace/types.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages/coding-agent/src/extensibility/plugins/marketplace/types.ts), [marketplace.md](https://github.com/can1357/oh-my-pi/blob/v19.9.1/docs/marketplace.md).

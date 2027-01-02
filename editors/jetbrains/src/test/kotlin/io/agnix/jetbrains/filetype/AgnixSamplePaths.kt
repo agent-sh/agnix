@@ -9,7 +9,12 @@ internal object AgnixSamplePaths {
 
     /** Agent files the plugin sends to agnix-lsp. */
     val DETECTED: Map<String, List<String>> = mapOf(
-        "Skill" to listOf("SKILL.md", ".claude/skills/review/SKILL.md", ".devin/skills/deploy/SKILL.md"),
+        "Skill" to listOf(
+            "SKILL.md",
+            ".claude/skills/review/SKILL.md",
+            ".devin/skills/deploy/SKILL.md",
+            ".omp/skills/review/SKILL.md"
+        ),
         "ClaudeMd" to listOf("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "AGENTS.local.md", "pkg/AGENTS.override.md"),
         "Agent" to listOf(".claude/agents/reviewer.md", "agents/team/reviewer.md"),
         "AmpCheck" to listOf(
@@ -208,6 +213,13 @@ internal object AgnixSamplePaths {
         ),
         "GrokRule" to listOf(".grok/rules/review.md"),
         "GrokAgent" to listOf(".grok/agents/review.md"),
+        "OmpConfig" to listOf(
+            ".omp/mcp.json",
+            "/home/me/.omp/agent/mcp.json",
+            ".omp/plugins/demo/plugin.json",
+            ".omp-plugin/plugin.json",
+            ".omp-plugin/marketplace.json"
+        ),
         "KiroNotLoaded" to listOf(
             ".kiro/hooks/nested/lint.json",
             ".kiro/workflows/plan.json",
@@ -259,6 +271,13 @@ internal object AgnixSamplePaths {
             ".grok/workflows/survey.js",
             "/home/me/.grok/workflows/review-pr.js",
             "/etc/grok/workflows/audit.js"
+        ),
+        "OmpConfig" to listOf(
+            ".omp/config.yml",
+            ".omp/config.yaml",
+            "/home/me/.omp/agent/models.yml",
+            ".omp/keybindings.yml",
+            "/home/me/.omp/profiles/work/agent/config.yml"
         ),
         "KiroNotLoaded" to listOf(
             ".kiro/agents/reviewer.jsonc",

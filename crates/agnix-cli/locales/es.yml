@@ -278,9 +278,9 @@ rules:
     schema_suggestion: "Usa los tipos de valores y las opciones de la referencia de modelos de OMP."
   omp_mdl_002:
     literal_message: "El proveedor '%{provider}' contiene un apiKey literal."
-    literal_suggestion: "Usa una referencia de entorno como $VAR en lugar de una clave API literal."
+    literal_suggestion: "Usa un nombre de variable de entorno como ANTHROPIC_API_KEY o un comando !command en lugar de una clave API literal."
     header_message: "La cabecera '%{header}' del proveedor '%{provider}' contiene un secreto literal."
-    header_suggestion: "Usa una referencia de entorno como $VAR en lugar de un secreto literal."
+    header_suggestion: "Usa un nombre de variable de entorno o un comando !command en lugar de un secreto literal."
   omp_mdl_003:
     duplicate_message: "El proveedor '%{provider}' repite el id de modelo '%{id}'."
     duplicate_suggestion: "Asigna a cada modelo de un proveedor un id distinto."
@@ -319,7 +319,7 @@ rules:
     missing_owner: "El catálogo de mercado debe declarar 'owner.name'."
     missing_plugins: "El catálogo de mercado debe declarar un arreglo 'plugins'."
     missing_entry_name: "La entrada de complemento del mercado debe declarar un 'name' no vacío."
-    missing_entry_source: "La entrada de complemento del mercado debe declarar un 'source' no vacío."
+    missing_entry_source: "La entrada de complemento del mercado debe declarar un 'source' de cadena u objeto válido."
     missing_suggestion: "Añade el campo que falta a marketplace.json."
   pi_cfg_001:
     pi_models_json_does_not_accept_block: "models.json de Pi no admite comentarios de bloque."

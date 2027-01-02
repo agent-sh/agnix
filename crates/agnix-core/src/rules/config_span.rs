@@ -124,7 +124,8 @@ enum YamlChildren<'a> {
 impl<'a> YamlSpans<'a> {
     pub fn parse(content: &'a str) -> Option<Self> {
         use granit_parser::{Event, Parser};
-        let mut events = Parser::new_from_str(content).filter(|item| {
+        let input = content.strip_prefix('\u{feff}').unwrap_or(content);
+        let mut events = Parser::new_from_str(input).filter(|item| {
             !matches!(
                 item,
                 Ok((
@@ -155,12 +156,14 @@ impl<'a> YamlSpans<'a> {
                     if matches!(key, Event::MappingEnd { .. }) {
                         break;
                     }
-                    let Event::Scalar { value: name, .. } = key else {
-                        return None;
-                    };
-                    let mut child = Self::node(events.next()?.ok()?, events, depth + 1)?;
-                    child.pos = (key_span.start.line(), key_span.start.col() + 1);
-                    entries.insert(name, child);
+                    if let Event::Scalar { value: name, .. } = key {
+                        let mut child = Self::node(events.next()?.ok()?, events, depth + 1)?;
+                        child.pos = (key_span.start.line(), key_span.start.col() + 1);
+                        entries.insert(name, child);
+                    } else {
+                        let _ = Self::node((key, key_span), events, depth + 1)?;
+                        let _ = Self::node(events.next()?.ok()?, events, depth + 1)?;
+                    }
                 }
                 YamlChildren::Mapping(entries)
             }
@@ -188,7 +191,17 @@ impl<'a> YamlSpans<'a> {
         let mut node = self;
         for seg in path {
             let child = match (seg, &node.children) {
-                (Seg::Key(key), YamlChildren::Mapping(entries)) => entries.get(*key),
+                (Seg::Key(key), YamlChildren::Mapping(entries)) => {
+                    entries.get(*key).or_else(|| {
+                        (*key == "null").then(|| {
+                            entries
+                                .get("~")
+                                .or_else(|| entries.get(""))
+                                .or_else(|| entries.get("Null"))
+                                .or_else(|| entries.get("NULL"))
+                        })?
+                    })
+                }
                 (Seg::Index(index), YamlChildren::Sequence(items)) => items.get(*index),
                 _ => None,
             };
@@ -233,6 +246,25 @@ pub(crate) fn json_offset(root: &JsonNode, path: &[Seg<'_>]) -> Option<usize> {
             Seg::Index(_) => json_node(root, prefix).map(|node| node.start),
         }
     })
+}
+
+/// Start of the first member inside entry `index` of the JSON array at
+/// `array_path` (or of the entry itself when empty or non-object), falling
+/// back to `array_path`.
+pub(crate) fn json_entry_offset(
+    root: &JsonNode,
+    array_path: &[Seg<'_>],
+    index: usize,
+) -> Option<usize> {
+    let mut entry_path: Vec<Seg<'_>> = array_path.to_vec();
+    entry_path.push(Seg::Index(index));
+    if let Some(entry) = json_node(root, &entry_path) {
+        if let Some(first) = entry.value.as_object().and_then(|members| members.first()) {
+            return Some(first.key_start);
+        }
+        return Some(entry.start);
+    }
+    json_offset(root, array_path)
 }
 
 /// 1-based (line, column) of a byte offset; column counts characters.

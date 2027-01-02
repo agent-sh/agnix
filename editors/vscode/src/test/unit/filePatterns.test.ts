@@ -286,6 +286,21 @@ const DETECTED_PATHS: Record<string, string[]> = {
   GrokRule: ['.grok/rules/review.md'],
   GrokAgent: ['.grok/agents/review.md'],
   GrokWorkflow: ['.grok/workflows/survey.js', '/home/me/.grok/workflows/review-pr.js', '/etc/grok/workflows/audit.js'],
+  OmpConfig: [
+    '.omp/config.yml',
+    '.omp/config.yaml',
+    '/home/me/.omp/agent/models.yml',
+    '.omp/keybindings.yml',
+    '/home/me/.omp/profiles/work/agent/config.yml',
+    '.omp/mcp.json',
+    '/home/me/.omp/agent/mcp.json',
+    '.omp/skills/review/SKILL.md',
+    '/home/me/.omp/agent/skills/review/SKILL.md',
+    '/home/me/.omp/profiles/work/agent/skills/review/SKILL.md',
+    '.omp/plugins/demo/plugin.json',
+    '.omp-plugin/plugin.json',
+    '.omp-plugin/marketplace.json',
+  ],
   KiroNotLoaded: [
     '.kiro/agents/reviewer.jsonc',
     '.kiro/hooks/lint.yaml',
@@ -490,7 +505,7 @@ describe('package.json contributions', () => {
 
   it('offers every tool agnix validates in agnix.tools', () => {
     const tools = pkg.contributes.configuration.properties['agnix.tools'].items.enum;
-    for (const tool of ['claude-code', 'codex', 'opencode', 'kiro', 'github-copilot', 'cline', 'cursor', 'amp', 'gemini-cli', 'windsurf', 'generic']) {
+    for (const tool of ['claude-code', 'codex', 'opencode', 'kiro', 'pi', 'antigravity', 'grok-code', 'omp', 'github-copilot', 'cline', 'cursor', 'amp', 'gemini-cli', 'windsurf', 'generic']) {
       assert.ok(tools.includes(tool), `agnix.tools should offer ${tool}`);
     }
   });

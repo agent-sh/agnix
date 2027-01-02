@@ -24,7 +24,7 @@
         <li>*.mcp.json - MCP server configurations</li>
         <li>.cursor/rules/*.mdc - Cursor rules</li>
         <li>.github/copilot-instructions.md - GitHub Copilot instructions</li>
-        <li>Markdown, JSON and TOML configuration files of Codex CLI, OpenCode, Kiro, Pi, Antigravity CLI, Grok Build, Gemini CLI, Cline, Amp and Windsurf</li>
+        <li>Markdown, JSON and TOML configuration files of Codex CLI, OpenCode, Kiro, Pi, Antigravity CLI, Grok Build, Oh My Pi (OMP), Gemini CLI, Cline, Amp and Windsurf</li>
     </ul>
 
     <h2>Quick Start</h2>

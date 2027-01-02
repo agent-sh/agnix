@@ -270,9 +270,9 @@ rules:
     schema_suggestion: "Use the value types and choices in the OMP models reference."
   omp_mdl_002:
     literal_message: "Provider '%{provider}' contains a literal apiKey."
-    literal_suggestion: "Use an environment reference such as $VAR instead of a literal API key."
+    literal_suggestion: "Use a bare environment variable name such as ANTHROPIC_API_KEY or a !command helper instead of a literal API key."
     header_message: "Provider '%{provider}' header '%{header}' contains a literal secret."
-    header_suggestion: "Use an environment reference such as $VAR instead of a literal secret."
+    header_suggestion: "Use a bare environment variable name or a !command helper instead of a literal secret."
   omp_mdl_003:
     duplicate_message: "Provider '%{provider}' repeats model id '%{id}'."
     duplicate_suggestion: "Give each model in a provider a distinct id."
@@ -311,7 +311,7 @@ rules:
     missing_owner: "Marketplace catalog must declare 'owner.name'."
     missing_plugins: "Marketplace catalog must declare a 'plugins' array."
     missing_entry_name: "Marketplace plugin entry must declare a non-empty 'name'."
-    missing_entry_source: "Marketplace plugin entry must declare a non-empty 'source'."
+    missing_entry_source: "Marketplace plugin entry must declare a valid 'source' string or source object."
     missing_suggestion: "Add the missing field to marketplace.json."
   pi_cfg_001:
     pi_models_json_does_not_accept_block: "Pi models.json does not accept block comments."

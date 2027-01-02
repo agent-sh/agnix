@@ -73,7 +73,7 @@ class AgnixFileTypesTest {
         }
         listOf(
             "app.yaml", "ci.yml", "index.js", "index.ts", "notes.txt", "default.rules", "settings.jsonc", "TaskStart",
-            "openai.yaml", "permissions.yaml", "config.yaml"
+            "openai.yaml", "permissions.yaml", "config.yaml", "config.yml", "models.yml", "keybindings.yml"
         ).forEach {
             assertFalse(AgnixFileTypes.hasMappedFileName(it), it)
         }

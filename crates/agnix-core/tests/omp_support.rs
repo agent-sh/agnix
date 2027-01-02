@@ -198,8 +198,13 @@ fn omp_mcp_accepts_bom_and_non_secret_headers() {
 fn omp_models_flag_literal_header_secrets() {
     let content = "providers:\n  acme:\n    headers:\n      Authorization: Bearer sk-live-1234567890abcdef\n      Accept: application/json\n    models: []\n";
     assert!(has(".omp/models.yml", content, "OMP-MDL-002"));
-    let env_ref = "providers:\n  acme:\n    headers:\n      Authorization: Bearer $ACME_TOKEN\n    models: []\n";
-    assert!(none(".omp/models.yml", env_ref, "OMP-"));
+    let bare_env = "providers:\n  acme:\n    headers:\n      Authorization: ACME_AUTH_HEADER\n    models: []\n";
+    assert!(none(".omp/models.yml", bare_env, "OMP-"));
+    let command_ref = "providers:\n  acme:\n    headers:\n      Authorization: \"!printf 'Bearer %s' \\\"$ACME_TOKEN\\\"\"\n    models: []\n";
+    assert!(none(".omp/models.yml", command_ref, "OMP-"));
+    // OMP does not expand `$VAR` inside `models.yml` headers.
+    let unexpanded_dollar = "providers:\n  acme:\n    headers:\n      Authorization: Bearer $ACME_TOKEN\n    models: []\n";
+    assert!(has(".omp/models.yml", unexpanded_dollar, "OMP-MDL-002"));
 }
 
 #[test]
@@ -234,18 +239,18 @@ fn omp_mcp_secret_env_key_flags_exactly_once() {
 #[test]
 fn omp_env_reference_forms_are_not_literals() {
     assert!(none(
-        ".omp/models.yml",
-        "providers:\n  acme:\n    apiKey: Bearer $ACME_TOKEN\n    models: []\n",
+        ".omp/config.yml",
+        "live:\n  apiKey: Bearer $ACME_TOKEN\n",
         "OMP-"
     ));
     assert!(none(
-        ".omp/models.yml",
-        "providers:\n  acme:\n    apiKey: prefix-$ACME_KEY\n    models: []\n",
+        ".omp/config.yml",
+        "live:\n  apiKey: prefix-$ACME_KEY\n",
         "OMP-"
     ));
     assert!(none(
         ".omp/mcp.json",
-        "{\"mcpServers\": {\"ctx\": {\"type\": \"stdio\", \"command\": \"npx\", \"env\": {\"TOKEN\": \"Bearer $TOKEN\"}}}}",
+        "{\"mcpServers\": {\"ctx\": {\"type\": \"stdio\", \"command\": \"npx\", \"env\": {\"TOKEN\": \"Bearer $TOKEN\", \"API_KEY\": \"OPENAI_API_KEY\", \"AUTH_TOKEN\": \"!pass show auth\"}}}}",
         "OMP-"
     ));
 }
@@ -334,7 +339,7 @@ fn omp_config_repeated_leaf_anchors_at_own_parent() {
 fn omp_models_api_key_anchors_at_own_provider() {
     // The literal key is under `beta`; the env reference under `alpha`
     // must not attract the diagnostic.
-    let content = "providers:\n  alpha:\n    apiKey: $ALPHA_API_KEY\n  beta:\n    apiKey: literal-secret-value\n";
+    let content = "providers:\n  alpha:\n    apiKey: ALPHA_API_KEY\n  beta:\n    apiKey: literal-secret-value\n";
     let found = diagnostics(".omp/models.yml", content);
     let bad = found
         .iter()
@@ -408,7 +413,7 @@ fn omp_models_schema_error_in_second_model_anchors_there() {
 fn omp_models_dotted_provider_id_api_key_anchors_at_own_line() {
     // `llama.cpp` is a valid provider id; the literal key under it
     // must anchor at line 5, not at the first `apiKey` (line 3).
-    let content = "providers:\n  openai:\n    apiKey: $OPENAI_KEY\n  llama.cpp:\n    apiKey: sk-live-1234567890\n";
+    let content = "providers:\n  openai:\n    apiKey: OPENAI_KEY\n  llama.cpp:\n    apiKey: sk-live-1234567890\n";
     let found = diagnostics(".omp/models.yml", content);
     let bad = found
         .iter()
@@ -505,7 +510,7 @@ fn omp_config_nested_same_leaf_does_not_shadow_parent() {
 fn omp_models_secret_header_not_shadowed_by_model_header() {
     // A header inside model 0 must not shadow the provider-level
     // `headers` on line 8.
-    let content = "providers:\n  a:\n    models:\n      - id: one\n        headers:\n          Authorization: $TOK\n    headers:\n      Authorization: Bearer abcdefghijkl\n";
+    let content = "providers:\n  a:\n    models:\n      - id: one\n        headers:\n          Authorization: TOK\n    headers:\n      Authorization: Bearer abcdefghijkl\n";
     let found = diagnostics(".omp/models.yml", content);
     let bad = found
         .iter()
@@ -737,6 +742,17 @@ fn omp_models_flags_literal_api_keys_and_duplicate_ids() {
         "OMP-MDL-002"
     ));
     assert!(!has(
+        ".omp/agent/models.yml",
+        "providers:\n  x:\n    apiKey: X_API_KEY\n",
+        "OMP-MDL-002"
+    ));
+    assert!(!has(
+        ".omp/agent/models.yml",
+        "providers:\n  x:\n    apiKey: \"!pass show x\"\n",
+        "OMP-MDL-002"
+    ));
+    // `$VAR` is not interpolated by OMP's `resolveConfigValue` in `models.yml`.
+    assert!(has(
         ".omp/agent/models.yml",
         "providers:\n  x:\n    apiKey: \"$X_API_KEY\"\n",
         "OMP-MDL-002"
@@ -1065,4 +1081,133 @@ fn omp_marketplace_check_honors_disabled_rule() {
         !found.iter().any(|id| id == "OMP-PL-002"),
         "disabled rule still fired: {found:?}"
     );
+}
+
+#[test]
+fn omp_non_string_yaml_keys_are_preserved_and_flagged() {
+    let cfg = diagnostics(
+        ".omp/config.yml",
+        "setupComplete: true\n123: true\ntrue: false\n~: 1\n",
+    );
+    let mut lines: Vec<usize> = cfg
+        .iter()
+        .filter(|d| d.rule == "OMP-CFG-002")
+        .map(|d| d.line)
+        .collect();
+    lines.sort_unstable();
+    assert_eq!(lines, vec![2, 3, 4], "expected 3 unknown keys: {cfg:?}");
+
+    let kb = diagnostics(".omp/keybindings.yml", "123: Ctrl+P\n");
+    let bad = kb
+        .iter()
+        .find(|d| d.rule == "OMP-KB-001")
+        .expect("numeric keybinding action must flag OMP-KB-001");
+    assert_eq!(bad.line, 1);
+}
+
+#[test]
+fn omp_single_line_json_and_flow_yaml_anchor_at_offending_entry() {
+    let single_line_mcp = r#"{"mcpServers":{"a":{"command":"x","env":{"API_KEY":"$K"}},"b":{"command":"y","env":{"API_KEY":"sk-live-1234567890"}}}}"#;
+    let mcp_diags = diagnostics(".omp/mcp.json", single_line_mcp);
+    let secret = mcp_diags
+        .iter()
+        .find(|d| d.rule == "OMP-MCP-002")
+        .expect("OMP-MCP-002 fires on server b");
+    let b_offset = single_line_mcp.find(r#""b""#).unwrap();
+    assert!(
+        secret.column > b_offset,
+        "single-line JSON diagnostic must point inside server b, got col {}",
+        secret.column
+    );
+
+    let flow_models =
+        "providers:\n  a: { apiKey: ALPHA_API_KEY }\n  b: { apiKey: sk-live-1234567890 }\n";
+    let model_diags = diagnostics(".omp/models.yml", flow_models);
+    let flow_secret = model_diags
+        .iter()
+        .find(|d| d.rule == "OMP-MDL-002")
+        .expect("OMP-MDL-002 fires on flow provider b");
+    assert_eq!(flow_secret.line, 3);
+}
+
+#[test]
+fn omp_models_duplicate_id_with_non_string_id_and_reverse_providers() {
+    let content = "providers:\n  zeta:\n    models:\n      - id: 123\n      - id: dup\n      - id: dup\n  alpha:\n    models:\n      - id: dup\n";
+    let found = diagnostics(".omp/models.yml", content);
+    let dup = found
+        .iter()
+        .find(|d| d.rule == "OMP-MDL-003")
+        .expect("OMP-MDL-003 fires");
+    assert_eq!(dup.line, 6, "duplicate must anchor on zeta's second dup");
+    assert!(
+        found.iter().any(|d| d.rule == "OMP-MDL-001" && d.line == 4),
+        "non-string id must flag OMP-MDL-001 at line 4, got {found:?}"
+    );
+}
+
+#[test]
+fn omp_keybindings_accept_clear_and_plus_chords() {
+    let valid = "app.clear: [clear, ctrl+clear, \"+\", ctrl++]\n";
+    assert!(
+        none(".omp/keybindings.yml", valid, "OMP-"),
+        "{:?}",
+        diagnostics(".omp/keybindings.yml", valid)
+    );
+    for bad in ["\" \"", "ctrl++a", "ctrl+control+p"] {
+        assert!(
+            has(
+                ".omp/keybindings.yml",
+                &format!("app.clear: {bad}\n"),
+                "OMP-KB-003"
+            ),
+            "{bad} must flag OMP-KB-003"
+        );
+    }
+}
+
+#[test]
+fn omp_marketplace_accepts_object_sources_and_rejects_malformed_ones() {
+    let valid = r#"{
+  "name": "official",
+  "owner": { "name": "OMP" },
+  "plugins": [
+    { "name": "gh", "source": { "source": "github", "repo": "org/repo", "ref": "main" } },
+    { "name": "git", "source": { "source": "url", "url": "https://example.com/p.git" } },
+    { "name": "sub", "source": { "source": "git-subdir", "url": "https://example.com/m.git", "path": "plugins/sub" } },
+    { "name": "pkg", "source": { "source": "npm", "package": "@scope/omp-plugin", "version": "1.0.0" } }
+  ]
+}"#;
+    assert!(
+        none(".omp-plugin/marketplace.json", valid, "OMP-"),
+        "{:?}",
+        diagnostics(".omp-plugin/marketplace.json", valid)
+    );
+
+    let invalid = "{\n  \"name\": \"official\",\n  \"owner\": { \"name\": \"OMP\" },\n  \"plugins\": [\n    { \"name\": \"ok\", \"source\": \"./ok\" },\n    {\n      \"name\": \"bad\",\n      \"source\": { \"source\": \"github\" }\n    }\n  ]\n}\n";
+    let found = diagnostics(".omp-plugin/marketplace.json", invalid);
+    let bad: Vec<_> = found.iter().filter(|d| d.rule == "OMP-PL-002").collect();
+    assert_eq!(bad.len(), 1, "{found:?}");
+    assert_eq!(bad[0].line, 8);
+}
+
+#[test]
+fn omp_models_provider_type_and_discovery_schemas() {
+    let valid = "providers:\n  local-vllm:\n    type: vllm\n    baseUrl: http://localhost:8000/v1\n    discovery:\n      type: openai-models-list\n      timeoutMs: 5000\n  local-sglang:\n    type: sglang\n    baseUrl: http://localhost:30000/v1\n";
+    assert!(
+        none(".omp/models.yml", valid, "OMP-"),
+        "{:?}",
+        diagnostics(".omp/models.yml", valid)
+    );
+    // `openai-models-list` is a discovery type, not a provider endpoint type.
+    assert!(has(
+        ".omp/models.yml",
+        "providers:\n  bad:\n    type: openai-models-list\n",
+        "OMP-MDL-001"
+    ));
+    // `vllm` is a provider endpoint type, not a discovery type.
+    assert!(has(
+        ".omp/models.yml",
+        "providers:\n  bad:\n    discovery:\n      type: vllm\n",
+        "OMP-MDL-001"
+    ));
 }
