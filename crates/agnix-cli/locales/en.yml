@@ -260,7 +260,7 @@ rules:
     enum_suggestion: "Choose one of the documented values for this setting."
   omp_cfg_004:
     credential_message: "Setting '%{key}' contains a literal credential."
-    credential_suggestion: "Use an environment reference such as $VAR instead of a literal value."
+    credential_suggestion: "Keep secrets in the environment instead of a literal in config.yml (live.apiKey and mnemopi.*ApiKey accept a bare variable name such as OPENAI_API_KEY; live.apiKey also accepts !command)."
   omp_mdl_001:
     parse_error: "Invalid OMP YAML models definition."
     parse_suggestion: "Correct the YAML syntax; this definition cannot be loaded."
@@ -296,9 +296,9 @@ rules:
     schema_suggestion: "Use the value types and choices in the OMP MCP reference."
   omp_mcp_002:
     secret_message: "MCP field '%{key}' contains a literal secret."
-    secret_suggestion: "Use an environment reference such as $VAR instead of a literal value."
+    secret_suggestion: "Use a ${VAR} placeholder (or a bare variable name or !command in env) instead of a literal value."
     header_message: "MCP header '%{header}' contains a literal value."
-    header_suggestion: "Use an environment reference such as $VAR instead of a literal header value."
+    header_suggestion: "Use a ${VAR} placeholder, a bare variable name, or a !command helper instead of a literal header value."
   omp_pl_001:
     parse_error: "Invalid OMP plugin manifest JSON."
     parse_suggestion: "Correct the JSON syntax; this manifest cannot be loaded."

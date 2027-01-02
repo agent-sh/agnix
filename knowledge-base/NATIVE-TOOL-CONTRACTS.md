@@ -67,11 +67,11 @@ Authentication/session stores, including Pi's manually editable `auth.json`, rem
 
 ### Oh My Pi (OMP)
 
-- OMP's settings, models and keybindings are YAML, unlike Pi's JSON. YAML is converted to a JSON value before validation, so diagnostics report the top-level key's line rather than a precise span. Unknown containers are flagged once, at the container, when nothing below them matches a known setting.
+- OMP's settings, models and keybindings are YAML, unlike Pi's JSON. YAML is parsed with `serde_yaml` and anchored via `granit_parser` (`config_span::YamlSpans`), while JSON files (`mcp.json`, `plugin.json`, `marketplace.json`) anchor via `schemas::kiro_json`. Unknown containers are flagged once, at the container, when nothing below them matches a known setting.
 - Settings validation is derived, not published: 721 settings extracted mechanically from the upstream `register({id, type, ...})` declarations (v19.9.1, including the domain `settings.ts` files imported by `config/all-settings.ts`), including credential flags. All 123 enum settings carry full value lists, so enum values are checked, not only types.
-- Credential-shaped settings (for example `live.apiKey`) and provider `apiKey` values must use environment references (`$VAR`, `env:`, `${...}`), not literals.
-- Keybinding actions come from the upstream keybinding tables (v19.9.1). A binding is a chord string or an array of chords; an empty array unbinds. Chords are modifiers (`ctrl`, `alt`, `shift`, `super`, and `meta`/`cmd`/`option` synonyms) joined with `+` to a final key.
-- MCP uses the vendored published schema; secrets in credential fields, secret-named `env` entries and `headers` are reported when literal.
+- OMP does not expand `$VAR` or `env:` in `config.yml` or `models.yml`. Provider `apiKey` and `headers` in `models.yml` and `live.apiKey` in `config.yml` resolve bare environment variable names and `!command` helpers (`resolveConfigValue`); `mnemopi.*ApiKey` resolves bare variable names (`$envExact`); other credential settings in `config.yml` rely on dedicated environment variables when omitted.
+- Keybinding actions come from the upstream keybinding tables (v19.9.1). A binding is a chord string or an array of chords; an empty array unbinds. Chords are `ctrl`, `alt`, `shift` and `super` modifiers joined with `+` to a final key (printable ASCII characters including `+`, named keys including `clear`, or `F1`-`F12`).
+- MCP uses the vendored published schema; credential fields require `${VAR}` / `${VAR:-default}` discovery expansion, while `env` and `headers` also accept bare environment variable names and `!command` helpers.
 - The MCP schema `$schema` URL points at the `main` branch, not a tag; agnix vendors the v19.9.1 copy and never fetches user-provided schema URLs.
 - TypeScript extensions and hooks are runtime code and are outside static validation, as with Pi extensions. Themes, prompts and skill frontmatter beyond shared skill rules are deferred to a follow-up.
 
@@ -81,7 +81,7 @@ Recognized `$schema` IDs select bundled Pi or Antigravity contracts. Pi's `mcp.j
 
 Editor buffer content replaces the saved copy during classification and validation, including package ownership. Adding, changing or removing metadata cannot leave stale disk ownership active in that document.
 
-The CLI accepts `pi`, `antigravity` (`agy`) and `grok-code` (`grok`). The config schema, VS Code selector/settings, language server configuration, WebAssembly tool list and editor path recognition include the new tools. All interfaces use the same core validators.
+The CLI accepts `pi`, `antigravity` (`agy`), `grok-code` (`grok`) and `omp` (`oh-my-pi`). The config schema, VS Code selector/settings, language server configuration, WebAssembly tool list and editor path recognition include the new tools. All interfaces use the same core validators.
 
 ## Monitoring
 

@@ -268,7 +268,7 @@ rules:
     enum_suggestion: "请选择此设置文档化的值之一。"
   omp_cfg_004:
     credential_message: "设置 '%{key}' 包含字面量凭据。"
-    credential_suggestion: "请使用 $VAR 等环境变量引用，而不是字面量值。"
+    credential_suggestion: "请将密钥保存在环境变量中，不要在 config.yml 中填写字面量（live.apiKey 和 mnemopi.*ApiKey 支持 OPENAI_API_KEY 等裸变量名，live.apiKey 也支持 !command）。"
   omp_mdl_001:
     parse_error: "OMP YAML 模型定义无效。"
     parse_suggestion: "请修正 YAML 语法；此定义无法加载。"
@@ -304,9 +304,9 @@ rules:
     schema_suggestion: "请使用 OMP MCP 参考中的类型和选项。"
   omp_mcp_002:
     secret_message: "MCP 字段 '%{key}' 包含字面量密钥。"
-    secret_suggestion: "请使用 $VAR 等环境变量引用，而不是字面量值。"
+    secret_suggestion: "请使用 ${VAR} 占位符（或在 env 中使用裸变量名或 !command），而不是字面量值。"
     header_message: "MCP 头 '%{header}' 包含字面量值。"
-    header_suggestion: "请使用 $VAR 等环境变量引用，而不是字面量头值。"
+    header_suggestion: "请使用 ${VAR} 占位符、裸变量名或 !command 辅助命令，而不是字面量头值。"
   omp_pl_001:
     parse_error: "OMP 插件清单 JSON 无效。"
     parse_suggestion: "请修正 JSON 语法；此清单无法加载。"

@@ -6315,7 +6315,7 @@ Sources: [settings.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/packages
 
 ### OMP-CFG-004 [MEDIUM] Literal Credential in OMP Configuration
 
-Detection: Credential-typed settings (for example `live.apiKey`) must use an environment reference (`$VAR`, `env:`, `${...}`), not a literal value.
+Detection: Credential-typed settings in `config.yml` must not hold literal secrets or unexpanded `$VAR` strings. `live.apiKey` accepts a bare environment variable name (for example `OPENAI_API_KEY`) or a `!command` helper; `mnemopi.embeddingApiKey` and `mnemopi.llmApiKey` accept a bare environment variable name; other credential settings rely on their dedicated environment variables when omitted from `config.yml`.
 
 Applies to: `omp`; qualified configuration reference `>=19.9.1`.
 
@@ -6363,7 +6363,7 @@ Sources: [app-keybindings.ts](https://github.com/can1357/oh-my-pi/blob/v19.9.1/p
 
 ### OMP-KB-003 [MEDIUM] Malformed OMP Keybinding Chord
 
-Detection: Chords are modifiers (`ctrl`, `alt`, `shift`, `super` and synonyms) joined with `+` to a final key: a single printable ASCII character (including `+` as in `ctrl++`), a named key (`enter`, `esc`, `clear`, `space`, ...) or `F1`-`F24`. Duplicate modifiers, empty segments and unknown modifiers are reported.
+Detection: Chords are modifiers (`ctrl`, `alt`, `shift`, `super`) joined with `+` to a final key: a single printable ASCII character (including `+` as in `ctrl++`), a named key (`enter`, `esc`, `clear`, `space`, ...) or `F1`-`F12`. Duplicate modifiers, empty segments and unsupported modifier names (`cmd`, `meta`, `option`, `control`) are reported.
 
 Applies to: `omp`; qualified configuration reference `>=19.9.1`.
 
@@ -6379,7 +6379,7 @@ Sources: [mcp-schema.json](https://github.com/can1357/oh-my-pi/blob/v19.9.1/pack
 
 ### OMP-MCP-002 [MEDIUM] Literal Secret in OMP MCP Configuration
 
-Detection: Credential fields (`apiKey`, `clientSecret`, `token`, `password`, `secret`), secret-named `env` entries, and `headers` values must be environment references, not literals.
+Detection: Credential fields (`apiKey`, `clientSecret`, `token`, `password`, `secret`) must use a `${VAR}` or `${VAR:-default}` placeholder, and secret-named `env` entries and secret-shaped `headers` values must use `${VAR}`, a bare environment variable name, or a `!command` helper rather than literals or unexpanded unbraced `$VAR` strings.
 
 Applies to: `omp`; qualified configuration reference `>=19.9.1`.
 

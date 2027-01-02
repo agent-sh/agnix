@@ -316,31 +316,27 @@ pub(crate) fn detect_client(path: &Path) -> SkillClient {
     if crate::file_types::native::pi_resource(path, "skills") {
         return SkillClient::Pi;
     }
-    // `.omp/skills/`, `~/.omp/agent/skills/` and named-profile agent dirs.
-    if crate::file_types::native::components(path)
-        .iter()
-        .any(|part| part == ".omp")
-        && crate::file_types::native::sequence(
-            &crate::file_types::native::components(path),
-            &["skills"],
-        )
+    // `.omp/skills/`, `~/.omp/agent/skills/`, `$PI_CONFIG_DIR/agent/skills/`,
+    // and named-profile agent dirs.
+    let omp_path = crate::file_types::native::native_path(path);
+    let omp_parts = crate::file_types::native::components(&omp_path);
+    if omp_parts.iter().any(|part| part == ".omp")
+        && crate::file_types::native::sequence(&omp_parts, &["skills"])
+        && let Some(idx) = omp_parts.iter().rposition(|part| part == ".omp")
     {
         // Only the native OMP roots own their skills: a `skills/` folder
         // elsewhere under a `.omp` ancestor is not OMP's.
-        let parts = crate::file_types::native::components(path);
-        if let Some(idx) = parts.iter().rposition(|part| part == ".omp") {
-            let tail = &parts[idx + 1..];
-            if tail.first().is_some_and(|part| part == "skills")
-                || tail.first().is_some_and(|part| part == "agent")
-                    && tail.get(1).is_some_and(|part| part == "skills")
-                || tail.len() >= 3
-                    && tail[0] == "profiles"
-                    && tail[2] == "agent"
-                    && tail.get(3).is_some_and(|part| part == "skills")
-                || tail.len() >= 3 && tail[0] == "plugins" && tail[2] == "skills"
-            {
-                return SkillClient::Omp;
-            }
+        let tail = &omp_parts[idx + 1..];
+        if tail.first().is_some_and(|part| part == "skills")
+            || tail.first().is_some_and(|part| part == "agent")
+                && tail.get(1).is_some_and(|part| part == "skills")
+            || tail.len() >= 3
+                && tail[0] == "profiles"
+                && tail[2] == "agent"
+                && tail.get(3).is_some_and(|part| part == "skills")
+            || tail.len() >= 3 && tail[0] == "plugins" && tail[2] == "skills"
+        {
+            return SkillClient::Omp;
         }
     }
     let native_parts = crate::file_types::native::components(path);

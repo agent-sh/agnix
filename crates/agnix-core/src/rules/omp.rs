@@ -181,13 +181,18 @@ impl<'a> YamlCx<'a> {
     /// `prefix` selects the locale block (e.g. `rules.omp_mcp_001`) so
     /// plugin and marketplace parse errors name their own file kind.
     fn json_value(&mut self, rule: &str, prefix: &str) -> Option<Value> {
-        let input = self
-            .content
-            .strip_prefix('\u{feff}')
-            .unwrap_or(self.content);
+        // Blank a leading 3-byte UTF-8 BOM with three spaces so byte offsets
+        // stay identical to `self.content` for `parse_json_document`.
+        let normalized;
+        let input = if let Some(rest) = self.content.strip_prefix('\u{feff}') {
+            normalized = format!("   {rest}");
+            normalized.as_str()
+        } else {
+            self.content
+        };
         match serde_json::from_str(input) {
             Ok(value) => {
-                self.json_doc = parse_json_document(self.content, false).ok();
+                self.json_doc = parse_json_document(input, false).ok();
                 Some(value)
             }
             Err(error) => {
@@ -477,33 +482,67 @@ fn is_models_value_reference(value: &str) -> bool {
     is_command_config_value(value) || is_bare_env_var_name(value)
 }
 
-fn is_env_reference(value: &str) -> bool {
-    value.starts_with('$')
-        || value.starts_with("env:")
-        || value.contains("${")
-        // A scheme- or prefix-prefixed reference such as `Bearer $TOKEN`
-        // or `prefix-$VAR` is still an environment reference.
-        || value
-            .split_whitespace()
-            .any(|part| part.starts_with('$') && part.len() > 1)
-        || value
-            .split(['-', '_', '/'])
-            .any(|part| part.starts_with('$') && part.len() > 1)
+/// True when `value` uses the reference form supported by `setting_id` in
+/// `config.yml`. OMP parses `config.yml` with plain `YAML.parse` (no `$VAR` or
+/// `${VAR}` interpolation): `live.apiKey` resolves via `resolveConfigValue`
+/// (`!command` or bare env var name), `mnemopi.embeddingApiKey` and
+/// `mnemopi.llmApiKey` resolve bare env var names via `$envExact`, and other
+/// credential settings read strings verbatim (relying on dedicated env vars
+/// when omitted from `config.yml`).
+fn is_settings_credential_reference(setting_id: &str, value: &str) -> bool {
+    match setting_id {
+        "live.apiKey" => is_models_value_reference(value),
+        "mnemopi.embeddingApiKey" | "mnemopi.llmApiKey" => is_bare_env_var_name(value),
+        _ => false,
+    }
 }
 
-/// In `mcp.json`, OMP supports both discovery-time `${VAR}` expansion and
-/// pre-connect `!command` / bare environment-variable resolution.
-fn is_mcp_value_reference(value: &str) -> bool {
-    is_env_reference(value) || is_models_value_reference(value)
+fn setting_value_is_literal_credential(setting_id: &str, value: &str) -> bool {
+    (value.starts_with('$') || value.len() >= 8)
+        && !is_settings_credential_reference(setting_id, value)
 }
 
-/// True when any string leaf under `node` looks like a literal secret
-/// (long enough, not an environment reference).
-fn contains_literal_secret(node: &Value) -> bool {
+/// True when `value` contains at least one `${VAR}` or `${VAR:-default}`
+/// placeholder expanded by OMP's MCP discovery (`expandEnvVars`).
+fn has_braced_env_expansion(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    let mut i = 0;
+    while i + 3 < bytes.len() {
+        if bytes[i] == b'$' && bytes[i + 1] == b'{' {
+            let rest = &value[i + 2..];
+            if let Some(close) = rest.find('}') {
+                let inner = &rest[..close];
+                let name = inner.split_once(":-").map_or(inner, |(var, _)| var);
+                let mut chars = name.bytes();
+                if let Some(first) = chars.next()
+                    && (first.is_ascii_alphabetic() || first == b'_')
+                    && chars.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                {
+                    return true;
+                }
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+/// In `mcp.json` `env` and `headers`, OMP supports both discovery-time
+/// `${VAR}` / `${VAR:-default}` expansion and pre-connect `!command` / bare
+/// environment-variable resolution. Unbraced `$VAR` and `env:` are not expanded.
+fn is_mcp_env_or_header_reference(value: &str) -> bool {
+    has_braced_env_expansion(value) || is_models_value_reference(value)
+}
+
+/// True when any string leaf under `node` is a literal credential for
+/// `setting_id` in `config.yml`.
+fn contains_literal_secret(setting_id: &str, node: &Value) -> bool {
     match node {
-        Value::String(text) => text.len() >= 8 && !is_env_reference(text),
-        Value::Object(object) => object.values().any(contains_literal_secret),
-        Value::Array(items) => items.iter().any(contains_literal_secret),
+        Value::String(text) => setting_value_is_literal_credential(setting_id, text),
+        Value::Object(object) => object
+            .values()
+            .any(|v| contains_literal_secret(setting_id, v)),
+        Value::Array(items) => items.iter().any(|v| contains_literal_secret(setting_id, v)),
         _ => false,
     }
 }
@@ -564,7 +603,9 @@ fn secret_header_shape(header: &str, value: &str) -> bool {
 
 /// True when a header value in `mcp.json` is secret-shaped and literal.
 fn header_is_secret(header: &str, value: &str) -> bool {
-    value.len() >= 8 && !is_mcp_value_reference(value) && secret_header_shape(header, value)
+    (value.starts_with('$') || value.len() >= 8)
+        && !is_mcp_env_or_header_reference(value)
+        && secret_header_shape(header, value)
 }
 
 /// True when a header value in `models.yml` is secret-shaped and not a
@@ -612,7 +653,7 @@ fn check_settings_node(cx: &mut YamlCx<'_>, node: &Value, path: &[String]) -> bo
                         );
                     }
                 }
-                if entry.credential && contains_literal_secret(value) {
+                if entry.credential && contains_literal_secret(&child, value) {
                     if cx.enabled("OMP-CFG-004") {
                         cx.push_at_key_path(
                             DiagnosticLevel::Warning,
@@ -690,7 +731,7 @@ fn check_settings_node(cx: &mut YamlCx<'_>, node: &Value, path: &[String]) -> bo
             }
             if entry.credential {
                 if let Some(given) = value.as_str() {
-                    if given.len() >= 8 && !is_env_reference(given) {
+                    if setting_value_is_literal_credential(&child, given) {
                         if cx.enabled("OMP-CFG-004") {
                             cx.push_at_key_path(
                                 DiagnosticLevel::Warning,
@@ -879,9 +920,7 @@ fn pointer_segs(pointer: &str) -> Vec<Seg> {
         .collect()
 }
 
-const CHORD_MODIFIERS: &[&str] = &[
-    "ctrl", "control", "alt", "option", "shift", "super", "meta", "cmd", "command",
-];
+const CHORD_MODIFIERS: &[&str] = &["ctrl", "alt", "shift", "super"];
 
 const NAMED_KEYS: &[&str] = &[
     "enter",
@@ -925,13 +964,7 @@ fn valid_chord(chord: &str) -> bool {
         let Some(modifier) = matched else {
             break;
         };
-        let canonical = match modifier {
-            "control" => "ctrl",
-            "option" => "alt",
-            "meta" | "cmd" | "command" => "super",
-            other => other,
-        };
-        if !modifiers.insert(canonical) {
+        if !modifiers.insert(modifier) {
             return false;
         }
         rest = &rest[modifier.len() + 1..];
@@ -939,7 +972,7 @@ fn valid_chord(chord: &str) -> bool {
     let key = rest.to_ascii_lowercase();
     NAMED_KEYS.contains(&key.as_str())
         || (rest.len() == 1 && rest.chars().next().is_some_and(|c| c.is_ascii_graphic()))
-        || (key.starts_with('f') && key[1..].parse::<u32>().is_ok_and(|n| (1..=24).contains(&n)))
+        || (key.starts_with('f') && key[1..].parse::<u32>().is_ok_and(|n| (1..=12).contains(&n)))
 }
 
 fn check_keybindings(cx: &mut YamlCx<'_>, value: &Value) {
@@ -1061,12 +1094,16 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
         match node {
             Value::Object(object) => {
                 for (key, value) in object {
+                    // Named MCP credential fields (`auth.clientSecret`,
+                    // `oauth.clientSecret`, etc.) only expand `${VAR}` /
+                    // `${VAR:-default}` at discovery time, not `!command`
+                    // or bare env var names.
                     if SECRET_KEYS
                         .iter()
                         .any(|secret_key| secret_key.eq_ignore_ascii_case(key))
                         && let Some(secret) = value.as_str()
-                        && secret.len() >= 8
-                        && !is_mcp_value_reference(secret)
+                        && (secret.starts_with('$') || secret.len() >= 8)
+                        && !has_braced_env_expansion(secret)
                     {
                         let mut entry_path: Vec<Seg> = path.to_vec();
                         entry_path.push(Seg::Key(key.clone()));
@@ -1118,8 +1155,8 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
                         for (name, entry) in entries {
                             if let Some(secret) = entry.as_str() {
                                 if secret_env_key(name)
-                                    && secret.len() >= 8
-                                    && !is_mcp_value_reference(secret)
+                                    && (secret.starts_with('$') || secret.len() >= 8)
+                                    && !is_mcp_env_or_header_reference(secret)
                                 {
                                     let mut entry_path: Vec<Seg> = path.to_vec();
                                     entry_path.push(Seg::Key(key.clone()));
@@ -1395,8 +1432,11 @@ mod tests {
             "Ctrl+",
             "Ctrl++a",
             "Meta+X+Y",
+            "Cmd+P",
+            "Option+P",
+            "Control+P",
+            "F13",
             "Ctrl+Ctrl+P",
-            "Ctrl+Control+P",
             "Hyper+P",
         ] {
             assert!(!valid_chord(chord), "{chord}");
@@ -1462,9 +1502,15 @@ mod tests {
     #[test]
     fn contains_literal_secret_recurses_into_arrays() {
         let value = serde_json::json!([["nested-secret-value"]]);
-        assert!(contains_literal_secret(&value));
-        assert!(!contains_literal_secret(&Value::from(42)));
-        assert!(!contains_literal_secret(&Value::from("short")));
+        assert!(contains_literal_secret("images.urls.credentials", &value));
+        assert!(!contains_literal_secret(
+            "images.urls.credentials",
+            &Value::from(42)
+        ));
+        assert!(!contains_literal_secret(
+            "images.urls.credentials",
+            &Value::from("short")
+        ));
     }
 
     #[test]

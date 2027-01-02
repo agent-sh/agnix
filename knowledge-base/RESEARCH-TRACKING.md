@@ -12,7 +12,7 @@
 
 Tiers describe maintenance priority, separately from implemented validation coverage. The roster and release sources are recorded in [tool-release-baselines.json](../.github/tool-release-baselines.json). Definitions live in [CONTRIBUTING.md](../CONTRIBUTING.md#tool-tier-system).
 
-Eleven tools on the active roster have validators. Muse Code and Kimi Code have assigned priorities but no tool-specific validators yet. Pi, Antigravity CLI and Grok Code contracts are documented in [NATIVE-TOOL-CONTRACTS.md](NATIVE-TOOL-CONTRACTS.md). Generic Markdown, Agent Skills or MCP rules can apply to recognized shared files; this is not full client support.
+Twelve tools on the active roster have validators. Muse Code and Kimi Code have assigned priorities but no tool-specific validators yet. Pi, Antigravity CLI, Grok Code and Oh My Pi (OMP) contracts are documented in [NATIVE-TOOL-CONTRACTS.md](NATIVE-TOOL-CONTRACTS.md). Generic Markdown, Agent Skills or MCP rules can apply to recognized shared files; this is not full client support.
 
 ### S Tier (test always)
 

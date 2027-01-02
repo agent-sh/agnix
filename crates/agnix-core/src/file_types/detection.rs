@@ -68,11 +68,13 @@ pub const EXCLUDED_PARENT_DIRECTORIES: &[&str] =
 // ============================================================================
 
 /// Returns true for a file in a pi subagent directory: user agents in
-/// `~/.pi/agent/agents/` or project agents in `.pi/agents/`.
+/// `~/.pi/agent/agents/` (including `$PI_CODING_AGENT_DIR/agents/`) or project
+/// agents in `.pi/agents/`.
 fn is_pi_agents_dir(path: &Path) -> bool {
-    path_contains_consecutive_components(path, ".pi", "agents")
-        || (path_contains_consecutive_components(path, ".pi", "agent")
-            && path_contains_consecutive_components(path, "agent", "agents"))
+    let normalized = super::native::native_path(path);
+    path_contains_consecutive_components(&normalized, ".pi", "agents")
+        || (path_contains_consecutive_components(&normalized, ".pi", "agent")
+            && path_contains_consecutive_components(&normalized, "agent", "agents"))
 }
 
 /// Returns true if the path contains two consecutive normal path components.
@@ -1698,9 +1700,10 @@ pub(crate) fn detect_file_type_in_project(path: &Path, project: Option<&Path>) -
         name if name.ends_with(".md") => {
             // Agent directories take precedence over filename exclusions.
             // Files like agents/README.md should be validated as agent configs.
-            if is_pi_agents_dir(path) {
-                // pi subagent definitions (`~/.pi/agent/agents/`, project
-                // `.pi/agents/`) use pi's own fields and tool names.
+            if is_pi_agents_dir(path) || super::native::is_omp_agents_dir(path) {
+                // pi and OMP subagent definitions (`~/.pi/agent/agents/`,
+                // `.pi/agents/`, `~/.omp/agent/agents/`, `.omp/agents/`) use
+                // their own fields and tool names rather than Claude Code's.
                 FileType::Unknown
             } else if is_in_agents_directory(path, inside) {
                 FileType::Agent

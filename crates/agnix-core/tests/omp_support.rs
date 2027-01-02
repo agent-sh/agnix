@@ -140,11 +140,11 @@ fn omp_config_hindsight_scoping_rejects_ui_labels() {
 
 #[test]
 fn omp_config_depth_three_settings_do_not_flag_parent() {
-    // auth.broker.token is a depth-3 setting: nested YAML must not flag
+    // auth.broker.url is a depth-3 setting: nested YAML must not flag
     // `auth` or `auth.broker` as unknown.
     assert!(none(
         ".omp/config.yml",
-        "auth:\n  broker:\n    token: $OMP_BROKER_TOKEN\n",
+        "auth:\n  broker:\n    url: https://broker.example.com\n",
         "OMP-"
     ));
     // Unknown leaf under a known depth-2 container still flags once.
@@ -240,18 +240,39 @@ fn omp_mcp_secret_env_key_flags_exactly_once() {
 fn omp_env_reference_forms_are_not_literals() {
     assert!(none(
         ".omp/config.yml",
-        "live:\n  apiKey: Bearer $ACME_TOKEN\n",
+        "live:\n  apiKey: OPENAI_API_KEY\nmnemopi:\n  llmApiKey: OPENAI_API_KEY\n",
         "OMP-"
     ));
     assert!(none(
         ".omp/config.yml",
-        "live:\n  apiKey: prefix-$ACME_KEY\n",
+        "live:\n  apiKey: \"!pass show openai\"\n",
         "OMP-"
+    ));
+    assert!(has(
+        ".omp/config.yml",
+        "mnemopi:\n  llmApiKey: \"!pass show openai\"\n",
+        "OMP-CFG-004"
+    ));
+    assert!(has(
+        ".omp/config.yml",
+        "auth:\n  broker:\n    token: $OMP_BROKER_TOKEN\n",
+        "OMP-CFG-004"
     ));
     assert!(none(
         ".omp/mcp.json",
-        "{\"mcpServers\": {\"ctx\": {\"type\": \"stdio\", \"command\": \"npx\", \"env\": {\"TOKEN\": \"Bearer $TOKEN\", \"API_KEY\": \"OPENAI_API_KEY\", \"AUTH_TOKEN\": \"!pass show auth\"}}}}",
+        "{\"mcpServers\": {\"ctx\": {\"type\": \"stdio\", \"command\": \"npx\", \"env\": {\"TOKEN\": \"Bearer ${TOKEN}\", \"API_KEY\": \"OPENAI_API_KEY\", \"AUTH_TOKEN\": \"!pass show auth\"}, \"oauth\": {\"clientSecret\": \"${OAUTH_SECRET}\"}}}}",
         "OMP-"
+    ));
+    // Unbraced `$VAR` is not expanded by OMP MCP discovery, and `oauth.clientSecret` does not run `resolveConfigValue`.
+    assert!(has(
+        ".omp/mcp.json",
+        "{\"mcpServers\": {\"ctx\": {\"type\": \"stdio\", \"command\": \"npx\", \"env\": {\"TOKEN\": \"Bearer $TOKEN\"}}}}",
+        "OMP-MCP-002"
+    ));
+    assert!(has(
+        ".omp/mcp.json",
+        "{\"mcpServers\": {\"ctx\": {\"type\": \"stdio\", \"command\": \"npx\", \"oauth\": {\"clientSecret\": \"OAUTH_SECRET_VAR\"}}}}",
+        "OMP-MCP-002"
     ));
 }
 
@@ -701,9 +722,14 @@ fn omp_config_flags_literal_credentials() {
         "live:\n  apiKey: sk-live-1234567890abcdef\n",
         "OMP-CFG-004"
     ));
-    assert!(!has(
+    assert!(has(
         ".omp/config.yml",
         "live:\n  apiKey: \"$OMP_LIVE_API_KEY\"\n",
+        "OMP-CFG-004"
+    ));
+    assert!(!has(
+        ".omp/config.yml",
+        "live:\n  apiKey: OMP_LIVE_API_KEY\n",
         "OMP-CFG-004"
     ));
 }
@@ -803,6 +829,11 @@ fn omp_mcp_flags_literal_env_and_header_secrets() {
         "OMP-MCP-002"
     ));
     assert!(!has(
+        ".omp/mcp.json",
+        r#"{"mcpServers": {"x": {"type": "stdio", "command": "node", "env": {"API_KEY": "${X_API_KEY}"}}}}"#,
+        "OMP-MCP-002"
+    ));
+    assert!(has(
         ".omp/mcp.json",
         r#"{"mcpServers": {"x": {"type": "stdio", "command": "node", "env": {"API_KEY": "$X_API_KEY"}}}}"#,
         "OMP-MCP-002"
@@ -1107,27 +1138,29 @@ fn omp_non_string_yaml_keys_are_preserved_and_flagged() {
 
 #[test]
 fn omp_single_line_json_and_flow_yaml_anchor_at_offending_entry() {
-    let single_line_mcp = r#"{"mcpServers":{"a":{"command":"x","env":{"API_KEY":"$K"}},"b":{"command":"y","env":{"API_KEY":"sk-live-1234567890"}}}}"#;
+    let single_line_mcp = "\u{feff}{\"mcpServers\":{\"a\":{\"command\":\"x\",\"env\":{\"API_KEY\":\"${K}\"}},\"b\":{\"command\":\"y\",\"env\":{\"API_KEY\":\"sk-live-1234567890\"}}}}";
     let mcp_diags = diagnostics(".omp/mcp.json", single_line_mcp);
-    let secret = mcp_diags
+    let flagged = mcp_diags
         .iter()
         .find(|d| d.rule == "OMP-MCP-002")
         .expect("OMP-MCP-002 fires on server b");
-    let b_offset = single_line_mcp.find(r#""b""#).unwrap();
+    let b_char_col = single_line_mcp[..single_line_mcp.find(r#""b""#).unwrap()]
+        .chars()
+        .count();
     assert!(
-        secret.column > b_offset,
-        "single-line JSON diagnostic must point inside server b, got col {}",
-        secret.column
+        flagged.column > b_char_col,
+        "BOM-prefixed single-line JSON diagnostic must point inside server b, got col {}",
+        flagged.column
     );
 
     let flow_models =
         "providers:\n  a: { apiKey: ALPHA_API_KEY }\n  b: { apiKey: sk-live-1234567890 }\n";
     let model_diags = diagnostics(".omp/models.yml", flow_models);
-    let flow_secret = model_diags
+    let flow_flagged = model_diags
         .iter()
         .find(|d| d.rule == "OMP-MDL-002")
         .expect("OMP-MDL-002 fires on flow provider b");
-    assert_eq!(flow_secret.line, 3);
+    assert_eq!(flow_flagged.line, 3);
 }
 
 #[test]
@@ -1210,4 +1243,42 @@ fn omp_models_provider_type_and_discovery_schemas() {
         "providers:\n  bad:\n    discovery:\n      type: vllm\n",
         "OMP-MDL-001"
     ));
+}
+
+#[test]
+fn omp_subagents_and_standalone_plugin_skills_are_not_misclassified() {
+    // `.omp/agents/*.md` and `~/.omp/agent/agents/*.md` are OMP subagents, not Claude Code agents.
+    for path in [
+        ".omp/agents/researcher.md",
+        "/home/me/.omp/agent/agents/researcher.md",
+        "/home/me/.omp/profiles/work/agent/agents/researcher.md",
+        ".omp/plugins/demo/agents/researcher.md",
+    ] {
+        let found = rules(path, "---\nname: researcher\ntools: [bash]\n---\nBody.\n");
+        assert!(
+            !found.iter().any(|id| id.starts_with("CC-AG-")),
+            "{path} must not trigger Claude Code agent rules, got {found:?}"
+        );
+    }
+
+    // Standalone OMP plugin repo with `.omp-plugin/plugin.json` resolves its `skills/` to OMP.
+    let fs = std::sync::Arc::new(agnix_core::MockFileSystem::new());
+    fs.add_file(
+        Path::new("/work/omp-plugin/.omp-plugin/plugin.json"),
+        r#"{"name":"demo"}"#,
+    );
+    let skill_path = Path::new("/work/omp-plugin/skills/review/SKILL.md");
+    let skill_content = "---\nname: review\ndescription: Review changes before shipping.\nglobs: [\"**/*.rs\"]\nalwaysApply: false\n---\nReview the patch.\n";
+    fs.add_file(skill_path, skill_content);
+    let config = LintConfig::builder().fs(fs).build().unwrap();
+    let diags = validate_content(
+        skill_path,
+        skill_content,
+        &config,
+        &ValidatorRegistry::with_defaults(),
+    );
+    assert!(
+        !diags.iter().any(|d| d.rule.starts_with("CC-SK-")),
+        "standalone .omp-plugin skill must be scoped to OMP, got {diags:?}"
+    );
 }
