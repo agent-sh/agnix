@@ -1204,6 +1204,7 @@ pub fn validate_project_rules(root: &Path, config: &LintConfig) -> LintResult<Ve
     for (files_seen, entry) in WalkBuilder::new(&walk_root)
         .hidden(false)
         .git_ignore(true)
+        .git_global(false)
         .git_exclude(false)
         .filter_entry({
             let excluded = Arc::clone(&excluded);
@@ -1379,8 +1380,9 @@ pub fn validate_paths_with_registry(
 
     // Stream file walk directly into parallel validation (no intermediate Vec)
     // Note: hidden(false) includes .github, .codex, .claude, .cursor directories
-    // Note: git_exclude(false) prevents .git/info/exclude from hiding config dirs
-    //       that users may locally exclude (e.g. .codex/) but still need linting.
+    // Note: git_global(false) and git_exclude(false) prevent core.excludesFile
+    //       and .git/info/exclude from hiding agent configs (e.g. .mcp.json,
+    //       .codex/, .claude/) that users locally keep untracked in Git.
     //       Trade-off: this may surface files the user intentionally excluded locally,
     //       but security is still enforced via symlink rejection (file_utils::safe_read)
     //       and file size limits, so the exposure is limited to lint noise, not unsafe I/O.
@@ -1390,6 +1392,7 @@ pub fn validate_paths_with_registry(
     let (mut diagnostics, mut agents_md_paths, mut instruction_file_paths) = walker
         .hidden(false)
         .git_ignore(true)
+        .git_global(false)
         .git_exclude(false)
         .filter_entry({
             let excluded = Arc::clone(&excluded);

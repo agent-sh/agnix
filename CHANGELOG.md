@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update `CUR-016`, `CUR-031` and `CUR-037` for Cursor's updated `.cursor/environment.json` schema (`platform`, `virtualization`, `baseInstall`, Windows `shell` and macOS `xcode`), and refresh the Cursor 3.37.16 and D-tier spec-drift baselines (#2110, #2121).
 
 ### Fixed
+- Validate agent and MCP config files such as `.mcp.json` even when listed in the user's global Git ignore (`core.excludesFile`). Thanks to [@elazar](https://github.com/elazar) for the reports (#2118, #2119).
 - Submit Zed updates to the upstream registry and reuse the open agnix PR across releases.
 
 ## [0.69.0] - 2026-12-31

@@ -501,8 +501,8 @@ fn skill_directory_ignores(
         .collect();
     let mut matchers = Vec::new();
     if repository.is_some() {
-        // WalkBuilder enables global Git excludes, but deliberately disables
-        // .git/info/exclude. Keep that same distinction here.
+        // Global Git excludes (such as OS metadata files) do not count toward
+        // skill bundle size; .git/info/exclude is not read.
         let (global, _) = ignore::gitignore::GitignoreBuilder::new(root).build_global();
         matchers.push(global);
     }

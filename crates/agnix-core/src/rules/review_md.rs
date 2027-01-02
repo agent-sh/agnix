@@ -467,9 +467,9 @@ impl<'a> ExcludedDirectories<'a> {
 ///
 /// This is close to the project walk, not the same. The walk
 /// (`ignore::WalkBuilder` in the pipeline) applies `.gitignore` only inside
-/// a Git repository and also reads parent `.gitignore` files, `.ignore`
-/// files and the global ignore file; like this, it does not read
-/// `.git/info/exclude`. Without the `filesystem` feature there is no walk
+/// a Git repository and also reads parent `.gitignore` files and `.ignore`
+/// files; like this, it does not read `.git/info/exclude` or the global
+/// ignore file. Without the `filesystem` feature there is no walk
 /// and nothing is read here.
 #[derive(Clone, Default)]
 struct IgnoreFiles {
