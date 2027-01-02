@@ -30,7 +30,7 @@ cache poisoning from pull requests.
 
 When updating actions, use these SHA commits. Generated from the workflow
 files themselves - if this table and a `uses:` line disagree, the workflow
-is authoritative (last verified: 2026-10-31).
+is authoritative (last verified: 2027-01-02).
 
 ```yaml
 # GitHub Official Actions
@@ -59,7 +59,7 @@ github/codeql-action/init@v4.39.7: 536ab0cf61cdc964bbc218ac93b5274e7c297b2c
 github/codeql-action/upload-sarif@v4.39.7: 536ab0cf61cdc964bbc218ac93b5274e7c297b2c
 
 # Release
-softprops/action-gh-release@v3.1.0: b8fc24e13ab96efed5a0dd7ec0e96411a26065e3
+softprops/action-gh-release@v3.1.1: 4b16ca36ffa01f3b44351ceb81325d21f48602d5
 
 # Claude Code
 anthropics/claude-code-action@v1.0.298: bbf0250c9672175517039bce8e01e0ec1dfc7b23
