@@ -1,0 +1,5 @@
+# Cursor release and spec-drift review on 2027-01-02
+
+- [Cursor 3.37.16](https://api2.cursor.sh/updates/api/update/darwin/cursor/0.0.1/stable) (#2121) and the January 1 D-tier spec-drift check (#2110) across `cursor-rules`, `cursor-hooks`, `cursor-subagents`, `cursor-environment`, `cursor-environment-schema` and `cursor-mcp`.
+- `cursor.com/schemas/environment.schema.json` and `cursor.com/docs/cloud-agent/setup` added `platform` (`ubuntu`, `windows`, `macos`), `virtualization` (`default`, `nested`), `baseInstall`, `shell` (`bash`, `powershell` when `platform` is `windows`) and `macos` (with optional `xcode` version pin when `platform` is `macos`). `CUR-016` now validates these fields and conditional root keys, and `CUR-031` / `CUR-037` check `baseInstall` commands alongside `install`.
+- The remaining four Cursor pages (`rules`, `hooks`, `subagents`, `mcp`) added Agents Window vs Terminal UI surface comparison notes without changing the validated `.cursor/rules/*.mdc` frontmatter, 21 hook events, 7 cloud-agent excluded hook events, subagent frontmatter fields or `.cursor/mcp.json` rules (`CUR-024`, `MCP-009` through `MCP-028`).

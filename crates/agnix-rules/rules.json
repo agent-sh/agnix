@@ -10363,7 +10363,7 @@
           "https://cursor.com/docs/cloud-agent/setup",
           "https://cursor.com/schemas/environment.schema.json"
         ],
-        "verified_on": "2026-12-02",
+        "verified_on": "2027-01-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -10913,7 +10913,7 @@
         "source_urls": [
           "https://cursor.com/docs/cloud-agent/setup"
         ],
-        "verified_on": "2026-12-02",
+        "verified_on": "2027-01-02",
         "applies_to": {
           "tool": "cursor"
         },
@@ -11075,7 +11075,7 @@
         "source_urls": [
           "https://cursor.com/docs/cloud-agent/setup"
         ],
-        "verified_on": "2026-12-02",
+        "verified_on": "2027-01-02",
         "applies_to": {
           "tool": "cursor"
         },

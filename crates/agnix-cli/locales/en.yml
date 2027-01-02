@@ -1341,6 +1341,13 @@ rules:
     port_number: ports[%{index}].port must be an integer from 1 through 65535
     port_name: ports[%{index}].name must be a string when present
     ports_array: Field 'ports' must be an array
+    platform_enum: Field 'platform' must be one of ubuntu, windows, or macos
+    virtualization_enum: Field 'virtualization' must be default or nested
+    shell_requires_windows: Field 'shell' is only allowed when 'platform' is set to "windows"
+    shell_enum: Field 'shell' must be bash or powershell
+    macos_requires_macos: Field 'macos' is only allowed when 'platform' is set to "macos"
+    macos_object: Field 'macos' must be an object when present
+    macos_xcode: "Field 'macos.xcode' must match Cursor's Xcode version pattern (for example 27, 27.1, 27.1 (27B74), 27.2 Beta 1, or 27.2 RC)"
     suggestion: 'Use Cursor''s schema: string setup fields, a valid build object, string repository dependencies, valid ports, and command-bearing terminals'
   cur_017:
     matcher_message: "Hook entry %{index} in '%{event}' has invalid 'matcher': expected a regex string, got %{got}"
@@ -1430,6 +1437,7 @@ rules:
     suggestion: "Point to a canonical example file (for example @src/components/Example.tsx) instead of pasting code"
   cur_037:
     message: "'install' starts a long-running process; Cursor runs install to completion during Builds"
+    base_install_message: "'baseInstall' starts a long-running process; Cursor requires baseInstall to terminate during Builds"
     suggestion: "Move dev servers, watchers and services to 'start' or 'terminals'"
   cur_039:
     parse_error: "Cursor CLI config is not valid JSON (%{error}); the CLI moves a corrupted file aside and recreates it"

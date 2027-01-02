@@ -86,6 +86,25 @@ const CURSOR_EGRESS_MODES: &[&str] = &[
     "network_settings_only",
 ];
 
+/// `platform` enum from cursor.com/schemas/environment.schema.json.
+const CURSOR_PLATFORMS: &[&str] = &["ubuntu", "windows", "macos"];
+
+/// `virtualization` enum from cursor.com/schemas/environment.schema.json.
+const CURSOR_VIRTUALIZATION_MODES: &[&str] = &["default", "nested"];
+
+/// `shell` enum for `platform: "windows"` in cursor.com/schemas/environment.schema.json.
+const CURSOR_WINDOWS_SHELLS: &[&str] = &["bash", "powershell"];
+
+fn cursor_macos_xcode_regex() -> &'static regex::Regex {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    RE.get_or_init(|| {
+        regex::Regex::new(
+            r"^[0-9]+(\.[0-9]+(\.[0-9]+)?( \([0-9A-Za-z]+\))?|\.[0-9]+(\.[0-9]+)? (Beta [1-9][0-9]?|RC( [1-9][0-9]?)?))?$",
+        )
+        .expect("Cursor macos.xcode pattern")
+    })
+}
+
 /// JSON has one number type, so `1.0` is the integer 1; `0`, negatives and
 /// fractions are not positive integers.
 fn is_positive_integer(value: &JsonValue) -> bool {
@@ -1093,7 +1112,10 @@ fn validate_cursor_environment_file(
     const ALLOWED_ROOT_FIELDS: &[&str] = &[
         "$schema",
         "name",
+        "platform",
+        "virtualization",
         "user",
+        "baseInstall",
         "clone",
         "install",
         "start",
@@ -1113,7 +1135,9 @@ fn validate_cursor_environment_file(
     ];
 
     for field in root.keys() {
-        if field != "update" && !ALLOWED_ROOT_FIELDS.contains(&field.as_str()) {
+        if !matches!(field.as_str(), "update" | "shell" | "macos")
+            && !ALLOWED_ROOT_FIELDS.contains(&field.as_str())
+        {
             diagnostics.push(
                 cursor_environment_error(
                     path,
@@ -1126,7 +1150,14 @@ fn validate_cursor_environment_file(
         }
     }
 
-    for field in ["name", "user", "snapshot", "image", "chromeExecutablePath"] {
+    for field in [
+        "name",
+        "user",
+        "baseInstall",
+        "snapshot",
+        "image",
+        "chromeExecutablePath",
+    ] {
         if root.get(field).is_some_and(|value| !value.is_string()) {
             diagnostics.push(
                 cursor_environment_error(
@@ -1136,6 +1167,91 @@ fn validate_cursor_environment_file(
                     t!("rules.cur_016.string_field", field = field),
                 )
                 .with_suggestion(t!("rules.cur_016.suggestion")),
+            );
+        }
+    }
+
+    let platform = root.get("platform").and_then(JsonValue::as_str);
+    if let Some(platform_value) = root.get("platform")
+        && !platform_value
+            .as_str()
+            .is_some_and(|value| CURSOR_PLATFORMS.contains(&value))
+    {
+        diagnostics.push(
+            cursor_environment_error(path, content, "platform", t!("rules.cur_016.platform_enum"))
+                .with_suggestion(t!("rules.cur_016.suggestion")),
+        );
+    }
+
+    if let Some(virtualization) = root.get("virtualization")
+        && !virtualization
+            .as_str()
+            .is_some_and(|value| CURSOR_VIRTUALIZATION_MODES.contains(&value))
+    {
+        diagnostics.push(
+            cursor_environment_error(
+                path,
+                content,
+                "virtualization",
+                t!("rules.cur_016.virtualization_enum"),
+            )
+            .with_suggestion(t!("rules.cur_016.suggestion")),
+        );
+    }
+
+    if let Some(shell) = root.get("shell") {
+        if platform != Some("windows") {
+            diagnostics.push(
+                cursor_environment_error(
+                    path,
+                    content,
+                    "shell",
+                    t!("rules.cur_016.shell_requires_windows"),
+                )
+                .with_suggestion(t!("rules.cur_016.unknown_root_field_suggestion")),
+            );
+        } else if !shell
+            .as_str()
+            .is_some_and(|value| CURSOR_WINDOWS_SHELLS.contains(&value))
+        {
+            diagnostics.push(
+                cursor_environment_error(path, content, "shell", t!("rules.cur_016.shell_enum"))
+                    .with_suggestion(t!("rules.cur_016.suggestion")),
+            );
+        }
+    }
+
+    if let Some(macos) = root.get("macos") {
+        if platform != Some("macos") {
+            diagnostics.push(
+                cursor_environment_error(
+                    path,
+                    content,
+                    "macos",
+                    t!("rules.cur_016.macos_requires_macos"),
+                )
+                .with_suggestion(t!("rules.cur_016.unknown_root_field_suggestion")),
+            );
+        } else if let Some(macos_obj) = macos.as_object() {
+            if let Some(xcode) = macos_obj.get("xcode")
+                && !xcode
+                    .as_str()
+                    .is_some_and(|value| cursor_macos_xcode_regex().is_match(value))
+            {
+                diagnostics.push(
+                    cursor_environment_error(
+                        path,
+                        content,
+                        "macos",
+                        t!("rules.cur_016.macos_xcode"),
+                    )
+                    .with_suggestion(t!("rules.cur_016.suggestion")),
+                );
+            }
+        } else {
+            diagnostics.push(
+                cursor_environment_error(path, content, "macos", t!("rules.cur_016.macos_object"))
+                    .with_suggestion(t!("rules.cur_016.suggestion")),
             );
         }
     }
@@ -2005,7 +2121,7 @@ fn validate_environment_extras(
     };
     let root = &document.root.value;
     let mut commands = Vec::new();
-    for field in ["install", "start"] {
+    for field in ["baseInstall", "install", "start"] {
         if let Some(member) = root.get(field)
             && member.value.value.as_str().is_some()
         {
@@ -2045,12 +2161,20 @@ fn validate_environment_extras(
                 );
             }
         }
-        if field == "install" && cx.enabled("CUR-037") && is_long_running(command) {
+        if matches!(field, "baseInstall" | "install")
+            && cx.enabled("CUR-037")
+            && is_long_running(command)
+        {
+            let message = if field == "baseInstall" {
+                t!("rules.cur_037.base_install_message")
+            } else {
+                t!("rules.cur_037.message")
+            };
             cx.push(
                 crate::diagnostics::DiagnosticLevel::Info,
                 "CUR-037",
                 node_span(node),
-                t!("rules.cur_037.message"),
+                message,
                 t!("rules.cur_037.suggestion"),
             );
         }
@@ -4888,5 +5012,56 @@ mod survey_tests {
         assert_eq!(cur_034.len(), 1, "{cur_034:#?}");
         assert_eq!(cur_034[0].line, 3);
         assert_eq!(cur_034[0].level, DiagnosticLevel::Info);
+    }
+
+    #[test]
+    fn test_cur_016_environment_platform_virtualization_base_install_shell_and_macos() {
+        for valid in [
+            r#"{"platform":"ubuntu","virtualization":"nested","baseInstall":"sudo apt-get update && sudo apt-get install -y build-essential"}"#,
+            r#"{"platform":"windows","virtualization":"default","shell":"powershell","baseInstall":"choco install nodejs"}"#,
+            r#"{"platform":"windows","shell":"bash"}"#,
+            r#"{"platform":"macos","macos":{"xcode":"27.1 (27B74)"}}"#,
+            r#"{"platform":"macos","macos":{"xcode":"27.2 Beta 1"}}"#,
+            r#"{"platform":"macos","macos":{"xcode":"27.2 RC"}}"#,
+            r#"{"platform":"macos","macos":{"xcode":"27"}}"#,
+            r#"{"platform":"macos","macos":{}}"#,
+        ] {
+            let diagnostics = validate_at(".cursor/environment.json", valid);
+            assert!(
+                diagnostics.iter().all(|d| d.rule != "CUR-016"),
+                "{valid} must pass CUR-016, got: {diagnostics:?}"
+            );
+        }
+
+        for invalid in [
+            r#"{"platform":"fedora"}"#,
+            r#"{"platform":42}"#,
+            r#"{"virtualization":"kvm"}"#,
+            r#"{"baseInstall":true}"#,
+            r#"{"shell":"powershell"}"#,
+            r#"{"platform":"ubuntu","shell":"bash"}"#,
+            r#"{"platform":"windows","shell":"cmd"}"#,
+            r#"{"macos":{"xcode":"27"}}"#,
+            r#"{"platform":"ubuntu","macos":{"xcode":"27"}}"#,
+            r#"{"platform":"macos","macos":"27"}"#,
+            r#"{"platform":"macos","macos":{"xcode":"latest"}}"#,
+            r#"{"platform":"macos","macos":{"xcode":27}}"#,
+        ] {
+            let diagnostics = validate_at(".cursor/environment.json", invalid);
+            assert!(
+                diagnostics.iter().any(|d| d.rule == "CUR-016"),
+                "{invalid} must fail CUR-016, got: {diagnostics:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn cur_031_037_base_install_commands() {
+        let content = r#"{
+  "baseInstall": "export API_TOKEN=3f9a1c7e5b2d8a4f6c0e && npm run dev"
+}"#;
+        let diagnostics = validate_at(".cursor/environment.json", content);
+        assert_eq!(rule(&diagnostics, "CUR-031").len(), 1, "{diagnostics:#?}");
+        assert_eq!(rule(&diagnostics, "CUR-037").len(), 1, "{diagnostics:#?}");
     }
 }

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Update `CUR-016`, `CUR-031` and `CUR-037` for Cursor's updated `.cursor/environment.json` schema (`platform`, `virtualization`, `baseInstall`, Windows `shell` and macOS `xcode`), and refresh the Cursor 3.37.16 and D-tier spec-drift baselines (#2110, #2121).
+
 ### Fixed
 - Submit Zed updates to the upstream registry and reuse the open agnix PR across releases.
 
