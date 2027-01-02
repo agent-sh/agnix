@@ -900,16 +900,19 @@ fn find_repo_root(path: &Path, fs: &dyn FileSystem) -> Option<PathBuf> {
 }
 
 /// Whether git ignores `path`: the repository's `.gitignore` files from the
-/// root down to the file, and `.git/info/exclude`. With `include_global`, the
-/// user's global excludes file counts too.
+/// root down to the file, `.git/info/exclude`, or the user's global excludes
+/// file (`core.excludesFile`).
 #[cfg(feature = "filesystem")]
-fn is_gitignored(path: &Path, repo_root: &Path, include_global: bool) -> bool {
-    use ignore::gitignore::{Gitignore, GitignoreBuilder};
+fn is_gitignored(path: &Path, repo_root: &Path) -> bool {
+    use ignore::gitignore::GitignoreBuilder;
 
+    let Ok(relative_path) = path.strip_prefix(repo_root) else {
+        return false;
+    };
     let mut builder = GitignoreBuilder::new(repo_root);
-    if let Ok(relative_dir) = path.parent().unwrap_or(repo_root).strip_prefix(repo_root) {
-        let mut dir = repo_root.to_path_buf();
-        builder.add(dir.join(".gitignore"));
+    let mut dir = repo_root.to_path_buf();
+    builder.add(dir.join(".gitignore"));
+    if let Some(relative_dir) = relative_path.parent() {
         for component in relative_dir.components() {
             dir.push(component);
             builder.add(dir.join(".gitignore"));
@@ -918,18 +921,20 @@ fn is_gitignored(path: &Path, repo_root: &Path, include_global: bool) -> bool {
     builder.add(repo_root.join(".git").join("info").join("exclude"));
     let ignored_by_repo = builder.build().ok().is_some_and(|gitignore| {
         gitignore
-            .matched_path_or_any_parents(path, false)
+            .matched_path_or_any_parents(relative_path, false)
             .is_ignore()
     });
-    if ignored_by_repo || !include_global {
-        return ignored_by_repo;
+    if ignored_by_repo {
+        return true;
     }
-    let (global, _) = Gitignore::global();
-    global.matched_path_or_any_parents(path, false).is_ignore()
+    let (global, _) = GitignoreBuilder::new(repo_root).build_global();
+    global
+        .matched_path_or_any_parents(relative_path, false)
+        .is_ignore()
 }
 
 #[cfg(not(feature = "filesystem"))]
-fn is_gitignored(_path: &Path, _repo_root: &Path, _include_global: bool) -> bool {
+fn is_gitignored(_path: &Path, _repo_root: &Path) -> bool {
     // Without the filesystem feature there is no gitignore matcher; report
     // nothing rather than guess.
     true
@@ -963,10 +968,9 @@ fn check_not_gitignored(path: &Path, fs: &dyn FileSystem, diagnostics: &mut Vec<
     let Some(repo_root) = find_repo_root(&absolute, fs) else {
         return;
     };
-    // The memory page asks for CLAUDE.local.md in ".gitignore". Claude Code
-    // itself adds settings.local.json to the global git excludes file, so
-    // that file also counts as ignored when the global excludes cover it.
-    if is_gitignored(&absolute, &repo_root, filename == "settings.local.json") {
+    // Repo .gitignore, .git/info/exclude, and global core.excludesFile all
+    // prevent accidental `git add` of personal Claude files.
+    if is_gitignored(&absolute, &repo_root) {
         return;
     }
     let shown = if is_local_agent_memory {

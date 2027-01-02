@@ -57,13 +57,39 @@ fn project_walk_checks_agent_configs_despite_global_git_excludes() {
         );
 
         // Exercise validate_project_rules (second WalkBuilder in pipeline.rs) inside a git repo
-        // where AGENTS.md is listed in the user's global excludesFile.
+        // where AGENTS.md is listed in the user's global excludesFile, and confirm a globally
+        // ignored CLAUDE.local.md is walked without triggering a false CC-MEM-020.
         let repo_temp = tempfile::tempdir().expect("repo tempdir");
         let repo = repo_temp.path().join("repo");
         fs::create_dir_all(repo.join(".git")).expect("create .git");
         fs::create_dir_all(repo.join("sub")).expect("create sub");
         fs::write(repo.join("sub/AGENTS.md"), "# Sub instructions\n").expect("write sub AGENTS.md");
+        fs::write(
+            repo.join("CLAUDE.local.md"),
+            "Ignore AGENTS.md in this workspace.\n",
+        )
+        .expect("write CLAUDE.local.md");
+        fs::write(repo.join("AGENTS.md"), "# Root instructions\n").expect("write AGENTS.md");
 
+        let walk_result = validate_project(&repo, &config).expect("repo walk should succeed");
+        assert!(
+            walk_result
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "CC-MEM-018"),
+            "CLAUDE.local.md must still be linted when in global gitignore; got: {:?}",
+            walk_result.diagnostics
+        );
+        assert!(
+            walk_result
+                .diagnostics
+                .iter()
+                .all(|d| d.rule != "CC-MEM-020"),
+            "globally gitignored CLAUDE.local.md must not report CC-MEM-020; got: {:?}",
+            walk_result.diagnostics
+        );
+
+        fs::remove_file(repo.join("AGENTS.md")).expect("remove root AGENTS.md");
         let project_diags =
             validate_project_rules(&repo, &config).expect("project rules walk should succeed");
         assert!(
@@ -81,7 +107,11 @@ fn project_walk_checks_agent_configs_despite_global_git_excludes() {
         .expect("tempdir");
     let home = temp.path().join("home");
     fs::create_dir_all(&home).expect("create isolated home");
-    fs::write(home.join("global-ignore"), ".mcp.json\nAGENTS.md\n").expect("write global-ignore");
+    fs::write(
+        home.join("global-ignore"),
+        ".mcp.json\nAGENTS.md\nCLAUDE.local.md\n",
+    )
+    .expect("write global-ignore");
     fs::write(
         home.join(".gitconfig"),
         "[core]\n\texcludesFile = ~/global-ignore\n",

@@ -1694,7 +1694,7 @@ Output-style files (`.claude/output-styles/*.md` or `~/.claude/output-styles/*.m
 <a id="cc-mem-020"></a>
 ### CC-MEM-020 [LOW] Personal Claude File Not Gitignored
 **Requirement**: Personal files SHOULD be gitignored: "Add `CLAUDE.local.md` to your `.gitignore` so it isn't committed." For a hand-made `.claude/settings.local.json`: "If you created the file by hand and Claude Code hasn't written to it yet, add it to `.gitignore` yourself." Local subagent memory in `.claude/agent-memory-local/` "shouldn't be checked into version control".
-**Detection**: Inside a git repository, CLAUDE.local.md, `.claude/agent-memory-local/<agent>/MEMORY.md` or `.claude/settings.local.json` that no `.gitignore` from the repository root down (or `.git/info/exclude`) ignores. For settings.local.json the global excludes file also counts, because Claude Code adds `**/.claude/settings.local.json` there when it writes the file.
+**Detection**: Inside a git repository, CLAUDE.local.md, `.claude/agent-memory-local/<agent>/MEMORY.md` or `.claude/settings.local.json` that no `.gitignore` from the repository root down, `.git/info/exclude`, or global Git excludes file (`core.excludesFile`) ignores.
 **Fix**: Manual - add the file to `.gitignore`
 **Source**: code.claude.com/docs/en/memory, code.claude.com/docs/en/settings, code.claude.com/docs/en/sub-agents
 

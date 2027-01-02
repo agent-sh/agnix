@@ -78,6 +78,34 @@ fn agents_md_reach() {
 
 #[test]
 fn local_memory_file_not_gitignored_inside_the_repository() {
+    // Isolate from any developer core.excludesFile that ignores CLAUDE.local.md.
+    const CHILD: &str = "AGNIX_CC_MEM_020_EMPTY_GLOBAL";
+    if std::env::var_os(CHILD).is_none() {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path().join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(home.join(".gitconfig"), "").unwrap();
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "local_memory_file_not_gitignored_inside_the_repository",
+                "--nocapture",
+            ])
+            .env(CHILD, "1")
+            .env("HOME", &home)
+            .env("USERPROFILE", &home)
+            .env("XDG_CONFIG_HOME", &home)
+            .env("GIT_CONFIG_GLOBAL", home.join(".gitconfig"))
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
     // The fixture sits in the agnix git repository, whose .gitignore does not
     // list CLAUDE.local.md.
     assert_fires("agents-local", "CC-MEM-020", "CLAUDE.local.md");
