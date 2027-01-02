@@ -899,42 +899,114 @@ fn find_repo_root(path: &Path, fs: &dyn FileSystem) -> Option<PathBuf> {
     })
 }
 
+/// Fold `.` and `..` lexically and, when `fs` confirms the file exists on
+/// disk, canonicalize its parent directory without following a leaf symlink.
+fn normalize_check_path(path: &Path, fs: &dyn FileSystem) -> Option<PathBuf> {
+    use std::path::Component;
+
+    let raw = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir().ok()?.join(path)
+    };
+    let mut cleaned = PathBuf::new();
+    let mut normal_depth = 0usize;
+    for component in raw.components() {
+        match component {
+            Component::Prefix(prefix) => cleaned.push(prefix.as_os_str()),
+            Component::RootDir => cleaned.push(component.as_os_str()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if normal_depth > 0 {
+                    cleaned.pop();
+                    normal_depth -= 1;
+                }
+            }
+            Component::Normal(part) => {
+                cleaned.push(part);
+                normal_depth += 1;
+            }
+        }
+    }
+    if fs.exists(&cleaned)
+        && let (Some(parent), Some(name)) = (cleaned.parent(), cleaned.file_name())
+        && let Ok(canon_parent) = std::fs::canonicalize(parent)
+    {
+        let candidate = canon_parent.join(name);
+        if fs.exists(&candidate) {
+            return Some(candidate);
+        }
+    }
+    Some(cleaned)
+}
+
 /// Whether git ignores `path`: the repository's `.gitignore` files from the
 /// root down to the file, `.git/info/exclude`, or the user's global excludes
-/// file (`core.excludesFile`).
+/// file (`core.excludesFile`), following Git's precedence and directory rules.
 #[cfg(feature = "filesystem")]
-fn is_gitignored(path: &Path, repo_root: &Path) -> bool {
-    use ignore::gitignore::GitignoreBuilder;
+fn is_gitignored(path: &Path, repo_root: &Path, fs: &dyn FileSystem) -> bool {
+    use ignore::gitignore::{Gitignore, GitignoreBuilder};
 
     let Ok(relative_path) = path.strip_prefix(repo_root) else {
         return false;
     };
-    let mut builder = GitignoreBuilder::new(repo_root);
+    let build_ignore_file = |root: &Path, ignore_file: PathBuf| -> Option<Gitignore> {
+        let content = fs.read_to_string(&ignore_file).ok()?;
+        let mut builder = GitignoreBuilder::new(root);
+        for line in content.lines() {
+            let _ = builder.add_line(Some(ignore_file.clone()), line);
+        }
+        builder.build().ok()
+    };
+
+    // Matchers are pushed from lowest to highest precedence:
+    // core.excludesFile < .git/info/exclude < root .gitignore < nested .gitignore.
+    let mut matchers = Vec::new();
+    let (global, _) = GitignoreBuilder::new(repo_root).build_global();
+    matchers.push(global);
+    if let Some(exclude) = build_ignore_file(
+        repo_root,
+        repo_root.join(".git").join("info").join("exclude"),
+    ) {
+        matchers.push(exclude);
+    }
+    if let Some(root_ignore) = build_ignore_file(repo_root, repo_root.join(".gitignore")) {
+        matchers.push(root_ignore);
+    }
+
     let mut dir = repo_root.to_path_buf();
-    builder.add(dir.join(".gitignore"));
     if let Some(relative_dir) = relative_path.parent() {
         for component in relative_dir.components() {
             dir.push(component);
-            builder.add(dir.join(".gitignore"));
+            for matcher in matchers.iter().rev() {
+                let matched = matcher.matched(&dir, true);
+                if matched.is_ignore() {
+                    return true;
+                }
+                if matched.is_whitelist() {
+                    break;
+                }
+            }
+            if let Some(nested_ignore) = build_ignore_file(&dir, dir.join(".gitignore")) {
+                matchers.push(nested_ignore);
+            }
         }
     }
-    builder.add(repo_root.join(".git").join("info").join("exclude"));
-    let ignored_by_repo = builder.build().ok().is_some_and(|gitignore| {
-        gitignore
-            .matched_path_or_any_parents(relative_path, false)
-            .is_ignore()
-    });
-    if ignored_by_repo {
-        return true;
+
+    for matcher in matchers.iter().rev() {
+        let matched = matcher.matched(path, false);
+        if matched.is_ignore() {
+            return true;
+        }
+        if matched.is_whitelist() {
+            return false;
+        }
     }
-    let (global, _) = GitignoreBuilder::new(repo_root).build_global();
-    global
-        .matched_path_or_any_parents(relative_path, false)
-        .is_ignore()
+    false
 }
 
 #[cfg(not(feature = "filesystem"))]
-fn is_gitignored(_path: &Path, _repo_root: &Path) -> bool {
+fn is_gitignored(_path: &Path, _repo_root: &Path, _fs: &dyn FileSystem) -> bool {
     // Without the filesystem feature there is no gitignore matcher; report
     // nothing rather than guess.
     true
@@ -943,12 +1015,21 @@ fn is_gitignored(_path: &Path, _repo_root: &Path) -> bool {
 /// CC-MEM-020 for CLAUDE.local.md, local subagent memory and
 /// `.claude/settings.local.json`. Reports only inside a git repository.
 fn check_not_gitignored(path: &Path, fs: &dyn FileSystem, diagnostics: &mut Vec<Diagnostic>) {
+    let filename = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if !matches!(
+        filename,
+        "CLAUDE.local.md" | "settings.local.json" | "MEMORY.md"
+    ) {
+        return;
+    }
+    let Some(absolute) = normalize_check_path(path, fs) else {
+        return;
+    };
     let is_local_agent_memory = crate::file_types::path_contains_consecutive_components(
-        path,
+        &absolute,
         ".claude",
         "agent-memory-local",
     );
-    let filename = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     let personal = match filename {
         "CLAUDE.local.md" | "settings.local.json" => true,
         "MEMORY.md" => is_local_agent_memory,
@@ -957,20 +1038,12 @@ fn check_not_gitignored(path: &Path, fs: &dyn FileSystem, diagnostics: &mut Vec<
     if !personal {
         return;
     }
-    let absolute = if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        match std::env::current_dir() {
-            Ok(cwd) => cwd.join(path),
-            Err(_) => return,
-        }
-    };
     let Some(repo_root) = find_repo_root(&absolute, fs) else {
         return;
     };
     // Repo .gitignore, .git/info/exclude, and global core.excludesFile all
     // prevent accidental `git add` of personal Claude files.
-    if is_gitignored(&absolute, &repo_root) {
+    if is_gitignored(&absolute, &repo_root, fs) {
         return;
     }
     let shown = if is_local_agent_memory {

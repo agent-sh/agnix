@@ -468,6 +468,41 @@ fn test_cc_mem_019_unescaped_space() {
 #[cfg(feature = "filesystem")]
 #[test]
 fn test_cc_mem_020_local_file_not_gitignored() {
+    const CHILD: &str = "AGNIX_CC_MEM_020_UNIT_ISOLATED";
+    if std::env::var_os(CHILD).is_none() {
+        let temp = TempDir::new().unwrap();
+        let home = temp.path().join("home");
+        fs::create_dir_all(&home).unwrap();
+        fs::write(home.join("empty-ignore"), "").unwrap();
+        fs::write(
+            home.join(".gitconfig"),
+            "[core]\n\texcludesFile = ~/empty-ignore\n",
+        )
+        .unwrap();
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "rules::claude_md::tests::test_cc_mem_020_local_file_not_gitignored",
+                "--nocapture",
+            ])
+            .env(CHILD, "1")
+            .env("HOME", &home)
+            .env("USERPROFILE", &home)
+            .env("XDG_CONFIG_HOME", &home)
+            .env("GIT_CONFIG_GLOBAL", home.join(".gitconfig"))
+            .env("GIT_CONFIG_SYSTEM", home.join(".gitconfig"))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+
     let dir = TempDir::new().unwrap();
     fs::create_dir(dir.path().join(".git")).unwrap();
     let local = write(dir.path(), "CLAUDE.local.md", "notes\n");
@@ -479,6 +514,46 @@ fn test_cc_mem_020_local_file_not_gitignored() {
 
     write(dir.path(), ".gitignore", "CLAUDE.local.md\n");
     assert!(!rules_at(&local, "notes\n").contains(&"CC-MEM-020".into()));
+
+    // Repository `.gitignore` negation (`!`) overrides `.git/info/exclude`.
+    fs::create_dir_all(dir.path().join(".git/info")).unwrap();
+    write(dir.path(), ".git/info/exclude", "CLAUDE.local.md\n");
+    write(dir.path(), ".gitignore", "!CLAUDE.local.md\n");
+    assert!(rules_at(&local, "notes\n").contains(&"CC-MEM-020".into()));
+
+    // Nested `.gitignore` anchored patterns resolve relative to their own directory.
+    let nested_dir = dir.path().join("packages/app");
+    fs::create_dir_all(nested_dir.join(".claude")).unwrap();
+    let nested_local = write(&nested_dir, "CLAUDE.local.md", "notes\n");
+    let nested_settings = write(&nested_dir, ".claude/settings.local.json", "{}\n");
+    write(
+        &nested_dir,
+        ".gitignore",
+        "/CLAUDE.local.md\n.claude/settings.local.json\n",
+    );
+    assert!(!rules_at(&nested_local, "notes\n").contains(&"CC-MEM-020".into()));
+    assert!(!rules_at(&nested_settings, "{}\n").contains(&"CC-MEM-020".into()));
+
+    // Non-canonical `.` and `..` path segments resolve to the same file and repo boundary.
+    let dotdot_local = dir.path().join("packages/other/../app/CLAUDE.local.md");
+    assert!(!rules_at(&dotdot_local, "notes\n").contains(&"CC-MEM-020".into()));
+    let dot_settings = nested_dir.join(".claude/./settings.local.json");
+    assert!(!rules_at(&dot_settings, "{}\n").contains(&"CC-MEM-020".into()));
+}
+
+#[cfg(feature = "filesystem")]
+#[test]
+fn test_cc_mem_020_parent_traversal_out_of_repo_does_not_report() {
+    let filesystem = std::sync::Arc::new(crate::MockFileSystem::new());
+    filesystem.add_dir(Path::new("/work/repo/.git"));
+    filesystem.add_file(Path::new("/work/outside/CLAUDE.local.md"), "notes\n");
+    let traversed = Path::new("/work/repo/sub/../../outside/CLAUDE.local.md");
+    let config = LintConfig::builder().fs(filesystem).build().unwrap();
+    let diagnostics = ClaudeMdValidator.validate(traversed, "notes\n", &config);
+    assert!(
+        diagnostics.iter().all(|d| d.rule != "CC-MEM-020"),
+        "path climbing out of repo must not report CC-MEM-020: {diagnostics:?}"
+    );
 }
 
 #[test]

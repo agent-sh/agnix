@@ -84,7 +84,12 @@ fn local_memory_file_not_gitignored_inside_the_repository() {
         let temp = tempfile::tempdir().unwrap();
         let home = temp.path().join("home");
         std::fs::create_dir_all(&home).unwrap();
-        std::fs::write(home.join(".gitconfig"), "").unwrap();
+        std::fs::write(home.join("empty-ignore"), "").unwrap();
+        std::fs::write(
+            home.join(".gitconfig"),
+            "[core]\n\texcludesFile = ~/empty-ignore\n",
+        )
+        .unwrap();
         let output = std::process::Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
@@ -96,6 +101,8 @@ fn local_memory_file_not_gitignored_inside_the_repository() {
             .env("USERPROFILE", &home)
             .env("XDG_CONFIG_HOME", &home)
             .env("GIT_CONFIG_GLOBAL", home.join(".gitconfig"))
+            .env("GIT_CONFIG_SYSTEM", home.join(".gitconfig"))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
             .output()
             .unwrap();
         assert!(

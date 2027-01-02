@@ -63,7 +63,14 @@ fn project_walk_checks_agent_configs_despite_global_git_excludes() {
         let repo = repo_temp.path().join("repo");
         fs::create_dir_all(repo.join(".git")).expect("create .git");
         fs::create_dir_all(repo.join("sub")).expect("create sub");
+        fs::create_dir_all(repo.join(".claude/agent-memory-local/reviewer"))
+            .expect("create local agent memory dir");
         fs::write(repo.join("sub/AGENTS.md"), "# Sub instructions\n").expect("write sub AGENTS.md");
+        fs::write(
+            repo.join(".claude/agent-memory-local/reviewer/MEMORY.md"),
+            "# Local reviewer notes\n",
+        )
+        .expect("write local agent MEMORY.md");
         fs::write(
             repo.join("CLAUDE.local.md"),
             "Ignore AGENTS.md in this workspace.\n",
@@ -89,6 +96,18 @@ fn project_walk_checks_agent_configs_despite_global_git_excludes() {
             walk_result.diagnostics
         );
 
+        // Repo `.gitignore` `!CLAUDE.local.md` overrides global `core.excludesFile`, so CC-MEM-020 fires again.
+        fs::write(repo.join(".gitignore"), "!CLAUDE.local.md\n").expect("write negating gitignore");
+        let negated_walk = validate_project(&repo, &config).expect("negated repo walk");
+        assert!(
+            negated_walk
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "CC-MEM-020" && d.file.ends_with("CLAUDE.local.md")),
+            "repo !CLAUDE.local.md negation must override global excludes; got: {:?}",
+            negated_walk.diagnostics
+        );
+
         fs::remove_file(repo.join("AGENTS.md")).expect("remove root AGENTS.md");
         let project_diags =
             validate_project_rules(&repo, &config).expect("project rules walk should succeed");
@@ -109,7 +128,7 @@ fn project_walk_checks_agent_configs_despite_global_git_excludes() {
     fs::create_dir_all(&home).expect("create isolated home");
     fs::write(
         home.join("global-ignore"),
-        ".mcp.json\nAGENTS.md\nCLAUDE.local.md\n",
+        ".mcp.json\nAGENTS.md\nCLAUDE.local.md\n.claude/agent-memory-local/\n",
     )
     .expect("write global-ignore");
     fs::write(
@@ -129,6 +148,8 @@ fn project_walk_checks_agent_configs_despite_global_git_excludes() {
         .env("USERPROFILE", &home)
         .env("XDG_CONFIG_HOME", &home)
         .env("GIT_CONFIG_GLOBAL", home.join(".gitconfig"))
+        .env("GIT_CONFIG_SYSTEM", home.join(".gitconfig"))
+        .env("GIT_CONFIG_NOSYSTEM", "1")
         .output()
         .expect("spawn child test");
 
