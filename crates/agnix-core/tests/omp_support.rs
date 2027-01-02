@@ -388,6 +388,103 @@ fn omp_config_spread_constant_enums_accept_upstream_values() {
 }
 
 #[test]
+fn omp_models_schema_error_in_second_model_anchors_there() {
+    // The bad `reasoning` is in the second model; the pointer carries
+    // index 1, so OMP-MDL-001 must anchor at line 7, not line 5.
+    let content = "providers:\n  a:\n    models:\n      - id: one\n        reasoning: true\n      - id: two\n        reasoning: bogus\n";
+    let found = diagnostics(".omp/models.yml", content);
+    let bad = found
+        .iter()
+        .find(|d| d.rule == "OMP-MDL-001")
+        .expect("OMP-MDL-001 fires");
+    assert_eq!(
+        bad.line, 7,
+        "schema error must anchor inside its own array entry, got line {}",
+        bad.line
+    );
+}
+
+#[test]
+fn omp_models_dotted_provider_id_api_key_anchors_at_own_line() {
+    // `llama.cpp` is a valid provider id; the literal key under it
+    // must anchor at line 5, not at the first `apiKey` (line 3).
+    let content = "providers:\n  openai:\n    apiKey: $OPENAI_KEY\n  llama.cpp:\n    apiKey: sk-live-1234567890\n";
+    let found = diagnostics(".omp/models.yml", content);
+    let bad = found
+        .iter()
+        .find(|d| d.rule == "OMP-MDL-002")
+        .expect("OMP-MDL-002 fires");
+    assert_eq!(
+        bad.line, 5,
+        "dotted provider id must anchor at its own apiKey, got line {}",
+        bad.line
+    );
+}
+
+#[test]
+fn omp_config_flat_dotted_key_anchors_at_its_line() {
+    // A flat `secrets.enabled: bogus` line is the setting itself; the
+    // diagnostic must anchor at line 1, not fall back to another
+    // `enabled` or the file start by coincidence of leaf search.
+    let content = "secrets.enabled: bogus\narchive:\n  enabled: true\n";
+    let found = diagnostics(".omp/config.yml", content);
+    let bad = found
+        .iter()
+        .find(|d| d.rule == "OMP-CFG-003")
+        .expect("OMP-CFG-003 fires");
+    assert_eq!(
+        bad.line, 1,
+        "flat dotted key must anchor at its own line, got line {}",
+        bad.line
+    );
+}
+
+#[test]
+fn omp_models_secret_header_anchors_at_own_model() {
+    // The first model has headers but no Authorization; the literal
+    // Authorization is in the second model and must anchor at line 8.
+    let content = "providers:\n  a:\n    models:\n      - id: one\n        headers:\n          Accept: application/json\n      - id: two\n        headers:\n          Authorization: Bearer abcdefghijkl\n";
+    let found = diagnostics(".omp/models.yml", content);
+    let bad = found
+        .iter()
+        .find(|d| d.rule == "OMP-MDL-002")
+        .expect("OMP-MDL-002 fires");
+    assert_eq!(
+        bad.line, 9,
+        "secret header must anchor in its own model, got line {}",
+        bad.line
+    );
+}
+
+#[test]
+fn omp_marketplace_missing_source_anchors_at_own_entry() {
+    // Entry `a` has no `source`; the diagnostic must anchor inside
+    // entry `a` (its first key, line 6), not at `b`'s `source` line.
+    let content = r#"{
+  "name": "market",
+  "owner": { "name": "me" },
+  "plugins": [
+    {
+      "name": "a"
+    },
+    {
+      "name": "b",
+      "source": "./b"
+    }
+  ]
+}
+"#;
+    let found = diagnostics(".omp-plugin/marketplace.json", content);
+    let flagged: Vec<_> = found.iter().filter(|d| d.rule == "OMP-PL-002").collect();
+    assert_eq!(flagged.len(), 1, "exactly one OMP-PL-002, got {found:?}");
+    assert_eq!(
+        flagged[0].line, 6,
+        "missing source must anchor at its own entry, got line {}",
+        flagged[0].line
+    );
+}
+
+#[test]
 fn omp_mcp_server_level_checks_apply() {
     // Shared McpValidator server-level rules run on OMP mcp.json too:
     // an unpinned npx package triggers MCP-027.
