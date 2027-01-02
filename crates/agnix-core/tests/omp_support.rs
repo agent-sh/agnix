@@ -485,6 +485,129 @@ fn omp_marketplace_missing_source_anchors_at_own_entry() {
 }
 
 #[test]
+fn omp_config_nested_same_leaf_does_not_shadow_parent() {
+    // `github.cache.enabled` is valid; the bad `github.enabled` on
+    // line 4 must anchor there, not at the nested leaf on line 3.
+    let content = "github:\n  cache:\n    enabled: true\n  enabled: bogus\n";
+    let found = diagnostics(".omp/config.yml", content);
+    let bad = found
+        .iter()
+        .find(|d| d.rule == "OMP-CFG-003")
+        .expect("OMP-CFG-003 fires");
+    assert_eq!(
+        bad.line, 4,
+        "parent leaf must not anchor at a nested sibling, got line {}",
+        bad.line
+    );
+}
+
+#[test]
+fn omp_models_secret_header_not_shadowed_by_model_header() {
+    // A header inside model 0 must not shadow the provider-level
+    // `headers` on line 8.
+    let content = "providers:\n  a:\n    models:\n      - id: one\n        headers:\n          Authorization: $TOK\n    headers:\n      Authorization: Bearer abcdefghijkl\n";
+    let found = diagnostics(".omp/models.yml", content);
+    let bad = found
+        .iter()
+        .find(|d| d.rule == "OMP-MDL-002")
+        .expect("OMP-MDL-002 fires");
+    assert_eq!(
+        bad.line, 8,
+        "provider headers must anchor at their own line, got line {}",
+        bad.line
+    );
+}
+
+#[test]
+fn omp_models_unindented_list_items_anchor() {
+    // List items at the same indent as `models:` are valid YAML and
+    // must stay nested under it; the duplicate anchors at line 6.
+    let content = "providers:\n  a:\n    models:\n    - id: one\n    - id: dup\n    - id: dup\n";
+    let found = diagnostics(".omp/models.yml", content);
+    let bad = found
+        .iter()
+        .find(|d| d.rule == "OMP-MDL-003")
+        .expect("OMP-MDL-003 fires");
+    assert_eq!(
+        bad.line, 6,
+        "unindented list duplicate must anchor at its own line, got line {}",
+        bad.line
+    );
+}
+
+#[test]
+fn omp_models_schema_error_ignores_nested_lists_in_earlier_model() {
+    // Model 0's `input` list must not be counted as `models` items:
+    // the missing-`id` error for model 1 anchors at line 8.
+    let content = "providers:\n  a:\n    models:\n      - id: one\n        input:\n          - text\n          - image\n      - name: two\n";
+    let found = diagnostics(".omp/models.yml", content);
+    let bad = found
+        .iter()
+        .find(|d| d.rule == "OMP-MDL-001")
+        .expect("OMP-MDL-001 fires");
+    assert_eq!(
+        bad.line, 8,
+        "schema error must anchor at the second model, got line {}",
+        bad.line
+    );
+}
+
+#[test]
+fn omp_mcp_inline_env_object_anchors_at_own_line() {
+    // Server `b`'s inline `env` object holds the literal secret; the
+    // diagnostic must anchor at line 9, not at `a`'s env on line 5.
+    let content = r#"{
+  "mcpServers": {
+    "a": {
+      "command": "x",
+      "env": { "API_KEY": "${API_KEY}" }
+    },
+    "b": {
+      "command": "y",
+      "env": { "API_KEY": "sk-live-1234567890" }
+    }
+  }
+}
+"#;
+    let found = diagnostics(".omp/mcp.json", content);
+    let bad = found
+        .iter()
+        .find(|d| d.rule == "OMP-MCP-002")
+        .expect("OMP-MCP-002 fires");
+    assert_eq!(
+        bad.line, 9,
+        "inline env secret must anchor at its own line, got line {}",
+        bad.line
+    );
+}
+
+#[test]
+fn omp_marketplace_inline_entry_anchors_at_own_line() {
+    // Entry `a` is on one line; its missing `source` must anchor at
+    // line 5, not inside entry `b`.
+    let content = r#"{
+  "name": "m",
+  "owner": { "name": "me" },
+  "plugins": [
+    { "name": "a" },
+    {
+      "name": "b",
+      "source": "./b"
+    }
+  ]
+}
+"#;
+    let found = diagnostics(".omp-plugin/marketplace.json", content);
+    let flagged: Vec<_> = found.iter().filter(|d| d.rule == "OMP-PL-002").collect();
+    assert_eq!(flagged.len(), 1, "exactly one OMP-PL-002, got {found:?}");
+    assert_eq!(
+        flagged[0].line, 5,
+        "inline entry must anchor at its own line, got line {}",
+        flagged[0].line
+    );
+}
+
+#[test]
 fn omp_mcp_server_level_checks_apply() {
     // Shared McpValidator server-level rules run on OMP mcp.json too:
     // an unpinned npx package triggers MCP-027.

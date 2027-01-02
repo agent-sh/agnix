@@ -147,115 +147,106 @@ impl<'a> YamlCx<'a> {
     }
 
     /// Resolve a key path (e.g. `providers` / `id` / `models` / index
-    /// 1 / `reasoning`) to the line of its `occurrence`-th appearance,
-    /// walking the file's indentation stack and counting list items so
-    /// a repeated leaf name under different parents or array entries
-    /// anchors at the entry actually diagnosed. Falls back to a plain
-    /// leaf-name search when the stack walk finds nothing (compact
-    /// JSON, unusual layout).
+    /// 1 / `reasoning`) to a line, by building an indentation tree
+    /// and following the path through it. Repeated leaf names under
+    /// different parents or array entries therefore anchor at the
+    /// entry actually diagnosed. When the path runs past what the
+    /// file contains (inline objects, missing fields), the deepest
+    /// matched parent's line is returned instead of a same-named
+    /// key elsewhere. `occurrence` counts repeated paths; only the
+    /// first match is distinguished by `Index` segments, so the
+    /// parameter is retained for callers but the tree lookup is
+    /// positional.
     fn key_line_path(&self, path: &[Seg], occurrence: usize) -> usize {
+        let _ = occurrence;
         if path.is_empty() {
             return 1;
         }
-        // (indent, segment position) for each matched segment.
-        let mut seg_stack: Vec<(usize, usize)> = Vec::new();
-        // (indent, next item index) for each open list.
-        let mut lists: Vec<(usize, usize)> = Vec::new();
-        let mut found = 0usize;
+        resolve_frames(&self.build_tree(), path).unwrap_or(1)
+    }
+
+    /// Build an indentation tree of mapping keys and list items from
+    /// the raw content. A list item at the same indent as its parent
+    /// key (valid YAML) stays nested under that key; a sibling item
+    /// at the same indent closes the previous one.
+    fn build_tree(&self) -> Vec<Frame> {
+        let mut roots: Vec<Frame> = Vec::new();
+        let mut stack: Vec<Frame> = Vec::new();
+        let push_frame = |frame: Frame, stack: &mut Vec<Frame>, roots: &mut Vec<Frame>| {
+            // Close frames this new frame dedents out of, attaching
+            // each completed frame to its parent (or the roots).
+            while let Some(top) = stack.last() {
+                let pop = if matches!(frame.kind, FrameKind::Item) {
+                    top.indent > frame.indent
+                        || (matches!(top.kind, FrameKind::Item) && top.indent == frame.indent)
+                } else {
+                    top.indent >= frame.indent
+                };
+                if !pop {
+                    break;
+                }
+                let done = stack.pop().expect("top checked above");
+                match stack.last_mut() {
+                    Some(parent) => parent.children.push(done),
+                    None => roots.push(done),
+                }
+            }
+            stack.push(frame);
+        };
         for (index, line) in self.content.lines().enumerate() {
             let indent = line.len() - line.trim_start().len();
             let trimmed = line.trim_start();
             if trimmed.is_empty() || trimmed.starts_with('#') {
                 continue;
             }
-            let (is_item, inner, effective_indent) = match trimmed.strip_prefix("- ") {
-                Some(rest) => (true, rest, indent + 2),
-                None => (false, trimmed, indent),
-            };
-            if is_item {
-                while lists
-                    .last()
-                    .is_some_and(|(list_indent, _)| *list_indent > indent)
-                {
-                    lists.pop();
-                }
-            } else {
-                while lists
-                    .last()
-                    .is_some_and(|(list_indent, _)| *list_indent >= indent)
-                {
-                    lists.pop();
-                }
-            }
-            while seg_stack
-                .last()
-                .is_some_and(|(seg_indent, _)| *seg_indent >= indent)
-            {
-                seg_stack.pop();
-            }
-            if is_item && matches!(path.get(seg_stack.len()), Some(Seg::Index(_))) {
-                let item_index = match lists.last_mut() {
-                    Some((list_indent, next)) if *list_indent == indent => {
-                        let current = *next;
-                        *next += 1;
-                        current
-                    }
-                    _ => {
-                        lists.push((indent, 1));
-                        0
-                    }
-                };
-                if matches!(path.get(seg_stack.len()), Some(Seg::Index(want)) if *want == item_index)
-                {
-                    seg_stack.push((indent, seg_stack.len()));
-                }
-            }
-            if let Some(key) = entry_key(inner) {
-                let start = seg_stack.len();
-                if start < path.len() && matches!(path[start], Seg::Key(_)) {
-                    // Greedy: a flat `secrets.enabled:` line matches the
-                    // join of several remaining Key segments, while
-                    // nested `secrets:` / `enabled:` lines match one
-                    // each. Longest first so the flat form wins.
-                    let mut best = 0usize;
-                    for take in (1..=path.len() - start).rev() {
-                        if path[start..start + take]
-                            .iter()
-                            .all(|segment| matches!(segment, Seg::Key(_)))
-                            && path[start..start + take]
-                                .iter()
-                                .map(|segment| match segment {
-                                    Seg::Key(name) => name.as_str(),
-                                    Seg::Index(_) => "",
-                                })
-                                .collect::<Vec<_>>()
-                                .join(".")
-                                == key
-                        {
-                            best = take;
-                            break;
-                        }
-                    }
-                    if best > 0 {
-                        for position in start..start + best {
-                            seg_stack.push((effective_indent, position));
-                        }
+            match trimmed.strip_prefix("- ") {
+                Some(rest) => {
+                    push_frame(
+                        Frame {
+                            kind: FrameKind::Item,
+                            line: index + 1,
+                            indent,
+                            children: Vec::new(),
+                        },
+                        &mut stack,
+                        &mut roots,
+                    );
+                    if let Some(key) = entry_key(rest) {
+                        push_frame(
+                            Frame {
+                                kind: FrameKind::Key(key),
+                                line: index + 1,
+                                indent: indent + 2,
+                                children: Vec::new(),
+                            },
+                            &mut stack,
+                            &mut roots,
+                        );
                     }
                 }
-            }
-            if seg_stack.len() == path.len() {
-                if found == occurrence {
-                    return index + 1;
+                None => {
+                    if let Some(key) = entry_key(trimmed) {
+                        push_frame(
+                            Frame {
+                                kind: FrameKind::Key(key),
+                                line: index + 1,
+                                indent,
+                                children: Vec::new(),
+                            },
+                            &mut stack,
+                            &mut roots,
+                        );
+                    }
                 }
-                found += 1;
-                seg_stack.clear();
             }
         }
-        let leaf = path.iter().rev().find_map(|segment| match segment {
-            Seg::Key(name) => Some(name.as_str()),
-            Seg::Index(_) => None,
-        });
-        leaf.map_or(1, |key| self.key_line_occurrence(key, occurrence))
+        while let Some(done) = stack.pop() {
+            match stack.last_mut() {
+                Some(parent) => parent.children.push(done),
+                None => roots.push(done),
+            }
+        }
+        roots
     }
 
     /// Line of the first key inside entry `index` of the array at
@@ -275,16 +266,19 @@ impl<'a> YamlCx<'a> {
             if trimmed.is_empty() || trimmed.starts_with('#') {
                 continue;
             }
-            if trimmed.starts_with("- ") || trimmed == "{" {
+            let entry_start = trimmed.starts_with("- ") || trimmed.starts_with('{');
+            if entry_start {
                 if entry_indent.is_none() {
                     entry_indent = Some(indent);
                 }
                 if Some(indent) == entry_indent {
                     if count == index {
-                        if let Some(rest) = trimmed.strip_prefix("- ") {
-                            if entry_key(rest).is_some() {
-                                return line_no;
-                            }
+                        // Inline entries (`{ "name": "a" }`, `- id: x`)
+                        // anchor at their own line.
+                        if trimmed.contains('}')
+                            || entry_key(trimmed.trim_start_matches("- ")).is_some()
+                        {
+                            return line_no;
                         }
                         in_target = true;
                     } else {
@@ -449,6 +443,70 @@ impl<'a> YamlCx<'a> {
 enum Seg {
     Key(String),
     Index(usize),
+}
+
+/// One node of the indentation tree built from raw content: a mapping
+/// key or a list item, with the line it starts on.
+struct Frame {
+    kind: FrameKind,
+    line: usize,
+    indent: usize,
+    children: Vec<Frame>,
+}
+
+enum FrameKind {
+    Key(String),
+    Item,
+}
+
+/// Follow `path` through the tree, returning the line of the final
+/// frame. When the path runs past what the tree contains, the line
+/// of the deepest matched frame is returned instead.
+fn resolve_frames(frames: &[Frame], path: &[Seg]) -> Option<usize> {
+    let (head, rest) = path.split_first()?;
+    match head {
+        Seg::Index(index) => {
+            let item = frames
+                .iter()
+                .filter(|frame| matches!(frame.kind, FrameKind::Item))
+                .nth(*index)?;
+            match resolve_frames(&item.children, rest) {
+                Some(line) => Some(line),
+                None => Some(item.line),
+            }
+        }
+        Seg::Key(_) => {
+            // Greedy: a flat `secrets.enabled:` frame matches the
+            // join of several leading Key segments; nested frames
+            // match one each. Longest first so the flat form wins.
+            for take in (1..=path.len()).rev() {
+                if path[..take]
+                    .iter()
+                    .any(|segment| matches!(segment, Seg::Index(_)))
+                {
+                    continue;
+                }
+                let joined = path[..take]
+                    .iter()
+                    .map(|segment| match segment {
+                        Seg::Key(name) => name.as_str(),
+                        Seg::Index(_) => "",
+                    })
+                    .collect::<Vec<_>>()
+                    .join(".");
+                if let Some(child) = frames
+                    .iter()
+                    .find(|frame| matches!(&frame.kind, FrameKind::Key(name) if *name == joined))
+                {
+                    return match resolve_frames(&child.children, &path[take..]) {
+                        Some(line) => Some(line),
+                        None => Some(child.line),
+                    };
+                }
+            }
+            None
+        }
+    }
 }
 
 fn seg_keys(parts: &[&str]) -> Vec<Seg> {
