@@ -606,6 +606,7 @@ pub(crate) fn detect(path: &Path) -> Option<FileType> {
         if tail.first().is_some_and(|part| part == "plugins")
             && tail.len() >= 3
             && matches!(filename, "plugin.json" | "marketplace.json")
+            && !foreign_plugin_namespace(&path)
         {
             return Some(FileType::OmpConfig);
         }
@@ -799,6 +800,11 @@ mod tests {
             ".omp/hooks/pre/foo.sh",
             ".omp/themes/dark.json",
             ".omp/plugins/demo/notes.md",
+            // Manifests nested under another client's namespace keep
+            // their own file type instead of being claimed as OMP.
+            ".omp/plugins/demo/.claude-plugin/plugin.json",
+            ".omp/plugins/demo/.claude-plugin/marketplace.json",
+            ".omp/plugins/demo/.codex-plugin/plugin.json",
         ] {
             assert_ne!(detect(Path::new(path)), Some(FileType::OmpConfig), "{path}");
         }

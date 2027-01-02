@@ -240,7 +240,14 @@
       "type": "enum",
       "source": "tools/browser/settings.ts",
       "enum": [
-        "auto"
+        "auto",
+        "chrome",
+        "chrome-beta",
+        "chrome-dev",
+        "chrome-canary",
+        "chromium",
+        "brave",
+        "helium"
       ]
     },
     "browser.relayUrl": {
@@ -2434,7 +2441,24 @@
       "type": "enum",
       "source": "session/context-settings.ts",
       "enum": [
-        "auto"
+        "auto",
+        "8x8r-bw",
+        "8x8r-sent",
+        "8x8u-bw",
+        "8x8u-sent",
+        "6x6u-bw",
+        "6x6u-sent",
+        "5x8-bw",
+        "5x8-sent",
+        "6x12-dim",
+        "8x13-bw",
+        "8on16-bw",
+        "8on22-bw",
+        "11on16-bw",
+        "cjk16-bw",
+        "doc-8on16-bw",
+        "doc-8on16-sent",
+        "doc-8on16-sent-dim"
       ]
     },
     "snapcompact.systemPrompt": {

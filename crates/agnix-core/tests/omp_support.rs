@@ -313,6 +313,81 @@ fn omp_models_duplicate_id_points_at_second_occurrence() {
 }
 
 #[test]
+fn omp_config_repeated_leaf_anchors_at_own_parent() {
+    // `enabled` appears under two known containers; the bad value is
+    // under `archive`, so OMP-CFG-003 must anchor at line 4, not at
+    // the first `enabled` under `advisor`.
+    let content = "advisor:\n  enabled: true\narchive:\n  enabled: bogus\n";
+    let found = diagnostics(".omp/config.yml", content);
+    let bad = found
+        .iter()
+        .find(|d| d.rule == "OMP-CFG-003")
+        .expect("OMP-CFG-003 fires");
+    assert_eq!(
+        bad.line, 4,
+        "repeated leaf must anchor under its own parent, got line {}",
+        bad.line
+    );
+}
+
+#[test]
+fn omp_models_api_key_anchors_at_own_provider() {
+    // The literal key is under `beta`; the env reference under `alpha`
+    // must not attract the diagnostic.
+    let content = "providers:\n  alpha:\n    apiKey: $ALPHA_API_KEY\n  beta:\n    apiKey: literal-secret-value\n";
+    let found = diagnostics(".omp/models.yml", content);
+    let bad = found
+        .iter()
+        .find(|d| d.rule == "OMP-MDL-002")
+        .expect("OMP-MDL-002 fires");
+    assert_eq!(
+        bad.line, 5,
+        "apiKey must anchor under its own provider, got line {}",
+        bad.line
+    );
+}
+
+#[test]
+fn omp_mcp_secret_header_flagged_exactly_once() {
+    // A `token` header is handled by the header scan; the generic
+    // secret-key scan must not report it a second time.
+    let content = r#"{
+  "mcpServers": {
+    "demo": {
+      "type": "stdio",
+      "command": "demo-mcp",
+      "headers": {
+        "token": "literal-secret-value"
+      }
+    }
+  }
+}
+"#;
+    let found = diagnostics(".omp/mcp.json", content);
+    assert_eq!(
+        found.iter().filter(|d| d.rule == "OMP-MCP-002").count(),
+        1,
+        "secret header must flag exactly once, got {found:?}"
+    );
+}
+
+#[test]
+fn omp_config_spread_constant_enums_accept_upstream_values() {
+    // `snapcompact.shape` and `browser.relayBrowser` resolve from
+    // spread constant tables upstream, not literal `values` arrays.
+    assert!(none(
+        ".omp/config.yml",
+        "snapcompact:\n  shape: 8x8u-bw\nbrowser:\n  relayBrowser: chrome\n",
+        "OMP-CFG-003"
+    ));
+    assert!(has(
+        ".omp/config.yml",
+        "snapcompact:\n  shape: not-a-shape\n",
+        "OMP-CFG-003"
+    ));
+}
+
+#[test]
 fn omp_mcp_server_level_checks_apply() {
     // Shared McpValidator server-level rules run on OMP mcp.json too:
     // an unpinned npx package triggers MCP-027.

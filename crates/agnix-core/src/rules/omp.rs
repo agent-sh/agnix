@@ -146,6 +146,48 @@ impl<'a> YamlCx<'a> {
         self.key_line_occurrence(key, 0)
     }
 
+    /// Resolve a key path (e.g. `["providers", id, "apiKey"]`) to the
+    /// line of its `occurrence`-th appearance, walking the file's
+    /// indentation stack so a repeated leaf name under different
+    /// parents anchors at the right one. Falls back to a plain
+    /// leaf-name search when the stack walk finds nothing (compact
+    /// JSON, unusual layout).
+    fn key_line_path(&self, path: &[&str], occurrence: usize) -> usize {
+        if path.is_empty() {
+            return 1;
+        }
+        let mut stack: Vec<(usize, &str)> = Vec::new();
+        let mut found = 0usize;
+        for (index, line) in self.content.lines().enumerate() {
+            let indent = line.len() - line.trim_start().len();
+            let trimmed = line.trim_start();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            let (inner, effective_indent) = match trimmed.strip_prefix("- ") {
+                Some(rest) => (rest, indent + 2),
+                None => (trimmed, indent),
+            };
+            let Some(key) = entry_key(inner) else {
+                continue;
+            };
+            while stack
+                .last()
+                .is_some_and(|(stack_indent, _)| *stack_indent >= effective_indent)
+            {
+                stack.pop();
+            }
+            stack.push((effective_indent, key));
+            if stack.iter().map(|(_, key)| *key).eq(path.iter().copied()) {
+                if found == occurrence {
+                    return index + 1;
+                }
+                found += 1;
+            }
+        }
+        self.key_line_occurrence(path.last().copied().unwrap_or_default(), occurrence)
+    }
+
     fn key_line_occurrence(&self, key: &str, occurrence: usize) -> usize {
         self.content
             .lines()
@@ -203,19 +245,19 @@ impl<'a> YamlCx<'a> {
         self.push_at(level, rule, line, 1, message, suggestion);
     }
 
-    /// Like `push_at_key`, anchored at the `occurrence`-th (0-based)
-    /// occurrence of `key` in the file. Duplicate findings (a repeated
-    /// model `id`) point at the repeated occurrence, not the first.
-    fn push_at_key_occurrence(
+    /// Anchor at the `occurrence`-th appearance of the full key `path`,
+    /// so repeated leaf names under different parents point at the
+    /// entry actually diagnosed.
+    fn push_at_key_path(
         &mut self,
         level: DiagnosticLevel,
         rule: &str,
-        key: &str,
+        path: &[&str],
         occurrence: usize,
         message: impl Into<String>,
         suggestion: impl Into<String>,
     ) {
-        let line = self.key_line_occurrence(key, occurrence);
+        let line = self.key_line_path(path, occurrence);
         self.push_at(level, rule, line, 1, message, suggestion);
     }
 
@@ -268,6 +310,23 @@ impl<'a> YamlCx<'a> {
                 None
             }
         }
+    }
+}
+
+/// Extract the key from a mapping entry line (`key:`, `"key":`, or a
+/// list item's first key), or `None` for scalar/comment/blank lines.
+fn entry_key(text: &str) -> Option<&str> {
+    if let Some(rest) = text.strip_prefix('"') {
+        let end = rest.find('"')?;
+        let key = &rest[..end];
+        (!key.is_empty() && rest[end + 1..].trim_start().starts_with(':')).then_some(key)
+    } else {
+        let (key, _) = text.split_once(':')?;
+        (!key.is_empty()
+            && key
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')))
+        .then_some(key)
     }
 }
 
@@ -477,10 +536,11 @@ fn check_settings_node(cx: &mut YamlCx<'_>, node: &Value, path: &str) -> bool {
             if entry.kind == "record" || entry.kind == "array" {
                 if !type_matches(&entry.kind, value) {
                     if cx.enabled("OMP-CFG-003") {
-                        cx.push_at_key(
+                        cx.push_at_key_path(
                             DiagnosticLevel::Warning,
                             "OMP-CFG-003",
-                            key,
+                            &child.split('.').collect::<Vec<_>>(),
+                            0,
                             t!(
                                 "rules.omp_cfg_003.type_message",
                                 key = child.as_str(),
@@ -493,10 +553,11 @@ fn check_settings_node(cx: &mut YamlCx<'_>, node: &Value, path: &str) -> bool {
                 }
                 if entry.credential && contains_literal_secret(value) {
                     if cx.enabled("OMP-CFG-004") {
-                        cx.push_at_key(
+                        cx.push_at_key_path(
                             DiagnosticLevel::Warning,
                             "OMP-CFG-004",
-                            key,
+                            &child.split('.').collect::<Vec<_>>(),
+                            0,
                             t!("rules.omp_cfg_004.credential_message", key = child.as_str())
                                 .as_ref(),
                             t!("rules.omp_cfg_004.credential_suggestion").as_ref(),
@@ -517,10 +578,11 @@ fn check_settings_node(cx: &mut YamlCx<'_>, node: &Value, path: &str) -> bool {
                 let found = check_settings_node(cx, value, &child);
                 any_known |= found;
                 if !found && cx.enabled("OMP-CFG-002") {
-                    cx.push_at_key(
+                    cx.push_at_key_path(
                         DiagnosticLevel::Warning,
                         "OMP-CFG-002",
-                        key,
+                        &child.split('.').collect::<Vec<_>>(),
+                        0,
                         t!("rules.omp_cfg_002.unknown_message", key = child.as_str()).as_ref(),
                         t!("rules.omp_cfg_002.unknown_suggestion").as_ref(),
                     );
@@ -529,10 +591,11 @@ fn check_settings_node(cx: &mut YamlCx<'_>, node: &Value, path: &str) -> bool {
             }
             if !type_matches(&entry.kind, value) {
                 if cx.enabled("OMP-CFG-003") {
-                    cx.push_at_key(
+                    cx.push_at_key_path(
                         DiagnosticLevel::Warning,
                         "OMP-CFG-003",
-                        key,
+                        &child.split('.').collect::<Vec<_>>(),
+                        0,
                         t!(
                             "rules.omp_cfg_003.type_message",
                             key = child.as_str(),
@@ -547,10 +610,11 @@ fn check_settings_node(cx: &mut YamlCx<'_>, node: &Value, path: &str) -> bool {
             if let (Some(allowed), Some(given)) = (&entry.enum_values, value.as_str()) {
                 if !allowed.iter().any(|candidate| candidate == given) {
                     if cx.enabled("OMP-CFG-003") {
-                        cx.push_at_key(
+                        cx.push_at_key_path(
                             DiagnosticLevel::Warning,
                             "OMP-CFG-003",
-                            key,
+                            &child.split('.').collect::<Vec<_>>(),
+                            0,
                             t!(
                                 "rules.omp_cfg_003.enum_message",
                                 key = child.as_str(),
@@ -567,10 +631,11 @@ fn check_settings_node(cx: &mut YamlCx<'_>, node: &Value, path: &str) -> bool {
                 if let Some(given) = value.as_str() {
                     if given.len() >= 8 && !is_env_reference(given) {
                         if cx.enabled("OMP-CFG-004") {
-                            cx.push_at_key(
+                            cx.push_at_key_path(
                                 DiagnosticLevel::Warning,
                                 "OMP-CFG-004",
-                                key,
+                                &child.split('.').collect::<Vec<_>>(),
+                                0,
                                 t!("rules.omp_cfg_004.credential_message", key = child.as_str())
                                     .as_ref(),
                                 t!("rules.omp_cfg_004.credential_suggestion").as_ref(),
@@ -592,10 +657,11 @@ fn check_settings_node(cx: &mut YamlCx<'_>, node: &Value, path: &str) -> bool {
             // Descendants of an unknown key can never match a known
             // setting (settings are keyed by full dotted path), so
             // recursing only produces duplicate flags for one typo.
-            cx.push_at_key(
+            cx.push_at_key_path(
                 DiagnosticLevel::Warning,
                 "OMP-CFG-002",
-                key,
+                &child.split('.').collect::<Vec<_>>(),
+                0,
                 t!("rules.omp_cfg_002.unknown_message", key = child.as_str()).as_ref(),
                 t!("rules.omp_cfg_002.unknown_suggestion").as_ref(),
             );
@@ -616,17 +682,18 @@ fn check_models(cx: &mut YamlCx<'_>, value: &Value) {
             } else {
                 &issue.pointer
             };
-            let key = field
-                .rsplit('/')
-                .next()
-                .filter(|segment| {
-                    !segment.is_empty() && !segment.chars().all(|c| c.is_ascii_digit())
-                })
-                .unwrap_or("providers");
-            cx.push_at_key(
+            let segments = pointer_segments(&issue.pointer);
+            let path: Vec<&str> = segments.iter().map(String::as_str).collect();
+            let path: &[&str] = if path.is_empty() {
+                &["providers"]
+            } else {
+                &path
+            };
+            cx.push_at_key_path(
                 DiagnosticLevel::Error,
                 "OMP-MDL-001",
-                key,
+                path,
+                0,
                 t!(
                     "rules.omp_mdl_001.schema_message",
                     field = field,
@@ -640,16 +707,14 @@ fn check_models(cx: &mut YamlCx<'_>, value: &Value) {
     let Some(providers) = value.get("providers").and_then(Value::as_object) else {
         return;
     };
-    // File-global 0-based index of `id` entries, so a duplicate anchors
-    // at its own line across providers, not always the second entry.
-    let mut id_occurrence = 0usize;
     for (provider_id, provider) in providers {
         if let Some(api_key) = provider.get("apiKey").and_then(Value::as_str) {
             if api_key.len() >= 8 && !is_env_reference(api_key) && cx.enabled("OMP-MDL-002") {
-                cx.push_at_key(
+                cx.push_at_key_path(
                     DiagnosticLevel::Warning,
                     "OMP-MDL-002",
-                    "apiKey",
+                    &["providers", provider_id, "apiKey"],
+                    0,
                     t!(
                         "rules.omp_mdl_002.literal_message",
                         provider = provider_id.as_str()
@@ -660,24 +725,42 @@ fn check_models(cx: &mut YamlCx<'_>, value: &Value) {
             }
         }
         if cx.enabled("OMP-MDL-002") {
-            flag_secret_headers(cx, provider_id, provider.get("headers"), provider_id);
+            flag_secret_headers(
+                cx,
+                provider_id,
+                &["providers", provider_id, "headers"],
+                0,
+                provider.get("headers"),
+            );
         }
         let Some(models) = provider.get("models").and_then(Value::as_array) else {
             continue;
         };
         let mut seen = HashSet::new();
+        // 0-based index among this provider's models carrying an `id`,
+        // so a duplicate anchors at its own line within the provider.
+        let mut id_occurrence = 0usize;
+        // Same counting for models carrying a `headers` object.
+        let mut headers_occurrence = 0usize;
         for model in models {
-            if cx.enabled("OMP-MDL-002") {
-                flag_secret_headers(cx, provider_id, model.get("headers"), "headers");
+            if cx.enabled("OMP-MDL-002") && model.get("headers").is_some() {
+                flag_secret_headers(
+                    cx,
+                    provider_id,
+                    &["providers", provider_id, "models", "headers"],
+                    headers_occurrence,
+                    model.get("headers"),
+                );
+                headers_occurrence += 1;
             }
             if let Some(id) = model.get("id").and_then(Value::as_str) {
                 let occurrence = id_occurrence;
                 id_occurrence += 1;
                 if !seen.insert(id.to_string()) && cx.enabled("OMP-MDL-003") {
-                    cx.push_at_key_occurrence(
+                    cx.push_at_key_path(
                         DiagnosticLevel::Error,
                         "OMP-MDL-003",
-                        "id",
+                        &["providers", provider_id, "models", "id"],
                         occurrence,
                         t!(
                             "rules.omp_mdl_003.duplicate_message",
@@ -693,19 +776,29 @@ fn check_models(cx: &mut YamlCx<'_>, value: &Value) {
     }
 }
 
-/// Flag secret-shaped header values in a provider or model `headers`
-/// object. Non-secret headers (e.g. `Accept`) are not flagged.
-fn flag_secret_headers(cx: &mut YamlCx<'_>, provider: &str, headers: Option<&Value>, key: &str) {
+/// Flag secret-shaped header values in a `headers` object, anchored
+/// at `base` (the path to that `headers` object) plus the header name.
+/// Non-secret headers (e.g. `Accept`) are not flagged.
+fn flag_secret_headers(
+    cx: &mut YamlCx<'_>,
+    provider: &str,
+    base: &[&str],
+    occurrence: usize,
+    headers: Option<&Value>,
+) {
     let Some(Value::Object(entries)) = headers else {
         return;
     };
     for (header, value) in entries {
         if let Some(text) = value.as_str() {
             if header_is_secret(header, text) {
-                cx.push_at_key(
+                let mut path: Vec<&str> = base.to_vec();
+                path.push(header.as_str());
+                cx.push_at_key_path(
                     DiagnosticLevel::Warning,
                     "OMP-MDL-002",
-                    key,
+                    &path,
+                    occurrence,
                     t!(
                         "rules.omp_mdl_002.header_message",
                         provider = provider,
@@ -717,6 +810,17 @@ fn flag_secret_headers(cx: &mut YamlCx<'_>, provider: &str, headers: Option<&Val
             }
         }
     }
+}
+
+/// Key segments of a JSON Pointer, dropping array indices and
+/// unescaping `~1`/`~0`.
+fn pointer_segments(pointer: &str) -> Vec<String> {
+    pointer
+        .split('/')
+        .skip(1)
+        .filter(|segment| !segment.is_empty() && !segment.chars().all(|c| c.is_ascii_digit()))
+        .map(|segment| segment.replace("~1", "/").replace("~0", "~"))
+        .collect()
 }
 
 const CHORD_MODIFIERS: &[&str] = &[
@@ -853,17 +957,18 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
             } else {
                 &issue.pointer
             };
-            let key = field
-                .rsplit('/')
-                .next()
-                .filter(|segment| {
-                    !segment.is_empty() && !segment.chars().all(|c| c.is_ascii_digit())
-                })
-                .unwrap_or("mcpServers");
-            cx.push_at_key(
+            let segments = pointer_segments(&issue.pointer);
+            let path: Vec<&str> = segments.iter().map(String::as_str).collect();
+            let path: &[&str] = if path.is_empty() {
+                &["mcpServers"]
+            } else {
+                &path
+            };
+            cx.push_at_key_path(
                 DiagnosticLevel::Error,
                 "OMP-MCP-001",
-                key,
+                path,
+                0,
                 t!(
                     "rules.omp_mcp_001.schema_message",
                     field = field,
@@ -877,7 +982,9 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
     if !cx.enabled("OMP-MCP-002") {
         return;
     }
-    fn scan(cx: &mut YamlCx<'_>, node: &Value) {
+    // Scans carry the key path so repeated leaf names (e.g. `token` in
+    // two servers) anchor at the entry actually diagnosed.
+    fn scan(cx: &mut YamlCx<'_>, node: &Value, path: &[&str]) {
         match node {
             Value::Object(object) => {
                 for (key, value) in object {
@@ -888,23 +995,28 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
                         && secret.len() >= 8
                         && !is_env_reference(secret)
                     {
-                        cx.push_at_key(
+                        let mut entry_path: Vec<&str> = path.to_vec();
+                        entry_path.push(key.as_str());
+                        cx.push_at_key_path(
                             DiagnosticLevel::Warning,
                             "OMP-MCP-002",
-                            key,
+                            &entry_path,
+                            0,
                             t!("rules.omp_mcp_002.secret_message", key = key.as_str()).as_ref(),
                             t!("rules.omp_mcp_002.secret_suggestion").as_ref(),
                         );
                     }
-                    // `env` maps are handled by scan_env (word-token key
-                    // matching); descending here too would flag secret-named
-                    // `env` entries twice.
-                    if !key.eq_ignore_ascii_case("env") {
-                        scan(cx, value);
+                    // `env` and `headers` maps are handled by their own
+                    // scans; descending here too would flag their entries
+                    // twice.
+                    if !key.eq_ignore_ascii_case("env") && !key.eq_ignore_ascii_case("headers") {
+                        let mut child_path: Vec<&str> = path.to_vec();
+                        child_path.push(key.as_str());
+                        scan(cx, value, &child_path);
                     }
                 }
             }
-            Value::Array(items) => items.iter().for_each(|item| scan(cx, item)),
+            Value::Array(items) => items.iter().for_each(|item| scan(cx, item, path)),
             _ => {}
         }
     }
@@ -917,7 +1029,7 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
             &["KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "AUTH"],
         )
     }
-    fn scan_env(cx: &mut YamlCx<'_>, node: &Value) {
+    fn scan_env(cx: &mut YamlCx<'_>, node: &Value, path: &[&str]) {
         match node {
             Value::Object(object) => {
                 for (key, value) in object {
@@ -930,10 +1042,14 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
                                     && secret.len() >= 8
                                     && !is_env_reference(secret)
                                 {
-                                    cx.push_at_key(
+                                    let mut entry_path: Vec<&str> = path.to_vec();
+                                    entry_path.push(key.as_str());
+                                    entry_path.push(name.as_str());
+                                    cx.push_at_key_path(
                                         DiagnosticLevel::Warning,
                                         "OMP-MCP-002",
-                                        name,
+                                        &entry_path,
+                                        0,
                                         t!("rules.omp_mcp_002.secret_message", key = name.as_str())
                                             .as_ref(),
                                         t!("rules.omp_mcp_002.secret_suggestion").as_ref(),
@@ -942,18 +1058,19 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
                             }
                         }
                     }
-                    scan_env(cx, value);
+                    let mut child_path: Vec<&str> = path.to_vec();
+                    child_path.push(key.as_str());
+                    scan_env(cx, value, &child_path);
                 }
             }
-            Value::Array(items) => items.iter().for_each(|item| scan_env(cx, item)),
+            Value::Array(items) => items.iter().for_each(|item| scan_env(cx, item, path)),
             _ => {}
         }
     }
-    scan_env(cx, value);
 
     // Only secret-shaped headers are flagged: non-secret headers such as
     // `Accept: application/json` are schema-valid and common.
-    fn scan_headers(cx: &mut YamlCx<'_>, node: &Value) {
+    fn scan_headers(cx: &mut YamlCx<'_>, node: &Value, path: &[&str]) {
         match node {
             Value::Object(object) => {
                 for (key, value) in object {
@@ -963,10 +1080,14 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
                         for (header, header_value) in headers {
                             if let Some(secret) = header_value.as_str() {
                                 if header_is_secret(header, secret) {
-                                    cx.push_at_key(
+                                    let mut entry_path: Vec<&str> = path.to_vec();
+                                    entry_path.push(key.as_str());
+                                    entry_path.push(header.as_str());
+                                    cx.push_at_key_path(
                                         DiagnosticLevel::Warning,
                                         "OMP-MCP-002",
-                                        header,
+                                        &entry_path,
+                                        0,
                                         t!(
                                             "rules.omp_mcp_002.header_message",
                                             header = header.as_str()
@@ -978,15 +1099,18 @@ fn check_mcp(cx: &mut YamlCx<'_>, value: &Value) {
                             }
                         }
                     }
-                    scan_headers(cx, value);
+                    let mut child_path: Vec<&str> = path.to_vec();
+                    child_path.push(key.as_str());
+                    scan_headers(cx, value, &child_path);
                 }
             }
-            Value::Array(items) => items.iter().for_each(|item| scan_headers(cx, item)),
+            Value::Array(items) => items.iter().for_each(|item| scan_headers(cx, item, path)),
             _ => {}
         }
     }
-    scan(cx, value);
-    scan_headers(cx, value);
+    scan_env(cx, value, &[]);
+    scan(cx, value, &[]);
+    scan_headers(cx, value, &[]);
 }
 
 fn check_plugin_manifest(cx: &mut YamlCx<'_>, value: &Value) {
@@ -996,10 +1120,11 @@ fn check_plugin_manifest(cx: &mut YamlCx<'_>, value: &Value) {
             .and_then(Value::as_str)
             .is_none_or(|name| name.is_empty())
     {
-        cx.push_at_key(
+        cx.push_at_key_path(
             DiagnosticLevel::Error,
             "OMP-PL-001",
-            "name",
+            &["name"],
+            0,
             t!("rules.omp_pl_001.missing_name").as_ref(),
             t!("rules.omp_pl_001.missing_name_suggestion").as_ref(),
         );
@@ -1010,11 +1135,12 @@ fn check_marketplace(cx: &mut YamlCx<'_>, value: &Value) {
     if !cx.enabled("OMP-PL-002") {
         return;
     }
-    let missing = |cx: &mut YamlCx<'_>, key: &str, message_key: &str| {
-        cx.push_at_key(
+    let missing = |cx: &mut YamlCx<'_>, path: &[&str], occurrence: usize, message_key: &str| {
+        cx.push_at_key_path(
             DiagnosticLevel::Error,
             "OMP-PL-002",
-            key,
+            path,
+            occurrence,
             t!(message_key).as_ref(),
             t!("rules.omp_pl_002.missing_suggestion").as_ref(),
         );
@@ -1024,7 +1150,7 @@ fn check_marketplace(cx: &mut YamlCx<'_>, value: &Value) {
         .and_then(Value::as_str)
         .is_none_or(|name| name.is_empty())
     {
-        missing(cx, "name", "rules.omp_pl_002.missing_name");
+        missing(cx, &["name"], 0, "rules.omp_pl_002.missing_name");
     }
     if value
         .get("owner")
@@ -1032,28 +1158,38 @@ fn check_marketplace(cx: &mut YamlCx<'_>, value: &Value) {
         .and_then(Value::as_str)
         .is_none_or(|name| name.is_empty())
     {
-        missing(cx, "owner", "rules.omp_pl_002.missing_owner");
+        missing(cx, &["owner", "name"], 0, "rules.omp_pl_002.missing_owner");
     }
     match value.get("plugins") {
         Some(Value::Array(entries)) => {
-            for entry in entries {
+            for (index, entry) in entries.iter().enumerate() {
                 if entry
                     .get("name")
                     .and_then(Value::as_str)
                     .is_none_or(|name| name.is_empty())
                 {
-                    missing(cx, "name", "rules.omp_pl_002.missing_entry_name");
+                    missing(
+                        cx,
+                        &["plugins", "name"],
+                        index,
+                        "rules.omp_pl_002.missing_entry_name",
+                    );
                 }
                 if entry
                     .get("source")
                     .and_then(Value::as_str)
                     .is_none_or(|source| source.is_empty())
                 {
-                    missing(cx, "source", "rules.omp_pl_002.missing_entry_source");
+                    missing(
+                        cx,
+                        &["plugins", "source"],
+                        index,
+                        "rules.omp_pl_002.missing_entry_source",
+                    );
                 }
             }
         }
-        _ => missing(cx, "plugins", "rules.omp_pl_002.missing_plugins"),
+        _ => missing(cx, &["plugins"], 0, "rules.omp_pl_002.missing_plugins"),
     }
 }
 
