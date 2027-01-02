@@ -50,7 +50,7 @@ rhysd/actionlint@v1.7.12: 914e7df21a07ef503a81201c76d2b11c789d3fca
 # Rust Tooling
 Swatinem/rust-cache@v2.9.3: d1527c8f67ef9af357290475d4af4b0fab8f12e0
 dtolnay/rust-toolchain@stable: 4be9e76fd7c4901c61fb841f559994984270fce7
-taiki-e/install-action@v2.91.6: cb21635faa06ceaf680d847699fdb2eecaf38b39
+taiki-e/install-action@v2.91.12: 72c3ce8c13229c05980c8b8d810f42bc12148908
 
 # Security
 EmbarkStudios/cargo-deny-action@v2.1.5: bb119f768ea239e765aeaef5769558d4f21213aa
