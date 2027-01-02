@@ -1,16 +1,16 @@
 ---
 id: omp-cfg-004
-title: "OMP-CFG-004: Literal Credential in OMP Configuration - omp"
+title: "OMP-CFG-004: Literal Credential in OMP Configuration"
 sidebar_label: "OMP-CFG-004"
-description: "agnix rule OMP-CFG-004 checks for literal credential in omp configuration in omp files. Severity: MEDIUM. See examples and fix guidance."
-keywords: ["OMP-CFG-004", "literal credential in omp configuration", "omp", "validation", "agnix", "linter"]
+description: "agnix rule OMP-CFG-004 checks for literal credential in omp configuration in oh my pi (omp) files. Severity: MEDIUM. See examples and fix guidance."
+keywords: ["OMP-CFG-004", "literal credential in omp configuration", "oh my pi (omp)", "validation", "agnix", "linter"]
 ---
 
 ## Summary
 
 - **Rule ID**: `OMP-CFG-004`
 - **Severity**: `MEDIUM`
-- **Category**: `omp`
+- **Category**: `Oh My Pi (OMP)`
 - **Normative Level**: `BEST_PRACTICE`
 - **Auto-Fix**: `No`
 - **Verified On**: `2027-01-01`
@@ -18,7 +18,7 @@ keywords: ["OMP-CFG-004", "literal credential in omp configuration", "omp", "val
 ## Applicability
 
 - **Tool**: `omp`
-- **Version Range**: `>=19.0.0`
+- **Version Range**: `>=19.9.1`
 - **Spec Revision**: `unspecified`
 
 ## Evidence Sources
@@ -39,12 +39,14 @@ The following examples demonstrate what triggers this rule and how to fix it.
 
 ### Invalid
 
-```text
-Configuration omitted required fields for this rule.
+```yaml
+live:
+  apiKey: sk-live-1234567890abcdef
 ```
 
 ### Valid
 
-```text
-Configuration includes required fields and follows the rule.
+```yaml
+live:
+  apiKey: OPENAI_API_KEY
 ```

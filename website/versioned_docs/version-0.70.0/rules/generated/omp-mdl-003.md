@@ -1,16 +1,16 @@
 ---
 id: omp-mdl-003
-title: "OMP-MDL-003: Duplicate Model ID in OMP Provider - omp"
+title: "OMP-MDL-003: Duplicate Model ID in OMP Provider"
 sidebar_label: "OMP-MDL-003"
-description: "agnix rule OMP-MDL-003 checks for duplicate model id in omp provider in omp files. Severity: HIGH. See examples and fix guidance."
-keywords: ["OMP-MDL-003", "duplicate model id in omp provider", "omp", "validation", "agnix", "linter"]
+description: "agnix rule OMP-MDL-003 checks for duplicate model id in omp provider in oh my pi (omp) files. Severity: HIGH. See examples and fix guidance."
+keywords: ["OMP-MDL-003", "duplicate model id in omp provider", "oh my pi (omp)", "validation", "agnix", "linter"]
 ---
 
 ## Summary
 
 - **Rule ID**: `OMP-MDL-003`
 - **Severity**: `HIGH`
-- **Category**: `omp`
+- **Category**: `Oh My Pi (OMP)`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
 - **Verified On**: `2027-01-01`
@@ -18,7 +18,7 @@ keywords: ["OMP-MDL-003", "duplicate model id in omp provider", "omp", "validati
 ## Applicability
 
 - **Tool**: `omp`
-- **Version Range**: `>=19.0.0`
+- **Version Range**: `>=19.9.1`
 - **Spec Revision**: `unspecified`
 
 ## Evidence Sources
@@ -38,12 +38,20 @@ The following examples demonstrate what triggers this rule and how to fix it.
 
 ### Invalid
 
-```text
-Configuration omitted required fields for this rule.
+```yaml
+providers:
+  acme:
+    models:
+      - id: claude-sonnet-4-5
+      - id: claude-sonnet-4-5
 ```
 
 ### Valid
 
-```text
-Configuration includes required fields and follows the rule.
+```yaml
+providers:
+  acme:
+    models:
+      - id: claude-sonnet-4-5
+      - id: claude-haiku-4-5
 ```

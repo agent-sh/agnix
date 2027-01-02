@@ -1,16 +1,16 @@
 ---
 id: omp-mcp-002
-title: "OMP-MCP-002: Literal Secret in OMP MCP Configuration - omp"
+title: "OMP-MCP-002: Literal Secret in OMP MCP Configuration"
 sidebar_label: "OMP-MCP-002"
-description: "agnix rule OMP-MCP-002 checks for literal secret in omp mcp configuration in omp files. Severity: MEDIUM. See examples and fix guidance."
-keywords: ["OMP-MCP-002", "literal secret in omp mcp configuration", "omp", "validation", "agnix", "linter"]
+description: "agnix rule OMP-MCP-002 checks for literal secret in omp mcp configuration in oh my pi (omp) files. Severity: MEDIUM. See examples and fix guidance."
+keywords: ["OMP-MCP-002", "literal secret in omp mcp configuration", "oh my pi (omp)", "validation", "agnix", "linter"]
 ---
 
 ## Summary
 
 - **Rule ID**: `OMP-MCP-002`
 - **Severity**: `MEDIUM`
-- **Category**: `omp`
+- **Category**: `Oh My Pi (OMP)`
 - **Normative Level**: `BEST_PRACTICE`
 - **Auto-Fix**: `No`
 - **Verified On**: `2027-01-01`
@@ -18,7 +18,7 @@ keywords: ["OMP-MCP-002", "literal secret in omp mcp configuration", "omp", "val
 ## Applicability
 
 - **Tool**: `omp`
-- **Version Range**: `>=19.0.0`
+- **Version Range**: `>=19.9.1`
 - **Spec Revision**: `unspecified`
 
 ## Evidence Sources
@@ -38,12 +38,32 @@ The following examples demonstrate what triggers this rule and how to fix it.
 
 ### Invalid
 
-```text
-Configuration omitted required fields for this rule.
+```json
+{
+  "mcpServers": {
+    "api": {
+      "type": "stdio",
+      "command": "node",
+      "env": {
+        "API_KEY": "sk-live-1234567890abcdef"
+      }
+    }
+  }
+}
 ```
 
 ### Valid
 
-```text
-Configuration includes required fields and follows the rule.
+```json
+{
+  "mcpServers": {
+    "api": {
+      "type": "stdio",
+      "command": "node",
+      "env": {
+        "API_KEY": "${API_KEY}"
+      }
+    }
+  }
+}
 ```

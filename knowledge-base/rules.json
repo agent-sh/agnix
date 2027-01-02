@@ -23554,7 +23554,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "MUST",
         "tests": {
@@ -23565,7 +23565,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "theme: [unclosed\n",
+      "good_example": "theme:\n  dark: gruvbox-dark\nsymbolPreset: ascii\n"
     },
     {
       "id": "OMP-CFG-002",
@@ -23582,7 +23584,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "SHOULD",
         "tests": {
@@ -23593,7 +23595,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "notASetting: 1\n",
+      "good_example": "symbolPreset: ascii\n"
     },
     {
       "id": "OMP-CFG-003",
@@ -23610,7 +23614,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "MUST",
         "tests": {
@@ -23621,7 +23625,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "symbolPreset: nonsense\n",
+      "good_example": "symbolPreset: ascii\n"
     },
     {
       "id": "OMP-CFG-004",
@@ -23638,7 +23644,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "BEST_PRACTICE",
         "tests": {
@@ -23649,7 +23655,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "live:\n  apiKey: sk-live-1234567890abcdef\n",
+      "good_example": "live:\n  apiKey: OPENAI_API_KEY\n"
     },
     {
       "id": "OMP-MDL-001",
@@ -23665,7 +23673,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "MUST",
         "tests": {
@@ -23676,7 +23684,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "providers:\n  acme:\n    api: not-a-real-api\n",
+      "good_example": "providers:\n  acme:\n    api: openai-completions\n    baseUrl: https://api.example.com/v1\n    models:\n      - id: acme-chat\n"
     },
     {
       "id": "OMP-MDL-002",
@@ -23692,7 +23702,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "BEST_PRACTICE",
         "tests": {
@@ -23703,7 +23713,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "providers:\n  anthropic:\n    api: anthropic-messages\n    apiKey: sk-ant-1234567890abcdef\n",
+      "good_example": "providers:\n  anthropic:\n    api: anthropic-messages\n    apiKey: ANTHROPIC_API_KEY\n"
     },
     {
       "id": "OMP-MDL-003",
@@ -23719,7 +23731,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "MUST",
         "tests": {
@@ -23730,7 +23742,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "providers:\n  acme:\n    models:\n      - id: claude-sonnet-4-5\n      - id: claude-sonnet-4-5\n",
+      "good_example": "providers:\n  acme:\n    models:\n      - id: claude-sonnet-4-5\n      - id: claude-haiku-4-5\n"
     },
     {
       "id": "OMP-KB-001",
@@ -23746,7 +23760,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "SHOULD",
         "tests": {
@@ -23757,7 +23771,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "app.nope.action: ctrl+x\n",
+      "good_example": "app.model.cycleForward: ctrl+p\n"
     },
     {
       "id": "OMP-KB-002",
@@ -23773,7 +23789,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "MUST",
         "tests": {
@@ -23784,7 +23800,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "app.clear: 42\n",
+      "good_example": "app.clear: [ctrl+l, clear]\n"
     },
     {
       "id": "OMP-KB-003",
@@ -23800,7 +23818,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "MUST",
         "tests": {
@@ -23811,7 +23829,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "app.clear: \"ctrl+\"\n",
+      "good_example": "app.clear: ctrl+l\n"
     },
     {
       "id": "OMP-MCP-001",
@@ -23827,7 +23847,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "MUST",
         "tests": {
@@ -23838,7 +23858,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "{\n  \"mcpServers\": {\n    \"bad\": {\n      \"type\": \"carrier-pigeon\"\n    }\n  }\n}\n",
+      "good_example": "{\n  \"mcpServers\": {\n    \"docs\": {\n      \"type\": \"http\",\n      \"url\": \"https://example.com/mcp\"\n    }\n  }\n}\n"
     },
     {
       "id": "OMP-MCP-002",
@@ -23854,7 +23876,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "BEST_PRACTICE",
         "tests": {
@@ -23865,7 +23887,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "{\n  \"mcpServers\": {\n    \"api\": {\n      \"type\": \"stdio\",\n      \"command\": \"node\",\n      \"env\": {\n        \"API_KEY\": \"sk-live-1234567890abcdef\"\n      }\n    }\n  }\n}\n",
+      "good_example": "{\n  \"mcpServers\": {\n    \"api\": {\n      \"type\": \"stdio\",\n      \"command\": \"node\",\n      \"env\": {\n        \"API_KEY\": \"${API_KEY}\"\n      }\n    }\n  }\n}\n"
     },
     {
       "id": "OMP-PL-001",
@@ -23881,7 +23905,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "MUST",
         "tests": {
@@ -23892,7 +23916,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "{\n  \"version\": \"1.0.0\"\n}\n",
+      "good_example": "{\n  \"name\": \"demo-plugin\",\n  \"version\": \"1.0.0\"\n}\n"
     },
     {
       "id": "OMP-PL-002",
@@ -23908,7 +23934,7 @@
         "verified_on": "2027-01-01",
         "applies_to": {
           "tool": "omp",
-          "version_range": ">=19.0.0"
+          "version_range": ">=19.9.1"
         },
         "normative_level": "MUST",
         "tests": {
@@ -23919,7 +23945,9 @@
       },
       "fix": {
         "autofix": false
-      }
+      },
+      "bad_example": "{\n  \"owner\": { \"name\": \"Example\" },\n  \"plugins\": []\n}\n",
+      "good_example": "{\n  \"name\": \"example-marketplace\",\n  \"owner\": { \"name\": \"Example\" },\n  \"plugins\": [\n    { \"name\": \"demo\", \"source\": \"./plugins/demo\" }\n  ]\n}\n"
     }
   ],
   "categories": {

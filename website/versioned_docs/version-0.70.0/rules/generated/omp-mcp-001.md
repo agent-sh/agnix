@@ -1,16 +1,16 @@
 ---
 id: omp-mcp-001
-title: "OMP-MCP-001: Invalid OMP MCP Configuration - omp"
+title: "OMP-MCP-001: Invalid OMP MCP Configuration - Oh My Pi (OMP)"
 sidebar_label: "OMP-MCP-001"
-description: "agnix rule OMP-MCP-001 checks for invalid omp mcp configuration in omp files. Severity: HIGH. See examples and fix guidance."
-keywords: ["OMP-MCP-001", "invalid omp mcp configuration", "omp", "validation", "agnix", "linter"]
+description: "agnix rule OMP-MCP-001 checks for invalid omp mcp configuration in oh my pi (omp) files. Severity: HIGH. See examples and fix guidance."
+keywords: ["OMP-MCP-001", "invalid omp mcp configuration", "oh my pi (omp)", "validation", "agnix", "linter"]
 ---
 
 ## Summary
 
 - **Rule ID**: `OMP-MCP-001`
 - **Severity**: `HIGH`
-- **Category**: `omp`
+- **Category**: `Oh My Pi (OMP)`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
 - **Verified On**: `2027-01-01`
@@ -18,7 +18,7 @@ keywords: ["OMP-MCP-001", "invalid omp mcp configuration", "omp", "validation", 
 ## Applicability
 
 - **Tool**: `omp`
-- **Version Range**: `>=19.0.0`
+- **Version Range**: `>=19.9.1`
 - **Spec Revision**: `unspecified`
 
 ## Evidence Sources
@@ -38,12 +38,25 @@ The following examples demonstrate what triggers this rule and how to fix it.
 
 ### Invalid
 
-```text
-Configuration omitted required fields for this rule.
+```json
+{
+  "mcpServers": {
+    "bad": {
+      "type": "carrier-pigeon"
+    }
+  }
+}
 ```
 
 ### Valid
 
-```text
-Configuration includes required fields and follows the rule.
+```json
+{
+  "mcpServers": {
+    "docs": {
+      "type": "http",
+      "url": "https://example.com/mcp"
+    }
+  }
+}
 ```

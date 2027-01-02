@@ -1,16 +1,16 @@
 ---
 id: omp-kb-001
-title: "OMP-KB-001: Unknown OMP Keybinding Action - omp"
+title: "OMP-KB-001: Unknown OMP Keybinding Action - Oh My Pi (OMP)"
 sidebar_label: "OMP-KB-001"
-description: "agnix rule OMP-KB-001 checks for unknown omp keybinding action in omp files. Severity: MEDIUM. See examples and fix guidance."
-keywords: ["OMP-KB-001", "unknown omp keybinding action", "omp", "validation", "agnix", "linter"]
+description: "agnix rule OMP-KB-001 checks for unknown omp keybinding action in oh my pi (omp) files. Severity: MEDIUM. See examples and fix guidance."
+keywords: ["OMP-KB-001", "unknown omp keybinding action", "oh my pi (omp)", "validation", "agnix", "linter"]
 ---
 
 ## Summary
 
 - **Rule ID**: `OMP-KB-001`
 - **Severity**: `MEDIUM`
-- **Category**: `omp`
+- **Category**: `Oh My Pi (OMP)`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
 - **Verified On**: `2027-01-01`
@@ -18,7 +18,7 @@ keywords: ["OMP-KB-001", "unknown omp keybinding action", "omp", "validation", "
 ## Applicability
 
 - **Tool**: `omp`
-- **Version Range**: `>=19.0.0`
+- **Version Range**: `>=19.9.1`
 - **Spec Revision**: `unspecified`
 
 ## Evidence Sources
@@ -38,12 +38,12 @@ The following examples demonstrate what triggers this rule and how to fix it.
 
 ### Invalid
 
-```text
-Configuration omitted required fields for this rule.
+```yaml
+app.nope.action: ctrl+x
 ```
 
 ### Valid
 
-```text
-Configuration includes required fields and follows the rule.
+```yaml
+app.model.cycleForward: ctrl+p
 ```

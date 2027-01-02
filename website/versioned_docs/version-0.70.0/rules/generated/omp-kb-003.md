@@ -1,16 +1,16 @@
 ---
 id: omp-kb-003
-title: "OMP-KB-003: Malformed OMP Keybinding Chord - omp"
+title: "OMP-KB-003: Malformed OMP Keybinding Chord - Oh My Pi (OMP)"
 sidebar_label: "OMP-KB-003"
-description: "agnix rule OMP-KB-003 checks for malformed omp keybinding chord in omp files. Severity: MEDIUM. See examples and fix guidance."
-keywords: ["OMP-KB-003", "malformed omp keybinding chord", "omp", "validation", "agnix", "linter"]
+description: "agnix rule OMP-KB-003 checks for malformed omp keybinding chord in oh my pi (omp) files. Severity: MEDIUM. See examples and fix guidance."
+keywords: ["OMP-KB-003", "malformed omp keybinding chord", "oh my pi (omp)", "validation", "agnix", "linter"]
 ---
 
 ## Summary
 
 - **Rule ID**: `OMP-KB-003`
 - **Severity**: `MEDIUM`
-- **Category**: `omp`
+- **Category**: `Oh My Pi (OMP)`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
 - **Verified On**: `2027-01-01`
@@ -18,7 +18,7 @@ keywords: ["OMP-KB-003", "malformed omp keybinding chord", "omp", "validation", 
 ## Applicability
 
 - **Tool**: `omp`
-- **Version Range**: `>=19.0.0`
+- **Version Range**: `>=19.9.1`
 - **Spec Revision**: `unspecified`
 
 ## Evidence Sources
@@ -38,12 +38,12 @@ The following examples demonstrate what triggers this rule and how to fix it.
 
 ### Invalid
 
-```text
-Configuration omitted required fields for this rule.
+```yaml
+app.clear: "ctrl+"
 ```
 
 ### Valid
 
-```text
-Configuration includes required fields and follows the rule.
+```yaml
+app.clear: ctrl+l
 ```

@@ -1,16 +1,16 @@
 ---
 id: omp-kb-002
-title: "OMP-KB-002: Invalid OMP Keybinding Binding - omp"
+title: "OMP-KB-002: Invalid OMP Keybinding Binding - Oh My Pi (OMP)"
 sidebar_label: "OMP-KB-002"
-description: "agnix rule OMP-KB-002 checks for invalid omp keybinding binding in omp files. Severity: HIGH. See examples and fix guidance."
-keywords: ["OMP-KB-002", "invalid omp keybinding binding", "omp", "validation", "agnix", "linter"]
+description: "agnix rule OMP-KB-002 checks for invalid omp keybinding binding in oh my pi (omp) files. Severity: HIGH. See examples and fix guidance."
+keywords: ["OMP-KB-002", "invalid omp keybinding binding", "oh my pi (omp)", "validation", "agnix", "linter"]
 ---
 
 ## Summary
 
 - **Rule ID**: `OMP-KB-002`
 - **Severity**: `HIGH`
-- **Category**: `omp`
+- **Category**: `Oh My Pi (OMP)`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
 - **Verified On**: `2027-01-01`
@@ -18,7 +18,7 @@ keywords: ["OMP-KB-002", "invalid omp keybinding binding", "omp", "validation", 
 ## Applicability
 
 - **Tool**: `omp`
-- **Version Range**: `>=19.0.0`
+- **Version Range**: `>=19.9.1`
 - **Spec Revision**: `unspecified`
 
 ## Evidence Sources
@@ -38,12 +38,12 @@ The following examples demonstrate what triggers this rule and how to fix it.
 
 ### Invalid
 
-```text
-Configuration omitted required fields for this rule.
+```yaml
+app.clear: 42
 ```
 
 ### Valid
 
-```text
-Configuration includes required fields and follows the rule.
+```yaml
+app.clear: [ctrl+l, clear]
 ```

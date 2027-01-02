@@ -1,16 +1,16 @@
 ---
 id: omp-cfg-002
-title: "OMP-CFG-002: Unknown OMP Setting - omp"
+title: "OMP-CFG-002: Unknown OMP Setting - Oh My Pi (OMP)"
 sidebar_label: "OMP-CFG-002"
-description: "agnix rule OMP-CFG-002 checks for unknown omp setting in omp files. Severity: MEDIUM. See examples and fix guidance."
-keywords: ["OMP-CFG-002", "unknown omp setting", "omp", "validation", "agnix", "linter"]
+description: "agnix rule OMP-CFG-002 checks for unknown omp setting in oh my pi (omp) files. Severity: MEDIUM. See examples and fix guidance."
+keywords: ["OMP-CFG-002", "unknown omp setting", "oh my pi (omp)", "validation", "agnix", "linter"]
 ---
 
 ## Summary
 
 - **Rule ID**: `OMP-CFG-002`
 - **Severity**: `MEDIUM`
-- **Category**: `omp`
+- **Category**: `Oh My Pi (OMP)`
 - **Normative Level**: `SHOULD`
 - **Auto-Fix**: `No`
 - **Verified On**: `2027-01-01`
@@ -18,7 +18,7 @@ keywords: ["OMP-CFG-002", "unknown omp setting", "omp", "validation", "agnix", "
 ## Applicability
 
 - **Tool**: `omp`
-- **Version Range**: `>=19.0.0`
+- **Version Range**: `>=19.9.1`
 - **Spec Revision**: `unspecified`
 
 ## Evidence Sources
@@ -39,12 +39,12 @@ The following examples demonstrate what triggers this rule and how to fix it.
 
 ### Invalid
 
-```text
-Configuration omitted required fields for this rule.
+```yaml
+notASetting: 1
 ```
 
 ### Valid
 
-```text
-Configuration includes required fields and follows the rule.
+```yaml
+symbolPreset: ascii
 ```

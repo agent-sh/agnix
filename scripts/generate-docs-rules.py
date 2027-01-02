@@ -58,6 +58,7 @@ CATEGORY_LABELS: Dict[str, str] = {
     "kiro-review": "Kiro Reviewer",
     "amp-skills": "Amp Skills",
     "amp-checks": "Amp Checks",
+    "omp": "Oh My Pi (OMP)",
 }
 
 TEMPLATES: Dict[str, Dict[str, str]] = {
@@ -167,6 +168,11 @@ TEMPLATES: Dict[str, Dict[str, str]] = {
     "kiro-permissions": {"invalid": "", "valid": "", "lang": "yaml"},
     "amp-skills": {"invalid": "", "valid": "", "lang": "markdown"},
     "amp-checks": {"invalid": "", "valid": "", "lang": "markdown"},
+    "omp": {
+        "invalid": "notASetting: 1\n",
+        "valid": "symbolPreset: ascii\n",
+        "lang": "yaml",
+    },
 }
 
 

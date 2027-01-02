@@ -1,16 +1,16 @@
 ---
 id: omp-cfg-001
-title: "OMP-CFG-001: Invalid OMP Configuration YAML - omp"
+title: "OMP-CFG-001: Invalid OMP Configuration YAML - Oh My Pi (OMP)"
 sidebar_label: "OMP-CFG-001"
-description: "agnix rule OMP-CFG-001 checks for invalid omp configuration yaml in omp files. Severity: HIGH. See examples and fix guidance."
-keywords: ["OMP-CFG-001", "invalid omp configuration yaml", "omp", "validation", "agnix", "linter"]
+description: "agnix rule OMP-CFG-001 checks for invalid omp configuration yaml in oh my pi (omp) files. Severity: HIGH. See examples and fix guidance."
+keywords: ["OMP-CFG-001", "invalid omp configuration yaml", "oh my pi (omp)", "validation", "agnix", "linter"]
 ---
 
 ## Summary
 
 - **Rule ID**: `OMP-CFG-001`
 - **Severity**: `HIGH`
-- **Category**: `omp`
+- **Category**: `Oh My Pi (OMP)`
 - **Normative Level**: `MUST`
 - **Auto-Fix**: `No`
 - **Verified On**: `2027-01-01`
@@ -18,7 +18,7 @@ keywords: ["OMP-CFG-001", "invalid omp configuration yaml", "omp", "validation",
 ## Applicability
 
 - **Tool**: `omp`
-- **Version Range**: `>=19.0.0`
+- **Version Range**: `>=19.9.1`
 - **Spec Revision**: `unspecified`
 
 ## Evidence Sources
@@ -39,12 +39,14 @@ The following examples demonstrate what triggers this rule and how to fix it.
 
 ### Invalid
 
-```text
-Configuration omitted required fields for this rule.
+```yaml
+theme: [unclosed
 ```
 
 ### Valid
 
-```text
-Configuration includes required fields and follows the rule.
+```yaml
+theme:
+  dark: gruvbox-dark
+symbolPreset: ascii
 ```
