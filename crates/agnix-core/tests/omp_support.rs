@@ -96,7 +96,7 @@ fn omp_config_unknown_container_flags_once() {
 
 #[test]
 fn omp_config_enum_values_are_validated() {
-    // All 121 enum settings now carry value lists (resolved from
+    // All 123 enum settings now carry value lists (resolved from
     // upstream v19.9.1), including the four previously unlisted.
     for bad in [
         "treeFilterMode: bogus\n",
@@ -112,6 +112,28 @@ fn omp_config_enum_values_are_validated() {
     assert!(none(
         ".omp/config.yml",
         "treeFilterMode: branches\ndefaultThinkingLevel: high\nlive.model: openai/gpt-live-1.1\ntier.openai: flex\n",
+        "OMP-"
+    ));
+}
+
+#[test]
+fn omp_config_hindsight_scoping_rejects_ui_labels() {
+    // The domain-settings extraction once pulled `ui.options` labels,
+    // descriptions, and a tab name into `hindsight.scoping`'s value
+    // list; only the three upstream `values` are valid.
+    for bad in [
+        "hindsight:\n  scoping: Hindsight\n",
+        "hindsight:\n  scoping: Global\n",
+        "hindsight:\n  scoping: One shared bank\n",
+    ] {
+        assert!(
+            has(".omp/config.yml", bad, "OMP-CFG-003"),
+            "{bad:?} must flag OMP-CFG-003"
+        );
+    }
+    assert!(none(
+        ".omp/config.yml",
+        "hindsight:\n  scoping: per-project-tagged\n",
         "OMP-"
     ));
 }

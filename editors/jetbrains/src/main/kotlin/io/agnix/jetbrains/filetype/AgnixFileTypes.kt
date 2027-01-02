@@ -271,9 +271,12 @@ object AgnixFileTypes {
         // Oh My Pi (YAML-first, Pi lineage).
         "**/.omp/{config,models,keybindings}.{yml,yaml}",
         "**/.omp/agent/{config,models,keybindings}.{yml,yaml}",
+        "**/.omp/profiles/*/agent/{config,models,keybindings}.{yml,yaml}",
         "**/.omp/mcp.json",
         "**/.omp/agent/mcp.json",
         "**/.omp/skills/**/*.md",
+        "**/.omp/agent/skills/**/*.md",
+        "**/.omp/profiles/*/agent/skills/**/*.md",
         "**/.omp/plugins/**/*.json",
         "**/.omp-plugin/{plugin,marketplace}.json",
 

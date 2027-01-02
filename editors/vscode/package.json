@@ -172,9 +172,12 @@
     "workspaceContains:**/{.grok,etc/grok}/workflows/*.js",
     "workspaceContains:**/.omp/{config,models,keybindings}.{yml,yaml}",
     "workspaceContains:**/.omp/agent/{config,models,keybindings}.{yml,yaml}",
+    "workspaceContains:**/.omp/profiles/*/agent/{config,models,keybindings}.{yml,yaml}",
     "workspaceContains:**/.omp/mcp.json",
     "workspaceContains:**/.omp/agent/mcp.json",
     "workspaceContains:**/.omp/skills/**/*.md",
+    "workspaceContains:**/.omp/agent/skills/**/*.md",
+    "workspaceContains:**/.omp/profiles/*/agent/skills/**/*.md",
     "workspaceContains:**/.omp/plugins/**/*.json",
     "workspaceContains:**/.omp-plugin/{plugin,marketplace}.json"
   ],

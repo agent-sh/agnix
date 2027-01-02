@@ -1157,22 +1157,7 @@
       "enum": [
         "global",
         "per-project",
-        "per-project-tagged",
-        "per-project-tagged",
-        "memory",
-        "Hindsight",
-        "Hindsight Scoping",
-        "global = one shared bank; per-project = isolated bank per cwd; per-project-tagged = shared bank with project tags so global + project memories merge on recall",
-        "global",
-        "Global",
-        "One shared bank \u2014 every project sees the same memories",
-        "per-project",
-        "Per project",
-        "Isolated bank per cwd basename \u2014 projects cannot see each other's memories",
-        "per-project-tagged",
-        "Per project (tagged)",
-        "Shared bank, retains tagged with project:<cwd>. Recall surfaces project + untagged global memories together",
-        "hindsightActive"
+        "per-project-tagged"
       ]
     },
     "ida.installDir": {
