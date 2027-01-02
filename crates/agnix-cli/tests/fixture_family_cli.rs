@@ -186,6 +186,11 @@ fn test_cli_reports_ref_002_fixtures() {
 }
 make_cli_test!(test_cli_reports_mcp_fixtures, "mcp", ["MCP-001", "MCP-006"]);
 make_cli_test!(
+    test_cli_reports_omp_fixtures,
+    "omp-invalid",
+    ["OMP-CFG-002", "OMP-CFG-003", "OMP-CFG-004"]
+);
+make_cli_test!(
     test_cli_reports_agm_fixtures,
     "agents_md/no-headers",
     ["AGM-002"]

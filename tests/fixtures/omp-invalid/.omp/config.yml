@@ -1,0 +1,6 @@
+# Invalid: unknown setting, wrong type, bad enum, literal credential.
+notASetting: 1
+colorBlindMode: maybe
+symbolPreset: nonsense
+live:
+  apiKey: sk-live-1234567890abcdef
